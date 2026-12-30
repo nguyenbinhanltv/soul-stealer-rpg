@@ -119,6 +119,13 @@ export function ownKey(): string {
   return key;
 }
 
+/** The board of the season that runs, or of the last one, around his own line. For whoever only wants to know how far he has come. */
+export async function readSeason(signal: AbortSignal): Promise<Board> {
+  const response = await fetch('/api/scores?span=term&from=me', { headers: { [PLAYER_HEADER]: ownKey() }, cache: 'no-store', signal: AbortSignal.any([signal, AbortSignal.timeout(PATIENCE)]) });
+  if (!response.ok) throw new Refused('down');
+  return response.json();
+}
+
 export const savedName = (): string => tidyName(read(NAME_KEY)) ?? '';
 
 /** Deflated, in base64. */
@@ -400,7 +407,7 @@ export class Ladder {
     const board = await this.ask<Board>(`scores?span=${span}&from=${from}${calling ? `&calling=${calling}` : ''}`).catch(() => null);
     if (asked !== this.asked || this.abort.signal.aborted) return;
     this.hud.set({
-      ...(board && { taken: takenBy(board.callings) }),
+      ...(board && { taken: takenBy(board.callings), seasons: !!board.calendar }),
       ladder: { span, calling, state: board ? 'ready' : 'failed', board: board ? join(board) : meanwhile, opened },
     });
   }

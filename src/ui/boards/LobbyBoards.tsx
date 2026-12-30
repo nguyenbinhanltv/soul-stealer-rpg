@@ -8,6 +8,7 @@ import type { Stop } from '../hub/way';
 import { useSession } from '../lobby/useSession';
 import { worldPage } from '../worldPage';
 import { BoardsPage, type Boards } from './BoardsPage';
+import { GuestNote } from './GuestNote';
 import { Shut, whyNot } from './Shut';
 
 const outside = import.meta.env.VITE_WORLD === '1';
@@ -15,11 +16,12 @@ const outside = import.meta.env.VITE_WORLD === '1';
 const fetched = () => Promise.all([import('./WorldBoard'), loadOpenWorld(languageOf('tower'))]).then(([module]) => module);
 const WorldBoard = outside ? worldPage(fetched) : null;
 
-export function LobbyBoards({ tower }: { tower: () => ReactNode }) {
+/** `tower` is handed what there is to say beside the seasons. */
+export function LobbyBoards({ tower }: { tower: (note: ReactNode) => ReactNode }) {
   const t = useT('tower');
   const [at] = useState<Stop<string>>({ id: 0, page: 'boards', top: 0 });
   const { known, left, ask } = useSession(outside);
-  const boards: Boards = { tower };
+  const boards: Boards = { tower: () => tower(<GuestNote mode="tower" session={known.session} />) };
   if (WorldBoard) {
     const kept = known.session?.boards,
       waiting = <p className="ladder__note">{t('carried.loading')}</p>;

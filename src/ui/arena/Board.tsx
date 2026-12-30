@@ -1,14 +1,17 @@
 /** The boards of the arena, for its own page and for the pages of the hub. Each stands on the server a page at a time, and
  * the own line is there whatever is shown. */
 import { useEffect, useRef, useState } from 'react';
+import type { Term as Season } from '../../../server/terms';
 import { useT } from '../../i18n/useT';
 import type { ModeId } from '../../modes';
 import { readRanks } from '../../net/account';
-import { boardPage, boards, type BoardId, type BoardLine, type RankBoard } from '../../world/ranks';
+import { boardPage, boards, rating, type BoardId, type BoardLine, type RankBoard } from '../../world/ranks';
 import { countIn } from '../format';
 import { Button } from '../parts/Button';
 import { Choice } from '../parts/Choice';
 import { Crest } from '../parts/Crest';
+import { seasonName, SeasonNote } from '../parts/Season';
+import { Turner } from '../screens/Ladder';
 import { termIn } from './standing';
 
 type Page = number | 'mine';
@@ -83,15 +86,30 @@ export function Lines({ board, mode, busy, to }: { board: RankBoard; mode: ModeI
   );
 }
 
-/** What the points on it belong to, and how long they last. */
-function Term({ board: { term, ends }, mode }: { board: RankBoard; mode: ModeId }) {
+/** What the points on it belong to, and how long they last. Where the seasons are shown, also the way to those before. */
+function Term({ board: { term, ends, calendar }, mode, turn }: { board: RankBoard; mode: ModeId; turn: (term: number) => void }) {
   const t = useT(mode);
-  return <p className="ranks__note">{termIn(t, { term, ends }, Date.now()) ?? t('ranked.over', { n: term })}</p>;
+  if (!calendar) return <p className="ranks__note">{termIn(t, mode, { term, ends }, Date.now()) ?? t('ranked.over', { season: seasonName(t, mode, { number: term }) })}</p>;
+  const begun = calendar.terms.filter(({ begins }) => begins <= calendar.now),
+    at = begun.findIndex(({ number }) => number === term);
+  const way = (label: string, to?: Season) => ({ label, go: to && (() => turn(to.number)) });
+  return (
+    <div className="ranks__term">
+      {at < 0 ? (
+        <p className="ranks__note">{t('ranked.trial', { first: rating.first })}</p>
+      ) : (
+        <Turner label={t('seasons.span')} back={way(t('seasons.earlier'), begun[at - 1])} on={way(t('seasons.later'), begun[at + 1])}>
+          {seasonName(t, mode, begun[at])}
+        </Turner>
+      )}
+      <SeasonNote mode={mode} calendar={calendar} term={term} />
+    </div>
+  );
 }
 
 export function ArenaBoard({ mode }: { mode: ModeId }) {
   const t = useT(mode);
-  const [asked, ask] = useState<{ board: BoardId; page: Page }>({ board: 'all', page: 0 }),
+  const [asked, ask] = useState<{ board: BoardId; page: Page; term?: number }>({ board: 'all', page: 0 }),
     [board, show] = useState<RankBoard>(),
     [state, turn] = useState<'loading' | 'here' | 'failed'>('loading'),
     lines = useRef<HTMLElement>(null),
@@ -99,7 +117,7 @@ export function ArenaBoard({ mode }: { mode: ModeId }) {
   useEffect(() => {
     const leaving = new AbortController();
     turn('loading');
-    readRanks(asked.board, asked.page, leaving.signal).then(
+    readRanks(asked.board, asked.page, leaving.signal, asked.term).then(
       (next) => {
         if (leaving.signal.aborted) return;
         show(next);
@@ -118,7 +136,12 @@ export function ArenaBoard({ mode }: { mode: ModeId }) {
   }, [board]);
   const to = (page: Page) => {
     turned.current = page;
-    ask({ board: asked.board, page });
+    ask({ ...asked, page });
+  };
+  /** Another board, or the same one of another season. */
+  const turnTo = (next: { board?: BoardId; term?: number }) => {
+    turned.current = undefined;
+    ask({ ...asked, ...next, page: 0 });
   };
   const names: Record<BoardId, string> = {
     all: t('ranked.all'),
@@ -135,12 +158,9 @@ export function ArenaBoard({ mode }: { mode: ModeId }) {
         className="choice--words"
         options={boards.map((value) => ({ value, name: names[value], content: names[value] }))}
         value={asked.board}
-        onChange={(next) => {
-          turned.current = undefined;
-          ask({ board: next, page: 0 });
-        }}
+        onChange={(next) => turnTo({ board: next })}
       />
-      {shown && <Term board={shown} mode={mode} />}
+      {shown && <Term board={shown} mode={mode} turn={(term) => turnTo({ term })} />}
       {shown && <Lines board={shown} mode={mode} busy={state === 'loading'} to={to} />}
       {state === 'failed' ? (
         <div className="ranks__note" role="alert">

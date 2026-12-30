@@ -1,6 +1,7 @@
 /** The leaderboard, over the title or the end screen. */
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { isOfTrials, PAGE, type Board, type BoardRow, type RunDetails, type Span } from '../../../server/protocol';
+import { isOfTerms, isOfTrials, PAGE, type Board, type BoardRow, type RunDetails, type Span } from '../../../server/protocol';
+import { termAt } from '../../../server/terms';
 import { flags } from '../../flags';
 import { BIOME_NAMES, BLADES, BLESSINGS, CALLING_ORDER, OMENS } from '../../game/config';
 import type { BiomeId, BladeArchetype, BladeTier, BlessingId, CallingId, OmenId } from '../../game/types';
@@ -15,6 +16,7 @@ import { Choice, SpanChoice } from '../parts/Choice';
 import { DailyTrial } from '../parts/DailyTrial';
 import { Emblem } from '../parts/Emblem';
 import { OwnLine } from '../parts/OwnLine';
+import { seasonName, SeasonNote } from '../parts/Season';
 import { useHud, type GameCommands } from '../store';
 import { Menu, type MenuScreenProps } from './Menu';
 import { FAMILY } from './Record';
@@ -198,8 +200,13 @@ function Ranking({ board, opened, busy, game }: { board: Board; opened: number; 
   );
 }
 
-const nobodyOn = (span: Span) => {
+const nobodyOn = (span: Span, board: Board | null) => {
   if (span === 'all') return 'board.nobody';
+  if (isOfTerms(span)) {
+    if (!board?.term) return 'seasons.noneYet';
+    const { terms, now } = board.calendar ?? { terms: [], now: 0 };
+    return termAt(terms, now)?.number === board.term ? 'seasons.nobody' : 'seasons.nobodyThen';
+  }
   if (isOfTrials(span)) return span === 'day' ? 'board.nobodyDay' : 'board.nobodyThatDay';
   return span === 'week' ? 'board.nobodyWeek' : 'board.nobodyThen';
 };
@@ -256,7 +263,7 @@ function Listed({ game }: { game: Shelf }) {
       </>
     );
   }
-  return failed || <p className="ladder__note">{t(state === 'loading' ? 'carried.loading' : nobodyOn(span))}</p>;
+  return failed || <p className="ladder__note">{t(state === 'loading' ? 'carried.loading' : nobodyOn(span, board))}</p>;
 }
 
 type Way = { label: string; go?: () => void };
@@ -276,11 +283,31 @@ export function Turner({ label, back, on, children }: { label: string; back: Way
   );
 }
 
-/** From one week, or one trial, to the next that has anybody on it. */
-export function Turns({ game }: { game: Shelf }) {
+/** From one season to the next, and how long the one that is shown still lasts. */
+function Seasons({ game, board: { term, calendar, earlier, later }, note }: { game: Shelf; board: Board; note?: ReactNode }) {
+  const t = useT('tower');
+  if (!calendar) return null;
+  const shown = calendar.terms.find(({ number }) => number === term);
+  const way = (to: string | null, label: string): Way => ({ label, go: to ? () => game.openLadder(to as Span) : undefined });
+  return (
+    <>
+      {shown && (
+        <Turner label={t('seasons.span')} back={way(earlier, t('seasons.earlier'))} on={way(later, t('seasons.later'))}>
+          {seasonName(t, 'tower', shown)}
+        </Turner>
+      )}
+      <SeasonNote mode="tower" calendar={calendar} term={term} />
+      {note}
+    </>
+  );
+}
+
+/** From one week, or one trial, to the next that has anybody on it. `note` stands with the seasons. */
+export function Turns({ game, note }: { game: Shelf; note?: ReactNode }) {
   const t = useT('tower');
   const { span, board } = useHud((s) => s.ladder);
   if (span === 'all' || !board) return null;
+  if (isOfTerms(span)) return <Seasons game={game} board={board} note={note} />;
   const shown = board.day ? dayThere(t, board.day) : board.week && weekThere(t, board.week);
   if (!shown) return null;
   const way = (to: string | null, label: string): Way => ({ label, go: to ? () => game.openLadder(to as Span) : undefined });

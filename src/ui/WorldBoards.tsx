@@ -7,9 +7,11 @@ import { enabled } from '../world/journey';
 import { doorsOf } from '../world/runs';
 import { ArenaBoard } from './arena/Board';
 import { BoardsPage, type BoardId, type Boards } from './boards/BoardsPage';
+import { GuestNote } from './boards/GuestNote';
 import { Shut } from './boards/Shut';
 import WorldBoard from './boards/WorldBoard';
 import type { Stop } from './hub/way';
+import { useSession } from './lobby/useSession';
 import { SpanChoice } from './parts/Choice';
 import { Contents, Turns, type Shelf } from './screens/Ladder';
 import { hud } from './store';
@@ -18,6 +20,7 @@ import type { AdventureProps } from './WorldAdventure';
 /** What the server of the leaderboard keeps. Nothing of the open world counts there. */
 function Tower() {
   const [shelf, fetch] = useState<Shelf>();
+  const { session } = useSession(true).known;
   useEffect(() => {
     const ladder = new Ladder(hud, false);
     fetch({ openLadder: (span, from) => void ladder.load(span, from), extendLadder: (where) => void ladder.extend(where), turnLadder: (calling) => void ladder.load(hud.get().ladder.span, 1, calling) });
@@ -28,7 +31,7 @@ function Tower() {
   return (
     <>
       <SpanChoice onChange={(span) => shelf.openLadder(span)} />
-      <Turns game={shelf} />
+      <Turns game={shelf} note={<GuestNote mode="tower" session={session} />} />
       <Contents game={shelf} />
     </>
   );

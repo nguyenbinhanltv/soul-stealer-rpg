@@ -1,5 +1,5 @@
 /** Ghi chép: the book of souls, the leaderboard, the trial of the day, his own runs, and what he trains for. */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { isOfTrials } from '../../../server/protocol';
 import { useT } from '../../i18n/useT';
 import { LobbyBoards } from '../boards/LobbyBoards';
@@ -22,7 +22,8 @@ interface TabProps {
   place: Place;
 }
 
-function Board({ game, place, trials }: TabProps & { trials: boolean }) {
+/** `note`: what is said to him about the seasons. */
+function Board({ game, place, trials, note }: TabProps & { trials: boolean; note?: ReactNode }) {
   const t = useT('tower');
   const span = useHud((s) => s.ladder.span);
   const total = useHud((s) => s.ladder.board?.total ?? 0);
@@ -49,7 +50,7 @@ function Board({ game, place, trials }: TabProps & { trials: boolean }) {
     <section className="settings__part page-board">
       {trials && place === 'run' && <p className="settings__hint">{t('pages.readOnly')}</p>}
       {trials ? <DailyTrial game={game} free={place !== 'run'} /> : <SpanChoice runs onChange={(to) => game.openLadder(to)} />}
-      {fits && <Turns game={game} />}
+      {fits && <Turns game={game} note={note} />}
       {fits && <Contents game={game} />}
       <div className="settings__line">
         {fits && total > 0 && <p className="settings__hint">{t('board.players', { n: total })}</p>}
@@ -98,7 +99,7 @@ export function RecordsPage({ at, game, place }: TabProps & { at: Stop<string> }
   const [tasks] = useState(tasksWereOpen);
   const tabs: Tab[] = [
     ['book', t('glossary.book'), () => <BookTab game={game} place={place} />],
-    ['board', t('glossary.leaderboard'), () => <LobbyBoards tower={() => <Board key="board" game={game} place={place} trials={false} />} />],
+    ['board', t('glossary.leaderboard'), () => <LobbyBoards tower={(note) => <Board key="board" game={game} place={place} trials={false} note={note} />} />],
     ['daily', t('pages.trial'), () => <Board key="daily" game={game} place={place} trials />],
     ['runs', t('pages.runs'), () => <RunsTab game={game} place={place} />],
     ['feats', t('pages.feats'), () => <Feats tasks={tasks} />],

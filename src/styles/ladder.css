@@ -49,6 +49,13 @@
 .ladder__step:disabled {
   opacity: 0.3;
 }
+/* When the season ends, or the next one begins. The boards of the arena and the profile say it too. */
+.season-note {
+  width: 100%;
+  margin: 0;
+  color: var(--text-soft);
+  font-size: var(--type-3);
+}
 /* The trial of the day, between the head and its board. */
 .daily {
   display: flex;

@@ -224,6 +224,8 @@ export interface HudState {
   outdated: boolean;
   /** Whose runs the leaderboard counts, once it has said so. */
   taken: readonly CallingId[] | null;
+  /** The board has one for each season, and says when they are. */
+  seasons: boolean;
   banner: HudBanner | null;
   /** What brought him down in the last run. */
   downfall: Downfall | null;
@@ -339,6 +341,7 @@ export const INITIAL_HUD: HudState = {
   own: { state: 'idle' },
   outdated: false,
   taken: null,
+  seasons: false,
   banner: null,
   downfall: null,
   debug: false,

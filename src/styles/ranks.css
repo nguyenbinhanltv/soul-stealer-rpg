@@ -42,6 +42,11 @@
   margin: 0;
   color: var(--text-soft);
 }
+.ranks__term {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
 .ranks__table {
   width: 100%;
   border-collapse: collapse;

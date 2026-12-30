@@ -66,7 +66,7 @@ export function RankedSeek({ hero, view: { standing }, device, blade, send, chil
   const t = useT('world'),
     now = serverNow(),
     why = hurdle(t, hero, standing, now),
-    runs = standing && termIn(t, standing, now);
+    runs = standing && termIn(t, 'world', standing, now);
   const { won, drawn, lost } = ashFor;
   return (
     <>

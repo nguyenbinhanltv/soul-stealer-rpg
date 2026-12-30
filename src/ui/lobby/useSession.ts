@@ -8,6 +8,8 @@ import type { Known } from './doors';
 const WAITS = [10, 20, 40, 60];
 /** What it was told last. Whoever comes back to the lobby finds it as it was until the next answer is here. */
 let last: Known = { reach: 'asking' };
+/** All who show it. What one of them hears the others know as well, as the lobby does under a page that is open over it. */
+const hearing = new Set<(known: Known) => void>();
 /** For whoever is not in the lobby and does not ask by himself: whether the server had the arena open. */
 export const arenaWasOpen = () => last.session?.arena === true;
 /** The same for the tasks of the day. */
@@ -32,6 +34,10 @@ export function useSession(on: boolean): { known: Known; left?: number; ask(): v
   const [round, turn] = useState(0);
   const [left, count] = useState<number>();
   const failures = useRef(0);
+  useEffect(() => {
+    hearing.add(tell);
+    return () => void hearing.delete(tell);
+  }, []);
   const ask = useCallback(() => {
     count(undefined);
     turn((n) => n + 1);
@@ -43,7 +49,7 @@ export function useSession(on: boolean): { known: Known; left?: number; ask(): v
     const learn = (next: Known) => {
       if (leaving.signal.aborted) return;
       last = next;
-      tell(next);
+      for (const each of hearing) each(next);
       const shut = next.reach === 'away' || next.reach === 'closed';
       count(shut ? WAITS[Math.min(failures.current++, WAITS.length - 1)] : undefined);
       if (!shut) failures.current = 0;

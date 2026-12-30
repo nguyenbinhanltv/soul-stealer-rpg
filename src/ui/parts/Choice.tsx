@@ -1,6 +1,6 @@
 /** One-of-many choices, as a labelled row of toggle buttons. */
 import type { ReactNode } from 'react';
-import type { Span } from '../../../server/protocol';
+import { isOfTerms, type Span } from '../../../server/protocol';
 import { ALLOWED } from '../../engine/settings';
 import { BIOME_NAMES, BIOME_ORDER } from '../../game/config';
 import type { BiomeId } from '../../game/types';
@@ -70,14 +70,18 @@ const SPANS = [
   ['all', 'board.all'],
   ['week', 'board.thisWeek'],
   ['day', 'glossary.daily'],
+  ['term', 'seasons.span'],
 ] as const;
 
-/** `runs` leaves out the trial of the day, where that has a place of its own. */
+/** `runs` leaves out the trial of the day, where that has a place of its own. There is only a season to choose where the board
+ * knows when they are. */
 export function SpanChoice({ runs = false, onChange }: { runs?: boolean; onChange(span: Span): void }) {
   const t = useT('tower');
   const span = useHud((s) => s.ladder.span);
-  const options: Option<Span>[] = SPANS.filter(([value]) => !runs || value !== 'day').map(([value, name]) => ({ value, name: t(name), content: t(name) }));
-  return <Choice label={t('board.period')} className="choice--words" options={options} value={span} onChange={onChange} />;
+  const seasons = useHud((s) => s.seasons);
+  const fits = (value: Span) => (value === 'day' ? !runs : value !== 'term' || seasons);
+  const options: Option<Span>[] = SPANS.filter(([value]) => fits(value)).map(([value, name]) => ({ value, name: t(name), content: t(name) }));
+  return <Choice label={t('board.period')} className="choice--words" options={options} value={isOfTerms(span) ? 'term' : span} onChange={onChange} />;
 }
 
 /** Its name, and what that means to whoever does not read Vietnamese. */

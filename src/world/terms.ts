@@ -2,7 +2,7 @@
  * fight or could be bought. When the seasons are stands in server/terms.ts, and the rules in docs/mmorpg/seasons.md. */
 import type { Calendar } from '../../server/terms';
 import type { Calling } from './callings';
-import { titleAt, titles, type Title } from './ranks';
+import { honour, titleAt, titles, type Standing, type Title } from './ranks';
 
 /** For the farthest floor of a season, the lowest first: the five watches of a night, the last of them just before dawn.
  * The words are in `seasons` of the dictionaries. */
@@ -23,6 +23,7 @@ export const honourFor = (mode: Deed, reached: number) => (mode === 'tower' ? wa
 /** What was written down once stays, also if there is no such title any more. Then nobody can show it. */
 export const isHonour = (h: { term: number; mode: string; title: string }): h is Honour =>
   (h.mode === 'tower' ? watches : h.mode === 'arena' ? titles : []).some(({ id }) => id === h.title);
+export const isWatch = (title: string): title is Watch => watches.some(({ id }) => id === title);
 /** How an order names one of them. */
 export const markOf = ({ mode, term }: Pick<Honour, 'mode' | 'term'>) => `${mode}-${term}`;
 
@@ -37,3 +38,8 @@ export type Seasons = Calendar & {
   /** The one that is shown with the name, by its mark. Without any it is the title of the ranking that shows. */
   worn?: string;
 };
+/** What stands beside the name and around the portrait: what somebody has chosen, or else where they stand in the arena, or
+ * the newest of what the seasons have left. */
+export function shown({ honours = [], worn }: Partial<Seasons> = {}, ranked?: Standing): Title | Watch | undefined {
+  return honours.find((h) => markOf(h) === worn)?.title ?? honour(ranked) ?? honours[0]?.title;
+}
