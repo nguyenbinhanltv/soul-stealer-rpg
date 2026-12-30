@@ -6,6 +6,7 @@ import { strict as assert } from 'node:assert';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { createServer } from 'vite';
+import { given } from './world-sets.mjs';
 
 const { values } = parseArgs({
   options: {
@@ -65,7 +66,8 @@ const [
   ].map(load),
 );
 const { craft, flag, freshHero, grant, recipes } = build;
-const { applyField, features, journeyCommand, unlock, wantsField } = journey;
+const { applyField, journeyCommand, unlock, wantsField } = journey;
+const features = given(journey);
 const { places, marks } = shore;
 // The plan is followed by what it says, so it is read as the page of a Vietnamese player says it.
 await loadOpenWorld('vi');
@@ -100,7 +102,7 @@ function live(name, seed) {
   const plan = profiles[name],
     random = dice(seed * 7919 + name.length * 131),
     h = freshHero('An');
-  unlock(h, [...features], 0);
+  unlock(h, features, 0);
   const j = h.journey,
     b = j.bench;
   const seen = {},
@@ -547,7 +549,7 @@ function live(name, seed) {
     for (const [d, on] of Object.entries(b.decor ?? {})) if (on !== undefined) once('Bày ' + nameOf(d));
     if (b.pattern) once('Khuôn ' + itemOf('pattern', b.pattern));
     for (const id of b.pure ?? []) once('Kiếm vô trần ' + id);
-    for (const [k, walk] of Object.entries(j.arts.lanterns ?? {})) if (walk.home) once('Đưa đèn ' + nameOf(k));
+    for (const [k, walk] of Object.entries(j.arts?.lanterns ?? {})) if (walk.home) once('Đưa đèn ' + nameOf(k));
   }
   function bench() {
     for (let k = 0; k < 3; k++) {

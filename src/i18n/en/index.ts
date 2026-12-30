@@ -31,11 +31,13 @@ import relics from './relics';
 import run from './run';
 import saves from './saves';
 import school from './school';
+import seasons from './seasons';
 import settings from './settings';
 import short from './short';
 import tales from './tales';
 import title from './title';
 import towerGate from './towerGate';
+import vows from './vows';
 import world from './world';
 import worldSettings from './worldSettings';
 
@@ -70,11 +72,13 @@ const english = {
   run,
   saves,
   school,
+  seasons,
   settings,
   short,
   tales,
   title,
   towerGate,
+  vows,
   world,
   worldSettings,
 };

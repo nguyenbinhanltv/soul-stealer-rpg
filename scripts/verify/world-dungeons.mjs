@@ -10,6 +10,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { createServer } from 'vite';
+import { given } from './world-sets.mjs';
 
 const { values } = parseArgs({
   options: {
@@ -31,7 +32,7 @@ const [
   { careful },
   { isLord, lordKinds },
   { freshHero, recipes },
-  { unlock, features },
+  { unlock, features, requested },
   { covers, expeditions, spoils },
   { HZ, key },
   { distance, offset, toward },
@@ -44,12 +45,14 @@ const [
   ].map((f) => loader.ssrLoadModule(f)),
 ).finally(() => loader.close());
 
-const on = features.filter((f) => !values.without.split(',').includes(f));
+const on = given({ features, requested }).filter((f) => !values.without.split(',').includes(f));
 const asked = values.worn.split(',').filter(Boolean);
 assert(asked.every((id) => Object.hasOwn(relics, id)), 'No such robe or jade');
 const only = values.kinds.split(',').filter(Boolean);
 assert(only.every((kind) => Object.hasOwn(expeditions, kind)), 'No such dungeon');
-const kinds = Object.keys(expeditions).filter((kind) => (only.length ? only.includes(kind) : !values.each || isLord(kind)));
+const kinds = Object.keys(expeditions).filter(
+  (kind) => (on.includes('lords') || !isLord(kind)) && (only.length ? only.includes(kind) : !values.each || isLord(kind)),
+);
 const everyLord = Array.from({ length: lords }, (_, n) => n);
 function clothe(h, worn) {
   if (!worn.length) return h;

@@ -5,6 +5,7 @@
 import { useId } from 'react';
 import type { Calling } from '../../world/callings';
 import type { Title } from '../../world/ranks';
+import type { Watch } from '../../world/terms';
 import { Laurel } from '../parts/Crest';
 import fist from './portraits/fist.webp';
 import seal from './portraits/seal.webp';
@@ -12,7 +13,7 @@ import sword from './portraits/sword.webp';
 
 const portraits: Record<Calling, string> = { sword, fist, seal };
 
-export function Coin({ calling = 'sword', title }: { calling?: Calling; title?: Title }) {
+export function Coin({ calling = 'sword', title }: { calling?: Calling; title?: Title | Watch }) {
   const id = useId();
   return (
     <svg className="lobby__coin" viewBox="-53 -53 106 106" aria-hidden="true">

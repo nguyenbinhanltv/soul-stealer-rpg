@@ -3,7 +3,10 @@
  * ends, and fetches the boards. The game never waits for any of it: without a server it only says so.
  */
 import { RULES } from 'virtual:rules';
-import { isDailyRun, isKey, isOfTrials, PAGE, PLAYER_HEADER, seedOf, tidyCode, tidyName, type Board, type BoardRow, type Fate, type Named, type Pass, type Refusal, type RunDetails, type RunResult, type ScoreRequest, type Span, type Standing, type Ticket } from '../../server/protocol';
+import { isDailyRun, isKey, isOfTrials, isOfVows, PAGE, PLAYER_HEADER, readSelf, seedOf, selfOf, tidyCode, tidyName, type Board, type BoardRow, type Fate, type Named, type Pass, type Refusal, type RunDetails, type RunResult, type ScoreRequest, type Span, type Standing, type Ticket } from '../../server/protocol';
+import { heardNow } from '../../server/terms';
+import { CALLING_ORDER } from '../game/config';
+import type { CallingId } from '../game/types';
 import type { HudStore } from '../ui/store';
 
 const PLAYER_KEY = 'hon-kiem.player';
@@ -28,8 +31,8 @@ export type Entry =
   | { state: 'none' }
   /** The board was out of reach when the run began, so it has no ticket. */
   | { state: 'apart' }
-  /** The board does not count whoever he fought as. */
-  | { state: 'untaken' }
+  /** The board does not count whoever he fought as, or has no board for those who had sworn something. */
+  | { state: 'untaken'; sworn?: true }
   | { state: 'unsigned' }
   | { state: 'sending' }
   /** The board is playing the run again. */
@@ -41,6 +44,8 @@ export type Entry =
 
 export interface BoardView {
   span: Span;
+  /** Whose board it is, or null for that of everybody. */
+  calling: CallingId | null;
   state: 'loading' | 'ready' | 'failed';
   /** One stretch of places without a gap, which grows at either end. What was shown last stays until something newer has come. */
   board: Board | null;
@@ -63,6 +68,8 @@ export interface DailyTrial {
   day: string;
   seed: number;
 }
+
+const untakenFor = (sworn: boolean): Entry => ({ state: 'untaken', ...(sworn && { sworn }) });
 
 /** A run like any other, or the trial of the day. */
 type Kind = 'usual' | 'daily';
@@ -100,6 +107,9 @@ function write(key: string, value: string | null): void {
   }
 }
 
+/** Whom the board takes, of those that this page knows. One that does not say so takes the swordsman. */
+const takenBy = (callings: readonly string[] = ['sword']): readonly CallingId[] => CALLING_ORDER.filter((id) => callings.includes(id));
+
 /** The key that stands for this browser on the board. */
 export function ownKey(): string {
   const known = read(PLAYER_KEY);
@@ -110,6 +120,15 @@ export function ownKey(): string {
   const key = [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
   write(PLAYER_KEY, key);
   return key;
+}
+
+/** The board of the season that runs, or of the last one, around his own line. For whoever only wants to know how far he has come. */
+export async function readSeason(signal: AbortSignal): Promise<Board> {
+  const response = await fetch('/api/scores?span=term&from=me', { headers: { [PLAYER_HEADER]: ownKey() }, cache: 'no-store', signal: AbortSignal.any([signal, AbortSignal.timeout(PATIENCE)]) });
+  if (!response.ok) throw new Refused('down');
+  const board: Board = await response.json();
+  heardNow(board.calendar);
+  return board;
 }
 
 export const savedName = (): string => tidyName(read(NAME_KEY)) ?? '';
@@ -151,7 +170,7 @@ interface Attempt {
   /** Null if the board was out of reach when it began. */
   ticket: string | null;
   /** The board would have nothing to do with it, ticket or not. */
-  untaken?: true;
+  untaken?: Entry;
   result: RunResult | null;
   evidence: Promise<Evidence> | null;
 }
@@ -227,12 +246,12 @@ export class Ladder {
     if (this.preparing.has(kind) || (known && Date.now() < known.fresh)) return;
     this.preparing.add(kind);
     try {
-      const { run, day, lasts = Infinity } = await this.insist<Ticket>('runs', { rules: RULES, ...(kind === 'daily' && { daily: true }) });
+      const { run, day, lasts = Infinity, callings, vows, rules = RULES } = await this.insist<Ticket>('runs', { rules: RULES, ...(kind === 'daily' && { daily: true }) });
       // A board from before the trials does not know what was asked for.
       if (kind === 'daily' && !(day && isDailyRun(run))) return;
       const now = Date.now();
       this.tickets[kind] = { run, fresh: now + Math.min(TICKET_FRESH, lasts * 1000), usable: now + TICKET_USABLE };
-      this.hud.set({ outdated: false, ...(day && { daily: { day, seed: seedOf(run) } }) });
+      this.hud.set({ outdated: false, taken: takenBy(callings), takesSworn: !!vows, renewed: rules !== RULES, ...(day && { daily: { day, seed: seedOf(run) } }) });
     } catch (error) {
       // Otherwise the next look at the clock is soon enough.
       if (reasonOf(error) === 'rules') this.hud.set({ outdated: true });
@@ -241,24 +260,37 @@ export class Ladder {
     }
   }
 
+  /** Whether the board counts the runs of this calling. Before it has said so there is no ticket either. */
+  private counts(calling: CallingId): boolean {
+    return this.hud.get().taken?.includes(calling) ?? true;
+  }
+
   /** A run begins. Returns its seed. Without a ticket any will do, because the board will never hear of it. */
-  begin(taken = true): number {
-    const ticket = taken ? this.take('usual') : this.passBy();
+  begin(calling: CallingId = 'sword', sworn = false): number {
+    if (sworn) void this.askForVows();
+    const ticket = !this.counts(calling) ? this.passBy() : sworn && this.hud.get().takesSworn === false ? this.passBy(true) : this.take('usual');
     // The upper half of all seeds is out of the question: some of them are trials.
     return ticket ? seedOf(ticket) : crypto.getRandomValues(new Uint32Array(1))[0] >>> 1;
   }
 
+  /** Whether it has boards for those who have sworn. Its tickets say so, but the one of the last release has none for these rules. */
+  async askForVows(): Promise<void> {
+    if (this.hud.get().takesSworn !== null) return;
+    const board = await this.ask<Board>('scores?span=all').catch(() => null);
+    if (board) this.hud.set({ takesSworn: !!board.vows });
+  }
+
   /** The same for the trial of the day, or null as long as the board has not told which it is. */
-  beginDaily(taken = true): number | null {
+  beginDaily(calling: CallingId = 'sword'): number | null {
     const { daily } = this.hud.get();
     if (!daily) return null;
-    const ticket = taken ? this.take('daily') : this.passBy();
+    const ticket = this.counts(calling) ? this.take('daily') : this.passBy();
     return ticket ? seedOf(ticket) : daily.seed;
   }
 
   /** The ticket stays for a run that the board counts. */
-  private passBy(): null {
-    this.attempt = { ticket: null, untaken: true, result: null, evidence: null };
+  private passBy(sworn = false): null {
+    this.attempt = { ticket: null, untaken: untakenFor(sworn), result: null, evidence: null };
     this.hud.set({ entry: { state: 'none' } });
     return null;
   }
@@ -274,27 +306,30 @@ export class Ladder {
   }
 
   /** It is over. Whoever has signed before need not do so again. */
-  finish(result: RunResult & { details?: Pick<RunDetails, 'calling'> }, tape: Uint8Array<ArrayBuffer> | null): void {
+  finish(result: RunResult & { details?: Pick<RunDetails, 'calling' | 'vows'> }, tape: Uint8Array<ArrayBuffer> | null): void {
     const { attempt } = this;
     if (!attempt || attempt.result) return;
     attempt.result = result;
     const { ticket, untaken } = attempt;
     if (untaken) {
-      this.hud.set({ entry: { state: 'untaken' } });
+      this.hud.set({ entry: untaken });
       return;
     }
     // Nobody is asked for a name that would lead nowhere.
     if (!ticket || !tape) {
+      if (tape && result.details?.vows?.length && this.hud.get().takesSworn === false) return this.hud.set({ entry: untakenFor(true) });
       const reason = tape ? 'rules' : 'result';
       this.hud.set({ entry: tape && !this.hud.get().outdated ? { state: 'apart' } : { state: 'refused', reason, again: false } });
       return;
     }
     const { wave, points, kills, time, details } = result;
     attempt.evidence = pack(tape).then((packed) => {
-      const evidence = { run: ticket, wave, points, kills, time, tape: packed, calling: details?.calling };
+      const evidence = { run: ticket, wave, points, kills, time, tape: packed, calling: details?.calling && selfOf(details.calling, details.vows) };
       write(UNSENT_KEY, JSON.stringify({ at: Date.now(), evidence }));
       return evidence;
     });
+    // `sign` says what went wrong. Whoever never signs has nobody to tell.
+    void attempt.evidence.catch(() => undefined);
     const { playerName } = this.hud.get();
     if (playerName) void this.sign(playerName);
     else this.hud.set({ entry: { state: 'unsigned' } });
@@ -305,7 +340,9 @@ export class Ladder {
     const { attempt } = this;
     if (!attempt?.evidence) return;
     /** Another run may have begun meanwhile. */
-    const tell = (entry: Entry) => this.attempt === attempt && this.hud.set({ entry });
+    const tell = (entry: Entry) => {
+      if (this.attempt === attempt) this.hud.set({ entry });
+    };
     const name = tidyName(raw);
     if (!name) {
       tell({ state: 'refused', reason: 'name', again: true });
@@ -313,19 +350,24 @@ export class Ladder {
     }
     this.hud.set({ playerName: name });
     tell({ state: 'sending' });
+    let usual = true, sworn = false;
     try {
       const evidence = await attempt.evidence;
+      usual = (evidence.calling ?? 'sword') === 'sword';
+      sworn = !!readSelf(evidence.calling)?.vows.length;
       const standing = await this.handIn(evidence, name, () => tell({ state: 'checking' }));
       tell({ state: 'placed', run: evidence.run, standing });
     } catch (error) {
       const reason = reasonOf(error);
+      // The board of the last release may be back, which knows the swordsman alone, or nobody who has sworn anything.
+      if (reason === 'request' && !usual) return tell(untakenFor(sworn));
       tell({ state: 'refused', reason, again: reason === 'down' || reason === 'busy' || reason === 'name' });
     }
   }
 
   /** From the first request to the place on the board, however long the judge takes. */
   private async handIn(evidence: Evidence, name: string, onCheck?: () => void): Promise<Standing> {
-    const { run } = evidence;
+    const { run, calling = 'sword' } = evidence;
     const forget = () => readUnsent()?.run === run && write(UNSENT_KEY, null);
     // There is no receipt for a trial (server/store.ts).
     const prove = !!this.receipts?.wanted && !isDailyRun(run);
@@ -335,14 +377,14 @@ export class Ladder {
       for (let pause = ASK_FIRST; fate.state === 'checking'; pause = Math.min(ASK_LAST, pause * 1.5)) {
         onCheck?.();
         await this.rest(pause);
-        fate = await this.insist<Fate>(`runs/${run}`);
+        fate = await this.insist<Fate>(`runs/${run}?calling=${calling}`);
       }
       forget();
       if (prove) this.receipts?.earned(run);
       return fate;
     } catch (error) {
       // Later it would only be turned down again.
-      if (['result', 'ticket', 'request'].includes(reasonOf(error))) forget();
+      if (['result', 'ticket', 'request', 'rules'].includes(reasonOf(error))) forget();
       throw error;
     }
   }
@@ -356,31 +398,40 @@ export class Ladder {
 
   // --- Boards ---------------------------------------------------------------------
 
-  /** Opens a board at a place, or around the player. */
-  async load(span: Span, from: number | 'me' = 1): Promise<void> {
+  /** Opens a board at a place, or around the player: that of the calling he was looking at last, unless it says whose. */
+  async load(open: Span, from: number | 'me' = 1, wanted = this.hud.get().ladder.calling): Promise<void> {
+    if (isOfVows(open)) await this.askForVows();
+    const span = isOfVows(open) && this.hud.get().takesSworn === false ? 'all' : open;
     if (isOfTrials(span)) void this.prepare('daily');
+    // The server of the last release may be back, which has no board of theirs.
+    const calling = wanted && this.counts(wanted) && !isOfVows(span) ? wanted : null;
     const { board: shown, opened } = this.hud.get().ladder;
-    await this.fetchBoard(span, from, shown?.span === span ? shown : null, opened + 1, (board) => board);
+    const same = shown?.span === span && (shown.calling ?? null) === calling;
+    await this.fetchBoard(span, calling, from, same ? shown : null, opened + 1, (board) => board);
   }
 
   /** Makes the stretch that is open longer, at its beginning or at its end. */
   async extend(where: 'before' | 'after'): Promise<void> {
-    const { board: shown, opened, span, state } = this.hud.get().ladder;
+    const { board: shown, opened, span, calling, state } = this.hud.get().ladder;
     if (!shown || shown.rows.length === 0 || state === 'loading') return;
     const { rows } = shown;
     const [first, last] = [rows[0].place, rows[rows.length - 1].place];
-    await this.fetchBoard(span, where === 'before' ? Math.max(1, first - PAGE) : last + 1, shown, opened, (board) => {
+    await this.fetchBoard(span, calling, where === 'before' ? Math.max(1, first - PAGE) : last + 1, shown, opened, (board) => {
       const joined: BoardRow[] = where === 'before' ? [...board.rows.filter(({ place }) => place < first), ...rows] : [...rows, ...board.rows];
       return { ...board, rows: joined };
     });
   }
 
-  private async fetchBoard(span: Span, from: number | 'me', meanwhile: Board | null, opened: number, join: (board: Board) => Board): Promise<void> {
+  private async fetchBoard(span: Span, calling: CallingId | null, from: number | 'me', meanwhile: Board | null, opened: number, join: (board: Board) => Board): Promise<void> {
     const asked = ++this.asked;
-    this.hud.set({ ladder: { span, state: 'loading', board: meanwhile, opened: this.hud.get().ladder.opened } });
-    const board = await this.ask<Board>(`scores?span=${span}&from=${from}`).catch(() => null);
+    this.hud.set({ ladder: { span, calling, state: 'loading', board: meanwhile, opened: this.hud.get().ladder.opened } });
+    const board = await this.ask<Board>(`scores?span=${span}&from=${from}${calling ? `&calling=${calling}` : ''}`).catch(() => null);
     if (asked !== this.asked || this.abort.signal.aborted) return;
-    this.hud.set({ ladder: { span, state: board ? 'ready' : 'failed', board: board ? join(board) : meanwhile, opened } });
+    heardNow(board?.calendar);
+    this.hud.set({
+      ...(board && { taken: takenBy(board.callings), takesSworn: !!board.vows, seasons: !!board.calendar }),
+      ladder: { span, calling, state: board ? 'ready' : 'failed', board: board ? join(board) : meanwhile, opened },
+    });
   }
 
   // --- His own line -------------------------------------------------------------------

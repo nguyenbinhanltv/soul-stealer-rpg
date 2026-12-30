@@ -10,7 +10,7 @@ export default area({
   on: 'Next dungeon',
   mode: 'Difficulty',
   story: 'Story',
-  hard: 'Perilous',
+  hard: 'Hard',
   people: 'People',
   party: { one: '1 person', other: '{n} people' },
   more: 'and {n} more',

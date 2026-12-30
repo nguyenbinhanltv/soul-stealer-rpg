@@ -10,7 +10,7 @@ import type { Entry } from '../engine/history';
 
 const WEEK = 'hon-kiem.challenges.v1';
 const sections = [SCHOOL,MANUAL,HISTORY, ...slots, WEEK, LIBRARY, ...records];
-const small = ['settings','record','souls','duels','arms'].map(k=>'hon-kiem.'+k);
+const small = ['settings','record','records','souls','duels','arms'].map(k=>'hon-kiem.'+k);
 export const MAX_FILE = 5000000;
 function validSchoolJSON(raw: string) {
   try { return !!migrate(JSON.parse(raw)); } catch { return false; }
@@ -64,7 +64,10 @@ export async function importProfile(raw:string, rules:string) {
     if (data === undefined) continue;
     if (typeof data !== 'string' || !valid(key,data)) throw Error('Invalid save');
     if (key === SCHOOL && !readSchool()) throw Error('School profile needs a compatible version');
-    if (slots.includes(key) && !compatible(JSON.parse(data).rules,rules)) continue;
+    if (slots.includes(key)) {
+      const run = JSON.parse(data);
+      if (!compatible(run.rules,rules,run.calling,run.vows)) continue;
+    }
     (slots.includes(key) || key===HISTORY ? large : local).push([key,data]);
   }
   const previous = [...small,WEEK,LIBRARY,MANUAL,SCHOOL,...records].map(key => [key,localStorage.getItem(key)] as const);

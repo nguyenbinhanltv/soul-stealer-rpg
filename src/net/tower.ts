@@ -130,7 +130,8 @@ class Refused extends Error {
 }
 class Full extends Error {}
 
-type View = TowerView & { stale?: boolean; brought?: Omit<Brought, 'run'> };
+/** `mute`: the server is from before there was a choice of a calling, and forgets what it is told of the others. */
+type View = TowerView & { stale?: boolean; brought?: Omit<Brought, 'run'>; mute?: boolean };
 async function call(url: string, options: RequestInit, signal: AbortSignal): Promise<[status: number, answer: any]> {
   try {
     const response = await fetch(url, { cache: 'no-store', ...options, signal: AbortSignal.any([signal, AbortSignal.timeout(PATIENCE)]) });
@@ -338,7 +339,7 @@ export class TowerLink {
     }
     if (status === 409 && !answer.stale) throw new Refused(answer.error, answer.said);
     if (status !== 200 && status !== 409) throw new Away();
-    return { ...answer, profile: readProfile(answer.profile), choices: readChoices(answer.choices) };
+    return { ...answer, profile: readProfile(answer.profile), mute: !answer.profile?.callings, choices: readChoices(answer.choices) };
   }
   private async look(): Promise<View> {
     const view = await this.ask();
@@ -437,11 +438,11 @@ export class TowerLink {
       this.soon();
       return false;
     }
-    const { account, profile, version } = view;
+    const { account, profile, version, mute } = view;
     const { tie } = memory();
     // The one from before may come back, and has not heard of everything yet.
     if (aside || (tie && tie.account !== account && unheard(tie, now))) this.putAside(now);
-    const changed = fill(profile, stay);
+    const changed = fill(mute ? { ...profile, callings: now.callings } : profile, stay);
     const left = (this.left = gather() ?? profile);
     // What the account does not hold is not known to it, and goes on being offered.
     const next = { account, seen: profile, had: shared(listsOf(left), listsOf(profile)), version };

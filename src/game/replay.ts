@@ -7,12 +7,14 @@ import { TICK } from './config';
 import { Math } from './exact';
 import { createSim } from './sim';
 import { playTape } from './tape';
-import type { BiomeId, BladeArchetype, BladeTier, BlessingId, CallingId, OmenId, SimState } from './types';
+import type { BiomeId, BladeArchetype, BladeTier, BlessingId, CallingId, OathId, OmenId, SimState } from './types';
 
 /** What a run was like, for whoever looks at its line on the board. */
 export interface RunDetails {
   /** What he fought as. */
   calling: CallingId;
+  /** What he had sworn before he set out, if anything. */
+  vows?: readonly OathId[];
   /** Where it ended. */
   season: BiomeId;
   omen: OmenId | null;
@@ -34,7 +36,7 @@ export interface Outcome {
 }
 
 /** What a run has come to so far. Points and kills are whole numbers. */
-export function outcomeOf({ wave, rank, stats, calling, biome, omen, blades, blessings, fist, seal }: SimState): Outcome {
+export function outcomeOf({ wave, rank, stats, calling, vows, biome, omen, blades, blessings, fist, seal }: SimState): Outcome {
   const inner = fist ?? seal;
   return {
     wave: wave.number,
@@ -43,6 +45,7 @@ export function outcomeOf({ wave, rank, stats, calling, biome, omen, blades, ble
     time: Math.round(stats.time * 10) / 10,
     details: {
       calling,
+      ...(vows.length > 0 && { vows }),
       season: biome,
       omen: omen?.id ?? null,
       bosses: stats.bossKills,

@@ -8,6 +8,7 @@ import { ArmsChoice } from '../parts/ArmsChoice';
 import { Button } from '../parts/Button';
 import { CallingChoice } from '../parts/CallingChoice';
 import { SeasonChoice } from '../parts/Choice';
+import { VowsButton } from '../parts/VowsButton';
 import { Icon } from '../parts/icons';
 import { tap } from '../parts/tap';
 import { ControlList } from '../parts/ControlList';
@@ -81,7 +82,7 @@ export function Title({ game, open, touch, direct, joinWorld }: MenuScreenProps<
 function Face({ game, open, touch, showEntry }: MenuScreenProps<GameCommands> & { showEntry?: () => void }) {
   const t = useT('tower');
   const begin = useRef<HTMLButtonElement>(null);
-  const covered = useHud((s) => s.ladderOpen || s.settingsOpen);
+  const covered = useHud((s) => s.ladderOpen || s.vowsShown || s.settingsOpen);
   const armed = useHud((s) => carriesBlades(s.calling));
   useFocusWhen(open && !covered, begin);
   useEnterToBegin(open && !covered, game);
@@ -101,8 +102,10 @@ function Face({ game, open, touch, showEntry }: MenuScreenProps<GameCommands> & 
         <Button onClick={() => game.openLadder('all')}>{t('glossary.leaderboard')}</Button>
         <Button onClick={() => game.openRecord()}>{t('glossary.book')}</Button>
         <Button onClick={() => game.openLadder('day')}>{t('glossary.daily')}</Button>
-        <CallingChoice game={game} className="title__calling" />
+        <VowsButton game={game} />
         <BestRun />
+        {/* The rows stand on the seasons, so this one stays where it is, whatever changes with the choice above it. */}
+        <CallingChoice game={game} className="title__calling" />
         <Outdated className="title__outdated" />
       </div>
       {armed && <ArmsChoice onChange={(arms) => game.setArms(arms)} />}

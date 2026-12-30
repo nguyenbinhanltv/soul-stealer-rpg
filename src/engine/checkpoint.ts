@@ -2,7 +2,7 @@ import { compatible } from '../storage/compat';
 import { slots,previousSave,readLarge, writeLarge } from '../storage/database';
 import { encode } from './history';
 import { CALLING_ORDER } from '../game/config';
-import type { CallingId, SimState } from '../game/types';
+import type { CallingId, OathId, SimState } from '../game/types';
 
 
 export interface Checkpoint {
@@ -12,6 +12,8 @@ export interface Checkpoint {
   ticks: number;
   /** What he fights as. The tape says it too, but only once it is played. */
   calling: CallingId;
+  /** The same for what he had sworn before he set out. Left out if that was nothing. */
+  vows?: readonly OathId[];
   tape: string;
 }
 
@@ -23,7 +25,7 @@ export function checkpoint(rules: string, previous=false,slot=0): Checkpoint | n
   try {
     const data = JSON.parse((previous?previousSave(KEY):readLarge(KEY)) ?? 'null');
     const calling = data && callingIn(data);
-    if (calling && compatible(data.rules,rules) && Number.isSafeInteger(data.seed) && data.seed >= 0 && data.seed < 2 ** 31 &&
+    if (calling && compatible(data.rules,rules,calling,data.vows) && Number.isSafeInteger(data.seed) && data.seed >= 0 && data.seed < 2 ** 31 &&
         Number.isSafeInteger(data.ticks) && data.ticks > 0 && data.ticks <= 216000 &&
         Number.isSafeInteger(data.wave) && data.wave > 0 && typeof data.tape === 'string' && data.tape.length <= 1000000) return { ...data, calling };
   } catch { /* missing or corrupt checkpoint */ }
@@ -33,7 +35,7 @@ export function checkpoint(rules: string, previous=false,slot=0): Checkpoint | n
 export function saveCheckpoint(rules: string, state: SimState, bytes: Uint8Array | null,slot=0): boolean {
   const KEY=slots[slot];
   if (!bytes || bytes.length > 750000 || state.tick > 216000 || !state.tick || state.phase !== 'playing') return false;
-  const data: Checkpoint = { rules, seed: state.seed, wave: state.wave.number, ticks: state.tick, calling: state.calling, tape: encode(bytes) };
+  const data: Checkpoint = { rules, seed: state.seed, wave: state.wave.number, ticks: state.tick, calling: state.calling, ...(state.vows.length && { vows: state.vows }), tape: encode(bytes) };
   try { writeLarge(KEY, JSON.stringify(data)); return true; } catch { return false; }
 }
 

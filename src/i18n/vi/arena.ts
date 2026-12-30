@@ -38,7 +38,8 @@ export default areaLike<typeof english>()({
   strength: 'Sức đấu',
   own: 'Sức thật',
   even: 'Cân bằng',
-  ownText: 'HP, lực và tốc lấy từ nhân vật của bạn. Thú, phước và đồ dùng một lần không tính.',
+  ownText: 'HP, lực và tốc lấy từ nhân vật của bạn. Phước và đồ dùng một lần không tính.',
+  petsText: 'Thú cũng không tính.',
   relicsText: 'Áo và ngọc cũng không có tác dụng trong trận.',
   evenText: 'Cả hai dùng chỉ số chuẩn của lớp.',
   ring: `Trận diễn ra trong ${names.arena}. Đấu xong bạn trở lại đây.`,
@@ -88,6 +89,7 @@ export default areaLike<typeof english>()({
 
   friends: 'Bạn bè đang trực tuyến',
   noFriends: 'Người cùng bang hoặc cùng nhóm sẽ hiện ở đây khi họ trực tuyến.',
+  noCompany: 'Người cùng nhóm sẽ hiện ở đây khi họ trực tuyến.',
   present: `Gần sức bạn ở ${names.arena}`,
   busy: 'đang bận',
   party: 'cùng nhóm',

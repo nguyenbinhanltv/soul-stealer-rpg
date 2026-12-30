@@ -1,5 +1,6 @@
 /** Shows every blade the simulation knows, the ronin's and those of his reflection, and lets the ones it drops fade away. */
 import { MathUtils, Vector3 } from 'three';
+import { CALLINGS } from '../../game/callings';
 import { MAX_BLADES, PLAYER, RIVAL } from '../../game/config';
 import type { BladeArchetype, BladeState, EnemyState, SimState } from '../../game/types';
 import { answerTo } from '../../game/wounds';
@@ -53,6 +54,15 @@ class Fan {
       if (view.id === 0 && view.busy) view.fade(dt);
       view.mesh.visible = view.busy;
       if (view.busy) view.trail(this.silks, dt, yaw, wind, veil);
+    }
+  }
+
+  /** At once, for whoever carries none: while his model is on its way the clock stands still, and they would hang there without anybody. */
+  clear(): void {
+    this.consumed.clear();
+    for (const view of this.views) {
+      view.release(true);
+      view.mesh.visible = false;
     }
   }
 
@@ -116,7 +126,8 @@ export function createBlades(ctx: RenderContext): SceneSystem {
       bearer.z = MathUtils.lerp(player.pz, player.z, alpha);
       bearer.facing = player.facing;
       stages.own.update(dt, alpha, bearer, sim.formation.id, sim.blades, camera, striking(sim));
-      fan.show(sim.blades, dt, alpha, camera.position, wind, answerTo(sim), 0, bankOf(sim, alpha));
+      if (CALLINGS[sim.calling].blades) fan.show(sim.blades, dt, alpha, camera.position, wind, answerTo(sim), 0, bankOf(sim, alpha));
+      else fan.clear();
       const host = sim.rival && sim.enemies.find(({ id }) => id === sim.rival?.enemyId);
       const fangs = sim.rival?.blades ?? NONE;
       if (host) {

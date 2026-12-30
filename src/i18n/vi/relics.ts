@@ -39,7 +39,7 @@ export default areaLike<typeof english>()({
   setOf: 'Bộ {n}',
 
   first: 'Món tự chọn',
-  firstNote: 'Mỗi việc dưới đây cho bạn chọn một món. Một mình cũng làm được cả bốn.',
+  firstNote: 'Mỗi việc dưới đây cho bạn chọn một món. Việc nào cũng làm được một mình.',
   picks: { other: 'Còn {n} lượt chọn.' },
   waiting: { other: 'Áo và ngọc · {n} món đang chờ bạn.' },
   pick: 'Chọn',

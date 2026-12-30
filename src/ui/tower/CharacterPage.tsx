@@ -5,6 +5,7 @@ import { FAMILIES, KINDS } from '../../engine/souls';
 import { accountTower } from '../../flags';
 import { ARMS, BLESSINGS, BOND, BONDS, GUARD, MAX_TIER, OATH, OATHS } from '../../game/config';
 import { bondOf, twinOf } from '../../game/bonds';
+import type { OathId } from '../../game/types';
 import { useT } from '../../i18n/useT';
 import { clock, countIn, glossOf, pointed, rankAt, rankIn, roman, times } from '../format';
 import { useSession } from '../lobby/useSession';
@@ -19,17 +20,17 @@ import { Figures } from './Figures';
 import type { Place } from './place';
 
 function Rank() {
-  const t = useT('tower');
+  const t = useVoice();
   const index = useHud((s) => s.rank);
   const points = useHud((s) => s.rankPoints);
   const floor = useHud((s) => s.rankFloor);
   const next = useHud((s) => s.rankNext);
-  const goal = t('fight.rankGoal', { points: Math.round(next - points), rank: rankAt(index + 1).name });
+  const goal = t('fight.rankGoal', { points: Math.round(next - points), rank: rankAt(t, index + 1) });
   return (
     <div className="page-rank">
       <p className="page-run">
         <span className="page-run__at display" lang="vi">
-          {rankAt(index).name}
+          {rankAt(t, index)}
         </span>
         <span>{rankIn(t, index)}</span>
       </p>
@@ -92,21 +93,20 @@ function Gift({ blessing, level, bond }: HudGift) {
   );
 }
 
-function Oath() {
+/** One that he has sworn, to a black lotus or before he set out. */
+function Oath({ oath, vowed }: { oath: OathId; vowed?: boolean }) {
   const t = useVoice();
-  const oath = useHud((s) => s.oath);
-  if (!oath) return null;
   return (
     <li className="page-gift page-gift--oath">
       <Emblem sign={oath} />
       <div>
         <p className="page-gift__name">
           <span className="display" lang="vi">
-            {OATH.name}: {OATHS[oath].name}
+            {vowed ? t('glossary.vowed') : OATH.name}: {OATHS[oath].name}
           </span>
         </p>
         <p>{t(`gifts.${oath}Gives`)}</p>
-        <p className="oath__takes">{t(`gifts.${oath}Takes`)}</p>
+        <p className="oath__takes">{vowed ? t(`gifts.${oath}Vowed`) : t(`gifts.${oath}Takes`)}</p>
       </div>
     </li>
   );
@@ -116,8 +116,9 @@ function Gifts() {
   const t = useT('tower');
   const gifts = useHud((s) => s.gifts);
   const oath = useHud((s) => s.oath);
+  const vows = useHud((s) => s.sworn);
   const climbs = useHud((s) => !s.duel);
-  const none = gifts.length === 0 && !oath;
+  const none = gifts.length === 0 && !oath && !vows.length;
   // No lotus opens in a duel.
   if (none && !climbs) return null;
   return (
@@ -130,7 +131,10 @@ function Gifts() {
           {gifts.map((gift) => (
             <Gift key={gift.blessing} {...gift} />
           ))}
-          <Oath />
+          {vows.map((id) => (
+            <Oath key={id} oath={id} vowed />
+          ))}
+          {oath && <Oath oath={oath} />}
         </ul>
       )}
     </section>
@@ -187,7 +191,8 @@ function Lasting() {
         <Figures
           rows={[
             [t('pages.souls'), share(met, KINDS.length)],
-            [t('pages.forged'), share(forged, FAMILIES.length * MAX_TIER)],
+            // Whoever carries no blades does not lack any.
+            ...(arms ? ([[t('pages.forged'), share(forged, FAMILIES.length * MAX_TIER)]] as const) : []),
             [t('pages.marks'), share(marks, 3 * KINDS.length)],
             ...(arms ? ([[t('title.arms'), ARMS[arms].name]] as const) : []),
           ]}

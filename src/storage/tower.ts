@@ -3,12 +3,12 @@
 import { readDuels } from '../engine/duels';
 import { library, LIBRARY } from '../engine/loadouts';
 import { MANUAL, pages } from '../engine/manual';
-import { readRecord } from '../engine/record';
+import { readRecords } from '../engine/record';
 import { rushKey, validRush } from '../engine/rush';
 import { readSouls } from '../engine/souls';
 import { played, withPlayed } from '../engine/weekly';
 import { starter, validBuild } from '../game/schoolBuild';
-import { markOf, over, placed, readProfile, type NamedBuild, type RushMode, type Stay, type TowerProfile } from '../tower/profile';
+import { markOf, OTHERS, over, placed, readProfile, type NamedBuild, type RushMode, type Stay, type TowerProfile } from '../tower/profile';
 import { readSchool, SCHOOL } from './school';
 
 const RUSHES: readonly RushMode[] = ['expedition', 'classic', 'attrition', 'glass'];
@@ -25,11 +25,12 @@ function rush(mode: RushMode): unknown {
 export function gather(): TowerProfile | null {
   const school = readSchool();
   if (!school) return null;
-  const record = readRecord();
+  const { sword: record = null, ...others } = readRecords();
   const { xp, bestWave, presets } = school;
   return readProfile({
     ...readSouls(record),
     record,
+    callings: Object.fromEntries(Object.entries(others).map(([id, run]) => [id, { record: run }])),
     rushes: Object.fromEntries(RUSHES.map((mode) => [mode, rush(mode)])),
     duels: readDuels(),
     school: { xp, bestWave, presets: presets.map((build, slot) => ({ slot, build })) },
@@ -41,8 +42,10 @@ export function gather(): TowerProfile | null {
 
 /** What goes where. Null for a place that stays empty. */
 function* places(profile: TowerProfile, stay: Stay): Generator<[key: string, value: string | null]> {
-  const { record, foes, blades, duels, rushes, manual, days, medals, builds } = profile;
+  const { record, callings, foes, blades, duels, rushes, manual, days, medals, builds } = profile;
   yield ['hon-kiem.record', record && JSON.stringify(record)];
+  const others = OTHERS.flatMap((id) => (callings[id]?.record ? [[id, callings[id].record]] : []));
+  yield ['hon-kiem.records', others.length ? JSON.stringify(Object.fromEntries(others)) : null];
   yield ['hon-kiem.souls', JSON.stringify({ foes, blades })];
   yield ['hon-kiem.duels', JSON.stringify(duels)];
   for (const mode of RUSHES) yield [rushKey(mode), rushes[mode] ? JSON.stringify(rushes[mode]) : null];

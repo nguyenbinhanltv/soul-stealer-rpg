@@ -10,6 +10,8 @@ import { askErase, clearJournals, erase, eraseSchema, forgetRest, keepHero, next
 import { hallSchema, transact, type HallRequest } from './hall';
 import { nearest, shadowOf } from './shadow';
 import { boardOf, judge, leave, rankSchema, standingOf, tidyRanks } from './ranked';
+import { switchesOf, type Switches } from './switches';
+import { calendarOf, climb, seasonsOf, termsSchema, termsVersion, wear } from './terms';
 import { leftToday } from './rewards';
 import {
   checkReceipt,
@@ -69,7 +71,7 @@ import { echoLoot } from '../../src/world/heritage';
 import { storyLoot } from '../../src/world/story';
 import type { Road } from '../../src/world/road';
 import { opened, type Calling } from '../../src/world/callings';
-import { applyField, enabled, requested, wantsField, unlock, type Feature } from '../../src/world/journey';
+import { applyField, enabled, wantsField, unlock, type Feature } from '../../src/world/journey';
 import {
   canGuide,
   flag,
@@ -194,15 +196,12 @@ UPDATE world_crossing SET status='cancelled' WHERE status='held';
 `;
 
 /** Only the connection holding this lock may advance these regions. Losing it stops all writes. */
-export class WorldStore {
+export class WorldStore implements Readonly<Switches> {
+  // What is open, as switches.ts says it.
   readonly flags: Feature[];
-  /** `account` in WORLD_FEATURES: signing in without a fighter, and codes for a lost account. A switch of the server, no
-   * fighter knows of it. So 'all' leaves it out, and `all,account` is everything. */
   readonly accounts: boolean;
-  /** `tower` as well: the Tower on the account, and what its runs are worth here. It needs `account`. */
   readonly tower: boolean;
-  /** `ranked` as well as the arena and `account`: matches for a place. It is a feature of the fighter like the others, so
-   * that it can be tried by some first, but it needs an account that nobody can lose. */
+  readonly season: boolean;
   readonly ranks: boolean;
   /** Whether the tables for it are there: since accounts were open for the first time, whatever is switched off later. */
   private towers = false;
@@ -230,12 +229,7 @@ export class WorldStore {
   committed = 0;
   private readonly queued: number[] = [];
   constructor(url: string, stop: (err: Error) => void, modes = '', preview = '') {
-    const names = modes.split(',').map((s) => s.trim());
-    this.accounts = names.includes('account');
-    this.tower = this.accounts && names.includes('tower');
-    const wanted = requested(names.filter((s) => s !== 'account' && s !== 'tower').join(','));
-    this.ranks = this.accounts && (['realm', 'arena', 'ranked'] as const).every((f) => wanted.includes(f));
-    this.flags = this.ranks ? wanted : wanted.filter((f) => f !== 'ranked');
+    ({ accounts: this.accounts, tower: this.tower, season: this.season, ranks: this.ranks, flags: this.flags } = switchesOf(modes));
     this.preview = new Set(
       preview
         .split(',')
@@ -275,6 +269,7 @@ export class WorldStore {
     await this.db.query('SET statement_timeout=0');
     if (this.towers) await this.db.query(towerSchema);
     await this.db.query(tasksSchema);
+    await this.db.query(termsSchema);
     await this.db.query('SET statement_timeout=5000');
     await align(this.db);
     // Snapshot the whole cohort before opening the listener, including dormant heroes. Whoever came after the realm had
@@ -287,7 +282,7 @@ export class WorldStore {
       CREATE TABLE IF NOT EXISTS world_opening(
         feature text PRIMARY KEY, at timestamptz NOT NULL DEFAULT now());
       INSERT INTO world_migration(version) SELECT v FROM generate_series(1,${schemaVersion}) v
-        WHERE ${this.towers} OR v<>${towerVersion} UNION VALUES (${boardsVersion}),(${tasksVersion}) ON CONFLICT DO NOTHING`);
+        WHERE ${this.towers} OR v<>${towerVersion} UNION VALUES (${boardsVersion}),(${tasksVersion}),(${termsVersion}) ON CONFLICT DO NOTHING`);
     if (this.flags.includes('realm')) {
       await this.db.query(
         `INSERT INTO world_realm_start(id,xp)
@@ -385,8 +380,32 @@ export class WorldStore {
       return standingOf(this.db, id);
     });
   }
-  ranking(board: BoardId, page: number | 'mine', me?: string) {
-    return this.run(() => boardOf(this.db, board, page, me));
+  /** `term`: of which season, for a page that has the seasons to choose from. */
+  ranking(board: BoardId, page: number | 'mine', me?: string, term?: number) {
+    return this.run(async () => {
+      const calendar = this.season ? await calendarOf(this.db) : undefined;
+      return { ...(await boardOf(this.db, board, page, me, calendar && term)), ...(calendar?.terms.length && { calendar }) };
+    });
+  }
+  /** When the seasons are, for the board server and whoever else asks. Everybody may, so it is read once in a while. */
+  calendar() {
+    if (Date.now() - this.told.at > 5000 || Date.now() < this.told.at)
+      this.told = { at: Date.now(), calendar: this.run(() => calendarOf(this.db)) };
+    return this.told.calendar;
+  }
+  private told: { at: number; calendar: ReturnType<typeof calendarOf> } = { at: 0, calendar: Promise.resolve({ now: 0, terms: [] }) };
+  /** The same for the page of somebody, with what they have got out of them. */
+  seasons(me?: Holder) {
+    const bring = [this.tower && ('tower' as const), this.ranks && ('arena' as const)].filter((mode) => mode !== false);
+    return this.run(() => seasonsOf(this.db, bring, me));
+  }
+  /** Shows one of the honours with the name, or none. Undefined for whoever is not signed in. */
+  wear(token: string, mark: string | null) {
+    return this.run(async () => {
+      const me = await holder(this.db, token);
+      if (me) await wear(this.db, me.id, mark);
+      return !!me;
+    });
   }
   /** A rift is a place in the field, so it is there for everybody or not at all. */
   get rifts() {
@@ -601,7 +620,11 @@ export class WorldStore {
         ]);
         if (!before) [paid, brought] = [row, { wave: run.wave, ash: worthOf(run, left) }];
       }
-      await prove(this.db, me, run);
+      // Tầng Kiếp has boards of its own, and is no record of the usual Tower nor of its season.
+      if (!run.sworn) {
+        await prove(this.db, me, run);
+        await climb(this.db, me.id, run);
+      }
       return { stale: false, paid, brought, view: await towerView(this.db, me) };
     });
   }

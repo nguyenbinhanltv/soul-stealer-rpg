@@ -11,7 +11,8 @@ import { LANGUAGES } from '../../i18n/language';
 import { useT } from '../../i18n/useT';
 import { MODES, type ModeId } from '../../modes';
 import { answered, askSession, type Answer, type Session } from '../../net/account';
-import { honour } from '../../world/ranks';
+import { shown } from '../../world/terms';
+import { titled } from '../arena/standing';
 import { GROUPS, type Group } from '../hub/way';
 import { useFocusWhen } from '../hooks';
 import { Key } from '../parts/Button';
@@ -95,7 +96,7 @@ function Who({ t, known: { reach, session }, ways }: { t: Say; known: Known; way
   if (reach === 'away')
     return (
       <div className="lobby__who">
-        <Coin calling={session?.fighter?.calling} title={honour(session?.ranked)} />
+        <Coin calling={session?.fighter?.calling} title={shown(session?.season, session?.ranked)} />
         <div>
           <p className="lobby__self">{t(navigator.onLine ? 'lobby.unreached' : 'lobby.offline')}</p>
           <button type="button" className="lobby__link" onClick={ways.ask}>
@@ -107,7 +108,7 @@ function Who({ t, known: { reach, session }, ways }: { t: Say; known: Known; way
   if (!session) return null;
   const { name, account, provider, fighter, leaving } = session;
   const at = fighter && stageOf(fighter),
-    title = honour(session.ranked);
+    title = shown(session.season, session.ranked);
   const look = account !== undefined && (unsettled(session) || worthALook(session));
   // A character that is to be deleted cannot be given to an account, and where nobody can sign in there is no button for it.
   if (account === null && provider && !look)
@@ -136,11 +137,12 @@ function Who({ t, known: { reach, session }, ways }: { t: Say; known: Known; way
             <span className="lobby__note">
               {t(`glossary.${fighter.calling ?? 'sword'}`)}
               {at && <span className="lobby__long">, {realmName(t, at)}</span>}
-              {title && <span className="lobby__long">, {t(`ranked.${title}`)}</span>}
+              {title && <span className="lobby__long">, {titled(t, title)}</span>}
             </span>
           )
         ) : (
-          <span className="lobby__note">{t('lobby.nobody')}</span>
+          // Whoever plays the Tower alone has no fighter, and gets titles all the same.
+          <span className="lobby__note">{title ? titled(t, title) : t('lobby.nobody')}</span>
         )}
       </span>
     </button>
@@ -181,7 +183,7 @@ export function Lobby({ game, open, touch, join, entry }: LobbyProps) {
   const t = useT('tower');
   const best = useHud((s) => s.best);
   const pad = useHud((s) => s.pad);
-  const covered = useHud((s) => s.ladderOpen || s.settingsOpen);
+  const covered = useHud((s) => s.ladderOpen || s.vowsShown || s.settingsOpen);
   const primary = useRef<HTMLButtonElement>(null);
   const { known, left, ask } = useSession(!!join);
   const { session } = known;
@@ -362,6 +364,7 @@ export function Lobby({ game, open, touch, join, entry }: LobbyProps) {
                   game.start();
                 }}
                 daily={() => game.openLadder('day')}
+                own={session?.fighter && (session.fighter.calling ?? 'sword')}
                 back={join && cameByGate() ? home : undefined}
                 busy={busy}
               />

@@ -1,7 +1,7 @@
 /** Profiles of the Tower made up by the dice, and what it means that one holds all of another. */
 import { BONDS, ENEMIES, FORMATIONS } from '../src/game/config';
 import { starter, type Build } from '../src/game/schoolBuild';
-import { farther, readProfile, type NamedBuild, type Reach, type TowerProfile } from '../src/tower/profile';
+import { farther, OTHERS, readProfile, type Climb, type NamedBuild, type Reach, type TowerProfile } from '../src/tower/profile';
 
 /** Always the same numbers, so that a failure can be looked at again. */
 export function dice(seed: number) {
@@ -47,9 +47,10 @@ export function someNamed(d: Dice): NamedBuild {
 export function someProfile(d: Dice): TowerProfile {
   const some = <T>(most: number, make: () => T) => Array.from({ length: d.below(most + 1) }, make);
   const foes = Object.fromEntries(some(6, () => [d.one(FOES), d.below(50)]));
+  const climb = (): Climb => ({ record: d.chance(0.8) ? someReach(d) : null, proven: d.chance(0.5) ? { ...someReach(d), season: d.below(2), at: d.below(3) } : null });
   return readProfile({
-    record: d.chance(0.8) ? someReach(d) : null,
-    proven: d.chance(0.5) ? { ...someReach(d), season: d.below(2), at: d.below(3) } : null,
+    ...climb(),
+    callings: Object.fromEntries(OTHERS.filter(() => d.chance(0.5)).map((id) => [id, climb()])),
     rushes: d.chance(0.5) ? { classic: { time: 100 + d.below(50), flawless: d.chance(0.5) } } : {},
     foes,
     blades: { slash: d.below(6), pierce: d.below(6), crush: d.below(6) },
@@ -66,7 +67,11 @@ export function someProfile(d: Dice): TowerProfile {
 export function holds(all: TowerProfile, less: TowerProfile): string[] {
   const missing: string[] = [];
   const need = (ok: unknown, what: string) => ok || missing.push(what);
-  for (const key of ['record', 'proven'] as const) need(!less[key] || (all[key] && !farther(less[key], all[key])), key);
+  for (const of of [null, ...OTHERS])
+    for (const key of ['record', 'proven'] as const) {
+      const [had, has] = [less, all].map((profile) => (of ? profile.callings[of] : profile)?.[key]);
+      need(!had || (has && !farther(had, has)), `${key} ${of ?? 'sword'}`);
+    }
   for (const [mode, { time, flawless }] of Object.entries(less.rushes)) {
     const kept = all.rushes[mode as 'classic'];
     need(kept && kept.time <= time && (kept.flawless || !flawless), 'rush ' + mode);

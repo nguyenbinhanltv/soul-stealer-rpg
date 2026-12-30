@@ -24,6 +24,27 @@ export const watched = (page) =>
     history.replaceState = (data, title, url) => replace(data, title, url === '?world' ? '?world&automation' : url);
   });
 
+/** For `page.evaluate`: what of a page of the hub is cut off to the side or lies outside the screen. */
+export const faults = (selector) => {
+  const page = document.querySelector(selector),
+    out = [];
+  for (const e of page.querySelectorAll('*')) {
+    const r = e.getBoundingClientRect(),
+      { overflowX, textOverflow } = getComputedStyle(e);
+    if (!r.width || !r.height || e.matches('.menu__title')) continue;
+    if (e.scrollWidth > e.clientWidth + 1 && overflowX !== 'visible' && textOverflow !== 'ellipsis' && !e.matches('.hub-groups, .meter, .sr-only')) out.push('cut: ' + (e.className.baseVal ?? e.className) + ' ' + e.textContent.slice(0, 40));
+    if (e.matches('button, h3, p, td, th, li') && !e.closest('.hub-groups') && (r.left < -2 || r.right > innerWidth + 2)) out.push('outside: ' + e.textContent.slice(0, 40));
+  }
+  // A realm is read at a glance: its name takes two lines at most.
+  for (const cell of page.querySelectorAll('.boards tbody .ladder__time')) {
+    const words = document.createRange();
+    words.selectNodeContents(cell);
+    const lines = new Set([...words.getClientRects()].map((r) => Math.round(r.top))).size;
+    if (lines > 2) out.push(lines + ' lines: ' + cell.textContent);
+  }
+  return out;
+};
+
 /** HK_PORT, and for a second world beside the first the two ports after its own. */
 let worlds = 0;
 const named = () => (process.env.HK_PORT ? Number(process.env.HK_PORT) + 2 * worlds++ : 0);
@@ -228,6 +249,25 @@ export async function launch({
         if (process.env.HK_STILL) await draw(true);
         await page.screenshot({ path: folder + '/' + name + '.jpg', quality: 92 });
         if (process.env.HK_STILL) await draw(false);
+      };
+      /** What can be done where he stands. With the realms open several things share one button there, and it opens the list
+       * of them. `press` does it another way than by a click. */
+      player.use = async (name, { press = (button) => button.click(), ms = 10000 } = {}) => {
+        const actions = page.locator('.world-actions button'),
+          own = actions.filter({ hasText: name }).filter({ hasNotText: '…' }),
+          shared = actions.filter({ hasText: /…|Hình nhân|Dummy/ });
+        await own.or(shared).first().waitFor({ timeout: ms });
+        if (await own.count()) return press(own.first());
+        await press(shared.first());
+        await page.locator('.world-panel').getByRole('button', { name }).first().click({ timeout: ms });
+      };
+      /** Presses a button of the book. With the relics open a card shows the change first, and he agrees to it. */
+      player.pay = async (button) => {
+        const { version } = player.hero,
+          agree = page.locator('.world-panel').getByRole('button', { name: 'Xác nhận', exact: true });
+        await button.click();
+        await until(async () => player.hero.version > version || (await agree.count()), 'Nothing came of the button', 4000);
+        if (await agree.count()) await agree.click();
       };
       // Switches of `src/flags.ts`, as a tab remembers them that was opened with `?try=`.
       if (process.env.HK_TRY)

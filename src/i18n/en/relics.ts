@@ -42,7 +42,7 @@ export default area({
   setOf: 'Set {n}',
 
   first: 'Pieces to choose from',
-  firstNote: 'Each of these four deeds lets you choose one piece. You can do them all alone.',
+  firstNote: 'Each of these deeds lets you choose one piece. You can do them all alone.',
   picks: { one: 'You can choose {n} piece.', other: 'You can choose {n} pieces.' },
   waiting: { one: 'Robe and jade · {n} thing is waiting for you.', other: 'Robe and jade · {n} things are waiting for you.' },
   pick: 'Choose',

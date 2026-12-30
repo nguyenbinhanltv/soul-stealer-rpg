@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bundleRules } from '../scripts/rules.ts';
 import { createApi } from '../server/api.ts';
 import { Judge } from '../server/judge.ts';
-import { PLAYER_HEADER, RECEIPT_LASTS, seasonOf, seedOf, type Fate, type RunResult } from '../server/protocol.ts';
+import { PLAYER_HEADER, RECEIPT_LASTS, stampOf, seedOf, type Fate, type RunResult } from '../server/protocol.ts';
 import { playerMark, Reader, Signer, type Receipt } from '../server/receipt.ts';
 import { Shelf } from '../server/shelf.ts';
 import { disguise, Store } from '../server/store.ts';
@@ -93,7 +93,7 @@ describe('a receipt', () => {
     const { run } = await play(1, reached(12));
     const { status, answer } = await receipt(run, 1);
     expect(status).toBe(200);
-    expect(new Reader(known).open(answer.receipt)).toEqual({ run, player: playerMark(disguise(keyOf(1))), account: ACCOUNT, ...reached(12), season: 1, at: clock.now });
+    expect(new Reader(known).open(answer.receipt)).toEqual({ run, player: playerMark(disguise(keyOf(1))), account: ACCOUNT, ...reached(12), calling: 'sword', season: 1, at: clock.now });
     // Neither the key of the player nor what the board calls him is in it.
     const said = Buffer.from(answer.receipt.split('.')[1], 'base64url').toString();
     expect(said).not.toContain(keyOf(1));
@@ -219,13 +219,21 @@ describe('a tape of somebody else', () => {
 });
 
 describe('the signature', () => {
-  const receipt: Receipt = { run: keyOf(9), player: playerMark('x'), account: ACCOUNT, ...reached(12), season: 1, at: MONDAY };
+  const receipt: Receipt = { run: keyOf(9), player: playerMark('x'), account: ACCOUNT, ...reached(12), calling: 'fist', season: 1, at: MONDAY };
   const { secret, known } = receiptKeys();
   const signer = new Signer(secret);
   const reader = new Reader(known);
   it('holds for what was signed and for nothing else', () => {
     const text = signer.write(receipt);
     expect(reader.open(text)).toEqual(receipt);
+    // Whoever signed it before there was a choice meant the swordsman.
+    const { calling, ...before } = receipt;
+    expect(reader.open(signer.write(before))).toEqual({ ...before, calling: 'sword' });
+    expect(reader.open(signer.write({ ...receipt, calling: 'archer' as typeof calling }))).toBeNull();
+    // Tầng Kiếp is said with it, so that nobody takes it for a record of the usual Tower. Whoever swore nothing says nothing.
+    expect(reader.open(signer.write({ ...receipt, sworn: 2 }))).toEqual({ ...receipt, sworn: 2 });
+    expect(reader.open(signer.write({ ...receipt, sworn: 0 }))).toEqual(receipt);
+    expect([4, -1, 1.5].map((sworn) => reader.open(signer.write({ ...receipt, sworn })))).toEqual([null, null, null]);
     const [name, body, signature] = text.split('.');
     const better = Buffer.from(JSON.stringify({ ...receipt, wave: 60 })).toString('base64url');
     const wrong = [`${name}.${better}.${signature}`, `${name}.${body}`, `${name}.${body}.`, `${name}.${body}.${signature}.x`, `${name}.${body}.${signature.slice(1)}`, `00000000.${body}.${signature}`, `.${body}.${signature}`, '', 'x'.repeat(5000), null, 7, { receipt: text }];
@@ -267,8 +275,8 @@ describe('the signature', () => {
   });
 });
 
-it('counts a season every eight weeks, from a Monday on', () => {
+it('stamps a receipt with the number that every open world expects, whatever the seasons are', () => {
   const first = Date.UTC(2026, 11, 28);
   expect(new Date(first).getUTCDay()).toBe(1);
-  expect([first - 1, first, first + 56 * 24 * HOUR - 1, first + 56 * 24 * HOUR].map(seasonOf)).toEqual([0, 1, 1, 2]);
+  expect([first - 1, first, first + 56 * 24 * HOUR - 1, first + 56 * 24 * HOUR].map(stampOf)).toEqual([0, 1, 1, 2]);
 });

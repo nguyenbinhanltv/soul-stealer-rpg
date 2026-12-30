@@ -1,6 +1,7 @@
 /** The last run on its way to the leaderboard: the name, then the place, or what went wrong. */
 import { useState } from 'react';
 import { NAME, type Standing } from '../../../server/protocol';
+import { flags } from '../../flags';
 import type { Say } from '../../i18n';
 import { useT } from '../../i18n/useT';
 import type { Entry } from '../../net/ladder';
@@ -12,10 +13,17 @@ import { LineForm } from './LineForm';
 import { refusalOf } from './refusals';
 import { GAP, Within } from './Within';
 
-function placing(t: Say, { all, day, week }: Standing): string {
+function placing(t: Say, { all, day, week, sworn }: Standing): string {
+  if (sworn) return t('board.placedVowed', { place: ordinalIn(t, sworn.place), among: t('board.players', { n: sworn.total }), rules: t('vows.rules', { n: sworn.rules }) });
   const { place, total } = day ?? all;
   const at = { place: ordinalIn(t, place), among: t('board.players', { n: total }) };
   return day ? t('board.placedDay', at) : t('board.placed', { ...at, week: ordinalIn(t, week.place) });
+}
+
+/** The same among those of the calling he played it with. */
+function placingOf(t: Say, { calling, all, day }: NonNullable<Standing['own']>): string {
+  const { place, total } = day ?? all;
+  return t('board.placedAs', { name: t(`glossary.${calling}`), place: ordinalIn(t, place), among: t('board.players', { n: total }) });
 }
 
 function News({ entry, name }: { entry: Entry; name: string }) {
@@ -29,15 +37,16 @@ function News({ entry, name }: { entry: Entry; name: string }) {
     case 'apart':
       return t('board.apart');
     case 'untaken':
-      return t('board.untaken', { name: t(`glossary.${calling}`) });
+      return entry.sworn ? t('board.untakenVowed') : t('board.untaken', { name: t(`glossary.${calling}`) });
     case 'refused':
       return refusalOf(t, entry.reason);
     case 'placed': {
-      const { ahead } = entry.standing;
+      const { ahead, own } = entry.standing;
       return (
         <>
           <bdi className="signature__name display">{name}</bdi>
           <span>{placing(t, entry.standing)}</span>
+          {own && flags.tower_classes && <span>{placingOf(t, own)}</span>}
           {ahead && (
             <span className="signature__ahead">
               <Within line={t('board.next', { name: GAP, floor: ahead.wave, points: ahead.points })}>

@@ -33,15 +33,27 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | `school.mjs` | The sword school, its drills and its inspector | 73 s |
 | `third.mjs` | Build codes, stances, variants of the rush, an expedition and the ghost of an earlier run | 42 s |
 | `tower-callings.mjs` | Võ phu in the Tower, and Trận sư with `--calling seal` (switch `tower_classes`): what each calling fetches, what happens while a file of theirs is missing, their keys, each of the five lords, and runs that set out from the title of an empty browser and of one that has everything, and that `server/trial.js` plays again. `--parts tapes --runs 200 --seconds 300` takes 3 min, `--parts long` is half an hour of fighting in which neither memory nor the time for a tick may grow, for her with a circle that always burns, and takes 3 min, `--size 844x390 --season winter --lang vi --quality low` is a phone, `--try hub,keys` the new layout | 108 s |
+| `tower-choice.mjs` | Each calling from the choice in the lobby to the board and the replay (switch `tower_classes`), with the keyboard, a gamepad and a finger, in both languages, as far as the boards from the title that stands there without the lobby, the trial of the day with all three, and how long it takes from the choice to the first floor on a poor line. `--parts room` measures on a desktop and four phones that nothing is cut or covered: the title under a notice and while a calling is fetched, a board of sixty with his own line far down, every foe in the book, the arms in the lobby. `--callings`, `--ways`, `--langs` and `--parts` name some of it | 16 min, 4 min for `--parts room` |
 | `profile.mjs visual` | Pictures of fixed moments against `signatures.json`, and memory after 6 rounds (`HK_REGRESSION=check HK_SOAK=6`) | 63 s |
 | `profile.mjs timing` | Loading and frame times, for `budgets.mjs` and `compare-profiles.mjs`. `HK_CALLING=fist HK_TRY=tower_classes` measures the fist fighter. See [web-perf-report](web-perf-report.md) | 39 s |
+
+## Open world: opening it group by group
+
+The rest of the open world opens in groups: `ground`, `story`, `people`, `runs`, `arts`, `pets`, `hunts`. `world-sets.mjs` holds the switches of each, every group with all before it, and `operations.md` ("Mở nhóm") the line for the server.
+
+| Script | What it covers | Time |
+| --- | --- | --- |
+| `world-open.mjs <group…>` | Runs the checks of a group with exactly the switches it will have. `--only=visit,gate` takes some of them, `--print` shows the switches. A check that passes only with everything open has found a fault | 1 to 20 min for each group |
+| `world-back.mjs` | Opens every group, puts thirteen fighters in the middle of it, takes it back and opens it again: nothing lost from the books, nobody held, and what is closed is refused on the spot with the words that belong to it. With the ground two are in a match and two accounts have codes and a Tower. Only the ground may change the tables. A group's name takes that one | 70 s |
+| `world-reach.mjs` | Everything that can be opened from the screen, button by button, for somebody new, somebody in the middle and somebody who has been everywhere: no way to a page that rests, no word of a feature that is closed in this group (guild, market, lanterns, dungeons, arts, animals, hunts) unless it says that it waits, nothing cut, no Vietnamese in English. It names the buttons that it saw and could not press again. `--group=story`, `--language=en`, `--size=844x390`, `--who=new`. Pictures | 3 to 7 min |
+| `world-tale.mjs` | Somebody new plays the first chapter by hand, from the dock to the last camp and back, only by the line on the screen. `--language=en`, `--size=844x390`. Pictures | 1 to 6 min: where the first stalk falls on nobody he waits 70 s for the camp each time. `HK_TELL=1` tells how it goes |
 
 ## Open world: the way in and the screens
 
 | Script | What it covers | Time |
 | --- | --- | --- |
 | `world-title.mjs` | From the menu of the Tower into the world and back, a failed request, and a finger on the entry page of a phone with a gamepad | 2 min |
-| `world-lobby.mjs` | The lobby (switch `hub`): guest, character, account, a server that is gone, every size in both languages | 3 min |
+| `world-lobby.mjs` | The lobby (switch `hub`): guest, character, account, a server that is gone, every size in both languages, also with the way to Tầng Kiếp (switch `ordeal`) | 3 min |
 | `world-layout.mjs` | Everything on the screen at the narrowest sizes, in play and with a page open | 2 min |
 | `world-pages.mjs` | Every page of the menu at every size: nothing clipped, covered or out of reach. Then going back, locks, refusals and long prices (`foot`) | 6 min |
 | `world-words.mjs` | The open world in English (switch `languages`): a fight, every page and tab with each calling, a match of two in the arena, a change of language in the middle of the fight and of the round. No Vietnamese word but names, nothing cut (`HK_CALLINGS`, `HK_SIZE`) | 8 min |
@@ -77,6 +89,7 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | `world-rift.mjs` | A rift from its first second to its last with a computer and a phone, on the shore and on the ice lake: the bar against the ledger, and pictures. `--area=shore`, `--lang=en` | 3 min |
 | `world-boards.mjs` | The page of the boards on a computer and on a phone, in both languages, with 70 people on it: everybody by cultivation, the times of a dungeon, the tab of the Tower. Fails when a line runs out to the side. Pictures | 1 min |
 | `world-ladders.mjs` | The profile, the page of all boards and the tasks of the day, from the lobby, the open world and the arena, on a computer and on a phone. Also a lobby without a character, without the features and without a server. `--language vi` takes one. Pictures | 2 min for each language |
+| `world-seasons.mjs` | The seasons over the real board server and the real world: the boards of the Tower and of the arena, the profile with its titles, the lobby, and what a guest is told, while a season runs, on its last day, between two, and with a calendar that the board cannot ask for any more. `--language vi` takes one, `--only between` one of `runs`, `last`, `between` and `unheard`. Pictures | 2 min for each language |
 | `world-tower-gate.mjs` | The gate to the Tower at Bến Đèn: there, and back to the same spot from the lobby, from a run and from a fall, with nobody left in the region meanwhile, then with the gate closed. `--language vi` takes one. Pictures | up to 6 min for each language |
 | `world-fights.mjs` | All five guardians of the dungeons by keyboard, nothing skipped. `HK_FIGHT=kiln:1` takes one, and needs 2 to 4 min for it | 3 min |
 | `world-fist.mjs` | The fist fighter: figure, moves, what others see | 68 s |
@@ -101,7 +114,7 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | `world-loadout.mjs` | A long session at the forge and a second browser with the same cookie | 84 s |
 | `world-gear.mjs` | The preview of a piece against the receipt and what a neighbour sees | 65 s |
 | `world-shelves.mjs` | A sword that a stored set uses cannot be melted | 42 s |
-| `world-wardrobe.mjs` | Robes, jades and the souls of the lords, on all figures | 2 min |
+| `world-wardrobe.mjs` | Robes, jades and the souls of the lords, on all figures. Passes with the switches of the ground too | 2 min |
 | `world-looks.mjs` | What a fighter wears, seen by himself and by others | 69 s |
 | `world-pets.mjs` | The stable, riding, both gaits, the call | 74 s |
 | `world-market.mjs` | Market, trade by hand and finery between two browsers | 54 s |
@@ -164,7 +177,30 @@ No browser and no database. They print tables.
 | `world-relics.mjs` | What robes and jades are worth. The run that judges is `--seeds=12 --hunts=24 --pairs=0`: whoever comes out above the limit before one lord fights again with 192 other seeds | 5 min, 50 min for the run that judges |
 | `world-sparring.mjs` | The preview of a duel from both sides | 5 min |
 | `rules-same.mjs` | Runs of the Tower written down with the rules of another checkout, played with those of this one: every state is the same, or it says where not. Only then does what players have saved go on working (`src/storage/compat.ts`) | 10 s for 6 minutes of play |
+| `tower-balance.mjs` | How far the bot gets in the Tower with each calling at three grades of skill, on the same seeds. The middle floors of a grade may lie 10% apart. `--gifts` asks instead whether a gift is taken always or never by the better half of the runs, `--vows` whether Tầng Kiếp is harder with every rule more and leads beyond floor 5 with all three, `--set` tries other numbers. What it said last is below | 8 min for `--runs=192`, 7 min for `--gifts --runs=32` |
 | `world-years.mjs` | A year of playing as the game advises | 2 min |
+
+**The callings of the Tower, 30 December 2026**, rules `f3ea2280a1eac9da`, `--runs=384 --from=50000`, seeds that no number was tuned with. The floor in the middle, and the average:
+
+| | Kiếm Sĩ | Võ phu | Trận sư | apart |
+| --- | --- | --- | --- | --- |
+| a beginner | 15 (15.1) | 15 (15.3) | 15 (14.0) | 0% |
+| a sensible player | 20 (20.9) | 21 (21.7) | 20 (19.4) | 5.0% |
+| an expert | 28 (28.5) | 27 (27.0) | 28 (28.4) | 3.7% |
+| an expert, `--from=20000` | 28 (27.8) | 27 (26.9) | 28 (28.3) | 3.7% |
+
+**Tầng Kiếp, 30 December 2026**, rules `8e16d7ad11f40890`, `--vows --runs=16 --grades=2`: the floor in the middle for an expert, over all the runs with as many rules, and the average. Without what the rules take from the first floor on (`vowed` in `SWORN`) they made nobody's run harder.
+
+| | Kiếm Sĩ | Võ phu | Trận sư |
+| --- | --- | --- | --- |
+| none | 28 (27.2) | 27.5 (26.4) | 28 (27.4) |
+| one rule | 23.5 (23.5) | 20 (20.8) | 25 (25.9) |
+| two rules | 18.5 (19.6) | 14 (14.3) | 21 (21.3) |
+| all three | 13 (13.8) | 8 (7.8) | 18 (19.1) |
+
+Runs end on the floors of the lords and just after them, so a middle jumps by a floor or two with other seeds, and the averages say more: 192 runs of an expert are too few to tell 10%. Whoever tunes a number measures it on seeds of its own, and at last with 384 runs on others.
+
+With `--gifts --runs=32 --from=50000 --callings=fist,seal` every gift of both had between 23 and 70% of its runs in the better half, but for the mirror of a beginner as Võ phu: 19%, and 28% with `--runs=128 --from=60000`. The best is the blood lotus, for Võ phu with a beginner and a sensible player (67 and 66%) and for Trận sư with an expert (70%).
 
 ## Only with something else
 
@@ -172,6 +208,7 @@ No browser and no database. They print tables.
 | --- | --- | --- |
 | `world.mjs` | Docker | `pnpm verify:world`: the world from an empty database to a backup and its restore. Runs in CI |
 | `world-restore.mjs` | Docker for the backup itself. With `HK_POSTGRES` the server copies instead, and the rest is the same (50 s) | What the released version has written, opened by this one and by the released one again; a backup, and its restore into a new server. Runs in CI. Run it after any new table or feature |
+| `board-releases.mjs` | `git` with the released commits, `HK_RELEASES` names others (5 s) | The leaderboard server of the last releases and this one take turns with one file: each reads what the other has written, and no season loses anything |
 | `world-storage.mjs` | Docker | The ledger under load, moved to a second server |
 | `world-limits.mjs` | Docker, hours | Capacity, through `world-load.mjs` on a fixed image |
 | `world-hunt-load.mjs` | nothing (53 s) | How many hunts one process carries |
@@ -183,4 +220,4 @@ No browser and no database. They print tables.
 | `world-cohort.mjs`, `world-study.mjs` | a filled sheet | Sheets for people who try the game |
 | `http.mjs` | the address of a deployment | Pages, models, headers and the leaderboard over plain HTTP |
 
-`world-browser`, `world-fixture`, `world-provider`, `world-inspect`, `world-lord-room`, `world-bots`, `world-budget`, `world-motion-blind`, `world-motion-stage`, `world-restore-fixture`, `finger`, `memory`, `determinism` and `soak` are parts of the checks and do nothing alone.
+`world-browser`, `world-fixture`, `world-sets`, `world-provider`, `world-inspect`, `world-lord-room`, `world-bots`, `world-budget`, `world-motion-blind`, `world-motion-stage`, `world-restore-fixture`, `finger`, `memory`, `determinism` and `soak` are parts of the checks and do nothing alone.

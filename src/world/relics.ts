@@ -73,6 +73,8 @@ export const forestNeed = 200;
 /** What opens the first set. Each of these gives one free pick, and one person alone can do them all. */
 export const deeds = ['forest', 'gate', 'kiln', 'palace'] as const;
 export type Deed = (typeof deeds)[number];
+/** The deeds that can be done now. Two of them are dungeons, which stay in sight once they are done. */
+export const deedsOf = (h: Hero) => deeds.filter((d) => (d !== 'kiln' && d !== 'palace') || doorsOf(h).includes(d) || deedDone(h, d));
 const book = (h: Hero) => (enabled(h, 'relics') ? h.journey!.relics : undefined);
 export const deedDone = (h: Hero, deed: Deed) =>
   deed === 'forest' ? (book(h)?.forest ?? 0) >= forestNeed : h.quests.includes(deed);

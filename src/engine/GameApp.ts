@@ -8,6 +8,7 @@ import { flushed } from '../storage/database';
 import { trained } from './loadouts';
 import { schoolEnabled, readSchool, schoolResult, finishSchool } from '../storage/school';
 import { Lesson } from './manual';
+import { isStopped } from './stopped';
 import { GATES, routes, seasons, gifts, newRush, clearGate, type Mutator, type Rush } from './rush';
 import { FrameProfiler } from './profiler';
 import { recordBench, route } from './benchmark';
@@ -32,7 +33,7 @@ import { outcomeOf } from '../game/replay';
 import { createSim } from '../game/sim';
 import { recorded,openTape } from '../game/tape';
 import { answerTo } from '../game/wounds';
-import type { ArmsId, BiomeId, CallingId, EnemyKind, Exhibit, FormationId, GameEvent, OfferState, PlayerInput, RunOptions } from '../game/types';
+import type { ArmsId, BiomeId, CallingId, EnemyKind, Exhibit, FormationId, GameEvent, OathId, OfferState, PlayerInput, RunOptions } from '../game/types';
 import { accountTower, flags } from '../flags';
 import { speak, t } from '../i18n';
 import { Ladder } from '../net/ladder';
@@ -68,7 +69,7 @@ import { PLEDGE, type FightSample, type GameCommands, type HudState, type HudSto
 import type { Slot } from '../slots';
 import type { Reason } from '../world/crafts/craft';
 import { readArms, writeArms } from './arms';
-import { carriesBlades, isTaken, readCalling, writeCalling } from './calling';
+import { carriesBlades, readCalling, writeCalling } from './calling';
 import { enter, judge, readDuels, writeDuels } from './duels';
 import { ALWAYS, Feeling, LAST_OF_WAVE, type Feel } from './feel';
 import { canEnd, craftIn, feelOf, isResting, skillsIn } from './fighters';
@@ -78,7 +79,8 @@ import { readLayout } from './keys';
 import { SeasonChoice } from './seasonChoice';
 import { readChosen, settingsOf, SHARE, writeChosen, type Chosen, type Settings } from './settings';
 import { Ledger, Recent, windupsOf } from './ledger';
-import { readRecord, surpasses, writeRecord, type RunRecord } from './record';
+import { opensVows, readVows, writeVows } from './vows';
+import { readRecords, surpasses, writeRecord, type Records, type RunRecord } from './record';
 import { fell, forge, isKnown, meet, readSouls, writeSouls } from './souls';
 
 const MAX_STEPS = 5;
@@ -340,10 +342,10 @@ export class GameApp implements GameCommands {
     this.resize = new ResizeObserver(() => (this.resized = true));
     this.resize.observe(host);
     this.motion.addEventListener('change', () => this.applySettings(), options);
-    this.hud.set({ screen: 'loading', progress: 0, error: null });
-    this.readSaves();
     // The open world takes over what comes with the title, and there he is the swordsman.
     this.opened = prepareRuns ? readCalling() : 'sword';
+    this.hud.set({ screen: 'loading', progress: 0, error: null, calling: this.opened, vows: readVows() });
+    this.readSaves();
     this.scheduler = new AssetScheduler(this.opened);
     if (this.opened !== 'sword') this.sim.toTitle(this.opened);
     this.applySettings();
@@ -355,7 +357,10 @@ export class GameApp implements GameCommands {
           this.chosen = chosen;
           this.applySettings();
         },
-        tell: (tower: TowerState) => this.hud.set({ tower }),
+        tell: (tower: TowerState) => {
+          this.hud.set({ tower });
+          this.weigh();
+        },
       };
       // On the way into the open world only the settings are wanted.
       this.tower = new TowerLink(here, prepareRuns);
@@ -366,10 +371,21 @@ export class GameApp implements GameCommands {
     }
   }
 
+  /** Tầng Kiếp opens with what he has reached here or on his account. */
+  private weigh(): void {
+    this.hud.set({ vowsOpen: flags.ordeal && opensVows(this.bests, this.hud.get().tower) });
+  }
+
+  /** The farthest run of each calling. The page shows that of whoever is chosen. */
+  private bests: Records = {};
   private readSaves(): void {
-    const best = readRecord();
+    this.bests = readRecords();
     const duels = readDuels();
-    this.hud.set({ best, souls: readSouls(best), duels, arms: readArms(duels), calling: readCalling() });
+    this.hud.set({ best: this.best, souls: readSouls(this.bests.sword ?? null), duels, arms: readArms(duels) });
+    this.weigh();
+  }
+  private get best(): RunRecord | null {
+    return this.bests[this.hud.get().calling] ?? null;
   }
 
   private readonly startup: Record<string, number> = {};
@@ -601,17 +617,18 @@ export class GameApp implements GameCommands {
   start(): void {
     if (!this.ctx || this.lost) return;
     this.clearUp();
-    const { best, calling } = this.hud.get();
-    this.toBeat = isTaken(calling) ? best : null;
+    const self = this.chosenSelf();
+    // A run of Tầng Kiếp is no record of the usual Tower, and is not measured by it.
+    this.toBeat = self.vows ? null : this.best;
     this.presented.clear();
-    this.sim.startRun({ seed: this.ladder.begin(isTaken(calling)), biome: this.sim.state.biome, ...this.chosenSelf() });
+    this.sim.startRun({ seed: this.ladder.begin(self.calling, !!self.vows), biome: this.sim.state.biome, ...self });
     this.setOut();
   }
 
   /** As whom he sets out, and with what. Whoever has no blades has no arms either, and the tape of his run says nothing of them. */
-  private chosenSelf(): Pick<RunOptions, 'arms' | 'calling'> {
-    const { arms, calling } = this.hud.get();
-    return carriesBlades(calling) ? { arms, calling } : { calling };
+  private chosenSelf(): Pick<RunOptions, 'arms' | 'calling' | 'vows'> {
+    const { arms, calling, vows, vowsOpen } = this.hud.get();
+    return { calling, ...(carriesBlades(calling) && { arms }), ...(vowsOpen && vows.length && { vows }) };
   }
 
   /** The trial brings its own season and arms, and it is nobody's farthest run: the board of the day is the only one it counts for. */
@@ -619,7 +636,7 @@ export class GameApp implements GameCommands {
     if (!this.ctx || this.lost) return;
     this.clearUp();
     const { calling } = this.hud.get();
-    const seed = this.ladder.beginDaily(isTaken(calling));
+    const seed = this.ladder.beginDaily(calling);
     if (seed === null) return;
     this.toBeat = null;
     this.presented.clear();
@@ -727,7 +744,7 @@ export class GameApp implements GameCommands {
 
   private ghost?: { run:Entry; sim:ReturnType<typeof createSim>; next:()=>boolean; finished:boolean };
   raceGhost(run:Entry) {
-    if(!this.ctx || this.lost || !run.tape || !compatible(run.rules,RULES))return;
+    if(!this.ctx || this.lost || !run.tape || !compatible(run.rules,RULES,run.details.calling,run.details.vows))return;
     const sim=createSim();
     try {
       const next=openTape(sim,Uint8Array.from(atob(run.tape),c=>c.charCodeAt(0)),run.seed);
@@ -736,8 +753,8 @@ export class GameApp implements GameCommands {
       this.presented.clear();
       this.toBeat=null;
       this.training=new PracticeStats();
-      const {biome,arms,calling,player}=sim.state;
-      this.sim.startRun({biome,arms,calling,seed:run.seed});
+      const {biome,arms,calling,vows,player}=sim.state;
+      this.sim.startRun({biome,arms,calling,vows,seed:run.seed});
       this.sim.debug.setInvulnerable(false);
       this.ghost={sim,run,next,finished:false};
       this.env.ghost=player;
@@ -759,7 +776,7 @@ export class GameApp implements GameCommands {
   }
 
   watch(run: Entry): void {
-    if (!this.ctx || this.lost || !compatible(run.rules,RULES) || !run.tape || this.hud.get().screen !== 'title') return;
+    if (!this.ctx || this.lost || !compatible(run.rules,RULES,run.details.calling,run.details.vows) || !run.tape || this.hud.get().screen !== 'title') return;
     this.putPagesAway();
     this.input.release();
     this.input.enabled = false;
@@ -979,14 +996,14 @@ export class GameApp implements GameCommands {
     this.input.enabled = true;
     this.verdictLeft = 0;
     this.putPagesAway();
-    this.hud.set({ course: [], screen: 'playing', sandboxOpen: false, practice, schoolResult: undefined, sample: null, banner: null, ladderOpen: false, settingsOpen: false, duel: this.sim.state.duel?.kind ?? null, onTrial: isDaily(this.sim.state.seed), duelTime: 0, verdict: null, entrance: false });
+    this.hud.set({ course: [], screen: 'playing', sandboxOpen: false, practice, schoolResult: undefined, sample: null, banner: null, ladderOpen: false, vowsShown: false, settingsOpen: false, duel: this.sim.state.duel?.kind ?? null, onTrial: isDaily(this.sim.state.seed), duelTime: 0, verdict: null, entrance: false });
     this.tells = true;
   }
 
   /** Whoever has played before hears which keys are no longer where they were, until he has had the time to read it. */
   private tellKeys(): void {
     if (!flags.keys || (!this.hud.get().pad && matchMedia('(pointer: coarse)').matches)) return;
-    const news = tidings(this.hud.get().best !== null);
+    const news = tidings(Object.keys(this.bests).length > 0);
     if (news) this.announce(notices.keys(news));
   }
 
@@ -1098,7 +1115,7 @@ export class GameApp implements GameCommands {
     this.env.ghost=undefined;
     this.hud.set({rivalDelta:undefined});
     this.putPagesAway();
-    this.hud.set({ course: [], screen: 'title', sample: null, practice: null, sandboxOpen: false, banner: null, ladderOpen: false, settingsOpen: false, duel: null });
+    this.hud.set({ course: [], screen: 'title', sample: null, practice: null, sandboxOpen: false, banner: null, ladderOpen: false, vowsShown: false, settingsOpen: false, duel: null });
   }
 
   setBiome(biome: BiomeId): void {
@@ -1125,9 +1142,9 @@ export class GameApp implements GameCommands {
     return this.hud.get().screen !== 'playing' || this.stop();
   }
 
-  openPage(page: TowerPage, tab?: string): void {
+  openPage(page: TowerPage, tab?: string, wish?: string): void {
     if (this.way.trail.at(-1)?.page === page || !this.atRest()) return;
-    this.go(() => this.way.open(page, tab));
+    this.go(() => this.way.open(page, tab, wish));
   }
 
   enterGroup(group: PageGroup): void {
@@ -1237,10 +1254,38 @@ export class GameApp implements GameCommands {
     this.hud.set({ arms });
   }
 
+  /** What his fighter in the open world is, and whether he has taken another here. That lasts until the page is opened anew. */
+  private own: CallingId | null = null;
+  private picked = false;
   setCalling(calling: CallingId): void {
+    this.picked = true;
+    if (!this.own) writeCalling(calling);
+    this.become(calling);
+  }
+
+  ownCalling(calling: CallingId): void {
+    if (!flags.tower_classes || this.sim.state.phase !== 'title') return;
+    this.own = calling;
+    // The next page opens with him, before anybody has been asked.
     writeCalling(calling);
-    this.hud.set({ calling });
+    if (!this.picked) this.become(calling);
+  }
+
+  private become(calling: CallingId): void {
+    if (calling === this.hud.get().calling) return;
+    this.hud.set({ calling, best: this.bests[calling] ?? null });
     if (this.sim.state.phase === 'title') this.sim.toTitle(calling);
+  }
+
+  swear(vows: readonly OathId[]): void {
+    writeVows(vows);
+    this.hud.set({ vows });
+  }
+
+  showVows(open: boolean): void {
+    if (this.hud.get().screen !== 'title') return;
+    this.hud.set({ vowsShown: open });
+    if (open) void this.ladder.askForVows();
   }
 
   /** Silence, and back to the level before it. */
@@ -1311,9 +1356,13 @@ export class GameApp implements GameCommands {
 
   openLadder(span: Span, from?: number | 'me'): void {
     // The tab fetches its board by itself, every time that it opens.
-    if (flags.hub && this.way.trail.at(-1)?.page !== 'records') return this.openPage('records', isOfTrials(span) ? 'daily' : 'board');
+    if (flags.hub && this.way.trail.at(-1)?.page !== 'records') return isOfTrials(span) ? this.openPage('records', 'daily') : this.openPage('records', 'board', span);
     if (!flags.hub) this.hud.set({ ladderOpen: true });
     void this.ladder.load(span, from);
+  }
+
+  turnLadder(calling: CallingId | null): void {
+    void this.ladder.load(this.hud.get().ladder.span, 1, calling);
   }
 
   extendLadder(where: 'before' | 'after'): void {
@@ -1544,7 +1593,7 @@ export class GameApp implements GameCommands {
         }
         const unseen = event.type === 'enemyWindup' && !this.rig.presenting && this.sight.isBeyond(event.x, 1, event.z);
         if (unseen) this.explain('beyond');
-        if (event.type === 'parry') {
+        if (isStopped(event)) {
           if (this.training) this.training.parries++;
           else if (!this.offline && !state.duel) this.runParries++;
         }
@@ -1962,10 +2011,12 @@ export class GameApp implements GameCommands {
   }
 
   private saveBest(): void {
-    const { result } = this;
-    if (this.offline || this.playback || this.training || !this.running || this.sim.state.duel || !isTaken(this.sim.state.calling) || isDaily(this.sim.state.seed) || !surpasses(result, this.hud.get().best)) return;
-    writeRecord(result);
-    this.hud.set({ best: result });
+    const { result } = this, { calling, duel, seed, vows } = this.sim.state;
+    if (this.offline || this.playback || this.training || !this.running || duel || vows.length || isDaily(seed) || !surpasses(result, this.bests[calling] ?? null)) return;
+    writeRecord(result, calling);
+    this.bests = { ...this.bests, [calling]: result };
+    this.hud.set({ best: this.best });
+    this.weigh();
   }
 
   /** He has fallen or given up. Either way the run counts as far as it went. */
@@ -2105,6 +2156,7 @@ export class GameApp implements GameCommands {
       near: offer ? this.lotuses.findIndex((place) => place && Math.hypot(place.x - player.x, place.z - player.z) < OFFER.radius * 1.6) : -1,
       pledge: offer?.oath?.id ?? null,
       oath: this.sim.state.oath,
+      sworn: this.sim.state.vows,
       gifts: sameGifts ? current.gifts : known.filter((id) => blessings[id] > 0).map((id) => ({ blessing: id, level: blessings[id], bond: isBonded(blessings, bondOf(id)) ? bondOf(id) : null })),
       rank: rank.index,
       rankPoints: rank.points,

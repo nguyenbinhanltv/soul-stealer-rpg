@@ -130,7 +130,7 @@ const game: GameCommands = {
   toTitle: () => send('title'),
   setBiome: biome => send('season', biome),
   setArms: unavailable,
-  setCalling: unavailable,
+  setCalling: unavailable, ownCalling: unavailable, showVows: unavailable, swear: unavailable, turnLadder: unavailable,
   showSandbox: sandboxOpen => hud.set({ sandboxOpen }),
   openSettings: () => hud.set({ settingsOpen: true }),
   closeSettings: () => hud.set({ settingsOpen: false }),
@@ -152,7 +152,7 @@ const game: GameCommands = {
   readPage: page => hud.set({ page, acting: false }),
   perform: unavailable,
   closeRecord: () => hud.set({ screen: 'title' }),
-  openLadder: span => hud.set({ ladderOpen: true, ladder: { span, state: 'failed', board: null, opened: 0 } }),
+  openLadder: span => hud.set({ ladderOpen: true, ladder: { span, calling: null, state: 'failed', board: null, opened: 0 } }),
   closeLadder: () => hud.set({ ladderOpen: false }),
   openPicture() {
     const { screen, paint, settingsOpen } = hud.get();

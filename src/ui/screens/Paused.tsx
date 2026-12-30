@@ -10,6 +10,7 @@ import { Counters } from '../parts/Counters';
 import { Gifts } from '../parts/Gifts';
 import { Lords } from '../parts/Lords';
 import { useHud, type GameCommands } from '../store';
+import { useVoice } from '../voice';
 import { PracticeResult } from './Sandbox';
 import { Menu, type MenuScreenProps } from './Menu';
 import { nameOf, PAGES } from './pages';
@@ -27,15 +28,17 @@ function DuelSummary({ kind }: { kind: EnemyKind }) {
 }
 
 function RunSummary() {
-  const t = useT('tower');
+  const t = useVoice();
   const floor = useHud((s) => s.wave);
   const season = useHud((s) => s.biome);
   const rank = useHud((s) => s.rank);
   const onTrial = useHud((s) => s.onTrial);
+  const vows = useHud((s) => s.sworn.length);
+  const at = { floor, season: t(`glossary.${season}`) };
   return (
     <p className="paused__run display-italic">
-      {t(onTrial ? 'run.trialAt' : 'run.at', { floor, season: t(`glossary.${season}`) })} <span className="display" lang="vi">
-        {rankAt(rank).name}
+      {vows ? t('run.vowedAt', { ...at, rules: t('vows.rules', { n: vows }) }) : t(onTrial ? 'run.trialAt' : 'run.at', at)} <span className="display" lang="vi">
+        {rankAt(t, rank)}
       </span>
     </p>
   );

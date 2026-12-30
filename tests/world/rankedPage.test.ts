@@ -78,8 +78,8 @@ it('says where somebody stands, what comes next and what the match counts for', 
   // One's own strength is all there is to it, so there is nothing to choose there.
   expect(text).not.toContain('Cân bằng');
   const fresh = page({ standing: standing({ rating: 1000, played: 2, own: undefined, former: 1210, term: 2, ends: now + 864e5 }) });
-  expect(fresh).toMatch(/Ngọn Thác, từ kỳ đấu trước Còn 3 trận tính điểm gấp đôi\. Đủ 5 trận thì bạn có danh hiệu\./);
-  expect(fresh).toMatch(/Kỳ đấu 2, đến \d+ tháng 1/);
+  expect(fresh).toMatch(/Ngọn Thác, từ mùa trước Còn 3 trận tính điểm gấp đôi\. Đủ 5 trận thì bạn có danh hiệu\./);
+  expect(fresh).toMatch(/Mùa 2, đến \d+ tháng 1/);
   expect(page({ standing: standing({ rating: 1612 }) })).toMatch(/Mây Trời Bạn đang giữ danh hiệu cao nhất/);
 });
 
@@ -92,12 +92,12 @@ it('says why no search can begin, and takes no press for it', () => {
   expect(why({}, { xp: 300 })).toContain('Cần 480 tu vi để đấu hạng. Bạn có 300.');
   expect(why({})).toContain('Đang đọc điểm hạng của bạn');
   expect(why({ standing: standing({ until: now + 95_000 }) })).toContain('Tìm lại được sau 1:35');
-  expect(why({ standing: standing({ term: null }) })).toContain('Chưa có kỳ đấu nào đang mở');
+  expect(why({ standing: standing({ term: null }) })).toContain('Chưa có mùa nào đang mở');
   // The page knows when the term ends, and does not wait for the server to say so.
   const over = why({ standing: standing({ term: 2, ends: now }) });
-  expect(over).toContain('Chưa có kỳ đấu nào đang mở');
-  expect(over).toContain('Kỳ đấu 2 đã kết thúc');
-  expect(over).not.toContain('Kỳ đấu 2, đến');
+  expect(over).toContain('Chưa có mùa nào đang mở');
+  expect(over).toContain('Mùa 2 đã kết thúc');
+  expect(over).not.toContain('Mùa 2, đến');
   expect(page({ standing: standing({ until: now - 1 }) })).toContain('[Tìm trận đấu hạng]');
   expect(page({ standing: standing(), search: { since: 0, might: 1000, reach: 5, ranked: true } })).toContain('Đang tìm trận đấu hạng 0:10');
 });
@@ -190,7 +190,7 @@ it('gives the reason on the own page when a match has not counted', () => {
   expect(why('often')).toContain('Điểm hạng của bạn giữ nguyên. Hai người đã đấu hạng đủ 3 trận trong 24 giờ.');
   expect(why('same')).toContain('Hai nhân vật do cùng một người chơi.');
   expect(why('unlinked')).toContain('Một trong hai người không còn tài khoản.');
-  expect(why('closed')).toContain('Kỳ đấu đã kết thúc.');
+  expect(why('closed')).toContain('Mùa đã kết thúc.');
 });
 
 it('keeps what it has changed, or the reason, in the list of the last matches', () => {

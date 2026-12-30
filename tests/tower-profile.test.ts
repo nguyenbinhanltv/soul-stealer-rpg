@@ -194,6 +194,8 @@ describe('the profile of the Tower', () => {
     const whole = { ...lots(2), proven: run };
     expect(readProfile(whole).proven).toEqual(run);
     expect(readSent(whole)).toEqual(lots(2));
+    const record = { wave: 3, points: 1, time: 1 };
+    expect(readSent({ ...whole, callings: { fist: { record, proven: run }, seal: { proven: run } } })).toEqual({ ...lots(2), callings: { fist: { record, proven: null } } });
     for (const bad of [null, [], {}, { builds: [] }, { school: { presets: [] } }, { ...whole, builds: {} }]) expect(readSent(bad)).toBeNull();
     const long = Array.from({ length: 400 }, (_, i) => i);
     for (const bad of [{ days: long }, { medals: long }, { days: 'x' }, { builds: long }, { school: { presets: long } }]) expect(readSent({ ...whole, ...bad })).toBeNull();
@@ -204,6 +206,7 @@ describe('the profile of the Tower', () => {
     }
     const profile = readProfile({
       record: { wave: 3, points: -1, time: 4 },
+      callings: { fist: { record: { wave: 0, points: 1, time: 4 } }, seal: { record: { wave: 3, points: 1, time: 4 }, proven: 7 }, sword: { record: { wave: 9, points: 1, time: 4 } }, archer: 5 },
       foes: JSON.parse('{"husk":3,"wisp":-1,"kasa":1.5,"nobody":4,"__proto__":{"mada":5}}'),
       blades: { slash: 99 },
       duels: { husk: { time: 0, unscathed: true }, wisp: { time: 4, unscathed: 'yes' } },
@@ -213,6 +216,7 @@ describe('the profile of the Tower', () => {
       days: [3, 3, 1, 'a', -4],
     });
     expect(profile.record).toBeNull();
+    expect(profile.callings).toEqual({ seal: { record: { wave: 3, points: 1, time: 4 }, proven: null } });
     expect(profile.foes).toEqual({ husk: 3 });
     expect(profile.blades).toEqual({ slash: 5, pierce: 1, crush: 0 });
     expect(profile.duels).toEqual({ wisp: { time: 4, unscathed: false } });

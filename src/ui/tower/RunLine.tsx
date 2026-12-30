@@ -17,7 +17,7 @@ export function RunLine() {
   const kind = useHud((s) => {
     if (s.offline) return 'run.offline';
     if (s.drill || s.practice) return s.practice?.school ? 'run.school' : s.drill ? 'run.rehearsal' : 'run.sandbox';
-    return s.onTrial ? 'glossary.daily' : null;
+    return s.onTrial ? 'glossary.daily' : s.sworn.length ? 'glossary.vowed' : null;
   });
   if (duel) {
     const { name } = PAGES[duel];
@@ -35,7 +35,7 @@ export function RunLine() {
     <p className="page-run">
       <span className="page-run__at display">{t('run.reached', { floor })}</span>
       <span>{omen ? t('board.seasonUnder', { season: t(`glossary.${season}`), omen: t(`fight.${omen}`) }) : t(`glossary.${season}`)}</span>
-      <span lang="vi">{rankAt(rank).name}</span>
+      <span lang="vi">{rankAt(t, rank)}</span>
       {kind && <span>{t(kind)}</span>}
     </p>
   );

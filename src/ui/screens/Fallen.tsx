@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { isTaken } from '../../engine/calling';
 import { surpasses } from '../../engine/record';
 import { flags } from '../../flags';
 import { useT } from '../../i18n/useT';
@@ -12,6 +11,7 @@ import { Lords } from '../parts/Lords';
 import { Signature } from '../parts/Signature';
 import { useHud, type GameCommands } from '../store';
 import { cameByGate, leaveByGate } from '../towerGate';
+import { useVoice } from '../voice';
 import { PracticeResult } from './Sandbox';
 import { Menu, type MenuScreenProps } from './Menu';
 import { calledOf } from './pages';
@@ -20,7 +20,7 @@ import { calledOf } from './pages';
 const ARM_MS = 1100;
 
 function WaveReached() {
-  const t = useT('tower');
+  const t = useVoice();
   const wave = useHud((s) => s.wave);
   const points = useHud((s) => s.rankPoints);
   const time = useHud((s) => s.time);
@@ -30,7 +30,7 @@ function WaveReached() {
   const offline = useHud(s => s.offline);
   const practice = useHud((s) => s.practice);
   const onTrial = useHud((s) => s.onTrial);
-  const calling = useHud((s) => s.calling);
+  const vows = useHud((s) => s.sworn.length);
   // The record already includes this run.
   const farthest = !best || !surpasses(best, { wave, points, time });
   const told = () => {
@@ -38,8 +38,7 @@ function WaveReached() {
     if (offline) return t('run.offline');
     if (practice) return t(practice.school ? 'run.school' : 'run.sandbox');
     if (onTrial) return t('glossary.daily');
-    // Nobody else has a farthest run yet.
-    if (!isTaken(calling)) return t(`glossary.${calling}`);
+    if (vows) return `${t('glossary.vowed')} · ${t('vows.rules', { n: vows })}`;
     return farthest ? t('run.farthest') : t('run.farthestWas', { floor: best.wave, points: best.points });
   };
   return (
@@ -48,7 +47,7 @@ function WaveReached() {
       <p className="fallen__best">{told()}</p>
       <p className="fallen__rank">
         <span className="display" lang="vi">
-          {rankAt(rank).name}
+          {rankAt(t, rank)}
         </span>{' '}
         <span className="display-italic">{rankIn(t, rank)}</span>
       </p>
@@ -106,6 +105,7 @@ export function Fallen({ game, open, touch }: MenuScreenProps<GameCommands>) {
   const offline = useHud(s => s.offline);
   const practice = useHud((s) => s.practice);
   const onTrial = useHud((s) => s.onTrial);
+  const vows = useHud((s) => s.sworn.length);
   useFocusWhen(open, root);
   useFocusWhen(open && armed && !covered, again);
 
@@ -132,7 +132,7 @@ export function Fallen({ game, open, touch }: MenuScreenProps<GameCommands>) {
           {t(drill ? 'run.rehearseAgain' : 'run.again')}
         </Button>
         <div className="fallen__others">
-          {!drill && !offline && !practice && <Button onClick={() => game.openLadder(onTrial ? 'day' : 'all')}>{t('glossary.leaderboard')}</Button>}
+          {!drill && !offline && !practice && <Button onClick={() => game.openLadder(onTrial ? 'day' : vows ? `sworn-${vows}` : 'all')}>{t('glossary.leaderboard')}</Button>}
           {cameByGate() && <Button onClick={() => leaveByGate(game)}>{t('towerGate.back')}</Button>}
           <Button onClick={() => game.toTitle()}>{t(flags.hub ? 'pages.toLobby' : 'run.toTitle')}</Button>
         </div>

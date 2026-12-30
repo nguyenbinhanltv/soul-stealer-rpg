@@ -164,7 +164,7 @@ export const notices = {
   ordeal: (first: boolean, n: number, rank: number): Notice => ({
     kind: 'ordeal',
     title: ORDEAL.name,
-    sub: (t) => (first ? t('notices.ordeal') : t('notices.ordealAgain', { n, rank: rankAt(rank).name })),
+    sub: (t) => (first ? t('notices.ordeal') : t('notices.ordealAgain', { n, rank: rankAt(t, rank) })),
   }),
   passed: (all: boolean): Notice => ({ kind: 'temper', title: line('notices.passedName'), sub: line(all ? 'notices.allBolts' : 'notices.noBolt') }),
   sworn: (oath: OathId): Notice => ({ kind: 'oath', title: OATHS[oath].name, sub: (t) => `${t(`gifts.${oath}Gives`)}. ${t(`gifts.${oath}Takes`)}` }),
@@ -174,7 +174,7 @@ export const notices = {
     sub: line(level > 1 ? `gifts.${id}Again` : `gifts.${id}First`),
   }),
   bond: (id: BondId): Notice => ({ kind: 'bond', title: BONDS[id].name, sub: line(`gifts.${id}`) }),
-  rank: (index: number): Notice => ({ kind: 'rank', title: rankAt(index).name, sub: (t) => rankIn(t, index) || t('notices.rank') }),
+  rank: (index: number): Notice => ({ kind: 'rank', title: (t) => rankAt(t, index), sub: (t) => rankIn(t, index) || t('notices.rank') }),
   /** Souls have made him stronger, who gets no blades. */
   force: (n: number): Notice => ({ kind: 'temper', title: (t) => `${t('fight.force')} ${roman(n)}`, sub: line('notices.force') }),
   blade: (family: BladeArchetype): Notice => ({ kind: 'blade', title: BLADES[family].name, sub: line(`notices.${family}Joins`) }),

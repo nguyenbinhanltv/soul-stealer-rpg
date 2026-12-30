@@ -5,6 +5,7 @@ export default area({
   paused: 'Paused',
   at: 'Floor {floor}, {season},',
   trialAt: 'Trial of the day: Floor {floor}, {season},',
+  vowedAt: 'Tribulation, {rules}: Floor {floor}, {season},',
   duelWith: 'Crossing swords:',
   resume: 'Resume',
   restart: 'Restart',
@@ -91,6 +92,7 @@ export default area({
   cycleTarget: 'cycleTarget',
   thrust: 'thrust',
   still: 'still',
+  ward: 'blow stopped with Hộ Thể',
   parry: 'parry',
   // The keys of a brawler, who has other skills on them, and one more
   slash_fist: 'punch',

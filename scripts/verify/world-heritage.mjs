@@ -3,6 +3,9 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
 import { launch } from './world-browser.mjs';
 import { until } from './world-fixture.mjs';
+import { has } from './world-sets.mjs';
+// While guilds are closed nobody sees what one of them has built, and it stays in their books.
+const built = (...works) => (has('guild') ? works : []);
 const f = await launch({ features: 'all' }),
   players = [];
 try {
@@ -66,7 +69,7 @@ try {
       seen.map(({ wick, epilogue, works }) => ({ wick, epilogue, works })),
       expected,
     );
-    assert(seen[0].people.includes('Bà Tầm'));
+    assert(seen[0].people.includes('tam'));
     assert.deepEqual(seen[0].people, seen[1].people);
   };
   const a = await enter('Trà', 844, 390, 1, 3);
@@ -76,7 +79,7 @@ try {
   await compare(
     [a, b],
     [
-      { wick: ['bridge lights'], epilogue: ['dock lamp', 'boat'], works: ['Nhà đèn', 'Cột cờ', 'Bia lưu danh'] },
+      { wick: ['bridge lights'], epilogue: ['dock lamp', 'boat'], works: built('Nhà đèn', 'Cột cờ', 'Bia lưu danh') },
       { wick: ['iron handle'], epilogue: ['forge bell', 'dock bell'], works: [] },
     ],
   );
@@ -112,8 +115,8 @@ try {
   await compare(
     [c, d],
     [
-      { wick: ['bridge lights'], epilogue: ['dock lamp', 'dock bell'], works: ['Nhà đèn'] },
-      { wick: ['iron handle'], epilogue: ['forge bell', 'boat'], works: ['Nhà đèn', 'Cột cờ'] },
+      { wick: ['bridge lights'], epilogue: ['dock lamp', 'dock bell'], works: built('Nhà đèn') },
+      { wick: ['iron handle'], epilogue: ['forge bell', 'boat'], works: built('Nhà đèn', 'Cột cờ') },
     ],
   );
   console.log('Four personal dock endings, two wicks, guild works for members, monthly record and persistent trophy OK');

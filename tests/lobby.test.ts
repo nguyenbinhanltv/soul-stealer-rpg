@@ -20,7 +20,7 @@ const guest = session({ account: null });
 beforeAll(async () => void (await load('en')));
 beforeEach(() => {
   hud.set(INITIAL_HUD);
-  Object.assign(flags, { hub: true });
+  Object.assign(flags, { hub: true, tower_classes: true });
   vi.useFakeTimers();
   vi.stubGlobal('localStorage', undefined);
 });
@@ -158,6 +158,21 @@ describe('the tower', () => {
     expect(seasons).toHaveLength(4);
   });
 
+  it('brings the arms he chooses into sight, in a row that slides', async () => {
+    const kept = { time: 1, unscathed: true };
+    const page = await lobby('off', { duels: { husk: kept, wisp: kept, kasa: kept } as never });
+    const seen: string[] = [];
+    // Newer browsers answer with a promise, which React would take for the way to clean up.
+    const scrolls = vi.spyOn(Object.getPrototypeOf(page.find('lobby__arms')), 'scrollIntoView').mockImplementation(function (this: unknown) {
+      seen.push((this as { textContent: string }).textContent);
+      return Promise.resolve();
+    });
+    const store = (await import('../src/ui/store')).hud;
+    for (const arms of ['stone', 'moon', 'pair'] as const) await act(async () => store.set({ arms }));
+    scrolls.mockRestore();
+    expect(seen).toEqual(['Cô Sơn', 'Độc Nguyệt', 'Song Kiếm']);
+  });
+
   it('shows no choice of arms before there is one', async () => {
     const page = await lobby('off');
     expect(page.find('lobby__arms')).toBeUndefined();
@@ -172,7 +187,7 @@ describe('the gate at Bến Đèn', () => {
     const page = await lobby(owner, { passed: 'came' });
     expect(page.text(page.find('lobby__box')!)).toContain('Back to Bến Đèn where you stood');
     await page.press('Enter the TowerEnter');
-    expect(page.asked).toEqual(['start']);
+    expect(page.asked).toEqual(['ownCalling sword', 'start']);
     expect(page.sent).toEqual(['who']);
     expect(page.join).not.toHaveBeenCalled();
   });
@@ -187,7 +202,7 @@ describe('the gate at Bến Đèn', () => {
   it('is gone through by itself, once, for whoever has chosen so in the Tower', async () => {
     const page = await lobby(owner, { passed: 'leaving' });
     await page.pass(10);
-    expect(page.asked).toEqual(['toTitle']);
+    expect(page.asked).toEqual(['toTitle', 'ownCalling sword']);
     expect(page.sent).toEqual(['who', { action: 'continue' }]);
     expect(page.join).toHaveBeenCalledExactlyOnceWith(undefined, false);
   });
@@ -400,7 +415,8 @@ describe('an answer that comes late', () => {
     page.open.now = false;
     await page.again();
     await arrives();
-    expect(page.asked).toEqual(['start']);
+    // Once for each time that he has come to the card of the Tower.
+    expect(page.asked).toEqual(['ownCalling sword', 'ownCalling sword', 'start']);
     expect(page.join).not.toHaveBeenCalled();
     expect(page.entry).not.toHaveBeenCalled();
     expect(page.sent).toEqual(['who', { action: 'continue' }]);
@@ -513,6 +529,58 @@ describe('the arena', () => {
     await unlinked.press('Sign in with Google');
     expect(unlinked.sent.at(-1)).toEqual({ action: 'link' });
   });
+});
+
+it('asks for every page over it with one question, and goes on when the page is closed', async () => {
+  vi.stubGlobal('window', { addEventListener() {}, removeEventListener() {} });
+  let up = true,
+    asked = 0;
+  vi.stubGlobal('fetch', async () => {
+    asked++;
+    if (!up) throw new TypeError('Failed to fetch');
+    return { ok: true, json: async () => owner };
+  });
+  const { useSession } = await import('../src/ui/lobby/useSession');
+  const seen: Record<string, string> = {};
+  const Shows = ({ name }: { name: string }) => {
+    const { known, left } = useSession(true);
+    seen[name] = `${known.reach} ${left ?? ''}`.trim();
+    return null;
+  };
+  let opened = false;
+  const page = await stage(() => h('div', {}, h(Shows, { name: 'lobby' }), opened && h(Shows, { name: 'page' })));
+  const turn = (to: boolean) => ((opened = to), page.again());
+  const seconds = async (n: number) => {
+    for (let i = 0; i < n; i++) await page.pass(1000);
+  };
+  expect(seen).toEqual({ lobby: 'here' });
+
+  // The server restarts while a page is open: both know it, and both wait for the same next question.
+  up = false;
+  await turn(true);
+  expect(seen).toEqual({ lobby: 'away 10', page: 'away 10' });
+  await seconds(3);
+  expect(seen).toEqual({ lobby: 'away 7', page: 'away 7' });
+  expect(asked).toBe(2);
+  // The page is closed, and the lobby has not forgotten to ask.
+  await turn(false);
+  up = true;
+  await seconds(6);
+  expect(seen.lobby).toBe('away 1');
+  await seconds(1);
+  expect(seen.lobby).toBe('here');
+  expect(asked).toBe(3);
+  await seconds(120);
+  expect(asked).toBe(3);
+
+  // It waits longer each time, and nobody is asked once there is nobody to show it.
+  up = false;
+  await turn(true);
+  await seconds(10);
+  expect(seen).toEqual({ lobby: 'away 20', page: 'away 20' });
+  await page.leave();
+  await seconds(60);
+  expect(asked).toBe(5);
 });
 
 it('offers the arena in the pause only where the server has it open', async () => {

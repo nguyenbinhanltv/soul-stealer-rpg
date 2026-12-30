@@ -4,6 +4,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { camps, distance, offset } from '../../src/world/shore.ts';
 import { launch } from './world-browser.mjs';
 import { until } from './world-fixture.mjs';
+import { has } from './world-sets.mjs';
 
 const f = await launch({ features: 'realm,classes' });
 try {
@@ -13,6 +14,9 @@ try {
   await f.db.connection.query('UPDATE world_character SET hero=hero || $1::jsonb WHERE id=$2', [
     { xp: 2878, rootKnown: true }, guest.id,
   ]);
+  // As long as a chapter waits, ten minutes are for that and not for a hunt.
+  if (has('story', 'realm,classes'))
+    await f.db.connection.query("UPDATE world_character SET hero=jsonb_set(hero, '{journey,story,choices}', '[0,0,0,0,0,0]') WHERE id=$1", [guest.id]);
   const p = await f.play(guest, { width: 844, height: 390, touch: true });
   const { page } = p;
   page.setDefaultTimeout(8000);

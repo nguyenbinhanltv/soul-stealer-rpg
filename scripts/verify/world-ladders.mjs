@@ -3,9 +3,10 @@
  * the profile in the open world on a device that has never been in the lobby, and the end of a day while the server is away.
  * Pictures go into artifacts/world-play. Needs `pnpm build:world` and `pnpm build:world:web`. */
 import assert from 'node:assert/strict';
-import { launch } from './world-browser.mjs';
+import { faults, launch } from './world-browser.mjs';
 import { serve, temporaryDatabase, until } from './world-fixture.mjs';
 import { startProvider } from './world-provider.mjs';
+import { has } from './world-sets.mjs';
 
 const sizes = [
   ['desk', { width: 1280, height: 720 }],
@@ -15,6 +16,11 @@ const words = {
   vi: { records: 'Ghi chép', character: 'Nhân vật', boards: 'Bảng xếp hạng', profile: 'Hồ sơ', tower: 'Tháp Vô Hạn', realm: 'Võ cảnh', dungeons: 'Phụ bản', arena: 'Võ Đài', enter: 'Vào Võ Đài', tasks: 'Việc trong ngày', training: 'Rèn luyện', waits: /^\d+ tro chờ nhận$/, take: /^Nhận \d+ tro$/, taken: 'Đã nhận', noFighter: 'Cần có nhân vật ở Thế Giới Mở.', floor: 'Tầng 14', unreached: 'Chưa nối được máy chủ', away: /Chưa nối được máy chủ/ },
   en: { records: 'Records', character: 'Character', boards: 'Leaderboard', profile: 'Profile', tower: 'Infinite Tower', realm: 'Realm', dungeons: 'Dungeons', arena: 'Arena', enter: 'Enter the Arena', tasks: 'Tasks of the day', training: 'Training', waits: /^\d+ ash to collect$/, take: /^Collect \d+ ash$/, taken: 'Collected', noFighter: 'This needs a character in the Open World.', floor: 'Floor 14', unreached: 'Server out of reach', away: /Cannot reach the server/ },
 };
+/** Without ranked matches the arena has no ladder: two bars in the profile, and one line in place of the table. */
+const own = 'all,account,tower',
+  ranked = has('ranked', own),
+  bars = ranked ? 3 : 2,
+  table = ranked ? '.hub-page .ranks__table' : '.hub-page .ladder__note';
 const only = process.argv.includes('--language') ? [process.argv[process.argv.indexOf('--language') + 1]] : ['vi', 'en'];
 
 const provider = await startProvider(),
@@ -22,7 +28,7 @@ const provider = await startProvider(),
   issuer = provider.settings.WORLD_OIDC_ISSUER,
   ask = (text, ...values) => db.connection.query(text, values);
 // They have to be there before the server that is looked at starts, or their realms come on the board a minute later.
-const before = await serve(db, { features: 'all,account,tower', provider: provider.settings });
+const before = await serve(db, { features: own, provider: provider.settings });
 const fighters = {};
 const climbed = { record: { wave: 14, points: 5200, time: 640 }, proven: null, rushes: {}, foes: {}, blades: { slash: 0, pierce: 0, crush: 0 }, duels: {}, school: { xp: 0, bestWave: 0, presets: [] }, builds: [], manual: [0, 0, 0, 0], days: [], medals: [] };
 for (const language of only)
@@ -56,28 +62,7 @@ await ask(`INSERT INTO world_character(id,session_key,hero,place)
   SELECT gen_random_uuid(),'x'||n,jsonb_build_object('name',(ARRAY['Hoài An','Mộc Lan','Đông','Tuyết Nhi','Bách Thảo'])[1+n%5]||' '||n,'xp',108000/n,'ash',0,'calling','fist','journey',
     jsonb_build_object('schema',1,'active',true,'features','[]'::jsonb,'book',jsonb_build_object('passed',CASE WHEN n=1 THEN 3 WHEN n<4 THEN 2 WHEN n<8 THEN 1 ELSE 0 END))),'{}' FROM generate_series(1,30) n`);
 
-const f = await launch({ features: 'all,account,tower', provider: provider.settings, database: db });
-/** Nothing is cut off to the side, nothing lies outside the screen, and no two ladders lie on each other. */
-const faults = (selector) => {
-  const page = document.querySelector(selector),
-    out = [];
-  for (const e of page.querySelectorAll('*')) {
-    const r = e.getBoundingClientRect(),
-      { overflowX, textOverflow } = getComputedStyle(e);
-    if (!r.width || !r.height || e.matches('.menu__title')) continue;
-    if (e.scrollWidth > e.clientWidth + 1 && overflowX !== 'visible' && textOverflow !== 'ellipsis' && !e.matches('.hub-groups, .meter, .sr-only')) out.push('cut: ' + (e.className.baseVal ?? e.className) + ' ' + e.textContent.slice(0, 40));
-    if (e.matches('button, h3, p, td, th, li') && !e.closest('.hub-groups') && (r.left < -2 || r.right > innerWidth + 2)) out.push('outside: ' + e.textContent.slice(0, 40));
-  }
-  // A realm is read at a glance: its name takes two lines at most.
-  for (const cell of page.querySelectorAll('.boards tbody .ladder__time')) {
-    const words = document.createRange();
-    words.selectNodeContents(cell);
-    const lines = new Set([...words.getClientRects()].map((r) => Math.round(r.top))).size;
-    if (lines > 2) out.push(lines + ' lines: ' + cell.textContent);
-  }
-  return out;
-};
-
+const f = await launch({ features: own, provider: provider.settings, database: db });
 async function visit(language, [size, screen], { signedIn = true, off = false, features, lobby = true } = {}) {
   const w = words[language];
   const p = await f.play(undefined, {
@@ -128,7 +113,7 @@ async function boards(p, where) {
   await p.page.locator('.hub-page .boards tbody tr').first().waitFor();
   await p.picture(where + '-dungeons');
   await p.press(p.w.arena);
-  await p.page.locator('.hub-page .ranks__table').waitFor();
+  await p.page.locator(table).waitFor();
   await p.picture(where + '-arena');
 }
 
@@ -140,7 +125,7 @@ try {
       await p.page.locator('.lobby__saves').getByText(p.w.waits).waitFor();
       await p.shot(`ladders-lobby-${language}-${size[0]}`);
       await p.press(p.w.character, '.lobby');
-      await p.page.locator('.ladders__one .meter').nth(2).waitFor();
+      await p.page.locator('.ladders__one .meter').nth(bars - 1).waitFor();
       await p.picture('lobby-profile');
       await p.press(p.w.records);
       await p.press(p.w.boards);
@@ -158,7 +143,7 @@ try {
       await p.page.locator('.world .vitals').waitFor();
       await p.page.locator('.rank__name').click();
       await p.press(p.w.profile);
-      await p.page.locator('.ladders__one .meter').nth(2).waitFor();
+      await p.page.locator('.ladders__one .meter').nth(bars - 1).waitFor();
       await p.picture('world-profile');
       await p.press(p.w.records);
       await p.press(p.w.boards);
@@ -175,14 +160,14 @@ try {
       // Whoever comes in finds its page open.
       await p.page.locator('.hub-page').waitFor();
       await p.press(p.w.records);
-      await p.page.locator('.hub-page .ranks__table').waitFor();
+      await p.page.locator(table).waitFor();
       await p.picture('arena-boards');
       await p.press(p.w.character);
       await p.press(p.w.tasks);
       await p.sees(p.w.taken);
       await p.press(p.w.character);
       await p.press(p.w.profile);
-      await p.page.locator('.ladders__one .meter').nth(2).waitFor();
+      await p.page.locator('.ladders__one .meter').nth(bars - 1).waitFor();
       await p.context.close();
     }
   for (const language of only) {
