@@ -87,21 +87,83 @@ it('needs a circle that stands, within reach, and says what is missing without a
   }
 });
 
-it('does not make a circle beat once more that is only waiting for the skill', () => {
-  for (const [keys, move] of [[q, shift], [r, great], [f, opened]] as const) {
-    const g = drawn(['brute', 0, 5]),
-      { ring, z } = g;
-    g.craft.charge = full;
-    g.run(ring.next - z.t + (array.beats - 1) * HZ - 5);
-    const had = lost(g.mob);
-    expect(ring.beat).toBe(array.beats);
-    // Its last second is over in five frames, and it stays for as long as she needs.
-    g.run(move.startup, keys);
-    expect([z.rings.length, ring.beat, lost(g.mob)]).toEqual([1, array.beats, had]);
-    g.hurt();
-    g.run(2);
-    if (keys !== q) expect([z.rings.length, lost(g.mob)]).toEqual([0, had]);
-  }
+/** What can become of a skill that she has pressed. */
+const ends: Record<string, (g: Ground) => void> = {
+  blow: (g) => g.hurt(),
+  // Her posture breaks, or a boss throws her down.
+  stagger: (g) => (Object.assign(g.p, { poise: 1 }), g.hurt()),
+  fall: (g) => g.hurt(5, { ...g.mob, anim: 'field_quake' }),
+  dash: (g) => g.run(1, key.dash),
+  death: (g) => g.hurt(999),
+  // For a lesson, a dungeon or a match, and back again.
+  leaving: (g) => {
+    g.z.remove(g.p.id);
+    g.run(30);
+    g.z.people.set(g.p.id, g.p);
+    g.run(1);
+  },
+};
+const every = [[q, shift, 'shift'], [r, great, 'grand'], [f, opened, 'unseal']] as const;
+
+it('never makes a circle beat more often than it may, nor stay for ever, in whichever of its last ticks a skill comes and however that ends', () => {
+  // Each of them does what it is called after.
+  const poses = Object.entries(ends).map(([how, end]) => {
+    const g = drawn(['brute', 0, 5]);
+    end(g);
+    return [how, g.p.dead > 0 ? 'dead' : g.p.anim];
+  });
+  expect(poses).toEqual([['blow', 'hurt'], ['stagger', 'stagger'], ['fall', 'fall'], ['dash', 'dash'], ['death', 'dead'], ['leaving', 'idle']]);
+  const one = beats(20 + 34, 1) + 1;
+  for (const [keys, { startup }, skill] of every)
+    for (let before = 0; before <= HZ + startup; before++)
+      for (const [how, end] of [['finished', undefined], ...Object.entries(ends)] as const)
+        for (const at of end ? [startup - 1, startup] : [0]) {
+          const g = drawn(['brute', 0, 5]),
+            { ring, z, craft } = g,
+            said = [skill, before, how, at].join(' ');
+          // Seven of its beats have gone by, and in so many ticks it is over.
+          Object.assign(ring, { beat: array.beats - 1, next: z.t + 1 });
+          if (before < HZ) g.run(HZ - before);
+          else ring.next += before - HZ;
+          const had = lost(g.mob),
+            left = array.beats - ring.beat;
+          craft.charge = full;
+          g.run(at + 1, keys);
+          end?.(g);
+          for (let i = 0; i < 4 * HZ && z.rings.length; i++) {
+            g.run(1);
+            if (ring.beat > ring.beats) break;
+          }
+          expect(ring.beat, said).toBeLessThanOrEqual(ring.beats);
+          expect(z.rings, said).toEqual([]);
+          // What it may still do: its last beat, and what the skill makes of that.
+          const more = skill === 'grand' ? grand.power * 54 + grand.least * grand.beats * one : skill === 'unseal' ? unseal.power * one : 0;
+          expect(lost(g.mob) - had, said).toBeLessThanOrEqual(left * one + more + 2);
+        }
+}, 60_000);
+
+it('keeps nothing of a skill in which she was taken out of the world: she strikes, staggers and uses it again', () => {
+  for (const [keys, { total }, skill] of every)
+    for (let at = 1; at <= total; at++) {
+      const g = drawn(['brute', 0, 3]),
+        { p, z, craft } = g,
+        said = skill + ' ' + at;
+      craft.charge = full;
+      g.run(at, keys);
+      expect(p.anim, said).toBe(skill);
+      z.remove(p.id);
+      g.run(2 * HZ);
+      z.people.set(p.id, p);
+      g.run(1);
+      expect([craft.swap, craft.work, z.rings], said).toEqual([undefined, undefined, []]);
+      Object.assign(p, g.start, { face: 0 });
+      const had = lost(g.mob);
+      g.run(30, key.slash);
+      expect(lost(g.mob), said).toBeGreaterThan(had);
+      g.run(HZ);
+      g.hurt();
+      expect(p.anim, said).toBe('hurt');
+    }
 });
 
 describe('Di Trận', () => {

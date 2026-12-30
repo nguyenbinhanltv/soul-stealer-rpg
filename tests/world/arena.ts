@@ -64,7 +64,7 @@ export function stand(calling: Calling, pair: [Family, Family], foes: Spot[]) {
       z.events.length = 0;
     }
   };
-  const hurt = (n = 5) => (z as unknown as { hurt(p: object, n: number): void }).hurt(p, n);
+  const hurt = (n = 5, by?: Mob) => (z as unknown as { hurt(p: object, n: number, by?: Mob): void }).hurt(p, n, by);
   /** Its stance goes at once. */
   const open = (m = mobs[0]) => z.stances.wear(m, 1e6, false, z.t);
   const frame = () => eyes.frame(z, p, 0);

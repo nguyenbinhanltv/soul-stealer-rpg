@@ -103,7 +103,11 @@ export const seal: Rules = {
     tell(z, p, id, z.t, 0, circles, craft.swap?.from, craft.swap?.to);
   },
   step(z, p) {
-    p.craft.circles = standing(z, p);
+    const { craft } = p;
+    // Whoever is taken out of the world for a lesson, a dungeon or a match comes back to none of what she was at.
+    if (p.until <= z.t || p.anim !== 'shift') craft.swap = undefined;
+    if (p.until <= z.t || p.anim !== craft.work?.skill) craft.work = undefined;
+    craft.circles = standing(z, p);
     workOn(z, p);
   },
   carry: go,
@@ -132,7 +136,7 @@ export const seal: Rules = {
   },
 };
 function gliding(z: Zone, { craft: { swap } }: Adept) {
-  return !!swap && z.t - swap.began >= glide.from;
+  return !!swap && z.t - swap.began >= glide.from && z.t - swap.began <= glide.to;
 }
 /** Nothing comes of it any more, and her circles go on as if she had not begun. */
 function letBe(z: Zone, p: Adept) {
