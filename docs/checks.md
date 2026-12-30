@@ -76,6 +76,8 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | `world-lords.mjs` | One of the three lords from the door to the reward, a picture of every blow, and what is drawn meanwhile. `--lord=dragon`, `giant` or `fox`, `--hard`, `--party`, `--small`, `--level=low` | 3 to 4 min |
 | `world-rift.mjs` | A rift from its first second to its last with a computer and a phone, on the shore and on the ice lake: the bar against the ledger, and pictures. `--area=shore`, `--lang=en` | 3 min |
 | `world-boards.mjs` | The page of the boards on a computer and on a phone, in both languages, with 70 people on it: everybody by cultivation, the times of a dungeon, the tab of the Tower. Fails when a line runs out to the side. Pictures | 1 min |
+| `world-ladders.mjs` | The profile, the page of all boards and the tasks of the day, from the lobby, the open world and the arena, on a computer and on a phone. Also a lobby without a character, without the features and without a server. `--language vi` takes one. Pictures | 2 min for each language |
+| `world-tower-gate.mjs` | The gate to the Tower at Bến Đèn: there, and back to the same spot from the lobby, from a run and from a fall, with nobody left in the region meanwhile, then with the gate closed. `--language vi` takes one. Pictures | up to 6 min for each language |
 | `world-fights.mjs` | All five guardians of the dungeons by keyboard, nothing skipped. `HK_FIGHT=kiln:1` takes one, and needs 2 to 4 min for it | 3 min |
 | `world-fist.mjs` | The fist fighter: figure, moves, what others see | 68 s |
 | `world-seal.mjs` | The array master, the same way | 35 s |
@@ -119,6 +121,7 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | `world-field.mjs` | An incoming blow as three kinds of players see it | 85 s |
 | `world-flashes.mjs` | Changes of brightness in a fight. No certificate | 2 min |
 | `world-feedback.mjs` | What answers a blow: words, sound and picture, also for four players | 57 s |
+| `world-feel.mjs` | The same blow with the page flag `feel` off and on, picture by picture, from the sources. Fails if the region or anybody's place differs. Prints where its trace is brightest, how long both keep their pose, what is heard and how far the view goes, and puts a sheet of each blow into `artifacts/world-feel`, to be looked at. `--calling sword,fist,seal`, `--moves cuts,narrow,wide,skills` or the name of a skill, `--who own,other`, `--foe husk`, `--size 844x390`, `--set shake=soft` for the settings, `--still` for less motion, `--whole` for the whole view, `--port 5900` | 60 s |
 | `world-motion.mjs` | Feet that slide, turning, stopping, with `footwork` off and on | 3 min |
 | `world-walk.mjs` | Letting go of the stick at any moment ends in the same place. A drag during which the page or the region was late is made again. On a busy machine about one run in ten still fails with both in time, mostly at 22 cm where 15 are allowed: that is one step of the server, 50 ms, by which his word came late | 34 s |
 | `world-trails.mjs` | Both trails through the bamboo: the leader, his covered pack, the way round, the blessing of the stone | 67 s |

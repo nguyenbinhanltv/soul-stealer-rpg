@@ -147,7 +147,10 @@ export class WorldFists {
       reach = distance(e, e.to),
       dx = Math.sin(face),
       dz = Math.cos(face),
-      power = share * (0.5 + 0.5 * this.light.flash);
+      power = share * (0.5 + 0.5 * this.light.flash),
+      // What runs ahead of the fist sets off before that, if the blow is still to land.
+      { lands = 0 } = e,
+      met = now + lands;
     // Straight out of a dash both feet still slide: two lines close to the ground run into the blow.
     if (e.chained)
       for (const side of [-0.3, 0.3]) {
@@ -160,10 +163,11 @@ export class WorldFists {
         wake.power = 0.4 * power;
         wake.cover = 0.2;
       }
+    if (e.told) return;
     if (e.form === 'wide') {
       // Around himself on one heel: a level stroke of air that comes back to where it began.
       for (let i = 0; i < 2; i++) {
-        const arc = this.kit.arcs.add(now - 0.06 + i * 0.02, 0.17, i ? 0.18 : 0.26);
+        const arc = this.kit.arcs.add(met - 0.06 + i * 0.02, 0.17, i ? 0.18 : 0.26);
         arc.at.set(e.x, i ? 0.92 : 1.12, e.z);
         arc.facing = face;
         arc.from = -1.62;
@@ -175,7 +179,7 @@ export class WorldFists {
         arc.tint.copy(AIR);
         arc.power = (i ? 0.6 : 0.95) * power;
       }
-      const rim = this.kit.marks.add('ring', now, 0.5, e.x, e.z, reach + 0.2);
+      const rim = this.kit.marks.add('ring', met, 0.5, e.x, e.z, reach + 0.2);
       rim.from = 0.5;
       rim.line = 0.1;
       rim.tint.copy(AIR);
@@ -184,7 +188,7 @@ export class WorldFists {
       for (let i = 0; i < 6; i++) {
         const a = face + (i * Math.PI) / 3,
           p = offset(e, a, reach * 0.8);
-        this.kit.sparks.burst(puffs, 2, p.x, 0.1, p.z, Math.sin(a), 0.3, Math.cos(a), DUST, share);
+        this.kit.sparks.burst(puffs, 2, p.x, 0.1, p.z, Math.sin(a), 0.3, Math.cos(a), DUST, share, lands);
       }
       return;
     }
@@ -194,9 +198,9 @@ export class WorldFists {
         end = beside(e, face, reach + 0.2);
       this.streak('cut', now, 0.32, from, end, 0.1, AIR, 1.8 * power);
       this.streak('cut', now, 0.2, from, end, 0.2, AIR, 0.6 * power);
-      for (let i = 0; i < 3; i++) this.ring(now + i * 0.03, 0.26, beside(e, face, reach * (0.45 + 0.25 * i)), CHEST, 0.5 - 0.12 * i, AIR, 0.9 * power);
-      this.kit.sparks.burst(chips, share < 1 ? 3 : 10, end.x, CHEST, end.z, dx, 0.04, dz, AIR, power);
-      this.kit.sparks.burst(puffs, 3, e.x - dx * 0.3, 0.1, e.z - dz * 0.3, -dx, 0.3, -dz, DUST, share);
+      for (let i = 0; i < 3; i++) this.ring(met + i * 0.03, 0.26, beside(e, face, reach * (0.45 + 0.25 * i)), CHEST, 0.5 - 0.12 * i, AIR, 0.9 * power);
+      this.kit.sparks.burst(chips, share < 1 ? 3 : 10, end.x, CHEST, end.z, dx, 0.04, dz, AIR, power, lands);
+      this.kit.sparks.burst(puffs, 3, e.x - dx * 0.3, 0.1, e.z - dz * 0.3, -dx, 0.3, -dz, DUST, share, lands);
       return;
     }
     if (e.amount === 3) {
@@ -204,17 +208,17 @@ export class WorldFists {
       for (const side of [-0.17, 0.17])
         this.streak('comet', now, 0.24, beside(e, face, 0.45, side), beside(e, face, reach, side), 0.13, AIR, 1.1 * power);
       const end = beside(e, face, reach * 0.82);
-      this.ring(now, 0.3, end, CHEST - 0.04, 0.72, AIR, 1.1 * power);
-      this.ring(now + 0.05, 0.24, end, CHEST - 0.04, 0.42, AIR, 0.7 * power);
-      this.kit.sparks.burst(puffs, share < 1 ? 2 : 6, end.x, 0.5, end.z, dx, 0.2, dz, DUST, share);
+      this.ring(met, 0.3, end, CHEST - 0.04, 0.72, AIR, 1.1 * power);
+      this.ring(met + 0.05, 0.24, end, CHEST - 0.04, 0.42, AIR, 0.7 * power);
+      this.kit.sparks.burst(puffs, share < 1 ? 2 : 6, end.x, 0.5, end.z, dx, 0.2, dz, DUST, share, lands);
       return;
     }
     // Left, then right, each from its own shoulder.
     const side = e.amount === 1 ? 0.15 : -0.15,
       end = beside(e, face, reach * 0.86, side * 0.4);
     this.streak('comet', now, 0.2, beside(e, face, 0.35, side), end, 0.11, AIR, 1.15 * power);
-    this.ring(now + 0.02, 0.2, end, CHEST, 0.34, AIR, 0.8 * power);
-    if (share === 1) this.kit.sparks.burst(chips, 3, end.x, CHEST, end.z, dx, 0.1, dz, AIR, 0.7 * power);
+    this.ring(met + (lands ? 0 : 0.02), 0.2, end, CHEST, 0.34, AIR, 0.8 * power);
+    if (share === 1) this.kit.sparks.burst(chips, 3, end.x, CHEST, end.z, dx, 0.1, dz, AIR, 0.7 * power, lands);
   }
 
   /** Song Kình on its way: both fists drawn behind him and the dust he kicks up. */

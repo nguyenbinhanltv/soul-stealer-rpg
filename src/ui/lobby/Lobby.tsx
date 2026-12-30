@@ -19,6 +19,8 @@ import { Outdated } from '../parts/Outdated';
 import { recall } from '../remember';
 import { Menu, type MenuScreenProps } from '../screens/Menu';
 import { useHud, type GameCommands } from '../store';
+import { TasksLine } from '../tasks/TasksLine';
+import { cameByGate, hasLeft, isLeaving } from '../towerGate';
 import { wants } from '../tower/saves/sides';
 import type { Call, JoinWorld } from '../WorldEntry';
 import { worldPage } from '../worldPage';
@@ -289,6 +291,18 @@ export function Lobby({ game, open, touch, join, entry }: LobbyProps) {
     },
   };
 
+  /** Back to Bến Đèn, for whoever has come by its gate. If there is no way in now, its card says why. */
+  const home = () => (doors.world === 'open' ? ways.go() : choose('world'));
+  // He has said so in the middle of the Tower already. The lobby has only to know first who he is.
+  useEffect(() => {
+    if (!usable || !isLeaving() || doors.world === 'asking') return;
+    const go = setTimeout(() => {
+      hasLeft();
+      home();
+    });
+    return () => clearTimeout(go);
+  }, [usable, doors.world]);
+
   const lines: Record<ModeId, ReactNode> = {
     tower: best ? (
       <>
@@ -315,6 +329,7 @@ export function Lobby({ game, open, touch, join, entry }: LobbyProps) {
         {join && <Who t={t} known={known} ways={ways} />}
         <Outdated className="lobby__outdated" />
         <Saves t={t} open={() => game.openPage('saves')} />
+        {session?.tasks && usable && <TasksLine open={() => game.openPage('records', 'feats')} />}
       </div>
       <div className="lobby__side">
         {inviting ? (
@@ -347,6 +362,8 @@ export function Lobby({ game, open, touch, join, entry }: LobbyProps) {
                   game.start();
                 }}
                 daily={() => game.openLadder('day')}
+                back={join && cameByGate() ? home : undefined}
+                busy={busy}
               />
             ) : (
               <OnlineDetails

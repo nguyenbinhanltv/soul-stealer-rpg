@@ -278,7 +278,7 @@ async function open(browser, { width, height, quality }) {
       const settings = settingsOf({ quality, adaptive: false, looks: false, weather: false }, { quality, calm: false });
       const view = await WorldView.start(document.getElementById('host'), assets, never, () => {}, settings);
       const page = {
-        receive: (link, now) => ((window.clock = now), view.receive(link.frame, link.actors.get('me'))),
+        receive: (link, now) => ((window.clock = now), view.receive(link.frame, link.actors.get('me'), [...link.actors.values()])),
         press: (seq, data, now, link) => view.motion.press(seq, data, now, link.frame, link.actors.get('me'), link.actors.values()),
         draw: (link, dt, stick, now) => ((window.clock = now), view.draw(link, dt, stick, '')),
       };

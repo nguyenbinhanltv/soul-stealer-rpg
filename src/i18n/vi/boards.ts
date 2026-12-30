@@ -2,8 +2,6 @@ import type english from '../en/boards';
 import { areaLike } from '../phrase.ts';
 
 export default areaLike<typeof english>()({
-  tabs: 'Các bảng',
-  dungeons: 'Phụ bản',
   byRealm: 'Xếp theo tu vi. Bằng nhau thì ai đạt trước đứng trên. Bảng ghi lại mỗi phút.',
   byTime: 'Chỉ tính thời gian giao đấu, và cả nhóm phải đi cùng nhau từ trận đầu đến trận cuối. Những lần vượt trước khi có bảng không được tính.',
 

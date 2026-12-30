@@ -294,11 +294,12 @@ it('turns the pages of a long board without a gap, and finds the player in it', 
   expect([hud.get().ladder.state, rows().length]).toEqual(['failed', PAGE]);
 });
 
-it('takes a page that something else sends in the place of the board for no board', async () => {
-  await openBoard();
-  const { hud, ladder, ready } = visit();
-  await ready();
-  vi.stubGlobal('fetch', async () => new Response('<!doctype html><title>Sign in to this network</title>', { headers: { 'Content-Type': 'text/html' } }));
+it('takes a page that somebody else has sent in its place for a board that is away', async () => {
+  const server = createServer((_, response) => response.setHeader('Content-Type', 'text/html').end('<!doctype html>'));
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  closing.push(() => (server.closeAllConnections(), server.close()));
+  line.base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const { hud, ladder } = visit();
   await ladder.load('all');
   expect(hud.get().ladder).toMatchObject({ state: 'failed', board: null });
 });

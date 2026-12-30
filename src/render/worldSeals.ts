@@ -3,7 +3,7 @@ import type { Family } from '../world/build';
 import { wardReach } from '../world/arts';
 import { array, stroke } from '../world/callings';
 import { grand } from '../world/crafts/seal';
-import type { Effect } from '../world/protocol';
+import { HZ, type Effect } from '../world/protocol';
 import { distance, offset, toward, type Point } from '../world/shore';
 import { FAMILY_COLORS, HOSTILE_COLOR } from './palette';
 import { WET as INK, type GlintKind } from './vfx/glints';
@@ -186,7 +186,12 @@ export class WorldSeals {
       far = distance(e, e.to),
       power = share * (0.5 + 0.5 * this.light.flash),
       few = share < 1,
-      hand = aside(e, face, 0.6, -0.12);
+      hand = aside(e, face, 0.6, -0.12),
+      // The brush sets off before that, if the blow is still to land.
+      { lands = 0 } = e,
+      met = now + lands,
+      // A line that leaves her hand is at its brightest right after.
+      leaves = lands ? met - 1 / HZ : now;
     // Straight out of a dash she writes twice: a paler hand follows the first.
     if (e.chained) {
       this.line('comet', now + 0.05, 0.3, aside(e, face, -1.5, 0.32), 0.5, aside(e.to, face, -0.2, 0.3), 1.5, 0.13, COLORS.soul, 1.1 * power);
@@ -198,6 +203,7 @@ export class WorldSeals {
       wake.power = 0.5 * power;
       wake.cover = 0.2;
     }
+    if (e.told) return;
     if (e.form === 'narrow') {
       // One long stroke down the ground, as broad as what it hits.
       const middle = offset(e, face, 0.4 + far / 2);
@@ -205,7 +211,7 @@ export class WorldSeals {
         [INK, stroke.half * 1.1, 0, 0.92, 0.7, 0],
         [JADE, stroke.half * 0.24, 1.3, 0.3, 0.45, AFTER],
       ] as const) {
-        const line = this.kit.marks.add('wake', now + late, life, middle.x, middle.z, width);
+        const line = this.kit.marks.add('wake', leaves + late, life, middle.x, middle.z, width);
         line.yaw = face;
         line.length = far / 2;
         line.stroke = 0.22;
@@ -213,24 +219,24 @@ export class WorldSeals {
         line.power = light * power;
         line.cover = cover * share;
       }
-      this.line('comet', now, 0.2, hand, CHEST, e.to, 0.7, 0.2, JADE, 1.5 * power);
+      this.line('comet', leaves, 0.2, hand, CHEST, e.to, 0.7, 0.2, JADE, 1.5 * power);
       if (!few)
         for (let i = 1; i < 5; i++) {
           const p = offset(e, face, (far * i) / 5);
-          this.kit.sparks.burst(drops, 2, p.x, 0.15, p.z, Math.sin(face), 0.5, Math.cos(face), INK, 1, i * 0.02);
+          this.kit.sparks.burst(drops, 2, p.x, 0.15, p.z, Math.sin(face), 0.5, Math.cos(face), INK, 1, lands + i * 0.02);
         }
       return;
     }
-    this.line('comet', now, 0.16, hand, CHEST, e.to, CHEST, 0.1, JADE, 0.75 * power);
+    this.line('comet', leaves, 0.16, hand, CHEST, e.to, CHEST, 0.1, JADE, 0.75 * power);
     if (e.form === 'wide') {
       // The sign bursts: its strokes fly apart along the ground.
       const reach = stroke.burst;
-      this.ripple(e, now, 0.55, e.to, 0.3, reach, 0.42, INK, 0, 0.92 * share);
-      this.ripple(e, now + AFTER, 0.42, e.to, 0.2, reach, 0.07, JADE, 1.1 * power);
+      this.ripple(e, met, 0.55, e.to, 0.3, reach, 0.42, INK, 0, 0.92 * share);
+      this.ripple(e, met + AFTER, 0.42, e.to, 0.2, reach, 0.07, JADE, 1.1 * power);
       for (let i = 0; i < 6; i++) {
         const a = face + (i * Math.PI) / 3 + 0.3,
           p = offset(e.to, a, reach * 0.55),
-          line = this.kit.marks.add('wake', now, 0.45, p.x, p.z, 0.2);
+          line = this.kit.marks.add('wake', met, 0.45, p.x, p.z, 0.2);
         line.yaw = a;
         line.length = reach * 0.42;
         line.stroke = 0.25;
@@ -238,18 +244,18 @@ export class WorldSeals {
         line.power = i % 2 ? 1.1 * power : 0;
         line.cover = (i % 2 ? 0.3 : 0.92) * share;
       }
-      this.kit.sparks.burst(drops, few ? 2 : 9, e.to.x, 0.5, e.to.z, 0, 1, 0, INK, 1);
+      this.kit.sparks.burst(drops, few ? 2 : 9, e.to.x, 0.5, e.to.z, 0, 1, 0, INK, 1, lands);
       return;
     }
     const n = e.amount === 3 ? 2 : e.amount === 2 ? 1 : 0,
       front = { x: e.to.x, z: e.to.z + 0.4 };
     // It stands on somebody who may be about to strike, so he is seen through it.
-    if (n === 2) this.sign('drum', now, 0.4, front, 0.95, 0.6 * power, 0.4 * share);
+    if (n === 2) this.sign('drum', met, 0.4, front, 0.95, 0.6 * power, 0.4 * share);
     else {
       const [x, y, tx, ty] = STROKES[n];
       this.brush(now, 0.4, { x: front.x + x, z: front.z }, CHEST + y, { x: front.x + tx, z: front.z }, CHEST + ty, 0.2, power, share);
     }
-    if (!few) this.kit.sparks.burst(drops, 2 + n, front.x, CHEST, front.z, Math.sin(face), 0.3, Math.cos(face), INK, 1);
+    if (!few) this.kit.sparks.burst(drops, 2 + n, front.x, CHEST, front.z, Math.sin(face), 0.3, Math.cos(face), INK, 1, lands);
   }
 
   private known({ x, z, ring, hostile }: Point & Pick<Effect, 'ring' | 'hostile'>, family?: Family) {

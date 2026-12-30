@@ -1,0 +1,47 @@
+/** The three tasks of a day. They are shown in the lobby, in the open world and in the arena, and what they bring is
+ * written in the journal. The numbers in here come from src/world/tasks.ts. */
+export default {
+  title: 'Tasks of the day',
+  any: 'Each can be done in any mode.',
+  missed: 'Miss a day and you lose nothing.',
+  fresh: 'New ones in {h} h {m} min',
+
+  wins: 'Win fights',
+  winsTower: 'each floor you clear',
+  winsArena: 'each round you win',
+  endings: 'See it through',
+  endingsTower: 'a run past floor 5',
+  endingsArena: 'a match fought to its end',
+  lords: 'Beat the strong',
+  lordsTower: 'each lord of a floor',
+  lordsArena: 'each match you win',
+  far: 'In one go',
+  farTower: 'a run past floor 10',
+  farArena: 'a match won without losing a round',
+  // The ways of the open world. Those that are open stand beside each other with a dot between them.
+  felled: 'every {pack} enemies you fell yourself',
+  gate: 'each Quỷ Môn (Demon Gate) broken with a full share',
+  warden: 'each win over Thạch Vệ (Stone Guard)',
+  stage: 'each stage of a dungeon',
+  lord: 'each lord of a dungeon',
+  dungeon: 'a whole dungeon',
+  part: 'each stage of a hunt',
+  huntLord: 'each lord of a hunt',
+  hunt: 'a whole hunt',
+  rift: 'each rift that gives you all its rewards',
+  matches: 'In the arena only matches found by searching count, and at most {n} against the same opponent within {hours} hours.',
+
+  reading: 'Counting what you have done today…',
+  count: '{done}/{goal}',
+  worth: '{ash} ash',
+  taken: 'Collected',
+  take: 'Collect {ash} ash',
+  taking: 'Collecting',
+  waits: '{ash} ash to collect',
+  yesterday: 'From yesterday: {task}',
+  room: 'Today the Tower, the arena and these tasks can still bring you {left} of {most} ash.',
+  full: 'Today has no room for more ash. What you have finished waits until tomorrow.',
+  refused: 'Nothing was collected. Try again.',
+
+  paid: 'Task of the day: {task} · +{ash} ash',
+} as const;

@@ -111,7 +111,7 @@ export async function standingOf(db: Client, id: string): Promise<Standing> {
 }
 
 /** Two who are one person: under one account, or seen on one device. Such a pair can still fight, only not for the place. */
-const oneDevice = async (db: Client, a: string, b: string) =>
+export const oneDevice = async (db: Client, a: string, b: string) =>
   !!(
     await db.query('SELECT 1 FROM world_access a JOIN world_access b ON a.device=b.device WHERE a.owner=$1 AND b.owner=$2 LIMIT 1', [
       a,

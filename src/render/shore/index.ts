@@ -20,6 +20,7 @@ import { Land } from './land';
 import { People } from './people';
 import { settleShade } from './shade';
 import { Surfaces } from './surfaces';
+import { TowerDoor } from './towerDoor';
 import { Waters } from './waters';
 import { Grass, Meadow, scatter } from './wilds';
 import { raise } from './works';
@@ -34,6 +35,7 @@ interface ShoreOnly {
   keepsakes: Keepsakes;
   works: GuildWorks;
   hall: Hall;
+  door: TowerDoor;
 }
 
 /** One area of the open world. The order in which it is laid out decides where chance puts everything. */
@@ -92,6 +94,7 @@ export class Shore {
         keepsakes: new Keepsakes(land),
         works: raise(land, preview),
         hall: new Hall(land),
+        door: new TowerDoor(land),
       };
     this.people = new People(land, area);
     this.ferry = new Ferry(land, lake ? lakePlaces.ferry : places.ferry);
@@ -134,6 +137,7 @@ export class Shore {
     if (shore) {
       shore.dock.update(frame);
       shore.keepsakes.update(hero, time);
+      shore.door.update(hero);
       const { air } = env,
         { flag } = worksAt;
       shore.finery.update(p, hero, lit, time, air);

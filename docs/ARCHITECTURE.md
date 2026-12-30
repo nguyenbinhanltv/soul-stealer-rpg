@@ -623,7 +623,36 @@ Who has the most cultivation, and which party was the fastest through each dunge
 - `src/world/boards.ts` says which boards there are (`Look`) and what a reader gets (`BoardView`). `server/world/boards.ts` has their three tables, whose version stands there alone (`boardsVersion`).
 - Nothing is ranked while somebody reads. `cleared` writes a time in the transaction that pays for the fight. `Boards` collects whose cultivation has changed and writes it down once a minute. After a start it looks once through everybody for what it has missed, five hundred at a time so that other orders go in between, and takes off whoever an older release has erased.
 - A place is the true one, so a reader sees a gap where somebody stands whom he has blocked, or who has blocked him.
-- `src/ui/WorldBoards.tsx` is the page, on the table and the tabs of the Tower's leaderboard. With the flag `hub` that leaderboard is one of its tabs. Another board needs a tab there and a `Look` of its own.
+- `src/ui/WorldBoards.tsx` is the page, on the table and the tabs of the Tower's leaderboard. Another board needs a `Look` of its own and a place in `src/ui/boards/WorldBoard.tsx`.
+
+### One page for the boards of all modes, and one profile
+
+With `hub` the lobby, the open world and the arena open the same page, `src/ui/boards/BoardsPage.tsx`, with a tab for each board: the Tower, the realms, the dungeons, the arena. The names and their order are in `NAMES`. Whoever opens the page hands in what it can draw, and what is not handed in has no tab.
+
+- `LobbyBoards` draws the Tower's by itself. It fetches the code of the open world only once somebody turns to one of the others, and says why a board cannot be read: no answer, no character, or a server that keeps none (`Shut.tsx`).
+- `src/ui/profile/Ladders.tsx` shows the farthest floor, the realm and the rank side by side, in the group Character of every mode. In the lobby the floor is that of the saves in this browser, which `TowerLink` holds against the account. The open world does not touch them, so there it shows what the session says of the account (`tower`), and the saves only if they belong to the same one. A line of the season belongs at its bottom, and the boards of a harder Tower are one more line in `NAMES`.
+- `node scripts/verify/world-ladders.mjs` opens all of it from all three modes, and from a lobby without a character, without the features and without a server.
+
+## Three tasks a day
+
+They are behind the feature `daily_tasks`. `src/world/tasks.ts` says what a day can ask for and what counts for it in each mode, `server/world/tasks.ts` draws and counts.
+
+- The tasks follow from the day (UTC) and from what the server has open, so nobody writes them down and everybody has the same. What somebody has done is counted from the journal (`world_receipt`) whenever he looks. There is no counter that could disagree with it.
+- Each task pays 20 ash, once: the order is `task/<day>/<kind>`, and the journal takes an order only once. They share the 210 ash of the day with the Tower and the arena (`leftToday`). A task that no longer fits waits until the end of the next day. Nothing is lost by missing a day.
+- Of the matches in the arena only those count that the search has made, with a round fought to its end, and three a day against the same opponent (`credited`). It is written into the receipt with the match, so a match from before the feature was on counts for nothing.
+- A run of the Tower counts on the day it is handed in. Automatic hunting counts for nothing. The task `far` can be done in the open world only where `runs` or `hunts` is on, so elsewhere nobody is asked for it. The page names only the ways that are open (`extras` in the answer), and for a guest only the open world.
+- When nobody answers, `useTasks` goes on asking, a little later each time, and the page says so above what it knew last.
+- Table version 11 is only an index for the ash of the day. An older release does not know `task/` in the journal, but keeps it.
+
+## The gate to the Tower at Bến Đèn
+
+A way from the open world into the Tower and back, behind the feature `tower_gate` and the page flag `hub`. Nobody needs it: the lobby leads into the Tower as it always did.
+
+- It is a place (`towerDoor`, `src/world/shore.ts`) beside the small pagoda west of the dock, where two lanterns burn as long as it is open. The order `tower:enter` is taken only there. It is refused in a party, which has to be left first, so that nobody loses one without having been told.
+- `climb` (`server/world/game.ts`) takes the character out of the region like a journey does, writes down the spot, answers `tower` and closes the connection. So the place in the region is free at once, and for whoever comes back the region may be full, as for everybody.
+- The page then opens the lobby on the Tower. `src/ui/towerGate.ts` remembers in the tab that he came by the gate, and the lobby, the menu of a run and the end of a run offer the way back. It leads to the spot that was written down. Whether the gate is open by then does not matter.
+- `node scripts/verify/world-tower-gate.mjs` walks it on a computer and on a phone in both languages, and closes the gate while somebody is in the Tower.
+
 
 ## Beyond the edge
 
@@ -683,6 +712,13 @@ Where the interface lies is asked of the page itself (`ui/panels.ts`), about twi
 - `Feeling` remembers only what it needs to know how somebody fell: the last blow, and who fell in the last quarter of a second. It lives outside the simulation, which goes on in whole ticks and knows nothing of stops.
 - Stops are rationed, one in 0.28 seconds. In between, only one with more `weight` gets through: a kill after a critical blow, and always a parry or the end of a lord.
 - The settings have the last word: `stops` for stops and slow motion, `shake` for every shake, `looks` for all that takes the camera away from him. A request for less motion turns off the last two.
+
+The open world cannot stop its clock, for others stand in the same one. Behind the flag `feel` (`?try=feel`) a blow is felt there by poses alone. How long each blow holds, what is heard as it begins and how the view gives stands with the move itself (`Feel` in `src/world/frames.ts`).
+
+- `src/world/feel.ts` is plain arithmetic. `Blow` says how far a clip is shown behind or ahead of its move, and `reaches` whom it meets by the numbers of the region, so that one's own page need not wait for the answer to hold a pose. It decides nothing else: every hit is still the region's word.
+- `src/render/worldFeel.ts` follows everybody in sight, tells the view what to show, and takes what has been shown and heard out of the events of the region, whichever of the two was first. In a match the region announces a blow long before it lands. There everything keeps to the tick it has named, and a press that is only foreseen gets neither light nor sound.
+- `src/render/worldTraces.ts` holds the light of a cut that has not landed yet. It is brightest in the frame of the hit, moves along if the region has it land at another time, and goes out if the cut is broken off.
+- Whoever is about to strike never holds a pose, so no warning is late, and nothing holds or shakes for the one who is hit.
 
 ## Sound
 

@@ -90,6 +90,8 @@ Bài kiểm tra trình duyệt cần Chromium cho Playwright. Lệnh `pnpm verif
 | `node scripts/verify/world-arena.mjs` | Hai trình duyệt thật đấu với nhau trong Võ Đài, mỗi bên trễ 150 ms cả đi lẫn về: vào từ màn vào game và từ Thế Giới Mở, mời, xem Lực chiến, đấu, mất mạng 4 giây rồi nối lại, kết quả, trở về chỗ cũ. Cần hai bản dựng ở hàng dưới. |
 | `node scripts/verify/world-arena-rounds.mjs` | Hai trình duyệt thật đi từ trang Võ Đài tới kết quả theo mọi cách: tìm trận, mời bạn từ Thế Giới Mở và từ sảnh, đấu bóng, người lệch quá 10%, mất mạng ở hiệp hai, bỏ cuộc, hết giờ và hòa. Bài tự dựng một bản máy chủ có hiệp 8 giây để chạy xong trong khoảng bốn phút. Thêm tên để chạy vài cách, ví dụ `lost,shadow`. Cần bản dựng web ở hàng dưới. |
 | `node scripts/verify/world-ranked.mjs` | [Đấu hạng](ranked.md) bằng hai trình duyệt thật, một máy tính bằng tiếng Anh và một điện thoại bằng tiếng Việt: khung danh hiệu ở sảnh, tìm trận, kết quả, không làm gì suốt hiệp một, rời trận, bảng hạng, rồi đối soát sổ. Tự dựng máy chủ có hiệp ngắn, chạy khoảng hai phút rưỡi. Cần bản dựng web ở hàng dưới. |
+| `node scripts/verify/world-ladders.mjs` | Hồ sơ, trang bảng xếp hạng và việc trong ngày, mở từ sảnh, Thế Giới Mở và Võ Đài, trên máy tính và điện thoại, bằng hai ngôn ngữ. |
+| `node scripts/verify/world-tower-gate.mjs` | Qua cổng Tháp ở Bến Đèn rồi về lại chỗ cũ, trên máy tính và điện thoại, bằng hai ngôn ngữ. Xem [Cổng Tháp](#cổng-tháp-ở-bến-đèn). |
 | `node scripts/verify/world-arena-load.mjs` | Sức chứa của tiến trình Võ Đài và của hàng chờ. Xem [Võ Đài](#võ-đài). |
 | `node scripts/verify/world-duels.mjs` | Máy đấu giả lập đo ba lớp trong Võ Đài: tỉ lệ thắng khi ngang sức ở ba mức tay nghề, độ dài trận, và bên yếu hơn thắng bao nhiêu khi kém 5, 10 và 20% Lực chiến. Chia việc cho nhiều tiến trình, khoảng một phút, lâu hơn khi máy bận. In ra các ô ngang sức ngoài 45–55%, và báo lỗi vì chúng nếu có `--strict`. Thêm `--edge` để so người dựa mép sàn với chính người đó ở giữa sàn, khoảng năm phút với `--games=400`. Thêm `--falls` để đo khi cờ `falls` bật. |
 | `node scripts/verify/world-hunts.mjs` | Máy đấu giả lập đi trọn ải săn ở ba cấp, ba lớp, tổ 1, 2 và 4. Báo lỗi khi một cấp cho tu vi mỗi giờ hơn cấp dưới quá 15%, khi vượt mức của phụ bản, khi quay đầu sớm lại lợi hơn, hoặc khi một mình không đi hết được. `--worn=ember,twin` mặc cặp áo và ngọc mạnh nhất, nên chạy cả hai lần. Khoảng một phút, lâu hơn khi máy bận. |
@@ -295,6 +297,26 @@ Cờ `boards` trong `WORLD_FEATURES` cho bảng Võ cảnh và bảng thời gia
 - **Bảng dữ liệu phiên bản 10.** Ba bảng trống được tạo khi khởi động, dù cờ bật hay tắt, không sửa bảng cũ. Số này chỉ nằm ở `boardsVersion` trong [boards.ts](../../server/world/boards.ts). Bản trước vẫn chạy và ghi bên cạnh.
 - **Bản xem trước.** Với danh sách `WORLD_PREVIEW`, chỉ người trong danh sách mở được trang, nhưng bảng ghi mọi người.
 - **Rút lại.** Bỏ `boards` khỏi `WORLD_FEATURES` rồi khởi động lại. Các dòng đã ghi ở lại. Khi bật lại, bảng Võ cảnh tự bù phần thiếu, còn lượt phụ bản trong lúc tắt thì không có thời gian.
+
+### Việc trong ngày
+
+Cờ `daily_tasks` cho mỗi người ba việc một ngày, làm được ở cả Tháp, Thế Giới Mở và Võ Đài. Sảnh chỉ hiện việc khi `account` cũng bật. Cờ đang tắt trên bản công khai.
+
+- **Tro.** Mỗi việc 20 tro, nằm trong mức 210 tro mỗi ngày chung với Tháp và Võ Đài. Việc không còn chỗ trong ngày thì chờ tới hết ngày hôm sau. Ngày tính theo UTC, tức 7 giờ sáng ở Việt Nam.
+- **Cờ đi cùng.** Việc *Một mạch* chỉ có trong ngày khi `runs` hoặc `hunts` cũng bật, vì ngoài hai cờ đó Thế Giới Mở không có cách làm. Khi cả hai tắt thì ngày nào cũng là ba việc còn lại. Trang chỉ kể những cách đang mở. Khách chưa liên kết tài khoản chỉ thấy cách làm ở Thế Giới Mở.
+- **Đếm từ sổ biên nhận**, không có bảng đếm riêng. Biên nhận trả tro có nguồn `task/<ngày>/<việc>`, nên hỏi bao nhiêu lần cũng chỉ trả một lần.
+- **Võ Đài** chỉ tính trận do hàng chờ ghép, có ít nhất một hiệp đánh xong, và tối đa ba trận mỗi ngày với cùng một người. Trận đánh trước lúc bật cờ không được tính.
+- **Đọc và nhận.** `GET /world/tasks` để xem, `POST /world/tasks` để nhận, cần phiên đăng nhập.
+- **CSDL phiên bản 11** chỉ thêm một chỉ mục, không thêm bảng, và được tạo khi khởi động dù cờ bật hay tắt.
+- **Rút lại.** Bỏ `daily_tasks` khỏi `WORLD_FEATURES` rồi khởi động lại. Tro đã nhận được giữ.
+
+### Cổng Tháp ở Bến Đèn
+
+Cờ `tower_gate` thắp hai đèn cạnh ngôi tháp nhỏ phía tây bến. Đứng đó, người chơi vào được Tháp và về lại đúng chỗ cũ. Cổng chỉ hiện khi trang có cờ `hub`. Cờ đang tắt trên bản công khai, và không ai cần đến cổng, vì sảnh vẫn dẫn vào Tháp như trước.
+
+- **Chỗ trong vùng** được trả ngay khi qua cổng. Lúc về mà vùng đã đầy thì phải chờ như mọi người.
+- **Đang trong tổ** thì phải rời tổ trước. Máy chủ từ chối chứ không tự gỡ ai khỏi tổ.
+- **Rút lại.** Bỏ `tower_gate` khỏi `WORLD_FEATURES` rồi khởi động lại. Ai đang ở trong Tháp vẫn về được chỗ cũ. Không có thay đổi cấu trúc dữ liệu.
 
 ## Đo sức chứa
 

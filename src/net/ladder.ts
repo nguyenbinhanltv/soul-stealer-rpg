@@ -193,7 +193,7 @@ export class Ladder {
       throw new Refused('down');
     }
     const answer = (await response.json().catch(() => ({ error: 'down' }))) as T & { error?: Refusal };
-    // Something on the way may answer in the place of the board, and with a page.
+    // Whoever sends his own page for everything, as the sign-in of a public network does, sends it with a good status.
     if (!response.ok || answer.error) throw new Refused(answer.error ?? 'down');
     return answer;
   }

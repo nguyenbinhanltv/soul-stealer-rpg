@@ -56,6 +56,9 @@ export const camps = [
 const shoreMarks = { ...places, ...Object.fromEntries(camps.map((p, index) => ['camp' + index, p])) };
 export const marks = (area: Area): Record<string, Point> => (area === 'shore' ? shoreMarks : lakePlaces);
 export const boardingRadius = 6;
+/** Where one goes into the Tower: before the pagoda, west of the dock. It is no landmark, because the lobby leads there as well. */
+export const towerDoor = pt(-14.6, 68.8);
+export const atTower = (p: Point, area: Area) => area === 'shore' && within(p, towerDoor, 5);
 /** Used both by the party sheet and the region that freezes the party for a crossing. */
 export function boarding(p: Point & { hp: number }, area: Area, lit: boolean, fighting: boolean) {
   if (p.hp <= 0) return 'fallen';

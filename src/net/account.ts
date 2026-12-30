@@ -1,9 +1,12 @@
 import type { Say } from '../i18n';
 import type { Gear } from '../game/schoolBuild';
 import type { Friend } from '../world/versus';
+import type { Reach } from '../tower/profile';
 import type { Calling } from '../world/callings';
 import type { RankBoard, BoardId, Standing } from '../world/ranks';
+import type { Dungeon } from '../world/runs';
 import type { Saying } from '../world/say';
+import type { TaskView } from '../world/tasks';
 
 /** A piece that is worn, and how far it has been reinforced. */
 export type Worn = { model: Gear; level: number };
@@ -63,6 +66,12 @@ export type Session = {
   arena?: boolean;
   /** Where the fighter here stands in it. Missing while there is no playing for a place. */
   ranked?: Standing;
+  /** The boards of the open world are open, and beside that of the realms there is one for each of these dungeons. */
+  boards?: Dungeon[];
+  /** Whoever is signed in where the server keeps the Tower: the mark of the account (`TowerView`), and the farthest run in it. */
+  tower?: { account: string; record: Reach | null };
+  /** There are tasks for today. */
+  tasks?: boolean;
   /** Missing while the server keeps accounts closed, null when nobody is signed in. A guest has no account. */
   account?: Held | null;
   fighter?: Traveler;
@@ -115,6 +124,13 @@ export async function readFriends(signal?: AbortSignal): Promise<Company> {
 export async function readRanks(board: BoardId, page: number | 'mine', signal?: AbortSignal): Promise<RankBoard> {
   const r = await fetch(`/world/ranks?board=${board}&page=${page}`, { signal: any(8000, signal) });
   if (!r.ok) throw Error('Board unavailable');
+  return r.json();
+}
+/** The tasks of today. `fetch` books what he has done first. */
+export async function askTasks(fetching = false, signal?: AbortSignal): Promise<TaskView> {
+  const order = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' };
+  const r = await fetch('/world/tasks', { ...(fetching && order), signal: any(8000, signal) });
+  if (!r.ok) throw Error('Tasks unavailable');
   return r.json();
 }
 export async function askSession(body: object, signal?: AbortSignal): Promise<{ ok: boolean; status: number; data: Answer }> {

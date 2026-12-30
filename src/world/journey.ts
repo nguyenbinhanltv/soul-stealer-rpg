@@ -55,6 +55,8 @@ export const features = [
   'lords',
   'rift',
   'boards',
+  'daily_tasks',
+  'tower_gate',
   'ranked',
 ] as const;
 export type Feature = (typeof features)[number];

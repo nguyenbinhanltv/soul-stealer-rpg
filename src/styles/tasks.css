@@ -1,0 +1,56 @@
+/* The three tasks of the day, one under the other. What a player has done is cold blue, like everything of his own. */
+
+.tasks__list {
+  display: grid;
+  gap: var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tasks__one {
+  display: grid;
+  gap: var(--space-2);
+}
+.tasks__head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+}
+.tasks__name {
+  flex: 1;
+  margin: 0;
+  font-size: var(--type-5);
+  font-weight: inherit;
+}
+.tasks__worth {
+  color: var(--text-soft);
+  font-size: var(--type-2);
+}
+.tasks__count {
+  min-width: 3em;
+  text-align: right;
+}
+.tasks__one .meter__fill {
+  background: rgb(var(--soul));
+}
+.tasks__one[data-done] .tasks__count {
+  color: rgb(var(--soul));
+}
+.tasks__ways {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--type-2);
+  line-height: 1.4;
+}
+.tasks__ways > div {
+  display: grid;
+  grid-template-columns: 7.5em minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.tasks__ways dt {
+  color: var(--text-soft);
+}
+.tasks__ways dd {
+  margin: 0;
+}
