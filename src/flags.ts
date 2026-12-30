@@ -1,7 +1,8 @@
 /**
  * What is built, and whether it is open to every player. A switch opens for everybody by changing its default here. Until
  * then `?try=clips` in the address, with commas between several, turns it on for this tab. The tab remembers it
- * across a reload, and an empty `?try=` forgets it. All of them are read once, so nothing changes halfway through.
+ * across a reload, and an empty `?try=` forgets it. `?try=-clips` shuts one that is open, to see the game as it was before.
+ * All of them are read once, so nothing changes halfway through.
  */
 export const DEFAULTS = {
   /** The choice of a language. It then holds for every text that is in the dictionaries. */
@@ -43,7 +44,7 @@ const KEPT = 'hon-kiem.try';
 
 export const flagsFor = (names: string): Flags => {
   const asked = names.split(',').map((name) => name.trim());
-  return Object.fromEntries(Object.entries(DEFAULTS).map(([name, open]) => [name, open || asked.includes(name)])) as Flags;
+  return Object.fromEntries(Object.entries(DEFAULTS).map(([name, open]) => [name, asked.includes(open ? '-' + name : name) ? !open : open])) as Flags;
 };
 
 /** The names in the address, or else those this tab was opened with. */
