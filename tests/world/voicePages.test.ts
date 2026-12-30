@@ -2,6 +2,8 @@ import { createElement as h } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { chapters, WorldAdventure, type AdventureProps, type Page } from '../../src/ui/WorldAdventure';
 import { WorldCompare } from '../../src/ui/WorldCompare';
+import { WorldRuns } from '../../src/ui/WorldRuns';
+import { Joining } from '../../src/ui/WorldTeaching';
 import { Forge, localActions } from '../../src/ui/WorldPanels';
 import { agenda } from '../../src/world/agenda';
 import { families, freshHero, recipes, type Hero, type Recipe } from '../../src/world/build';
@@ -10,7 +12,7 @@ import { features, unlock } from '../../src/world/journey';
 import { doors } from '../../src/world/progression';
 import type { Frame, Pose } from '../../src/world/protocol';
 import { progressHint, quest } from '../../src/world/route';
-import { places } from '../../src/world/shore';
+import { origin, places } from '../../src/world/shore';
 import { DEFAULTS, flags } from '../../src/flags';
 import { speak } from '../../src/i18n';
 import { wordsNow } from '../../src/ui/words';
@@ -105,8 +107,42 @@ it('shows an English reader every page in English', async () => {
   let read = 0;
   await everyPage(callings, (text) => {
     read++;
-    if (foreign(text).length > 0) left.add(text);
+    // A sentence of the dictionary brings its own stop, and no page adds another one.
+    if (foreign(text).length > 0 || /[^.]\.\.(?!\.)/.test(text)) left.add(text);
   });
   expect([...left]).toEqual([]);
   expect(read).toBeGreaterThan(7500);
 }, 45000);
+
+it('ends the reason why the forms cannot be joined yet with one stop, in either language', async () => {
+  const hero = fighter('sword', 130000, 1);
+  hero.journey!.book.passed = doors.length;
+  hero.journey!.arts!.ways = [];
+  const why = async () => {
+    const page = await stage(() => h(Joining, { hero, here: true, send: nothing }));
+    const text = page.text(page.find('world-unmet'));
+    await page.leave();
+    return text;
+  };
+  expect(await why()).toBe('Đi lại đường trúc trong ba hoàn cảnh trước.');
+  Object.assign(flags, { languages: true });
+  await speak('en');
+  expect(await why()).toBe('Walk the bamboo road in all three ways first.');
+});
+it('looks for a party with signals when the page is read in English, and with Vietnamese otherwise', async () => {
+  const hero = fighter('sword', 13000, 1),
+    self = { id: 'a', ...origin } as unknown as Pose,
+    frame = { area: 'shore' } as unknown as Frame,
+    asked: string[] = [];
+  hero.quests.push('lake', 'warden');
+  const seek = async (label: string) => {
+    const page = await stage(() => h(WorldRuns, { hero, self, frame, send: (s: string) => asked.push(s), track: nothing, open: nothing }));
+    await page.press(label);
+    await page.leave();
+  };
+  await seek('Tìm người cùng ải');
+  Object.assign(flags, { languages: true });
+  await speak('en');
+  await seek('Look for others on this stage');
+  expect(asked.map((s) => s.split(':').at(-1))).toEqual(['vi', 'sign']);
+});

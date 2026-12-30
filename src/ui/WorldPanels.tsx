@@ -339,7 +339,7 @@ export function MapPanel({
       <h3 className="display">{t('field.groundsTitle')}</h3>
       {frame.areaPreview && frame.area === 'shore' && (
         <p>
-          {t('field.groundRules')}
+          {t('field.groundRules', { first: placeOf('camp1'), second: placeOf('camp8') })}
         </p>
       )}
       {frame.area === 'shore' && hero.quests.includes('lake') && (
@@ -368,7 +368,7 @@ export function MapPanel({
       ) : (
         <p>
           {t('craft.bambooFalls')}{' '}
-          {t('field.gateRules', { camp: bruteCamp + 1, crush: v(thing('crush')), unit })}{' '}
+          {t('field.gateRules', { camp: placeOf('camp' + bruteCamp), crush: v(thing('crush')), unit })}{' '}
           <Within line={t('field.shareRules', { mark: GAP })}>
             <Mark of="done" says={t('field.shareNotedLow')} />
           </Within>

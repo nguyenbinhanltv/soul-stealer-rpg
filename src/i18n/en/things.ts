@@ -253,7 +253,7 @@ export default area({
   'sign-shore-forge': 'Forge',
   'sign-shore-dummy': 'Dummy',
   'sign-shore-shrine': 'Stone tablet',
-  'sign-shore-grove': 'Grove',
+  'sign-shore-grove': 'Bamboo forest',
   'sign-shore-gate': 'Quỷ Môn',
   'sign-shore-bridge': 'Bamboo bridge',
   'sign-shore-ferry': 'Vong Thuyền',

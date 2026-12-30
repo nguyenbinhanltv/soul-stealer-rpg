@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { PlainKey } from '../i18n';
+import { languageOf, type PlainKey } from '../i18n';
 import { serverNow } from '../net/world';
 import {
   allowed,
@@ -63,7 +63,7 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open, busy }: 
   );
   const [difficulty, choose] = useState('0'),
     [role, prefer] = useState<Role>('blade'),
-    [lang, speak] = useState<keyof typeof signals>('vi');
+    [lang, speak] = useState<keyof typeof signals>(languageOf('world') === 'vi' ? 'vi' : 'sign');
   const now = serverNow(),
     saved = ticketFor(h, kind, now),
     step = saved?.step ?? 0,

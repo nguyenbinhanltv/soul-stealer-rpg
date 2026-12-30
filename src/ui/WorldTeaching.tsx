@@ -49,7 +49,8 @@ export function Joining({ hero, here, send }: Pick<AdventureProps, 'hero' | 'sen
       <h3 className="display">{t('study.join')}</h3>
       {why ? (
         <>
-          <p className="world-unmet">{v(why)}.</p>
+          {/* The English line ends with a stop of its own. */}
+          <p className="world-unmet">{v(why).replace(/\.?$/, '.')}</p>
           {arts &&
             roads.map(([name, text], i) => (
               <div className="world-recipe" key={name}>

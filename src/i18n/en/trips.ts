@@ -1,8 +1,8 @@
 import { area } from '../phrase';
 
 export default area({
-  // Hunting by itself
-  onShore: 'Go back to Bến Đèn to hunt by itself',
+  // The automatic hunt
+  onShore: 'Go back to Bến Đèn to start an automatic hunt',
   inFight: 'Leave the fight to start',
   sumRetreat: 'home at {left}%',
   metres: '{metres} m',
@@ -10,7 +10,7 @@ export default area({
   sumStop: 'then stop',
   sumGather: 'gather {good}',
   sumGatherTo: 'gather {good} up to {most}',
-  budget: 'Within 24 hours · Still {xp} cultivation · {n} materials',
+  budget: 'Left for these 24 hours · {xp} cultivation · {n} materials',
   chapterOne: 'Follow chapter I',
   routeRule: 'Visits up to three camps, in the order you choose them. Defeat enemies by hand to learn more camps.',
   how: 'How to hunt',

@@ -131,6 +131,42 @@ describe('the English of the hub', () => {
   });
 });
 
+describe('the English of the open world', () => {
+  const every = Object.entries({ ...englishOpenWorld, relics: fetchedEnglish.relics }).flatMap(([area, lines]) =>
+    Object.entries(lines as Area).flatMap(([key, phrase]) =>
+      (typeof phrase === 'string' ? [phrase] : Object.values(phrase)).map((line): [key: string, line: string] => [area + '.' + key, line]),
+    ),
+  );
+  const names: Record<string, string> = englishOpenWorld.things as never;
+  it('has one name for a place, on the map, in a list and in the middle of a rule', () => {
+    const camps = Object.keys(names).filter((key) => key.startsWith('shore-camp')).map((key) => names[key]);
+    expect(camps).toHaveLength(9);
+    const told = every.flatMap(([key, line]) => (line.match(/\b(Bamboo|Bell) \p{L}+ \d/giu) ?? []).map((name) => [key, name]));
+    expect(told.filter(([, name]) => !camps.includes(name))).toEqual([]);
+    // On a map it stands without its article and without what it means.
+    const signs = Object.keys(names).filter((key) => /^sign-(shore|lake)-/.test(key));
+    expect(signs.length).toBeGreaterThan(12);
+    expect(signs.filter((key) => !names[key.slice(5)].toLowerCase().includes(names[key].toLowerCase()))).toEqual([]);
+  });
+  it('calls what is carried to the boat, and what is set afloat, a lantern and never a lamp', () => {
+    const lanterns = [
+      ...['plan.takeLamp', 'plan.cutLamp', 'plan.lampInGrove', 'plan.holdLamps', 'plan.gateOrLamps', 'plan.lampOnBoat', 'relics.gate'],
+      ...['field.takeLamp', 'field.twoLamps', 'field.lampsMissing', 'field.boatRule', 'refusals.boatAll', 'refusals.boatNear'],
+      ...['tidings.firstLamp', 'tidings.threeLamps', 'chronicle.lampsAfloat', 'chronicle.lampRule', 'chronicle.nextLampCosts'],
+      ...['chronicle.confirmLamp', 'chronicle.lampTakes', 'chronicle.setAfloat', 'chronicle.takeIn', 'plan.floatLamp', 'plan.lamps'],
+      ...['receipts.lampAfloat', 'receipts.lampsHidden', 'receipts.lampsShown', 'refusals.lampLit', 'refusals.lampsAll', 'refusals.noLamp'],
+    ];
+    const lines = every.filter(([key]) => lanterns.includes(key));
+    expect(new Set(lines.map(([key]) => key)).size).toBe(lanterns.length);
+    expect(lines.filter(([, line]) => !/\blanterns?\b/i.test(line) || /\blamps?\b/i.test(line))).toEqual([]);
+  });
+  it('closes the valves of the kiln everywhere, which is what touching them does', () => {
+    const lines = every.filter(([, line]) => /\bvalves?\b/i.test(line));
+    expect(lines.length).toBeGreaterThan(10);
+    expect(lines.filter(([, line]) => /\b(open a|shut the|go out)\b/i.test(line))).toEqual([]);
+  });
+});
+
 describe('the language', () => {
   it('is at first the one the browser asks for', () => {
     expect(browserLanguage(['fr-FR', 'vi-VN', 'en-US'])).toBe('vi');
