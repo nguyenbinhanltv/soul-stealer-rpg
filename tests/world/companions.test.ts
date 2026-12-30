@@ -230,11 +230,11 @@ it('prefers known deposits once the bird is of the second rank', () => {
     between = pt(camp.x + (places.shrine.x - camp.x) * 0.4, camp.z + (places.shrine.z - camp.z) * 0.4);
   h.journey!.bench!.due[deposits.findIndex((d) => d.area === 'shore' && d.id === 'shrine')] = 1;
   const tip = () => spoken(companionTip(h, between, 'shore', [], 2));
-  expect(tip()).toBe('Chim đèn · Trúc gần ' + camp.label);
+  expect(tip()).toBe('Chim đèn · Trúc gần Bãi trúc 1');
   doAt('rare', 'dock');
-  expect(tip()).toBe('Chim đèn · Quặng gần ' + places.shrine.label);
+  expect(tip()).toBe('Chim đèn · Quặng gần Bia đá');
   doAt('rare', 'dock');
-  expect(tip()).toBe('Chim đèn · Trúc gần ' + camp.label);
+  expect(tip()).toBe('Chim đèn · Trúc gần Bãi trúc 1');
 });
 it('adds nothing to a reward but the practice of the pet itself', () => {
   const rewards: Reward[] = [

@@ -15,7 +15,7 @@ import { hud, INITIAL_HUD } from '../src/ui/store';
 import { controlsIn } from '../src/ui/WorldEntry';
 import type { Calling } from '../src/world/callings';
 import { slotsOf } from '../src/world/skills';
-import { voice } from '../src/world/voice';
+import { linesFor } from '../src/ui/words';
 import { stage } from './world/stage';
 
 const FIST: Hand = { ground: 'world', slots: slotsOf('fist') };
@@ -302,17 +302,17 @@ describe('the line about changed keys', () => {
     Object.assign(flags, DEFAULTS);
   });
   /** What he is told, and that he has read it. */
-  const read = (language: Language, veteran = true, say?: (text: string) => string) => {
-    const news = tidings(veteran, say);
+  const read = (language: Language, veteran = true, calling?: Calling) => {
+    const news = tidings(veteran);
     news?.read();
-    return news && news.line(speakers[language]);
+    return news && news.line(linesFor(speakers[language], calling));
   };
 
   it('is said once in each mode, and once more for a gamepad', () => {
     expect(read('en')).toBe('Next target Z · Auto attack T');
     expect(read('en')).toBeNull();
     hud.set({ hand: handOf('fist') });
-    expect(read('vi', true, voice('fist'))).toBe('Song Kình Q · Bản đồ G · Đồng hành H · Quyền phổ B · Tự đánh T');
+    expect(read('vi', true, 'fist')).toBe('Song Kình Q · Bản đồ G · Đồng hành H · Quyền phổ B · Tự đánh T');
     hud.set({ hand: handOf('sword'), pad: 'playstation' });
     expect(tidings(true)!.title(speakers.en)).toBe('Buttons have changed');
     expect(read('en')).toBe('Map Create · Company Create · Arts Create');
@@ -358,8 +358,8 @@ describe('the list of keys in the open world', () => {
   });
   /** Every row as he reads it. */
   async function rows(calling: Calling | undefined, touch: boolean, decided = true) {
-    const controls = controlsIn(calling ? voice(calling) : (text) => text, speakers.vi, decided);
-    const page = await stage(() => createElement(ControlList, { controls, touch, compact: true, hand: handOf(calling) }));
+    const controls = controlsIn(linesFor(speakers.vi, calling), decided);
+    const page = await stage(() => createElement(ControlList, { mode: 'world', controls, touch, compact: true, hand: handOf(calling) }));
     const list = page.each('DT').map((name) => [name, name.nextSibling].map((each) => each!.textContent).join(' '));
     await page.leave();
     return list;

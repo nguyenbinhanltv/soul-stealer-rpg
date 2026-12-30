@@ -2,16 +2,25 @@ import { expect, it } from 'vitest';
 import { freshHero, type Hero } from '../../src/world/build';
 import { merits, trialState } from '../../src/world/merits';
 import { features, unlock } from '../../src/world/journey';
-import { finished } from '../../src/world/deeds';
-import { afield, agenda, practiceAt, rideable, sitting } from '../../src/world/agenda';
-import { quest } from '../../src/world/route';
+import { finished as reached } from '../../src/world/deeds';
+import { afield, agenda as plan, practiceAt, rideable, sitting as visit } from '../../src/world/agenda';
+import { quest as task } from '../../src/world/route';
 import { marks, places } from '../../src/world/shore';
-import { drills as artDrills, equippedArt, reason, titles, walkArt } from '../../src/world/arts';
+import { drills as artDrills, equippedArt, reason, walkArt } from '../../src/world/arts';
 import { deposits } from '../../src/world/workshop';
 import { lordKinds } from '../../src/world/lords';
 import { expeditions, fights, hardMedal } from '../../src/world/runs';
 import { grade, onRoad, waypoint } from '../../src/world/animals';
 import type { Frame } from '../../src/world/protocol';
+import { readOut, shown } from './spoken';
+
+const agenda = (...args: Parameters<typeof plan>) => readOut(plan(...args));
+const sitting = (...args: Parameters<typeof visit>) => readOut(visit(...args));
+const finished = (...args: Parameters<typeof reached>) => reached(...args).map((said) => shown(said));
+const quest = (...args: Parameters<typeof task>) => {
+  const [pin, said] = task(...args);
+  return [pin, shown(said)] as const;
+};
 /** Without callings every specialty is open to every fighter. */
 const shared = features.filter((f) => f !== 'classes');
 
@@ -564,7 +573,7 @@ it('names the specialty of the own calling only, and says when it is all done', 
     expect(step('art')!.title).toBe(title);
     expect(step('lantern')!.detail).toMatch(/^Không sở trường/);
     b.lessons[own] = artDrills[own].length;
-    expect(step('lantern')!.detail).toBe('Cùng ' + titles[own] + ' · Đưa đèn tới nơi một lần');
+    expect(step('lantern')!.detail).toBe('Cùng ' + { breath: 'Truy Ảnh', body: 'Tá Lực', ward: 'Trấn Lộ' }[own] + ' · Đưa đèn tới nơi một lần');
     // A vow is for whoever has the swords to keep it. The breath cannot be worn before, so there is nothing to compare.
     if (own === 'breath') {
       expect(step('art')!.title).toBe('Kết duyên Nguyệt Đao');

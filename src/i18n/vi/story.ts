@@ -143,4 +143,13 @@ export default areaLike<typeof english>()({
   carving3x12Tale: 'Về già, thợ Lâm tập lại từ đầu bằng tay trái.',
   carving3x13: 'Cất búa',
   carving3x13Tale: 'Thợ Lâm cất búa, bảo từ nay con tự khắc lấy.',
+
+  // What the vow and the last two choices came to
+  oathLater: 'Con đã chọn khi cần.',
+  oathKept: 'Con đã giữ lời.',
+  oathOther: 'Con đã chọn một lối khác.',
+  ending0x0: 'Đèn soi lối về cho con đò.',
+  ending0x1: 'Ánh đèn và tiếng chuông đáp nhau.',
+  ending1x0: 'Chiếc quai sắt vẫn nguyên sau va đập.',
+  ending1x1: 'Quai chuông cũ đã treo lại bên lò.',
 });

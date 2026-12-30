@@ -16,6 +16,7 @@ import { drillTime, pureRow } from '../../server/world/drill';
 import { initial } from '../../server/world/store';
 import { isolated } from './isolated';
 import { spoken } from './spoken';
+import { say } from '../../src/world/say';
 
 afterEach(() => wishFor());
 
@@ -247,7 +248,7 @@ it('offers at the dummy what was chosen at the forge, first and only while it ca
   const ids = () => localActions(at).map(([id]) => id);
   expect(ids()[0]).toBe('train');
   wishFor('weapon');
-  expect(localActions(at)[0]).toEqual([wide, 'Thử Lưỡi rộng']);
+  expect(localActions(at)[0]).toEqual([wide, say('field.tryEngraving', { engraving: say('lessons.wide') })]);
   expect(forPin(localActions(at), 'dummy', at)[0][0]).toBe(wide);
   expect(ids()).toContain('train');
   hero.journey!.bench!.items.find((i) => i.id === 'sun')!.lines = ['wide', 'plain'];

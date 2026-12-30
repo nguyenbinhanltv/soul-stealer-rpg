@@ -19,8 +19,8 @@ export type Grade = 0 | 1 | 2;
 export type Foe = 'husk' | 'wisp' | 'brute' | 'warden';
 export const turns = ['ambush', 'lamp', 'seals'] as const;
 export type Turn = (typeof turns)[number];
-export const lords = { stone: 'Thạch tướng', bell: 'Tướng giữ chuông', twins: 'Đôi quỷ canh', lantern: 'Chủ đèn ma' };
-export type Lord = keyof typeof lords;
+export const lords = ['stone', 'bell', 'twins', 'lantern'] as const;
+export type Lord = (typeof lords)[number];
 /** Two places, the turn, the third place and the lord. */
 export const stages = 5;
 export const lordStage = stages - 1;
@@ -125,7 +125,7 @@ export function planOf(number: number, grade: Grade): Plan {
     places: all[roll(all.length)],
     mixes: [3, 2, 1].map((n) => left.splice(roll(n), 1)[0]),
     turn: turns[roll(turns.length)],
-    lord: (Object.keys(lords) as Lord[])[roll(Object.keys(lords).length)],
+    lord: lords[roll(lords.length)],
   };
 }
 /** Where each stage is held. The turn waits halfway between the second place and the third. */

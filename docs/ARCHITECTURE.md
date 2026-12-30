@@ -56,9 +56,11 @@ What the rules call things is English, and stays in `src/game/config.ts`, becaus
 - **The sentence of before** goes along as `message`, in Vietnamese, beside `said`. A page from before the codes shows it, and a page of today shows it when it meets a code it does not know. Both are only added, so the version of the protocol stays. The sentence can go once no page from before the codes is served.
 - **Who may be named:** the areas in the book of `say.ts`, and nothing else. `tests/world/codes.test.ts` finds every code in the source and fails for one without words in both languages.
 
-**A class says some lines in its own words.** They stand beside the common line, as `cut_fist` and `cut_seal` beside `cut`, and `useWords` takes them by itself. The pages still hold most lines in Vietnamese. `voiceOf(hero)` in `src/world/voice.ts` finds those by the whole line, or by what stands between two points, and never looks inside one. So a line that is put together, such as `'Tập ' + name`, needs its pieces read first. `tests/world/voicePages.test.ts` draws every page for a fighter with fists and one with seals and fails when a sword is left.
+**A class says some lines in its own words.** They stand beside the common line, as `cut_fist` and `cut_seal` beside `cut`, and `useLines(hero)` and `useWords(hero)` take them by themselves. A receipt from before the codes is a sentence and nothing else. `voice(calling)` in `src/world/voice.ts` finds those by the whole line, or by what stands between two points, and never looks inside one. `tests/world/voicePages.test.ts` draws every page for a fighter with fists and one with seals and fails when a sword is left. It draws them all in English too, and fails for a Vietnamese word that is no name (`tests/names.ts`).
 
-`tests/words.test.ts` counts the texts each file still says by itself and fails when a file gains any. `WORDS=write pnpm exec vitest run tests/words.test.ts` writes the numbers down again. Text in `src/game/config.ts` is part of the rules a run is held against, and the tables in `src/world` still hold what the pages of the open world say, so neither is counted yet.
+**What the server or a save holds as a sentence is a value.** The names of guardians, medals, trips and callings go over the wire and into the books in Vietnamese and stay so. The page finds the line for them (`nameOf`, `standingOf`, `medalSaid`).
+
+`tests/words.test.ts` counts the texts each file still says by itself and fails when a file gains any. `WORDS=write pnpm exec vitest run tests/words.test.ts` writes the numbers down again. Text in `src/game/config.ts` is part of the rules a run is held against and is not counted.
 
 ## Switches
 

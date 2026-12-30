@@ -27,8 +27,8 @@ const spokenOf = ['dealings', 'dungeons', 'gate', 'glossary', 'hunts', 'lessons'
 const sources = ['server/world', 'src/world', 'src/net'].flatMap((dir) =>
   readdirSync(dir).filter((name) => name.endsWith('.ts')).map((name) => dir + '/' + name),
 );
-/** The operator reads the hand-over, and the others are tables and plans of the pages. */
-const unspoken = /\/(handover|agenda|deeds|story)\.ts$/;
+/** Only the operator reads the hand-over. */
+const unspoken = /\/handover\.ts$/;
 type Node = { type: string; start: number; [part: string]: unknown };
 type Import = { type: string; source?: { value: string }; specifiers?: { importKind?: string }[]; importKind?: string; exportKind?: string };
 /** Every node of a source with the one around it. */
@@ -105,9 +105,9 @@ it('asks for something in a lesson in no more letters than a phone held sideways
 });
 const textIn = (phrase: Lines[string] | undefined) => (typeof phrase === 'string' ? phrase : phrase?.other);
 
-it('calls every place what the map calls it', () => {
+it('has a name for every place on the map', () => {
   for (const area of ['shore', 'lake'] as const)
-    for (const [id, { label }] of Object.entries(marks(area))) expect(textOf(spot(area, id)), area + '-' + id).toBe(label);
+    for (const id of Object.keys(marks(area))) expect(textOf(spot(area, id)), area + '-' + id).toMatch(/^\p{Lu}[\p{L} ]+\d?$/u);
 });
 
 /** The hand of a page: what it sends and what it gets back. */

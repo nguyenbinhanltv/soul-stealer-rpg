@@ -2,11 +2,12 @@ import { expect, it } from 'vitest';
 import { craft, freshHero } from '../../src/world/build';
 import { callingOf, changeWait, craftsmen } from '../../src/world/callings';
 import { gateAdvice, gateContribution } from '../../src/world/gate';
-import { voice } from '../../src/world/voice';
 import { features, journeyCommand, unlock } from '../../src/world/journey';
 import { places } from '../../src/world/shore';
 import { add, applied, total, work } from '../../src/world/workshop';
 import { Zone } from '../../src/world/zone';
+import { fighter } from './arena';
+import { shown } from './spoken';
 
 const month = 30 * 86400000;
 const forge = { area: 'shore' as const, ...places.forge, areaPreview: true as const };
@@ -86,20 +87,20 @@ it.each([true, false])('opens all three from 479 to 480 without changing costs, 
 it('calls for an equipped breaker only while the last gate seal is closed', () => {
   const z = new Zone('shore', 'advice', true);
   const gate = { ...z.gateInfo('player'), phase: 'fight' as const, layer: 3, open: false };
-  expect(gateAdvice(gate, false)).toBe('Chờ mở rồi đánh ba lần');
+  expect(shown(gateAdvice(gate, false))).toBe('Chờ mở rồi đánh ba lần');
   for (const [id, name] of [['sword', 'Phá Sơn'], ['seal', 'Thạch Trận'], ['fist', 'Băng Kình']] as const)
-    expect(voice(id)(gateAdvice(gate, true))).toBe(name + ' mở khóa');
-  expect(gateAdvice({ ...gate, open: true }, false)).toBe('Đánh vào lõi');
-  expect(gateAdvice({ ...gate, layer: 1 }, false)).toContain('quét');
-  expect(gateAdvice({ ...gate, layer: 2 }, true)).toContain('Đỡ');
+    expect(shown(gateAdvice(gate, true), fighter(id))).toBe(name + ' mở khóa');
+  expect(shown(gateAdvice({ ...gate, open: true }, false))).toBe('Đánh vào lõi');
+  expect(shown(gateAdvice({ ...gate, layer: 1 }, false))).toContain('quét');
+  expect(shown(gateAdvice({ ...gate, layer: 2 }, true))).toContain('Đỡ');
 });
 
 it('keeps individual credit distinct from the instruction for the current seal', () => {
   const z = new Zone('shore', 'credit', true);
   const gate = { ...z.gateInfo('player'), phase: 'fight' as const };
-  expect(gateContribution(gate)).toBe('Chưa góp công');
-  expect(gateContribution({ ...gate, credit: 1, recorded: true })).toBe('Đã góp nhịp này');
-  expect(gateContribution({ ...gate, credit: 1, creditLeft: 35 })).toBe('Chưa góp nhịp này');
-  expect(gateContribution({ ...gate, credit: 3, creditLeft: 8 })).toBe('Giữ công · còn 8s');
-  expect(gateContribution({ ...gate, credit: 3, creditLeft: 0 })).toBe('Đánh tiếp để giữ công');
+  expect(shown(gateContribution(gate))).toBe('Chưa góp công');
+  expect(shown(gateContribution({ ...gate, credit: 1, recorded: true }))).toBe('Đã góp nhịp này');
+  expect(shown(gateContribution({ ...gate, credit: 1, creditLeft: 35 }))).toBe('Chưa góp nhịp này');
+  expect(shown(gateContribution({ ...gate, credit: 3, creditLeft: 8 }))).toBe('Giữ công · còn 8s');
+  expect(shown(gateContribution({ ...gate, credit: 3, creditLeft: 0 }))).toBe('Đánh tiếp để giữ công');
 });

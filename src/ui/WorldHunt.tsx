@@ -1,33 +1,40 @@
-import { useWords } from './words';
 import { useState } from 'react';
 import { serverNow } from '../net/world';
 import { budget, canHunt, nodeFor, type Gather } from '../world/expedition';
-import { xpText } from '../world/progression';
-import { marks } from '../world/shore';
-import { stock } from '../world/workshop';
+import { say, thing } from '../world/say';
 import type { AdventureProps } from './WorldAdventure';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
+import { kept, number, opening, placeIn, useLines, useWords } from './words';
 
-const campName = (i: number) => marks('shore')['camp' + i].label;
 export function WorldHunt({ hero: h, frame, track, send, open, busy }: AdventureProps) {
   const log = h.journey!.hunt!,
     now = serverNow(),
     v = useWords(h),
+    t = useLines(h),
     b = budget(log, now);
+  const campName = (i: number) => opening(placeIn(v, 'shore', 'camp' + i));
   const [route, choose] = useState(() => log.known.slice(0, 1));
   const [options, set] = useState(['20', '40', '12', '1', '0', 'none', '0']);
   const material = options[5] as Gather | 'none';
   const error =
-    frame.area !== 'shore' ? 'Về Bến Đèn để tự săn' : frame.combat ? 'Rời giao tranh để bắt đầu' : canHunt(h, now);
+    frame.area !== 'shore'
+      ? say('trips.onShore')
+      : frame.combat
+        ? say('trips.inFight')
+        : canHunt(h, now);
+  const minutes = (n: number) => t('plan.minutes', { n });
   const eligible = material === 'none' || (route.some((i) => nodeFor(material, i)) && b.materials > 0);
   const summary = [
-    options[0] + ' phút',
-    'về khi còn ' + options[1] + '%',
-    options[2] + ' m',
-    v(options[3] === '1' ? 'cả phi kiếm' : 'chỉ chém'),
-    options[4] === '1' ? 'hồi xong đi tiếp' : 'hồi xong thì dừng',
-    material !== 'none' && 'nhặt ' + stock[material].toLowerCase() + (options[6] === '0' ? '' : ' đến ' + options[6]),
+    minutes(+options[0]),
+    t('trips.sumRetreat', { left: options[1] }),
+    t('trips.metres', { metres: options[2] }),
+    t(options[3] === '1' ? 'craft.bladesTooSmall' : 'craft.onlyCutsSmall'),
+    options[4] === '1' ? t('trips.sumGoOn') : t('trips.sumStop'),
+    material !== 'none' &&
+      (options[6] === '0'
+        ? t('trips.sumGather', { good: v(thing(material)).toLowerCase() })
+        : t('trips.sumGatherTo', { good: v(thing(material)).toLowerCase(), most: options[6] })),
   ].filter(Boolean);
   const row = (label: string, i: number, pairs: string[][]) => (
     <>
@@ -46,21 +53,21 @@ export function WorldHunt({ hero: h, frame, track, send, open, busy }: Adventure
       />
     </>
   );
-  const counts = (ns: number[], suffix: string) => ns.map((n) => [String(n), n + suffix]);
+  const counts = (ns: number[], name: (n: string) => string) => ns.map((n) => [String(n), name(String(n))]);
   return (
     <>
       <p className="settings__label">
-        Hạn mức 24 giờ · Còn {xpText(b.day)} tu vi · {b.materials} vật liệu
+        {t('trips.budget', { xp: b.day, n: b.materials })}
       </p>
       {error ? (
         <>
           <p className="world-unmet">{v(error)}</p>
-          {(frame.area !== 'shore' || !log.known.length) && <Button onClick={() => open('map')}>Mở bản đồ</Button>}
-          {h.linked && !h.journey?.story.choices.length && <Button onClick={() => open('story')}>Theo đuổi chương I</Button>}
+          {(frame.area !== 'shore' || !log.known.length) && <Button onClick={() => open('map')}>{t('field.openMap')}</Button>}
+          {h.linked && !h.journey?.story.choices.length && <Button onClick={() => open('story')}>{t('trips.chapterOne')}</Button>}
         </>
       ) : (
         <>
-          <p>Ghé tối đa ba bãi theo thứ tự chọn. Hạ quái bằng tay để nhớ thêm bãi.</p>
+          <p>{t('trips.routeRule')}</p>
           <div className="world-row">
             {log.known.map((i) => (
               <button
@@ -76,43 +83,44 @@ export function WorldHunt({ hero: h, frame, track, send, open, busy }: Adventure
             ))}
           </div>
           <details className="world-options">
-            <summary>Cách săn · {summary.join(' · ')}</summary>
-            {row('Thời gian', 0, counts([10, 20, 40], ' phút'))}
-            {row('Về bến khi sinh lực còn', 1, counts([25, 40, 60], '%'))}
-            {row('Bán kính quanh bãi', 2, counts([8, 12, 16], ' m'))}
-            {row('Chiêu thức', 3, [
-              ['0', v('Chỉ chém')],
-              ['1', v('Cả phi kiếm')],
+            <summary>
+              {t('trips.how')} · {summary.join(' · ')}
+            </summary>
+            {row(t('trips.time'), 0, counts([10, 20, 40], (n) => minutes(+n)))}
+            {row(t('trips.retreat'), 1, counts([25, 40, 60], (n) => n + '%'))}
+            {row(t('trips.radius'), 2, counts([8, 12, 16], (n) => t('trips.metres', { metres: n })))}
+            {row(t('trips.moves'), 3, [
+              ['0', t('craft.onlyCuts')],
+              ['1', t('craft.bladesToo')],
             ])}
-            {row('Sau khi hồi phục', 4, [
-              ['0', 'Dừng'],
-              ['1', 'Đi tiếp'],
+            {row(t('trips.healed'), 4, [
+              ['0', t('field.halt')],
+              ['1', t('trips.goOn')],
             ])}
             {h.journey?.features.includes('jobs') &&
-              row('Nhặt gần bãi', 5, [
-                ['none', 'Bỏ qua'],
-                ['reed', 'Đốt trúc'],
-                ['ore', 'Quặng'],
+              row(t('trips.gather'), 5, [
+                ['none', t('trips.nothing')],
+                ['reed', v(thing('reed'))],
+                ['ore', v(thing('ore'))],
               ])}
-            {material !== 'none' && row('Dừng khi nhặt đủ', 6, [['0', 'Hết giờ'], ...counts([1, 2, 4, 8], '')])}
+            {material !== 'none' &&
+              row(t('trips.enough'), 6, [['0', t('trips.untilEnd')], ...counts([1, 2, 4, 8], (n) => n)])}
           </details>
           <p>
-            5 quái đủ công cho 3 tu vi. Tối đa 9 mỗi phút, 360 trong 24 giờ. Mỗi 5 phút nhặt 1 vật liệu khóa. Không tự phá
-            cảnh.
+            {t('trips.rule')}
           </p>
           <p>
-            Nhường bãi có người săn tay. Tự về bến khi hết giờ, đầy túi hoặc bãi vắng 30 giây. Chạm Dừng, di chuyển, ra
-            đòn, mở sổ hoặc rời game để kết thúc. Mạng chập chờn thì đứng chờ, quá 5 giây mới dừng.
+            {t('trips.endRule')}
           </p>
           {!route.length ? (
-            <p className="world-unmet">Chọn một bãi săn.</p>
+            <p className="world-unmet">{t('trips.chooseCamp')}</p>
           ) : !eligible ? (
             <p className="world-unmet">
               {!b.materials
-                ? 'Đã đủ vật liệu hôm nay'
+                ? t('trips.enoughToday')
                 : material === 'ore'
-                  ? 'Chọn Bờ chuông 1 hoặc 2.'
-                  : 'Chọn Bãi trúc 1.'}
+                  ? t('trips.oreCamps')
+                  : t('trips.reedCamp')}
             </p>
           ) : (
             <Button
@@ -123,17 +131,19 @@ export function WorldHunt({ hero: h, frame, track, send, open, busy }: Adventure
                 send('trip:' + options.join(':') + ':' + route.join(','));
               }}
             >
-              Bắt đầu tự săn
+              {t('trips.start')}
             </Button>
           )}
         </>
       )}
-      {log.reports.length > 0 && <p className="settings__label">Chuyến gần đây</p>}
+      {log.reports.length > 0 && <p className="settings__label">{t('trips.latest')}</p>}
       {log.reports.map((r) => (
         <p key={r.run}>
-          {r.reason ?? 'Gián đoạn'} · {Math.floor(r.seconds / 60)} phút {r.seconds % 60} giây · {xpText(r.kills)}{' '}
-          quái · {xpText(r.xp)} tu vi · {xpText(r.ash)} tro
-          {r.gather ? ' · ' + r.amount + ' ' + stock[r.gather].toLowerCase() + ' khóa' : ''}
+          {r.reason ? v(kept(r.reason, r.why && [r.why])) : t('trips.broken')} ·{' '}
+          {t('hunts.minutes', { m: Math.floor(r.seconds / 60), s: r.seconds % 60 })} ·{' '}
+          {t('trips.kills', { n: r.kills })} · {t('trips.xp', { xp: number(r.xp) })} ·{' '}
+          {t('loadout.ash', { amount: r.ash })}
+          {r.gather && ' · ' + t('trips.gathered', { goods: v(say(`wares.${r.gather}`, { n: r.amount })).toLowerCase() })}
         </p>
       ))}
     </>

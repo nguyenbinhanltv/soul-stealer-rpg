@@ -51,4 +51,6 @@ export default areaLike<typeof english>()({
   formationWorld: 'Tương tác',
   // The page is still called by this name there, and in the words of each class.
   cycleTargetWorld: 'Kiếm phổ',
+  cycleTargetWorld_fist: 'Quyền phổ',
+  cycleTargetWorld_seal: 'Trận phổ',
 });

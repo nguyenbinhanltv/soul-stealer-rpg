@@ -1,40 +1,30 @@
 import type { Hero } from './build';
 import { requireRule } from './rules';
-import type { Saying } from './say';
+import type { PlainCode, Saying } from './say';
 
-export const ranks = ['Tân binh', 'Thành viên', 'Phó bang', 'Bang chủ'];
-export const crests = ['Trúc', 'Sen', 'Chuông', 'Hạc'];
-export const notices = [
-  'Thắp đèn ở bến',
-  'Cùng săn ở Trúc Lâm',
-  'Gặp tại lò rèn',
-  'Dẫn khách qua hồ',
-  'Đi phụ bản',
-  'Giữ đèn',
-];
-export const greetings = [
-  'Đèn còn sáng, cứ ghé vào',
-  'Qua sông thì gọi một tiếng',
-  'Kiếm gác bên thềm, trà đã ấm',
-  'Lỡ chuyến đò, ở đây có người chờ',
-  'Đường xa, đi cùng một đoạn',
+/** Recruit, member, deputy and master, by the number that the book of a guild keeps. */
+export const ranks = [0, 1, 2, 3] as const;
+export const crests: readonly PlainCode[] = ['guild.crest0', 'guild.crest1', 'guild.crest2', 'guild.crest3'];
+export const notices = [0, 1, 2, 3, 4, 5] as const;
+export const greetings: readonly PlainCode[] = [
+  'dealings.greeting0',
+  'dealings.greeting1',
+  'dealings.greeting2',
+  'dealings.greeting3',
+  'dealings.greeting4',
 ];
 /** Lantern colours of a guild. The first is the light every lantern has. */
-export const dyes = ['Hổ phách', 'Ngọc trúc', 'Hồng sen', 'Lam khói'];
+export const dyes = [0, 1, 2, 3] as const;
 /** When a guild or a member is usually here, one bit for each part of the day. */
-export const dayparts = [
-  ['Sáng', '5–11'],
-  ['Trưa', '11–14'],
-  ['Chiều', '14–18'],
-  ['Tối', '18–23'],
-  ['Khuya', '23–5'],
+export const dayparts: readonly (readonly [PlainCode, string])[] = [
+  ['guild.morning', '5–11'],
+  ['guild.noon', '11–14'],
+  ['guild.afternoon', '14–18'],
+  ['guild.evening', '18–23'],
+  ['guild.night', '23–5'],
 ];
-export const hoursText = (n = 0) =>
-  dayparts
-    .filter((_, i) => n & (1 << i))
-    .map(([name]) => name)
-    .join(', ');
-export const complaints = ['Quấy rối', 'Gian lận', 'Tranh chấp trao đổi', 'Tên không phù hợp'];
+export const hoursOf = (n = 0) => dayparts.filter((_, i) => n & (1 << i)).map(([name]) => name);
+export const complaints: readonly PlainCode[] = ['guild.harassment', 'guild.cheating', 'guild.dispute', 'guild.badName'];
 export type Peer = { id: string; name: string };
 /** `points` is the lifetime total on the board. `work` counts only what was given to the work in progress. `trial` is
  * until when a recruit stays one, `shown` when their copy was last put up. */
@@ -196,6 +186,7 @@ export function guildName(raw: string) {
   requireRule(/^[\p{L}0-9][\p{L}\p{M}0-9 ]{2,19}$/u.test(name), 'dealings.badGuildName');
   return name;
 }
+/** The works of a guild. Whoever helped has the name written down among what they earned, so these stay as they are. */
 export const projects = ['Nhà đèn', 'Cột cờ', 'Bia lưu danh'];
 export const projectGoal = (stage: number) => [30, 60, 90][stage] ?? 0;
 export const lightPrices = [120, 240, 360, 480];

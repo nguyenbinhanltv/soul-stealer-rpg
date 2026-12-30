@@ -21,6 +21,10 @@ export default areaLike<typeof english>()({
   blades: 'Phi kiếm',
   blades_fist: 'Song Kình',
   blades_seal: 'Bày Trận',
+  // On a round key, where one word fits
+  bladesKey: 'Phi kiếm',
+  bladesKey_fist: 'Song Kình',
+  bladesKey_seal: 'Bày Trận',
   useBlades: 'Dùng phi kiếm',
   useBlades_fist: 'Dùng Song Kình',
   useBlades_seal: 'Dùng Bày Trận',
@@ -398,4 +402,9 @@ export default areaLike<typeof english>()({
   bellBright: 'Chuông sáng · Đứng sát neo và chém',
   bellBright_fist: 'Chuông sáng · Đứng sát neo và đấm',
   bellBright_seal: 'Chuông sáng · Đứng sát neo và vẽ phù',
+
+  // The page itself
+  handBack: 'Trả kiếm',
+  handBack_fist: 'Trả quyền',
+  handBack_seal: 'Trả phù',
 });

@@ -64,6 +64,20 @@ it('holds the notice of a new stretch while a boss warns, and shows it once the 
   expect(seen).toEqual(['Tới cổng', mark]);
   notes.dispose();
 });
+it('can say a note once more, for a page whose language changes while it is read', () => {
+  let word = 'Saved';
+  const seen: (string | undefined)[] = [];
+  const notes = new Notes((n) => seen.push(n?.text, n?.again?.()));
+  notes.add('+1 ash', LOOT);
+  notes.add(word, SAVED, undefined, () => word);
+  word = 'Đã lưu';
+  notes.add('Too far', REFUSED);
+  expect(seen).toEqual(['+1 ash', undefined, 'Saved', 'Saved', 'Too far', undefined]);
+  notes.clear();
+  notes.add('Saved', SAVED, undefined, () => word);
+  expect(seen.slice(-2)).toEqual(['Saved', 'Đã lưu']);
+  notes.dispose();
+});
 it('shows what waited at once after the warning, and keeps it when a note runs out during the next one', () => {
   const seen: (string | undefined)[] = [];
   const notes = new Notes((n) => seen.push(n?.text));
