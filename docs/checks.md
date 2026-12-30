@@ -42,7 +42,7 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | Script | What it covers | Time |
 | --- | --- | --- |
 | `world-title.mjs` | From the menu of the Tower into the world and back, a failed request, and a finger on the entry page of a phone with a gamepad | 2 min |
-| `world-lobby.mjs` | The lobby (switch `hub`): guest, character, account, a server that is gone, every size in both languages | 3 min |
+| `world-lobby.mjs` | The lobby (switch `hub`): guest, character, account, a server that is gone, every size in both languages, also with the way to Tầng Kiếp (switch `ordeal`) | 3 min |
 | `world-layout.mjs` | Everything on the screen at the narrowest sizes, in play and with a page open | 2 min |
 | `world-pages.mjs` | Every page of the menu at every size: nothing clipped, covered or out of reach. Then going back, locks, refusals and long prices (`foot`) | 6 min |
 | `world-words.mjs` | The open world in English (switch `languages`): a fight, every page and tab with each calling, a match of two in the arena, a change of language in the middle of the fight and of the round. No Vietnamese word but names, nothing cut (`HK_CALLINGS`, `HK_SIZE`) | 8 min |

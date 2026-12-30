@@ -79,6 +79,7 @@ export function TowerDetails({ game, primary, hint, start, daily, back, busy, ow
       <div className="lobby__seasons">
         <span className="lobby__label">{t('lobby.firstSeason')}</span>
         <SeasonSwitch onChange={(biome) => game.setBiome(biome)} />
+        <VowsButton game={game} />
         {back && (
           <Button sending={busy} onClick={back}>
             <span>
@@ -96,7 +97,6 @@ export function TowerDetails({ game, primary, hint, start, daily, back, busy, ow
             {t('glossary.daily')} <small>{t('lobby.dailyNote')}</small>
           </span>
         </Button>
-        <VowsButton game={game} />
       </div>
     </div>
   );

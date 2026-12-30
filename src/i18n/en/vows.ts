@@ -4,7 +4,7 @@ import { area } from '../phrase';
 export default area({
   about: 'The Tower with hard rules from the first floor on. Choose one, two or three.',
   shut: 'Opens once you have passed floor {floor}, with any class.',
-  shutShort: 'past floor {floor}',
+  shutShort: 'pass floor {floor} first',
   open: 'hard rules',
   rules: { one: '1 rule', other: '{n} rules' },
   counts: 'It has leaderboards of its own, by the number of rules, and does not count on the usual ones or for the season. Daily tasks, the book of souls and Ash count as ever.',

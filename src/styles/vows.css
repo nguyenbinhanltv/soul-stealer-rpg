@@ -5,25 +5,26 @@
   font-family: var(--body);
   font-size: var(--type-3);
 }
-:is(.lobby__acts, .title__start) .vows-button[data-shut] {
+/* Also in a low window, where the others on the title are made brighter (small.css). */
+:is(.lobby__seasons, .title__start) .vows-button.button[data-shut]:not(.button--primary) {
   color: var(--text-soft);
 }
-:is(.lobby__acts, .title__start) .vows-button[data-sworn],
+:is(.lobby__seasons, .title__start) .vows-button.button[data-sworn]:not(.button--primary),
 .vows-button[data-sworn] small {
   color: rgb(var(--danger-text));
 }
-/* In the lobby it has to fit in the row of the others, because there is no room for one more. */
-@media (orientation: landscape) {
-  .lobby__acts:has(.vows-button) {
-    width: max-content;
-    flex-wrap: nowrap;
-    white-space: nowrap;
-  }
-  .lobby__acts:has(.vows-button) .button:not(.vows-button) small {
-    display: none;
-  }
+/* In the lobby it stands in the row of the seasons. The way back to the gate is there as well, and says less then. */
+.lobby__box--tower:has(.vows-button + .button) {
+  max-width: 690px;
+}
+.lobby__seasons .vows-button + .button small {
+  display: none;
 }
 
+/* The browser takes some of a phone for itself. Then it scrolls, so that the way in is never out of reach. */
+.vows {
+  overflow: hidden auto;
+}
 .vows__sheet {
   display: grid;
   width: min(860px, 100%);
@@ -106,21 +107,60 @@
   }
 }
 /* The other notes of the lobby are gone there. How this one opens, or what is sworn, has to be said all the same. */
-@media (--side) {
-  .lobby__acts .vows-button:is([data-shut], [data-sworn]) small {
+@media (--small) {
+  .lobby__seasons .vows-button small {
+    font-size: var(--type-2);
+  }
+  /* Only its colour says so beside the way back to the gate, which leaves no room for more. */
+  .lobby__seasons .vows-button:last-child:is([data-shut], [data-sworn]) small {
     display: inline;
   }
-  .lobby__box--tower:has(.vows-button) {
-    max-width: none;
+}
+/* There both have room in the row only in small letters and two lines, and on the very smallest not even so. */
+@media (--upright-tight), (--side-tight) {
+  .lobby__seasons:has(.vows-button + .button) {
+    flex-wrap: wrap;
+    column-gap: var(--space-2);
   }
-  /* As for whoever came by the gate: two rows beside the ronin, unless the arms push the one row down to his feet. */
-  .lobby__box--tower:not(:has(.lobby__arms)):has(.vows-button) {
-    grid-template-columns: minmax(0, 1fr);
+  .lobby__calling ~ .lobby__seasons:has(.vows-button + .button) > .button {
+    max-width: max-content;
+    flex: 1 44px;
+    font-size: var(--type-3);
   }
 }
+/* Under the arms there is no room for two rows. In the one that is left it comes last, so that the way in stays clear of the ronin. */
+@media (--side) {
+  .lobby__box--tower:has(.lobby__arms):has(.vows-button) {
+    max-width: none;
+    grid-template-columns: repeat(5, auto) 1fr;
+    column-gap: 18px;
+  }
+  .lobby__box--tower:has(.vows-button) > .lobby__arms {
+    grid-column: 1 / -1;
+  }
+  .lobby__arms ~ :is(.lobby__seasons:has(.vows-button), .lobby__seasons:has(.vows-button) ~ .lobby__acts) {
+    display: contents;
+  }
+  .lobby__arms ~ .lobby__seasons:has(.vows-button) > .choice {
+    margin-left: -10px;
+  }
+  .lobby__arms ~ .lobby__seasons > .vows-button {
+    order: 1;
+  }
+}
+/* Where all of it stands beside the modes there is room for both rows. */
 @media (--side-tight) {
-  .lobby__acts .vows-button small {
-    display: none;
+  .lobby__box--tower:has(.lobby__arms):has(.vows-button) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lobby__arms ~ :is(.lobby__seasons:has(.vows-button), .lobby__seasons:has(.vows-button) ~ .lobby__acts) {
+    display: flex;
+  }
+  .lobby__arms ~ .lobby__seasons:has(.vows-button) > .choice {
+    margin-left: 0;
+  }
+  .lobby__arms ~ .lobby__seasons > .vows-button {
+    order: 0;
   }
 }
 @media (--upright) {

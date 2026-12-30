@@ -298,7 +298,7 @@ As soon as one of a pair has reached the level, its twin is always among the thr
 - To the board he plays as `sword-frail-hunted` (`Self` in `server/protocol.ts`), which the tape has to bear out. A server from before takes that for a calling it does not know and turns the run down, so it never comes onto a usual board.
 - Three boards, `sworn-1` to `sworn-3`, by how many rules, for all callings together and for all time (`sworn:1` in the table). Such a run counts on no other board, for no season and for no record. For the tasks, the book and the ash of a receipt it is a run like any other: `Receipt.sworn` only keeps the world from proving it or letting it climb.
 - The rules are weighed anew when they have to be, so `isLevel` and `compatible` hold such a run to the very same rules, whoever plays it.
-- The choice and the boards are behind the switch `ordeal`: `VowsButton` on the title and in the lobby, and the sheet `src/ui/screens/Vows.tsx`.
+- The choice and the boards are behind the switch `ordeal`: `VowsButton` on the title and in the lobby, there in the row of the seasons, and the sheet `src/ui/screens/Vows.tsx`.
 
 `debug.offer(oath)` opens a black lotus at any time, `debug.swear(oath)` swears it. `vfx/lotuses.ts` draws it with the petals of the others: a girth below zero makes a petal black.
 

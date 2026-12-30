@@ -163,8 +163,8 @@ describe('on the page', () => {
   it('is one press away, shut with the way to open it until then', async () => {
     const { game, said } = told();
     const page = await stage(() => h(VowsButton, { game }));
-    expect(page.text().trim()).toBe('Tribulation past floor 25');
-    await page.press('Tribulation past floor 25');
+    expect(page.text().trim()).toBe('Tribulation pass floor 25 first');
+    await page.press('Tribulation pass floor 25 first');
     expect(said).toEqual([['showVows', true]]);
     await show({ vowsOpen: true });
     expect(page.text().trim()).toBe('Tribulation hard rules');
@@ -195,6 +195,39 @@ describe('on the page', () => {
     expect(page.text()).not.toContain('yet');
     await page.press('Its leaderboards');
     expect(said.slice(3)).toEqual([['showVows', false], ['openLadder', 'sworn-1']]);
+    await page.leave();
+  });
+
+  it('begins with Enter from anywhere on the sheet, also after a rule was taken with the mouse', async () => {
+    const { game, said } = told();
+    let open = false;
+    const page = await stage(() => h(Vows, { game, open, touch: false }));
+    const heard = new Set<(event: object) => void>();
+    vi.stubGlobal('HTMLButtonElement', class {});
+    vi.stubGlobal('addEventListener', (kind: string, listener: (event: object) => void) => kind === 'keydown' && heard.add(listener));
+    await show({ vowsOpen: true });
+    open = true;
+    await page.again();
+    const primary = document.activeElement!, click = vi.fn();
+    Object.assign(primary, { click });
+    const press = (event: object) => act(async () => heard.forEach((hear) => hear({ target: {}, ...event })));
+    /** Of the mouse, or of a key, for which the browser makes a click as well. */
+    const take = (detail: number) => {
+      const [rule] = page.each('BUTTON'), rules = rule.parentNode!;
+      rule.focus();
+      const props = Object.entries(rules).find(([key]) => key.startsWith('__reactProps$'))![1] as { onClick(event: object): void };
+      props.onClick({ detail });
+      return document.activeElement === (rule as unknown);
+    };
+    expect([take(1), document.activeElement === primary, take(0)]).toEqual([false, true, true]);
+    await press({ key: 'Enter' });
+    expect(click).toHaveBeenCalledOnce();
+    // A key still held from before, and a button that has the focus, which answers by itself.
+    await press({ key: 'Enter', repeat: true });
+    await press({ key: 'Enter', target: new HTMLButtonElement() });
+    expect(click).toHaveBeenCalledOnce();
+    await press({ key: 'Escape' });
+    expect(said).toEqual([['showVows', false]]);
     await page.leave();
   });
 

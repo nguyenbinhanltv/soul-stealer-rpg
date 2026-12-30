@@ -69,7 +69,7 @@ export default areaLike<typeof english>()({
   frailGives_fist: 'Đòn đánh, cú lướt và chiêu đều nhanh hơn',
   frailGives_seal: 'Nét vẽ, cú lướt và chiêu đều nhanh hơn',
   frailTakes: `Mất một phần ba ${names.health}`,
-  frailVowed: `Mất một nửa ${names.health}, tăng cũng chậm một nửa`,
+  frailVowed: `${names.health} chỉ còn một nửa, mỗi lần tăng cũng chỉ được một nửa`,
   hunted: 'Gọi ma tới',
   huntedGives: 'Hồn tính gấp đôi cho phi kiếm',
   huntedGives_fist: 'Hồn tính gấp đôi cho Nội Lực',

@@ -19,7 +19,7 @@ import { ReplayIndex } from './replayIndex';
 import { archive, blankMastery, journal, train, type Entry } from './history';
 import { rehearse, PracticeStats, type Practice } from './practice';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
-import { isOfTrials, isOfVows, type RunResult, type Span } from '../../server/protocol';
+import { isOfTrials, type RunResult, type Span } from '../../server/protocol';
 import { BIOME_ORDER, CRESCENT, DUEL, GROVE, isBoss, isBossWave, isLord, OFFER, PARRY, THRUST, TICK } from '../game/config';
 import { bondOf, isBonded, wakenedBy } from '../game/bonds';
 import { isDaily } from '../game/daily';
@@ -1142,9 +1142,9 @@ export class GameApp implements GameCommands {
     return this.hud.get().screen !== 'playing' || this.stop();
   }
 
-  openPage(page: TowerPage, tab?: string): void {
+  openPage(page: TowerPage, tab?: string, wish?: string): void {
     if (this.way.trail.at(-1)?.page === page || !this.atRest()) return;
-    this.go(() => this.way.open(page, tab));
+    this.go(() => this.way.open(page, tab, wish));
   }
 
   enterGroup(group: PageGroup): void {
@@ -1356,9 +1356,7 @@ export class GameApp implements GameCommands {
 
   openLadder(span: Span, from?: number | 'me'): void {
     // The tab fetches its board by itself, every time that it opens.
-    // On that page there is no board to begin with but that of everybody, unless it is one of the sworn he comes for.
-    if (flags.hub && isOfVows(span)) this.hud.set({ ladder: { ...this.hud.get().ladder, span } });
-    if (flags.hub && this.way.trail.at(-1)?.page !== 'records') return this.openPage('records', isOfTrials(span) ? 'daily' : 'board');
+    if (flags.hub && this.way.trail.at(-1)?.page !== 'records') return isOfTrials(span) ? this.openPage('records', 'daily') : this.openPage('records', 'board', span);
     if (!flags.hub) this.hud.set({ ladderOpen: true });
     void this.ladder.load(span, from);
   }

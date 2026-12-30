@@ -8,8 +8,9 @@ export type Group = (typeof GROUPS)[number];
 /** The pages of a mode. A group opens on its first one, and a group without any is not shown. */
 export type Book<Page extends string> = Readonly<Partial<Record<Group, readonly Page[]>>>;
 
-/** One page on the way to the one that is open. It is found again as it was left. */
-export type Stop<Page extends string> = { id: number; page: Page; tab?: string; top: number; focus?: HTMLElement };
+/** One page on the way to the one that is open. It is found again as it was left. `wish`: what he has come to its tab for, if
+ * that is not what the tab begins with. It holds until he turns to something else. */
+export type Stop<Page extends string> = { id: number; page: Page; tab?: string; wish?: string; top: number; focus?: HTMLElement };
 
 export const groupsIn = <Page extends string>(book: Book<Page>): readonly Group[] => GROUPS.filter((group) => book[group]?.length);
 
@@ -32,8 +33,8 @@ export class Way<Page extends string> {
     private readonly tabOf: (page: Page) => string | undefined = () => undefined,
   ) {}
 
-  private stop(page: Page, tab = this.tabOf(page)): Stop<Page> {
-    return { id: ++this.steps, page, tab, top: 0 };
+  private stop(page: Page, tab = this.tabOf(page), wish?: string): Stop<Page> {
+    return { id: ++this.steps, page, tab, ...(wish && { wish }), top: 0 };
   }
 
   /** A page by itself: from here one step back leads to the fight. */
@@ -42,8 +43,8 @@ export class Way<Page extends string> {
   }
 
   /** A page one level further in. */
-  open(page: Page, tab?: string): void {
-    this.trail = [...this.trail, this.stop(page, tab)];
+  open(page: Page, tab?: string, wish?: string): void {
+    this.trail = [...this.trail, this.stop(page, tab, wish)];
   }
 
   back(): void {

@@ -1,6 +1,6 @@
 /** Ghi chép: the book of souls, the leaderboard, the trial of the day, his own runs, and what he trains for. */
 import { useEffect, useState, type ReactNode } from 'react';
-import { isOfTrials, isOfVows, type Span } from '../../../server/protocol';
+import { isOfTrials, type Span } from '../../../server/protocol';
 import { useT } from '../../i18n/useT';
 import { LobbyBoards } from '../boards/LobbyBoards';
 import type { Stop } from '../hub/way';
@@ -11,7 +11,7 @@ import { DailyTrial } from '../parts/DailyTrial';
 import { Mastery, Offline, Runs, Seals, Week } from '../parts/Journal';
 import { OwnLine } from '../parts/OwnLine';
 import { Contents, Turns } from '../screens/Ladder';
-import { hud, useHud, type GameCommands } from '../store';
+import { useHud, type GameCommands } from '../store';
 import { Tasks } from '../tasks/Tasks';
 import { BookTab } from './BookTab';
 import type { Place } from './place';
@@ -22,24 +22,23 @@ interface TabProps {
   place: Place;
 }
 
-/** One of Tầng Kiếp if he has come for that, and otherwise that of all. */
-const wanted = (): Span => {
-  const { span } = hud.get().ladder;
-  return isOfVows(span) ? span : 'all';
-};
-
 /** `note`: what is said to him about the seasons. */
-function Board({ game, place, trials, note }: TabProps & { trials: boolean; note?: ReactNode }) {
+function Board({ at, game, place, trials, note }: TabProps & { at: Stop<string>; trials: boolean; note?: ReactNode }) {
   const t = useT('tower');
   const span = useHud((s) => s.ladder.span);
   const total = useHud((s) => s.ladder.board?.total ?? 0);
   const [own, setOwn] = useState(false);
   const fits = isOfTrials(span) === trials;
-  // It opens on the first of its own, and as it is now: another run may have been entered, or another day begun.
+  // Whoever has come for one of them finds that, and only this once. Whoever turns to the tab finds the first of its own.
+  const [first] = useState(() => (trials ? 'day' : ((at.wish as Span | undefined) ?? 'all')));
+  // It opens as it is now: another run may have been entered, or another day begun.
   useEffect(() => {
-    game.openLadder(trials ? 'day' : wanted());
-    return () => game.putAway();
-  }, [game, trials]);
+    game.openLadder(first);
+    return () => {
+      at.wish = undefined;
+      game.putAway();
+    };
+  }, [at, game, first]);
   const turn = (to: boolean) => {
     setOwn(to);
     game.putAway();
@@ -105,8 +104,8 @@ export function RecordsPage({ at, game, place }: TabProps & { at: Stop<string> }
   const [tasks] = useState(tasksWereOpen);
   const tabs: Tab[] = [
     ['book', t('glossary.book'), () => <BookTab game={game} place={place} />],
-    ['board', t('glossary.leaderboard'), () => <LobbyBoards tower={(note) => <Board key="board" game={game} place={place} trials={false} note={note} />} />],
-    ['daily', t('pages.trial'), () => <Board key="daily" game={game} place={place} trials />],
+    ['board', t('glossary.leaderboard'), () => <LobbyBoards tower={(note) => <Board key="board" at={at} game={game} place={place} trials={false} note={note} />} />],
+    ['daily', t('pages.trial'), () => <Board key="daily" at={at} game={game} place={place} trials />],
     ['runs', t('pages.runs'), () => <RunsTab game={game} place={place} />],
     ['feats', t('pages.feats'), () => <Feats tasks={tasks} />],
   ];

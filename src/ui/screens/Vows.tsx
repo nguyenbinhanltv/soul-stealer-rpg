@@ -12,12 +12,13 @@ import { useHud, type GameCommands } from '../store';
 import { useVoice } from '../voice';
 import { Menu, type MenuScreenProps } from './Menu';
 
-function Rules({ game }: { game: GameCommands }) {
+/** `taken`: after a rule was chosen with the mouse, which must not leave the focus on it. Enter would take it back. */
+function Rules({ game, taken }: { game: GameCommands; taken(): void }) {
   const t = useVoice();
   const open = useHud((s) => s.vowsOpen);
   const vows = useHud((s) => s.vows);
   return (
-    <div className="vows__rules" role="group" aria-label={t('glossary.vowed')}>
+    <div className="vows__rules" role="group" aria-label={t('glossary.vowed')} onClick={(event) => event.detail > 0 && taken()}>
       {OATH_ORDER.map((id) => (
         <button key={id} type="button" className="vows__rule" aria-pressed={open && vows.includes(id)} disabled={!open} {...tap(() => game.swear(turned(vows, id)))}>
           <Emblem sign={id} />
@@ -42,9 +43,13 @@ export function Vows({ game, open, touch }: MenuScreenProps<GameCommands>) {
   useFocusWhen(open, primary);
   useEffect(() => {
     if (!open) return;
-    const leave = (event: KeyboardEvent) => event.key === 'Escape' && game.showVows(false);
-    window.addEventListener('keydown', leave);
-    return () => window.removeEventListener('keydown', leave);
+    const press = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') game.showVows(false);
+      // From anywhere on the sheet. A focused button already answers to it.
+      if (event.key === 'Enter' && !event.repeat && !(event.target instanceof HTMLButtonElement)) primary.current?.click();
+    };
+    window.addEventListener('keydown', press);
+    return () => window.removeEventListener('keydown', press);
   }, [open, game]);
   const back = () => game.showVows(false);
   return (
@@ -54,7 +59,7 @@ export function Vows({ game, open, touch }: MenuScreenProps<GameCommands>) {
           {t('glossary.vowed')}
         </h2>
         <p>{allowed ? t('vows.about') : t('vows.shut', { floor: OPENS_BEHIND })}</p>
-        <Rules game={game} />
+        <Rules game={game} taken={() => primary.current?.focus({ preventScroll: true })} />
         <p className="vows__counts" role="status">
           {allowed && !sworn ? t('vows.none') : t('vows.counts')}
           {allowed && kept === false && ` ${t('board.untakenVowed')}`}
