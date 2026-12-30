@@ -128,7 +128,7 @@ export default areaLike<typeof english>()({
   web_fist: 'Đánh vào tơ, tơ sẽ rách',
   storm_fist: 'Sét tìm tới bạn. Dẫn nó vào địch',
   ordeal_fist: 'Trời thử bạn. Lướt ra, hoặc giơ hai tay đỡ sét',
-  bolt_fist: 'Tay bạn đã giữ tia sét: những đòn kế tiếp mang sấm',
+  bolt_fist: 'Tay bạn đã giữ tia sét: những chiêu kế tiếp mang sấm',
   wind_fist: 'Xuôi gió, bạn lướt xa hơn',
   whirl_fist: 'Đánh hoặc lướt xuyên lốc lá để hất nó đi',
   grove_fist: 'Đánh trúc, trúc đổ theo hướng bạn đánh',
@@ -146,4 +146,6 @@ export default areaLike<typeof english>()({
   shadowName: 'Ảo Ảnh',
   foundName: 'Phá Mê',
   passedName: 'Vượt Kiếp',
+  levinName: 'Lôi Kiếm',
+  levinName_fist: 'Lôi Quyền',
 });

@@ -65,6 +65,7 @@ export default areaLike<typeof english>()({
   slash_fist: 'Đánh',
   soulsFor_fist: 'Hồn tới Nội Lực kế tiếp',
   lordNext_fist: ', ra tay cùng Liên Hoàn kế tiếp',
+  laden_fist: { other: 'Còn {n} lần chiêu trúng' },
   kneels_fist: 'Đã quỵ. Liên Hoàn kết liễu nó',
 
   floor: 'Tầng {floor}',

@@ -139,7 +139,7 @@ export default area({
   web_fist: 'Strike the web, and it tears',
   storm_fist: 'Lightning seeks you. Lead it onto them',
   ordeal_fist: 'Heaven tries you. Dash clear, or take it on your raised arms',
-  bolt_fist: 'Your arms hold the bolt: your next blows are thunder',
+  bolt_fist: 'Your arms hold the bolt: your next skills are thunder',
   wind_fist: 'With the wind at your back you dash further',
   whirl_fist: 'Strike a whirl of leaves, or dash through it: off it goes',
   grove_fist: 'Strike the bamboo, and it falls the way you strike',
@@ -158,4 +158,6 @@ export default area({
   shadowName: 'Ảo Ảnh',
   foundName: 'Phá Mê',
   passedName: 'Vượt Kiếp',
+  levinName: 'Lôi Kiếm',
+  levinName_fist: 'Lôi Quyền',
 });

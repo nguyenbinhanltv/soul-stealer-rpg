@@ -70,6 +70,8 @@ export default area({
   soulsFor_fist: 'Souls towards your next Nội Lực',
   lordNext_fist: ', comes with the next Liên Hoàn',
   kneels_fist: 'Beaten down. Liên Hoàn ends it',
+  // His bare fists do not let the lightning go.
+  laden_fist: { one: '1 skill hit left', other: '{n} skill hits left' },
 
   // The floor
   floor: 'Floor {floor}',
