@@ -139,6 +139,9 @@ export async function launch({
     const play = async (guest, { touch = false, width = 1280, height = 720, scale = 1, prepare, lobby = false, arena = false } = {}) => {
       const context = await browser.newContext({
         viewport: { width, height },
+        // Whoever has chosen no language reads in that of the browser, and these checks read Vietnamese. While nobody can
+        // choose, the title is English all the same.
+        locale: 'vi-VN',
         deviceScaleFactor: scale,
         hasTouch: touch,
         isMobile: safari && touch,
@@ -237,7 +240,7 @@ export async function launch({
       if (prepare) await prepare(page);
       if (lobby) {
         await page.goto(origin);
-        await page.getByRole('button', { name: 'Open World', exact: true }).waitFor();
+        await page.getByRole('button', { name: /^(Thế Giới Mở|Open World)$/ }).waitFor();
         return player;
       }
       await page.goto(origin + '/?world');

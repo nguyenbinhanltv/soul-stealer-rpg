@@ -11,6 +11,8 @@ const names = `
   Phi Kiếm, Song Kình, Bày Trận, Phản Kiếm, Phản Quyền, Phản Phù, Lướt Kiếm, Lướt Quyền, Lướt Phù
   Tĩnh Thủy, Lưu Thủy, Nhất Thiểm, Xuyên Vân, Vạn Kiếm Quy Tông, Vạn Kiếm, Kiếm Luân, Kiếm Trận, Phản Kiếm Liên Hoàn
   Hộ Thể, Phát Kình, Địa Chấn, Liên Hoàn, Xuyên Tâm, Đẩy Sơn, Toàn Phong, Di Trận, Đại Trận, Khai Trận, Nội Lực, Pháp Lực, Lôi Kiếm, Lôi Quyền
+  Phong Bộ, Lôi Ấn, Tam Nguyệt, Minh Kính, Hồn Hỏa, Huyết Liên, Ngự Kiếm, Thiết Cốt, Dư Chấn, Hồi Kình
+  Phong Lôi, Nguyệt Kiếm, Thủy Hỏa, Liên Giáp, Chấn Kình, Tụ Linh, Trận Nhãn, Song Trận
   Tá Lực, Truy Ảnh, Trấn Lộ, Mượn Lực, Giữ Nhịp, Trả Kiếm, Trả Quyền, Trả Phù
   Đón Kiếm, Đón Đòn, Qua Bóng, Ba Nhịp, Tam Thức, Dưỡng Kiếm, Dưỡng Quyền, Dưỡng Trận, Quy Chân, Minh Tâm, Thông Huyền
   Bình Minh, Sương Mai, Kiếm Vô Trần, Quyền Vô Trần, Bút Vô Trần, Kiếm Bất Động, Quyền Bất Động, Bút Bất Động

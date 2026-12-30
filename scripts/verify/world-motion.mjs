@@ -247,7 +247,7 @@ function jumps(G, assets, footwork) {
 
 /** Opens a page with the real view in it, which stands still until it is told to go on. */
 async function open(browser, { width, height, quality }) {
-  const page = await (await browser.newContext({ viewport: { width, height } })).newPage();
+  const page = await (await browser.newContext({ viewport: { width, height }, locale: 'vi-VN' })).newPage();
   page.on('pageerror', (e) => broken.push('Page: ' + e.message));
   await page.addInitScript(() => {
     const now = performance.now.bind(performance);

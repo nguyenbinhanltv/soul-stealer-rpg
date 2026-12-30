@@ -59,12 +59,15 @@ const strips = {
   'the goal under the map': 'linear-gradient(90deg, rgba(0, 0, 0, 0), rgba(8, 9, 11, 0.86) 12%)',
   'what can be done here': 'linear-gradient(90deg, rgba(0, 0, 0, 0), rgba(8, 9, 11, 0.88) 13%, rgba(8, 9, 11, 0.88) 87%, rgba(0, 0, 0, 0))',
 };
+/** The edge of a thin line, out of the parts they share. The corners of the tower have two such lines, the screen in
+ * their place, which comes with the switch `hub`, has rings around its skills. */
+const hairline = 'shadow rgba(8, 9, 11, 0.7) 0px 0px 3px 0px';
 async function styles() {
   const f = await launch({ features: 'all' });
   const lake = {},
     world = {};
   try {
-    const context = await f.browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true });
+    const context = await f.browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, locale: 'vi-VN' });
     const page = await context.newPage();
     page.setDefaultTimeout(60000);
     // Both games fill the screen on a phone, and a window that fills the screen cannot be resized.
@@ -96,7 +99,7 @@ async function styles() {
       }
       await page.setViewportSize({ width: 844, height: 390 });
     }
-    // The frame of the pages is one for all modes. The tower has it behind the switch `hub`.
+    // The frame of the pages is one for all modes. The tower has it with the switch `hub`.
     await page.goto(f.origin + '/?automation&try=hub');
     await page.waitForFunction(() => window.__HON_KIEM__?.app.complete, null, { timeout: 60000 });
     await page.evaluate(() => {
@@ -166,7 +169,7 @@ async function styles() {
   writeFileSync(folder + '/styles.json', JSON.stringify({ lake, world, extra }, null, 1));
   for (const [k, v] of extra) console.log('only in the world: ' + k + ' · ' + v);
   const foreign = extra.map(([k]) => k).filter((k) => /^(font|corner|shadow|gradient) /.test(k));
-  const own = Object.values(strips).map((value) => 'gradient ' + value);
+  const own = [...Object.values(strips).map((value) => 'gradient ' + value), ...(hairline in lake ? [] : [hairline])];
   assert.deepEqual(foreign.sort(), own.sort(), 'The open world is drawn in ways the lake game does not use');
   console.log('Compared ' + Object.keys(lake).length + ' values of the lake game with ' + Object.keys(world).length);
 }
@@ -226,6 +229,15 @@ const meant = [
     text: /./,
   },
   { what: 'The help on the map speaks of the blows of his own calling', page: /-map/, text: /^Ở Trúc Lâm, / },
+];
+/** What the opening of a switch of the page has changed for everybody. Looked at, and meant. */
+const opened = [
+  { what: 'The way out leads to the lobby', page: /^(entry|restore|fallen|rise|\w+-help)-\d+$/, text: /^(Về Tháp Vô Hạn|Về sảnh)$/ },
+  { what: 'With its shorter name it stands beside the other button', page: /^(entry|restore)-390$/, text: /./ },
+  { what: 'The settings begin with the language', page: /-help-Cài-đặt-/, text: /./ },
+  { what: 'The entry is dressed as the lobby beside it', page: /^(entry|restore)-/, text: /./ },
+  { what: 'The menu does not name again what stands in the row of the groups', page: /^\w+-help-\d+$/, text: /./ },
+  { what: 'The profile and the boards are one step from the character and from the records', page: /-(journal-\d|merits)/, beside: /^Hồ sơ$/, text: /./ },
 ];
 /** Every text, field, picture and line on the page with its place and its looks, and what CSS draws before and after
  * it. The moving picture is left out, and what `agreed` says. With `whole` only the open page, down to its end. */
@@ -434,14 +446,14 @@ async function twice(visit, build) {
   for (const { reason } of both) if (reason) throw reason;
   return both.map(({ value }) => value);
 }
-/** Puts what is `meant` to be new aside, and gives back the pages on which there is more than that. */
+/** Puts what is meant to be new aside, and gives back the pages on which there is more than that. */
 function unexplained(found) {
   const seen = new Map();
   const rest = found.filter(({ page, was, is }) => {
     if (!Array.isArray(was)) return true;
     // A line that lost what it needs is the same line, now without it.
     const split = (e) => was.some((a) => a.text.startsWith(e.text + ' · Cần '));
-    const here = meant.filter(
+    const here = [...opened, ...(switches.length ? meant : [])].filter(
       (m) => (!m.page || m.page.test(page)) && (!m.beside || is.some((e) => m.beside.test(e.text))),
     );
     const why = (e) => (split(e) ? meant[0] : here.find((m) => m.text.test(e.text)));
@@ -453,6 +465,29 @@ function unexplained(found) {
   result.meant = Object.fromEntries(seen);
   for (const [what, pages] of seen) console.log(pages.length + ' screens · ' + what);
   return rest;
+}
+/** The row of the six groups stands over every page now, in the place of its title or under it, and has the line that the
+ * list below it had. This takes the row out again and lifts the list to where it was, so that all else has to be the same. */
+function butForTheRow(name, gone, rest) {
+  const list = (all) => all.find((e) => e.text === '<div settings__list>')?.at;
+  const [old, now] = [list(gone), list(rest)];
+  if (!old || !now || !rest.some((e) => e.text === '<div hub-groups>')) return [gone, rest];
+  const down = now[1] - old[1],
+    [, high] = approved.find(([width]) => name.endsWith('-' + width));
+  const head = (top) => (e) =>
+    /^<(div settings__list|section menu settings .*)>$/.test(e.text) ||
+    (e.at[1] < top && (e.looks.includes('Hon Kiem Display') || /^(Nhân vật|Phổ|Bản đồ|Đồng hành|Ghi chép|Trình đơn|<div hub-groups>)$/.test(e.text)));
+  const still = rest.filter((e) => !head(now[1])(e));
+  const lost = gone.filter((e) => {
+    if (head(old[1])(e)) return false;
+    const i = still.findIndex(
+      (b) => b.text === e.text && b.looks === e.looks && e.at.every((n, k) => Math.abs(n + (k === 1 ? down : 0) - b.at[k]) <= 1),
+    );
+    if (i >= 0) still.splice(i, 1);
+    // What is lower than the screen now is no longer seen.
+    return i < 0 && e.at[1] + down < high - 1;
+  });
+  return [lost, still.filter((e) => e.at[1] - down < high - 1)];
 }
 /** What the two builds do not have in common, page by page. */
 function differences(before, after, far = () => 0) {
@@ -471,7 +506,8 @@ function differences(before, after, far = () => 0) {
       if (i >= 0) rest.splice(i, 1);
       return i < 0;
     });
-    if (gone.length + rest.length) found.push({ page: name, was: gone, is: rest });
+    const [lost, more] = butForTheRow(name, gone, rest);
+    if (lost.length + more.length) found.push({ page: name, was: lost, is: more });
   }
   return found;
 }
@@ -502,7 +538,7 @@ async function screens() {
     const far = ({ text }, k) => (k === 1 || (k === 3 && text.startsWith('<')) ? Infinity : 0);
     const found = unexplained(differences(before, after, far));
     report('released', commit, after, found, 300);
-  } else report('released', commit, after, differences(before, after), 150);
+  } else report('released', commit, after, unexplained(differences(before, after)), 150);
   const which = switches.length ? 'But for that, with ' + switches.join(' and ') + ',' : 'Without the new features';
   console.log(which + ' ' + after.size + ' screens are those of ' + commit.slice(0, 7));
 }
@@ -673,7 +709,7 @@ async function fight() {
   const after = await battles('current', {}, samples);
   // A number may have two digits fewer than the other, which are as wide as it is high. Up and down nothing may move.
   const far = ({ text, at }, k) => (k % 2 || !text.includes('#') ? 0 : at[3]);
-  report('fight', commit, after, differences(before, after, far), 42);
+  report('fight', commit, after, unexplained(differences(before, after, far)), 42);
   console.log('In a fight and after it ' + after.size + ' screens are those of ' + commit.slice(0, 7));
 }
 // The first of them has to open every page there is.

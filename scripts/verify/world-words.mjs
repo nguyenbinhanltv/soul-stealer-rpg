@@ -131,6 +131,8 @@ async function browse(calling) {
   const p = await enter('Lam', calling, origin),
     { page, panel, title, shut } = p,
     opened = new Set();
+  // Among the boards is that of the Tower, which the page asks for.
+  p.board = true;
   const tabs = async (name) => {
     const choice = panel.locator('.settings__list .choice').first().locator('button');
     await fits(p, name);

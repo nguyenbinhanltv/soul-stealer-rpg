@@ -46,7 +46,7 @@ const vite = await createServer({
 const broken = [];
 
 async function open(browser, quality) {
-  const page = await (await browser.newContext({ viewport: { width, height }, reducedMotion: values.still ? 'reduce' : 'no-preference' })).newPage();
+  const page = await (await browser.newContext({ viewport: { width, height }, locale: 'vi-VN', reducedMotion: values.still ? 'reduce' : 'no-preference' })).newPage();
   page.on('pageerror', (e) => broken.push('Page: ' + e.message));
   page.on('console', (m) => m.type() === 'error' && /shader|WebGL|Three/i.test(m.text()) && broken.push(m.text().slice(0, 300)));
   await page.addInitScript(() => {

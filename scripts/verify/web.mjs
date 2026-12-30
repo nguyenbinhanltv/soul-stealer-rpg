@@ -9,7 +9,7 @@
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
 //   pnpm verify:web --part speed --quality medium   fixes the graphics preset at startup and records title loads
-//   pnpm verify:web --part speed         plays only this part, or several with commas between them: fight, powers, formations, counters, relics, toads, spiders, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, toll, last, guard, myriad, gate, grove, ferry, ordeal, music, kills, ride, record, duel, crane, entrance, summer, beyond, siege, arms, daily, settings, keys, hub, places, late, boss, rival, dragon, giant, fox, omens, screens, ladder, speed or sharp
+//   pnpm verify:web --part speed         plays only this part, or several with commas between them: fight, powers, formations, counters, relics, toads, spiders, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, toll, last, guard, myriad, gate, grove, ferry, ordeal, music, kills, ride, record, duel, crane, entrance, summer, beyond, siege, arms, daily, settings, language, keys, hub, places, late, boss, rival, dragon, giant, fox, omens, screens, ladder, speed or sharp
 //   pnpm verify:web --against <build>    adds `sharp`, which fails if a scene takes 10 % longer than in the other build: a dist folder or an address
 //   pnpm verify:web --software           for machines without a graphics card: a small window, low quality, more patience, no verdict on speed
 //   pnpm verify:web --patience 4         waits four times as long for everything, on a machine that is busy with something else
@@ -5480,6 +5480,68 @@ async function playSettings(game) {
   await dispose(game, 'the settings');
 }
 
+/** Another language in the middle of a fight: every word at once, and of the run nothing. */
+async function playLanguage(game) {
+  const { page, begin, until, shoot } = game;
+  /** Every line that he can read or have read to him, but for names, which keep their accents in any language, and for what is written on keys. */
+  const lines = () =>
+    page.evaluate(() => {
+      const found = new Set();
+      const walker = document.createTreeWalker(document.querySelector('.ui'), NodeFilter.SHOW_TEXT);
+      for (let node; (node = walker.nextNode()); ) if (node.parentElement.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !node.parentElement.closest('.key, [lang="vi"]')) found.add(node.data.trim());
+      for (const element of document.querySelectorAll('.ui [aria-label]')) if (element.checkVisibility()) found.add(element.ariaLabel);
+      return [...found].filter((line) => /[a-z]{3}/i.test(line) && !/[\u00c0-\u1ef9]/.test(line));
+    });
+  const run = () => page.evaluate(() => JSON.stringify(window.__HON_KIEM__.sim.state));
+  const now = () => page.evaluate(() => ({ lang: document.documentElement.lang, time: window.__HON_KIEM__.sim.state.time, seed: window.__HON_KIEM__.sim.state.seed, here: window.__HERE__ }));
+  const turn = async (name, lang) => {
+    await page.keyboard.press('Escape');
+    await until((_, api) => api.hud.get().screen === 'paused');
+    const before = await run();
+    await page.evaluate(() => window.__HON_KIEM__.app.openSettings());
+    const read = await lines();
+    await page.getByRole('group', { name: /^(Language|Ngôn ngữ)$/ }).last().getByRole('button', { name, exact: true }).click();
+    await until((_, __, lang) => document.documentElement.lang === lang, lang);
+    await page.waitForTimeout(300);
+    const page_ = await lines();
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(600);
+    const pause = await lines();
+    const same = (await run()) === before;
+    await page.keyboard.press('Escape');
+    await until((_, api) => api.hud.get().screen === 'playing');
+    return { read, page: page_, pause, same };
+  };
+
+  await begin();
+  await page.evaluate(() => {
+    window.__HERE__ = true;
+    const { sim } = window.__HON_KIEM__;
+    sim.debug.gotoWave(8);
+    for (const kind of ['husk', 'kasa', 'brute']) sim.debug.spawn(kind, 4, 5);
+  });
+  await until((state) => state.enemies.length > 2);
+  const [english, begun] = [await lines(), await now()];
+  await shoot('language-en');
+  const over = await turn('Tiếng Việt', 'vi');
+  await page.waitForTimeout(500);
+  const vietnamese = await lines();
+  await shoot('language-vi');
+  const kept = [...new Set([...english, ...over.read])].filter((line) => line !== 'English' && [...over.page, ...over.pause, ...vietnamese].includes(line));
+  check('another language in the middle of a fight reaches every line of the HUD, the pause and the settings', english.length > 5 && over.read.length > 20 && vietnamese.length < 5 && !kept.length, `${english.length} and ${over.read.length} lines, still the same: ${kept.join(' | ') || 'none'}`);
+  await until((state, _, time) => state.time > time + 1, begun.time);
+  const after = await now();
+  check('and the run goes on from where it stood, on the same page', over.same && after.here && after.seed === begun.seed && after.time > begun.time, JSON.stringify(after));
+  const back = await turn('English', 'en');
+  const again = await lines();
+  check('and back again', back.same && english.filter((line) => again.includes(line)).length > 5, `${again.length} lines`);
+  await turn('Tiếng Việt', 'vi');
+  await dispose(game, 'the languages');
+  await page.reload();
+  await until((_, api) => api.hud.get().screen === 'title');
+  check('the choice outlasts a reload', (await now()).lang === 'vi');
+}
+
 /** The keys he fights with: chosen on the page of settings, shown wherever a key is named, and still his after a reload. */
 async function playKeys(game) {
   const { page, until, shoot } = game;
@@ -6004,7 +6066,7 @@ async function part(name, play, { beside, ...options } = {}) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['fox', playFox], ['boss', playBoss], ['beyond', playBeyond], ['siege', playSiege], ['arms', playArms], ['daily', playDaily], ['settings', playSettings], ['keys', playKeys], ['hub', playHub, { tried: 'hub' }], ['places', playPlaces, { tried: 'hub' }], ['late', playLate], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['spiders', playSpiders], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['ferry', playFerry], ['army', playArmy], ['ice', playIce], ['wind', playWind], ['ordeal', playOrdeal], ['music', playMusic], ['kills', playKills], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['fox', playFox], ['boss', playBoss], ['beyond', playBeyond], ['siege', playSiege], ['arms', playArms], ['daily', playDaily], ['settings', playSettings], ['language', playLanguage, { tried: 'languages' }], ['keys', playKeys], ['hub', playHub, { tried: 'hub' }], ['places', playPlaces, { tried: 'hub' }], ['late', playLate], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['spiders', playSpiders], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['ferry', playFerry], ['army', playArmy], ['ice', playIce], ['wind', playWind], ['ordeal', playOrdeal], ['music', playMusic], ['kills', playKills], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
 const only = values.part?.split(',');
 const unknown = only?.filter((name) => ![...queue.map(([each]) => each), 'speed', 'sharp'].includes(name));
 if (unknown?.length) {

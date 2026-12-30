@@ -123,7 +123,9 @@ async function lobby(reply: Reply, { world = true, touch = false, passed, ...pat
     post.line = new Promise((resolve) => (answer = resolve));
     return () => act(async () => answer());
   };
-  return { ...page, asked, sent, now, post, hold, open, join, entry, mode, choose, who: () => page.text(page.find('lobby__corner')!) };
+  // The choice of a language stands before him.
+  const who = () => page.text(page.find('lobby__corner')!).replace(/^English/, '');
+  return { ...page, asked, sent, now, post, hold, open, join, entry, mode, choose, who };
 }
 
 describe('the tower', () => {

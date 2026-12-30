@@ -48,7 +48,7 @@ try {
     await page.setViewportSize({ width, height });
     await check(width + '-title', '.title button');
   }
-  await page.getByRole('button', { name: 'Open World', exact: true }).tap();
+  await page.getByRole('button', { name: /^(Thế Giới Mở|Open World)$/ }).tap();
   await page.locator('form .button--primary').waitFor();
   for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height });

@@ -4,6 +4,7 @@ import type { Client } from 'pg';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { Boards } from '../../server/world/boards';
 import type { WorldStore } from '../../server/world/store';
+import { flags } from '../../src/flags';
 import { WorldBoards } from '../../src/ui/WorldBoards';
 import type { AdventureProps } from '../../src/ui/WorldAdventure';
 import { lookOf, nameOf, shown, type BoardView, type Look, type RealmLine, type TimeLine } from '../../src/world/boards';
@@ -335,8 +336,8 @@ it('draws the realm of each one, the own line below, and who else was in a party
   expect(page.text()).toContain('Chưa nối được bảng xếp hạng.');
   await page.press('Thử lại');
   expect(asked).toEqual(['realm', 'kiln-story-1', 'kiln-story-3', 'kiln-hard-3', 'kiln-hard-3']);
-  // Without the hub there is no word of the Tower.
-  expect(page.button('Tháp Vô Hạn')).toBeUndefined();
+  // With the hub the Tower has a tab of its own beside them, and without it there is no word of it.
+  expect(!!page.button('Tháp Vô Hạn')).toBe(flags.hub);
   await page.leave();
 });
 it('has no board of the dungeons while they are closed', async () => {

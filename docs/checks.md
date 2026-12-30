@@ -33,7 +33,7 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | `school.mjs` | The sword school, its drills and its inspector | 73 s |
 | `third.mjs` | Build codes, stances, variants of the rush, an expedition and the ghost of an earlier run | 42 s |
 | `tower-callings.mjs` | Võ phu in the Tower, and Trận sư with `--calling seal` (switch `tower_classes`): what each calling fetches, what happens while a file of theirs is missing, their keys, each of the five lords, and runs that set out from the title of an empty browser and of one that has everything, and that `server/trial.js` plays again. `--parts tapes --runs 200 --seconds 300` takes 3 min, `--parts long` is half an hour of fighting in which neither memory nor the time for a tick may grow, for her with a circle that always burns, and takes 3 min, `--size 844x390 --season winter --lang vi --quality low` is a phone, `--try hub,keys` the new layout | 108 s |
-| `tower-words.mjs` | The lobby and the Tower in both languages at twelve sizes (switches `hub` and `languages`): every page, both ends of a run, a fight. No word of the other language, nothing cut, covered or too small, and how much of the picture the screen takes in a fight. `--sizes`, `--languages` and `--scenes` take a part. Needs `pnpm build:world:web` | 10 min |
+| `tower-words.mjs` | The lobby and the Tower in both languages at twelve sizes: every page, both ends of a run, a fight. No word of the other language, nothing cut, covered or too small, and how much of the picture the screen takes in a fight. `--sizes`, `--languages` and `--scenes` take a part. Needs `pnpm build:world:web` | 10 min |
 | `profile.mjs visual` | Pictures of fixed moments against `signatures.json`, and memory after 6 rounds (`HK_REGRESSION=check HK_SOAK=6`) | 63 s |
 | `profile.mjs timing` | Loading and frame times, for `budgets.mjs` and `compare-profiles.mjs`. `HK_CALLING=fist HK_TRY=tower_classes` measures the fist fighter. See [web-perf-report](web-perf-report.md) | 39 s |
 
@@ -42,11 +42,11 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | Script | What it covers | Time |
 | --- | --- | --- |
 | `world-title.mjs` | From the menu of the Tower into the world and back, a failed request, and a finger on the entry page of a phone with a gamepad | 2 min |
-| `world-lobby.mjs` | The lobby (switch `hub`): guest, character, account, a server that is gone, every size in both languages | 3 min |
+| `world-lobby.mjs` | The lobby: guest, character, account, a server that is gone, every size in both languages | 3 min |
 | `world-layout.mjs` | Everything on the screen at the narrowest sizes, in play and with a page open | 2 min |
 | `world-ways.mjs` | All groups of pages by one hand alone: keyboard, keyboard at 200 %, gamepad (a simulated one), thumb. In the lobby, a run of the Tower and the open world | 3 min |
 | `world-pages.mjs` | Every page of the menu at every size: nothing clipped, covered or out of reach. Then going back, locks, refusals and long prices (`foot`) | 6 min |
-| `world-words.mjs` | The open world in English (switch `languages`): a fight, every page and tab with each calling, a match of two in the arena, a change of language in the middle of the fight and of the round. No Vietnamese word but names, nothing cut (`HK_CALLINGS`, `HK_SIZE`) | 8 min |
+| `world-words.mjs` | The open world in English: a fight, every page and tab with each calling, a match of two in the arena, a change of language in the middle of the fight and of the round. No Vietnamese word but names, nothing cut (`HK_CALLINGS`, `HK_SIZE`) | 8 min |
 | `world-hub.mjs` | The frame of the pages with live data, and what a late answer does to it | 2 min |
 | `world-area-hub.mjs` | The area page on one thumb, with a party of three | 65 s |
 | `world-compare.mjs` | `styles`: the pages next to those of the Tower. `released`: the screens next to the version in `origin/deploy`, which it builds. `fight`: the picture of a fight. What was changed on purpose since that release is listed too, so look at the pairs of pictures. `HK_RELEASED` names another commit | 7 min |
@@ -185,3 +185,36 @@ No browser and no database. They print tables.
 | `http.mjs` | the address of a deployment | Pages, models, headers and the leaderboard over plain HTTP |
 
 `world-browser`, `world-fixture`, `world-provider`, `world-inspect`, `world-lord-room`, `world-bots`, `world-budget`, `world-motion-blind`, `world-motion-stage`, `world-restore-fixture`, `finger`, `memory`, `determinism` and `soak` are parts of the checks and do nothing alone.
+
+## What the switches were opened on
+
+Each line is one of the list in section 8 of `docs/plan-tong.md`, with what shows it. Run it again before a switch that was closed is opened once more.
+
+**`languages`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| Another language in the middle of a fight, at once and with nothing lost | `web.mjs --part language` in the Tower, `world-words.mjs` in the open world and in a round of the arena |
+| No key without a line, no sentence in the code | `tests/i18n.test.ts`, `tests/words.test.ts`, `tests/world/codes.test.ts` |
+| English pages without Vietnamese and the other way round | `tower-words.mjs`, `world-words.mjs`, `tests/world/voicePages.test.ts` |
+| Lines a third longer fit at 375 and 1280 px | `tower-words.mjs` with the build for developers that its head names; `world-words.mjs` with `HK_TRY=languages,pseudo`, the same build in `HK_WORLD_WEB_DIR` and `HK_SIZE=375x812` or `1280x720` |
+| Receipts from before the codes can be read | `tests/world/reader.test.ts`, `tests/world/voice.test.ts`, `tests/world/ledger.test.ts` with `WORLD_TEST_DB` |
+| The books balance with sentences and codes side by side | `tests/world/ledger.test.ts` and `tests/world/books.test.ts` with `WORLD_TEST_DB` |
+| The language goes with the account | `tests/world/tower.test.ts` with `WORLD_TEST_DB`, `tests/tower-link.test.ts`. Players get it with the switch `tower` |
+
+**`hub`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| One frame, health, slots, bar of a lord, news, settings and icons for three modes; no colour and no size of type by hand | `tests/styles.test.ts`, `tests/world/shell.test.ts` |
+| Each group in the same place, by keyboard, gamepad or thumb alone, one level back, one button to the fight | `world-ways.mjs`; more of the gamepad in `web.mjs --part gamepad,hub` and `world-access.mjs` (`pad`, `groups`) |
+| In a fight at most 11 % of 1280x720 and 28 % of 667x375, against a lord 14 and 31 | `tower-words.mjs --scenes fight` |
+| Nothing on the screen lies on anything else, nothing is smaller than a thumb | `tower-words.mjs`, `world-lobby.mjs`, `world-layout.mjs`, `world-mobile.mjs` |
+| Lobby and Tower without a network | `world-lobby.mjs` takes the network away and then climbs |
+| Keys of one's own still right | `web.mjs --part keys`, `tests/keymap.test.ts`, `tests/settings.test.ts`. One key for one thing in all modes comes with the switch `keys` |
+| Vietnamese in slanted type | `tests/world/shell.test.ts` |
+| Text at 200 % | The sizes of type are fixed, so the page is enlarged: `world-ways.mjs` and `tower-words.mjs` at 640x360 |
+| Less motion, yellow warnings | `tower-words.mjs --still --set warning=yellow`, `world-access.mjs` (`calm`, `warning`) |
+| The open world looks as before, but where it is meant | `world-compare.mjs` |
+| No more to draw, no longer a frame | `profile.mjs` with `budgets.mjs`; for a comparison `profile.mjs` once more on a build with `VITE_DESKTOP=1`, which has the switch closed |
+| From the lobby into any mode with two presses | `world-lobby.mjs`, `tests/lobby.test.ts` |

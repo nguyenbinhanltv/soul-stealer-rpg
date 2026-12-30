@@ -94,6 +94,7 @@ describe('the screen of a fight', () => {
 
   for (const [moment, state] of [['a floor', FIGHT], ['a lord', LORD]] as const)
     it(`turns to the other language in the middle of ${moment}`, async () => {
+      Object.assign(flags, { hub: false });
       hud.set({ ...INITIAL_HUD, ...state });
       there = await stage(() => h(Hud, { game, active: true, touch: false }));
       const seen = () => there.each('#text').map(({ nodeValue }) => nodeValue.trim()).filter((text) => text && !NAMES.test(text));

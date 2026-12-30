@@ -67,22 +67,22 @@ const parts = {
     const guest = await create('Khải Phím', { x: places.dummy.x, z: places.dummy.z + 1.5 });
     const p = await enter(guest, { lobby: true, width: 1100, height: 680 });
     const { page, panel, sent } = p;
-    await page.locator('.title__tools').getByRole('button', names('Settings')).click();
+    await page.locator('.title__tools').getByRole('button', { name: /^(Cài đặt|Settings)$/ }).click();
     const list = page.locator('.keys__one');
     const choose = async (name, code) => {
-      await list.filter({ hasText: new RegExp('^' + name) }).click();
+      await list.filter({ hasText: new RegExp('^(' + name + ')') }).click();
       await page.keyboard.press(code);
       await page.locator('.keys__ask').waitFor({ state: 'detached' });
     };
-    await choose('Slash', 'KeyH');
-    await choose('Forward', 'KeyT');
-    await choose('Dash', 'KeyG');
-    await choose('Blade wheel', 'KeyZ');
+    await choose('Chém|Slash', 'KeyH');
+    await choose('Đi lên|Forward', 'KeyT');
+    await choose('Lướt|Dash', 'KeyG');
+    await choose('Kiếm Luân|Blade wheel', 'KeyZ');
     // This one is taken, so the two change places.
-    await choose('Volley', 'KeyF');
-    await page.getByText('Auto attack on, off is on E now.').waitFor();
+    await choose('Phi kiếm|Volley', 'KeyF');
+    await page.getByText(/^(Bật, tắt tự đánh giờ ở phím E|Auto attack on, off is on E now)/).waitFor();
     await page.keyboard.press('Escape');
-    await page.getByRole('button', names('Open World')).click();
+    await page.getByRole('button', { name: /^(Thế Giới Mở|Open World)$/ }).click();
     await page.locator('form .button--primary').click();
     const arrived = async () => {
       await page.locator('.world .vitals').waitFor();
@@ -377,7 +377,7 @@ const parts = {
     // What stands in the row is not on the page as well.
     assert.equal(await panel.getByRole('button', names('Bản đồ')).count(), 1);
     await keepTheirPlaces(p);
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width: 320, height: 568 });
     for (const [name, sides] of [['Nhân vật', 'right'], ['Trình đơn', 'left']]) {
       await row.getByText(name, { exact: true }).click();
       await panel.locator(`.hub-groups[data-beyond="${sides}"]`).waitFor();
