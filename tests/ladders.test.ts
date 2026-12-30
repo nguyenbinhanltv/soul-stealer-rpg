@@ -49,9 +49,19 @@ async function open(which: 'profile' | 'world' | 'boards', session: Session | un
   await Promise.all([load('en'), load('vi'), loadOpenWorld('en')]);
   hud.set({ best });
   const page = await stage(() => (which === 'boards' ? h(LobbyBoards, { tower: () => 'The board of the Tower' }) : h(Ladders, which === 'world' ? { mode: 'world', who: owner.fighter } : { mode: 'tower' })));
-  await act(async () => void (await new Promise((done) => setTimeout(done, 20))));
+  // What a page fetches of itself takes longer than that the first time.
+  const settle = () =>
+    act(async () => {
+      await new Promise((done) => setTimeout(done, 20));
+      await vi.dynamicImportSettled();
+    });
+  await settle();
+  const press = async (name: string) => {
+    await page.press(name);
+    await settle();
+  };
   const part = (name: string) => page.text(page.each('SECTION').find((one) => page.text(one).startsWith(name))!);
-  return { page, asked, part };
+  return { page, press, asked, part };
 }
 
 it('shows floor, realm and rank side by side, each with the way to the next', async () => {
@@ -117,30 +127,29 @@ it('shows in the open world the floor of the account, and what lies in the brows
 });
 
 it('has a tab for each mode on one page of boards, and asks for a board only when it is opened', async () => {
-  const { page, asked } = await open('boards', owner);
+  const { page, press, asked } = await open('boards', owner);
   expect(page.each('BUTTON').map((b) => page.text(b))).toEqual(['Infinite Tower', 'Realm', 'Dungeons', 'Arena']);
   expect(page.text()).toContain('The board of the Tower');
   expect(asked).toEqual(['/world/session']);
-  await page.press('Realm');
   // It is fetched only now.
-  for (let tries = 0; tries < 100 && !page.text().includes('Bình'); tries++) await act(async () => void (await new Promise((done) => setTimeout(done, 20))));
+  await press('Realm');
   // In the words of his own class, as on his profile.
   expect(page.text()).toContain('1BìnhGathered Essence14,860');
-  await page.press('Arena');
+  await press('Arena');
   expect(page.text()).toContain('Đông');
   await page.leave();
 });
 
 it('keeps the board of the Tower while there is no server, and names the dungeons only where they have boards', async () => {
-  const { page } = await open('boards', undefined);
+  const { page, press } = await open('boards', undefined);
   expect(page.text()).toContain('The board of the Tower');
-  await page.press('Realm');
+  await press('Realm');
   expect(page.text()).toContain('Cannot reach the server.');
   await page.leave();
   vi.resetModules();
   const closed = await open('boards', { ...owner, boards: undefined });
   expect(closed.page.button('Dungeons')).toBeUndefined();
-  await closed.page.press('Realm');
+  await closed.press('Realm');
   expect(closed.page.text()).toContain('The server has not opened this board yet.');
   await closed.page.leave();
 });
