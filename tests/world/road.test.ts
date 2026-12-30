@@ -18,8 +18,8 @@ import { features, unlock } from '../../src/world/journey';
 import type { Frame, Pose, Reply } from '../../src/world/protocol';
 import { later, lengths, parseRoad, roadLine, type Road } from '../../src/world/road';
 import { marks, places } from '../../src/world/shore';
-import { voiceOf } from '../../src/world/voice';
 import { isolated } from './isolated';
+import { shown } from './spoken';
 
 const NOW = 1_800_000_000_000;
 const hero = (flags = [...features]) => {
@@ -168,7 +168,7 @@ it('keeps the task in hand on top of the plan, also on a day that would leave it
   expect(page).toContain('Để sau');
   // It comes before everything the plan of the day names.
   const [first] = sitting(h, 10, now);
-  expect(page.indexOf(left.title)).toBeLessThan(page.indexOf(first.title));
+  expect(page.indexOf(shown(left.title))).toBeLessThan(page.indexOf(shown(first.title)));
   // A step that is done names nothing any more.
   remember('task', 'a nothing');
   expect(draw()).not.toContain('Đang làm');
@@ -207,7 +207,7 @@ it('tells no time for a task in hand that is longer than the whole sitting', () 
   expect(whole.minutes).toBeGreaterThan(60);
   for (const length of lengths) {
     const [, held] = page(length).split('Đang làm</p>');
-    expect(held, length).toMatch(new RegExp('^<h3[^>]*>' + voiceOf(h)(whole.title)));
+    expect(held, length).toMatch(new RegExp('^<h3[^>]*>' + shown(whole.title, h)));
     const times = [...page(length).matchAll(/khoảng (\d+) phút/g)].map(([, n]) => Number(n));
     expect(times.length, length).toBeGreaterThan(0);
     expect(Math.max(...times), length).toBeLessThanOrEqual(Number(length));

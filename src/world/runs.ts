@@ -7,7 +7,7 @@ import { lordFell, lordSaid, pickOpened, picks } from './relics';
 import { enabled } from './journey';
 import { isLord, type LordView } from './lords';
 import { HZ } from './protocol';
-import { joined, say, textOf, thing, type PlainCode, type Said, type Saying } from './say';
+import { joined, say, textOf, thing, type PlainCode, type Said, type Saying, type Word } from './say';
 import { distance, offset, toward, type Point } from './shore';
 /** Everybody who is fought behind these doors. What is told of one of them, here or on the server, hangs on this name and
  * never on a place in a list, so that a fight can come or go without moving the others. */
@@ -22,6 +22,7 @@ export const fights = {
   fox: 'Cửu Vĩ Hồ',
 };
 export type Fight = keyof typeof fights;
+/** `name` is what the server puts on a room, `badge` how the book of a hero keeps it. A page has both from the dictionary. */
 type Expedition = { name: string; need: string; entry: PlainCode; fights: Fight[]; minutes: number; badge: string };
 export const expeditions = {
   kiln: { name: 'Lò chìm', need: 'warden', entry: 'refusals.beatWarden', fights: ['keeper', 'shade'], minutes: 12, badge: 'Vân than' },
@@ -106,70 +107,37 @@ type Gathering = {
   language: string;
 };
 /** A wish that helps strangers divide the work. It changes no number and closes no door. */
-export const roles = { lead: 'Dẫn đường', blade: 'Phá trận', cover: 'Hộ vệ' };
-export type Role = keyof typeof roles;
+export const roles = ['lead', 'blade', 'cover'] as const;
+export type Role = (typeof roles)[number];
 /** One line for each fight and role. */
-export const duties: Record<Fight, Record<Role, string>> = {
-  keeper: {
-    lead: 'Đứng sao cho trụ than nằm giữa bạn và thủ lĩnh, dụ cú nện.',
-    blade: 'Giữ đủ kiếm bay, dồn đòn ngay khi lõi lộ.',
-    cover: 'Đứng sát thủ lĩnh và đỡ khi cả đội chém lõi.',
-  },
-  shade: {
-    lead: 'Chạm một van rồi gọi người dụ đòn.',
-    blade: 'Dập van giúp người dẫn, dồn đòn khi lõi lộ.',
-    cover: 'Đứng cạnh van còn lại, dụ thủ lĩnh chém trúng van.',
-  },
-  ferryman: {
-    lead: 'Chạm thuyền rồi dẫn nó tới neo.',
-    blade: 'Chờ sát neo, tự tay chém khi chuông sáng.',
-    cover: 'Giữ thủ lĩnh quay lưng về phía thuyền, hoặc đỡ cú nện.',
-  },
-  twins: {
-    lead: 'Thắp hai đèn, gọi tên hộ đăng cần đánh.',
-    blade: 'Đánh đúng hộ đăng đang được gọi tên.',
-    cover: 'Đủ hai đèn thì đỡ hoặc lướt qua đòn báo đỏ.',
-  },
-  bell: {
-    lead: 'Đi Nước, Lửa, Băng đúng thứ tự.',
-    blade: 'Dồn đòn khi lõi lộ, dừng khi khiên dựng lại.',
-    cover: 'Đỡ hoặc né đòn chuông gần người đi ấn.',
-  },
-  dragon: {
-    lead: 'Theo dõi vệt nước, báo chỗ nó trồi lên và khe hở của lũ.',
-    blade: 'Bám sát đầu rồng, dồn đòn khi nó đuối sức.',
-    cover: 'Đứng gần đầu rồng, đỡ cú đớp cho cả đội.',
-  },
-  giant: {
-    lead: 'Đứng xa nó để dụ tay đánh xuống chỗ trống.',
-    blade: 'Dồn đòn vào bàn tay vừa đánh, trước khi nó rút về.',
-    cover: 'Đỡ bàn tay giáng và cánh tay quét cho cả đội.',
-  },
-  fox: {
-    lead: 'Nhìn mặt nước tìm con thật, báo chỗ nó ngồi.',
-    blade: 'Dồn đòn khi nó choáng hoặc thở dốc.',
-    cover: 'Đứng gần nó, đỡ cú vồ cho cả đội.',
-  },
+export const duties: Record<Fight, Record<Role, PlainCode>> = {
+  keeper: { lead: 'depths.lead0', blade: 'craft.dutyFocus', cover: 'craft.dutyClose' },
+  shade: { lead: 'depths.lead1', blade: 'depths.blade1', cover: 'craft.dutyValve' },
+  ferryman: { lead: 'depths.lead2', blade: 'craft.dutyBell', cover: 'depths.cover2' },
+  twins: { lead: 'depths.lead3', blade: 'depths.blade3', cover: 'depths.cover3' },
+  bell: { lead: 'depths.lead4', blade: 'depths.blade4', cover: 'depths.cover4' },
+  dragon: { lead: 'lords.dragon_lead', blade: 'lords.dragon_blade', cover: 'lords.dragon_cover' },
+  giant: { lead: 'lords.giant_lead', blade: 'lords.giant_blade', cover: 'lords.giant_cover' },
+  fox: { lead: 'lords.fox_lead', blade: 'lords.fox_blade', cover: 'lords.fox_cover' },
 };
 /** What the hard difficulty adds to each fight, besides health. */
-export const perils: Record<Fight, string> = {
-  keeper: 'Hai trụ than, cú nện phải trúng cả hai.',
-  shade: 'Ba van, tắt lại nếu chậm.',
-  ferryman: 'Thuyền trôi quanh sân, phải đuổi theo.',
-  twins: 'Hai hộ đăng đổi khiên nhanh hơn.',
-  bell: 'Khiên dựng lại thì đi ngược ba ấn.',
-  dragon: 'Lũ dâng hai lần, khe lần sau nằm chỗ khác.',
-  giant: 'Bàn tay đang hở quặp lại một lần trước khi rút về.',
-  fox: 'Giữa mê trận, sương phủ thêm lần nữa và chúng đổi chỗ.',
+export const perils: Record<Fight, PlainCode> = {
+  keeper: 'depths.peril0',
+  shade: 'depths.peril1',
+  ferryman: 'depths.peril2',
+  twins: 'depths.peril3',
+  bell: 'depths.peril4',
+  dragon: 'lords.dragonPeril',
+  giant: 'lords.giantPeril',
+  fox: 'lords.foxPeril',
 };
 /** What the floor does, for whoever commands it. */
-export const omens: Partial<Record<Fight, string>> = {
-  ferryman:
-    'Nước chảy theo mũi tên trên sàn, cuốn chậm cả người lẫn thuyền. Cú nện không ai đỡ sẽ đánh thuyền về chỗ cũ.',
-  bell: 'Cứ hai đòn, chuông gọi lại một thế. Nước đẩy lùi, lửa cháy trên sàn, băng làm trượt chân. Dấu hiện trước một giây.',
-  dragon: 'Rồng lặn thì không gì chạm tới. Vệt nước chỉ chỗ nó trồi lên. Lũ là bức tường nước có một khe hở.',
-  giant: 'Nó đứng yên một chỗ, không gì chạm tới. Chỉ bàn tay vừa đánh mới hở, cho tới khi rút về.',
-  fox: 'Tan vào sương, nó hiện ra thành nhiều con và Tự đánh dừng lại. Chỉ con thật soi bóng dưới nước. Đánh nhầm thì lửa bùng dưới chân người đánh.',
+export const omens: Partial<Record<Fight, PlainCode>> = {
+  ferryman: 'depths.omen2',
+  bell: 'depths.omen4',
+  dragon: 'lords.dragonOmen',
+  giant: 'lords.giantOmen',
+  fox: 'lords.foxOmen',
 };
 /** A place on the floor, what it is called, and the same as a code. */
 export type Rune = Point & { label: string; said?: Saying; done: boolean };
@@ -232,6 +200,21 @@ export type RunView = {
 /** A private room as its fighters see it. */
 export type Outing = RunView | HuntView;
 export const hardMedal = (kind: Dungeon) => 'Vượt hiểm · ' + expeditions[kind].name;
+const badges = {
+  kiln: 'depths.badgeKiln',
+  palace: 'depths.badgePalace',
+  dragon: 'depths.badgeDragon',
+  giant: 'depths.badgeGiant',
+  fox: 'depths.badgeFox',
+} as const satisfies Record<Dungeon, PlainCode>;
+/** What the book of a hero keeps for a dungeon he has cleared. */
+export function medalSaid(medal: string): Word {
+  for (const kind of Object.keys(expeditions) as Dungeon[]) {
+    if (medal === expeditions[kind].badge) return say(badges[kind]);
+    if (medal === hardMedal(kind)) return say('depths.badgeHard', { dungeon: doorSaid(kind) });
+  }
+  return medal;
+}
 /** Tu vi for each guardian, first on the story and then on the hard difficulty. The first one falls fastest and can be
  * fought again and again by giving the checkpoint up, so part of its pay waits further in. Set with
  * scripts/verify/world-dungeons.mjs: no guardian alone pays more than ten percent above a hunt. */
@@ -275,12 +258,12 @@ export function allowed(h: Hero, kind: Dungeon): Saying | undefined {
 /** The door that somebody has come to and has not been through yet. */
 export const nextDoor = (h: Hero) => doorsOf(h).find((kind) => !allowed(h, kind) && !h.quests.includes(kind));
 /** What was decided before the last guardian, for the chapter that asks again. Both choices stay open there. */
-export function vowed(h: Hero) {
+export function vowed(h: Hero): Saying | undefined {
   const boat = h.quests.includes('run-boat'),
     bell = h.quests.includes('run-bell');
-  if (!boat && !bell) return '';
-  const deed = boat && bell ? 'từng giữ thuyền, cũng từng phá chuông' : boat ? 'đã giữ thuyền' : 'đã phá chuông';
-  return 'Trong Điện Vọng Chuông, con ' + deed + '.';
+  if (boat && bell) return say('chronicle.savedBoth');
+  if (boat) return say('chronicle.savedBoat');
+  if (bell) return say('chronicle.brokeBell');
 }
 /** Where somebody stands after a stage that was not won for them. */
 export const again = (t: Pick<Ticket, 'step'>, guest = false) =>

@@ -23,6 +23,10 @@ export default area({
   blades: 'Flying swords',
   blades_fist: 'Song Kình (Twin Force)',
   blades_seal: 'Bày Trận (Formation)',
+  // On a round key, where one word fits
+  bladesKey: 'Swords',
+  bladesKey_fist: 'Song Kình',
+  bladesKey_seal: 'Bày Trận',
   useBlades: 'Use the flying swords',
   useBlades_fist: 'Use Song Kình (Twin Force)',
   useBlades_seal: 'Use Bày Trận (Formation)',
@@ -106,9 +110,9 @@ export default area({
   contestHint: 'Slash as a blow arrives to parry it. The family of blades decides how the flying swords work.',
   contestHint_fist: 'Punch as a blow arrives to parry it. The system of blows decides how Song Kình (Twin Force) works.',
   contestHint_seal: 'Draw as a blow arrives to parry it. The system of formations decides how Bày Trận (Formation) works.',
-  bambooFalls: 'In the bamboo forest, fell bamboo onto enemies.',
-  bambooFalls_fist: 'In the bamboo forest, break bamboo so that it falls onto enemies.',
-  bambooFalls_seal: 'In the bamboo forest, break bamboo so that it falls onto enemies.',
+  bambooFalls: 'In the bamboo grove, fell bamboo onto enemies.',
+  bambooFalls_fist: 'In the bamboo grove, break bamboo so that it falls onto enemies.',
+  bambooFalls_seal: 'In the bamboo grove, break bamboo so that it falls onto enemies.',
   lockOpens: 'Phá Sơn (Mountain Breaker) opens the lock',
   lockOpens_fist: 'Băng Kình (Bursting Force) opens the lock',
   lockOpens_seal: 'Thạch Trận (Stone Formation) opens the lock',
@@ -400,4 +404,9 @@ export default area({
   bellBright: 'The bell shines · Stay close to the anchor and slash',
   bellBright_fist: 'The bell shines · Stay close to the anchor and punch',
   bellBright_seal: 'The bell shines · Stay close to the anchor and draw',
+
+  // The page itself
+  handBack: 'Give the sword back',
+  handBack_fist: 'Give the stance back',
+  handBack_seal: 'Give the stance back',
 });

@@ -1,6 +1,6 @@
 import type { Peer } from './community';
 import type { Hero } from './build';
-import { say, type Saying } from './say.ts';
+import { say, type PlainCode, type Saying } from './say.ts';
 export const goods = [
   'ore',
   'reed',
@@ -17,16 +17,12 @@ export const goods = [
 ] as const;
 export type Good = (typeof goods)[number];
 export type Line = { good: Good; n: number };
-export const finery = [
-  ['Vân đá', 30],
-  ['Nét sen', 60],
-  ['Yên son', 100],
-  ['Cờ vân hạc', 150],
-] as const;
-export const feeQuestions = ['Mức phí không đúng', 'Nghi thu hai lần', 'Đã mất kết nối khi chốt'];
-export const refundReasons = ['Sai biểu phí', 'Thu trùng', 'Lỗi khi chốt'];
-export const parcelQuestions = ['Chưa nhận được hàng', 'Thiếu số lượng', 'Sai loại hàng'];
-export const parcelReasons = ['Giao thiếu', 'Giao sai loại', 'Lỗi khi chốt'];
+/** What the four pieces of finery cost. */
+export const finery = [30, 60, 100, 150] as const;
+export const feeQuestions: readonly PlainCode[] = ['trade.feeOff', 'trade.feeTwice', 'trade.feeDropped'];
+export const refundReasons: readonly PlainCode[] = ['trade.whyRate', 'trade.whyTwice', 'trade.whyDeal'];
+export const parcelQuestions: readonly PlainCode[] = ['trade.goodsMissing', 'trade.goodsFew', 'trade.goodsOther'];
+export const parcelReasons: readonly PlainCode[] = ['trade.whyFew', 'trade.whyOther', 'trade.whyDeal'];
 export type Charge = { id: string; ref: string; owner: string; amount: number };
 export type Review = {
   charge: Charge;
@@ -139,11 +135,13 @@ export type MarketView = {
 export const day = 86400000;
 export const fee = (n: number) => Math.ceil(n / 20);
 export const minimum = (l: { price: number }) => l.price + Math.max(1, fee(l.price));
-/** 22 giờ 13 phút, or 9 phút in the last hour. */
-export function remaining(ms: number) {
-  const minutes = Math.max(0, Math.ceil(ms / 60000)),
-    hours = Math.floor(minutes / 60);
-  return [hours && hours + ' giờ', (minutes % 60 || !hours) && (minutes % 60) + ' phút'].filter(Boolean).join(' ');
+/** Hours and minutes, or minutes alone in the last hour. */
+export function remaining(ms: number): Saying {
+  const all = Math.max(0, Math.ceil(ms / 60000)),
+    hours = Math.floor(all / 60),
+    minutes = all % 60;
+  if (!hours) return say('trade.minutes', { minutes });
+  return minutes ? say('trade.hoursMinutes', { hours, minutes }) : say('trade.hours', { hours });
 }
 /** Whether an order that waits for its second tap is still the one shown at the first. */
 export function stands(order: string, v: Pick<MarketView, 'sales' | 'own' | 'led'>) {

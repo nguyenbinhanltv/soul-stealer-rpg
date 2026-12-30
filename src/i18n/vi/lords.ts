@@ -30,9 +30,7 @@ export default areaLike<typeof english>()({
   foxOmen: 'Tan vào sương, nó hiện ra thành nhiều con và Tự đánh dừng lại. Chỉ con thật soi bóng dưới nước. Đánh nhầm thì lửa bùng dưới chân người đánh.',
 
   /** While nothing reaches him, in the corner where the goal stands. */
-  wait: 'Chờ thời cơ',
-  /** At a door with more than one fight behind it. */
-  kept: { other: 'Hạ từng thủ lĩnh để lưu {n} giờ.' },
+  wait: 'Chờ thời cơ · {n} người',
   /** What a fight pays, and what for. */
   earn: 'Đánh trúng lúc nó hở hoặc đỡ đòn đều đặn suốt trận để nhận {xp} tu vi · {ash} tro.',
   leave: 'Bỏ trận với {boss} và công của ải này.',

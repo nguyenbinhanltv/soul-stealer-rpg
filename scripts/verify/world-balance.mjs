@@ -49,10 +49,10 @@ const loader = await createServer({
   optimizeDeps: { noDiscovery: true },
 });
 const modules = await Promise.all(
-  ['zone', 'protocol', 'build', 'shore', 'route', 'journey', 'progression', 'story', 'heritage', 'arts', 'callings', 'skills', 'crafts/craft', 'crafts/sword', 'crafts/fist', 'crafts/seal', 'rift'].map((part) =>
+  ['zone', 'protocol', 'build', 'shore', 'route', 'journey', 'progression', 'story', 'heritage', 'arts', 'callings', 'skills', 'crafts/craft', 'crafts/sword', 'crafts/fist', 'crafts/seal', 'rift', '../ui/words', '../i18n/index'].map((part) =>
     loader.ssrLoadModule('/src/world/' + part + '.ts'),
   ),
-).finally(() => loader.close());
+);
 const [
   { Zone, equip },
   { HZ, key, slotKeys },
@@ -71,7 +71,12 @@ const [
   { chain, out, quake, skills: { ward } },
   { grand },
   { Rift, prizes },
+  { reader },
+  { speakers, loadOpenWorld },
 ] = modules;
+// What the page of a Vietnamese player says of a goal.
+await loadOpenWorld('vi');
+await loader.close();
 /** When a careful player uses each of his skills: `near` counts whom he could meet so many metres around him, or around a circle,
  * `far` is how far the nearest one is, `lord` whether that of the gate is about, `coming` whether a blow falls in more than so many
  * ticks, `raised` the ward he stands behind, `circles` those of hers that stand, and `again` the ticks until she can draw the next.
@@ -500,14 +505,15 @@ function run(route, size, seconds = tripSeconds, expanded = false, calling, skil
       assert(row.gate + row.late <= 1);
       if (expanded) {
         const reached = profile(hero);
-        const next = storyGoal(hero)?.text;
+        const goal = storyGoal(hero),
+          next = goal && reader(speakers.vi, hero)(goal.said);
         assert.ok(next && reached && hero.rootKnown, 'No clear next step');
         const copy = structuredClone(hero);
         unlock(copy, [], 0);
         assert.equal(profile(copy), undefined);
         unlock(copy, journeys, 0);
         assert.equal(profile(copy).title, reached.title);
-        assert.equal(storyGoal(copy)?.text, next);
+        assert.deepEqual(storyGoal(copy), goal);
         assert.deepEqual(copy.owned, hero.owned);
         Object.assign(row, { realm: reached.title, next, remaining: reached.remaining });
       }

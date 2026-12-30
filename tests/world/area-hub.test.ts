@@ -8,17 +8,25 @@ import type { Member } from '../../src/world/protocol';
 import { Zone } from '../../src/world/zone';
 import { Interest } from '../../server/world/interest';
 import { fighter } from './arena';
+import { shown } from './spoken';
+
+/** What stands beside a companion and at the edge of the picture, read out. */
+const state = (m: Parameters<typeof memberState>[0]) => {
+  const it = memberState(m,'shore',origin);
+  return { ...it, detail: shown(it.detail) };
+};
+const aimed = (x: number, y: number) => ({ ...aimedFrom(x,y), name: shown(aimedFrom(x,y).name) });
 
 const member: Member = { id:'b', name:'Bạch Liên', area:'shore', ...origin, hp:34, max:120, goal:'shrine' };
 it('uses the party feed when an actor is far, across the lake, disconnected or fallen', () => {
-  expect(memberState(member,'shore',origin)).toMatchObject({ sign:'!', detail:'29%', danger:true });
-  expect(memberState({...member,hp:36},'shore',origin).danger).toBe(false);
-  expect(memberState({...member,hp:0},'shore',origin).detail).toBe('Gục');
-  expect(memberState({...member,x:78},'shore',origin)).toMatchObject({sign:'!',detail:'Xa · 29%'});
-  expect(memberState({...member,area:'lake'},'shore',origin).detail).toContain('Hồ');
-  expect(memberState({...member,online:false,hp:0},'shore',origin)).toMatchObject({detail:'Mất mạng', danger:false});
+  expect(state(member)).toMatchObject({ sign:'!', detail:'29%', danger:true });
+  expect(state({...member,hp:36}).danger).toBe(false);
+  expect(state({...member,hp:0}).detail).toBe('Gục');
+  expect(state({...member,x:78})).toMatchObject({sign:'!',detail:'Xa · 29%'});
+  expect(state({...member,area:'lake'}).detail).toContain('Hồ');
+  expect(state({...member,online:false,hp:0})).toMatchObject({detail:'Mất mạng', danger:false});
   // Whoever is in the arena still has their place in the region written down, but is not there.
-  expect(memberState({...member,arena:true},'shore',origin)).toMatchObject({sign:'',detail:'Võ Đài',danger:false});
+  expect(state({...member,arena:true})).toMatchObject({sign:'',detail:'Võ Đài',danger:false});
   expect([within(member,'shore'), within(member,'lake'), within({...member,arena:true},'shore')]).toEqual([true,false,false]);
 });
 it('offers one way to the actual next stop without assuming that route assistance is enabled', () => {
@@ -35,9 +43,9 @@ it('offers one way to the actual next stop without assuming that route assistanc
 it('keeps direction legible as text even in a full screen menu', () => {
   const names = ['Phải','Dưới phải','Dưới','Dưới trái','Trái','Trên trái','Trên','Trên phải'];
   [[8,0],[4,4],[0,9],[-2,2],[-7,0],[-3,-3],[0,-7],[2,-2]].forEach(([x,y], turn) => {
-    expect(aimedFrom(x,y)).toEqual({name:names[turn],turn});
+    expect(aimed(x,y)).toEqual({name:names[turn],turn});
   });
-  expect(aimedFrom(0,0)).toEqual({name:'Tại chỗ',turn:null});
+  expect(aimed(0,0)).toEqual({name:'Tại chỗ',turn:null});
 });
 
 it('batches distant rocks but still lets individual cover fade when a player passes behind it', () => {

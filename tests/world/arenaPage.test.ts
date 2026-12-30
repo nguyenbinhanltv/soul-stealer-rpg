@@ -15,6 +15,7 @@ import { features, unlock } from '../../src/world/journey';
 import type { Frame, Pose } from '../../src/world/protocol';
 import { places } from '../../src/world/shore';
 import { corner, newRecord, ringCenter, rival, type ArenaView, type Corner, type DuelView, type Outcome } from '../../src/world/versus';
+import { shown as line } from './spoken';
 
 // Asks the browser, which there is none of here.
 vi.mock('../../src/ui/hooks', async (original) => ({ ...(await original<object>()), useMediaQuery: () => false }));
@@ -105,7 +106,7 @@ it('says that sets are alike instead of naming the same gear again and again', (
   plain.presets[1].weapon = 'sun';
   const { alike, sets } = setsOf(plain);
   expect([alike, ...sets.map(({ like }) => like)].slice(0, 4)).toEqual([false, undefined, undefined, 0]);
-  expect(sets[0].gear).toEqual(['Kiếm trúc']);
+  expect(sets[0].gear.map((x) => line(x))).toEqual(['Kiếm trúc']);
   expect(page()).toContain('Giống bộ 1');
   // With equal strength a weapon changes nothing.
   expect(setsOf(plain, true).alike).toBe(true);

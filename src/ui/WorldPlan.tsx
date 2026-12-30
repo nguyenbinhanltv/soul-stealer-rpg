@@ -1,21 +1,22 @@
-import { voiceOf } from '../world/voice';
 import { useMemo, useState } from 'react';
 import { visitHunt } from './visit';
 import { afield, agenda, sitting } from '../world/agenda';
-import { profile, xpText } from '../world/progression';
+import { rankSaid } from '../world/progression';
 import { lengths } from '../world/road';
 import { hunt } from '../world/route';
 import { camps } from '../world/shore';
 import { serverNow } from '../net/world';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
+import { useT } from '../i18n/useT';
 import { carry, heldLength, heldTask } from './road';
+import { useWords } from './words';
 import type { AdventureProps } from './WorldAdventure';
 
 export function WorldPlan({ hero, first, frame, self, send, track, open }: AdventureProps) {
   const [minutes, choose] = useState(() => heldLength(self.id) ?? '20');
-  const rank = profile(hero)!,
-    v = voiceOf(hero);
+  const t = useT('world'),
+    read = useWords(hero);
   const [task, hold] = useState(() => heldTask(self.id));
   const take = (kind: string) => {
     carry(self.id, hero, { task: kind }, send);
@@ -30,19 +31,22 @@ export function WorldPlan({ hero, first, frame, self, send, track, open }: Adven
   return (
     <>
       <p className="settings__label">
-        {v(rank.title)} · {xpText(hero.xp)} tu vi
+        {read(rankSaid(hero))} · {t('plan.cultivated', { xp: hero.xp })}
       </p>
       <Choice
-        label="Thời gian chơi"
+        label={t('plan.time')}
         className="choice--words"
-        options={lengths.map((value) => ({ value, name: value + ' phút', content: value + ' phút' }))}
+        options={lengths.map((value) => {
+          const name = t('plan.minutes', { n: Number(value) });
+          return { value, name, content: name };
+        })}
         value={minutes}
         onChange={(value) => {
           carry(self.id, hero, { length: value }, send);
           choose(value);
         }}
       />
-      {progress && <p>{progress.label}</p>}
+      {progress && <p>{read(progress.label)}</p>}
       {steps.map((s) => {
         const field = !s.pin && afield.includes(s.kind),
           here = (s.area ?? 'shore') === frame.area,
@@ -51,12 +55,12 @@ export function WorldPlan({ hero, first, frame, self, send, track, open }: Adven
           pin = s.pin ?? (field ? near || 'ferry' : '');
         return (
           <section key={s.kind} className="world-recipe">
-            {s === held && <p className="settings__label">Đang làm</p>}
-            <h3 className="display">{v(s.title)}</h3>
+            {s === held && <p className="settings__label">{t('plan.doing')}</p>}
+            <h3 className="display">{read(s.title)}</h3>
             <p>
-              {v(s.detail)}
+              {read(s.detail)}
               {/* What is in hand may take longer than this sitting, and then its whole time does not belong here. */}
-              {s.minutes <= Number(minutes) && ' · khoảng ' + s.minutes + ' phút'}
+              {s.minutes <= Number(minutes) && ' · ' + t('plan.aboutMinutes', { n: s.minutes })}
             </p>
             <div className="world-row">
               {pin && (
@@ -66,16 +70,16 @@ export function WorldPlan({ hero, first, frame, self, send, track, open }: Adven
                     track(here ? pin : 'ferry');
                   }}
                 >
-                  {!here ? 'Ghim thuyền' : field ? 'Ghim bãi gần' : 'Ghim đường'}
+                  {!here ? t('plan.pinBoat') : field ? t('plan.pinCamp') : t('plan.pinWay')}
                 </Button>
               )}
-              {s.page && <Button onClick={() => open(s.page!, s.tab)}>Xem</Button>}
-              {s === held && <Button onClick={() => take('')}>Để sau</Button>}
+              {s.page && <Button onClick={() => open(s.page!, s.tab)}>{t('plan.look')}</Button>}
+              {s === held && <Button onClick={() => take('')}>{t('plan.later')}</Button>}
             </div>
           </section>
         );
       })}
-      <p>Thời gian ước theo tốc độ săn một mình. Nghỉ giữa chừng vẫn giữ phần đã làm.</p>
+      <p>{t('plan.aboutTimes')}</p>
     </>
   );
 }

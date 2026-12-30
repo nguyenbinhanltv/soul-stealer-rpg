@@ -183,8 +183,8 @@ export default area({
   pathsTitle: 'Send the breath',
   earlyTitle: 'The first stroke',
   holdTitle: 'Hold the way',
-  lanternTitle: 'The lantern through the bamboo',
-  bridgeTitle: 'The narrow bridge · {art}',
+  lanternTitle: 'Lantern in the bamboo',
+  bridgeTitle: 'Narrow bridge · {art}',
   roadTitle: 'The bamboo road',
 
   // What a scene asks for

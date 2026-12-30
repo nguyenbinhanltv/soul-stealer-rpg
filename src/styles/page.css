@@ -415,11 +415,24 @@
     padding-top: calc(var(--north) + 73px);
   }
 }
+/* On the smallest phones five groups fit beside each other, in the longer of the two languages as well. */
+@media (--side-tight), (--upright-tight) {
+  .ui .hub-groups {
+    gap: 0;
+  }
+  .ui .hub-groups button {
+    padding-inline: var(--space-2);
+    font-size: var(--type-2);
+  }
+}
 /* Under a thumb the readout stands in the upper corner, so a page as wide as the screen begins below it. */
 .ui[data-touch='true'] .hub-wide .settings__sheet {
   padding-top: calc(var(--north) + 86px);
 }
 @media (--side-tight) {
+  .ui .hub-page--stops:not(.hub-wide) .settings__sheet {
+    width: 68%;
+  }
   .ui .hub-page .menu__title {
     font-size: var(--type-8);
   }

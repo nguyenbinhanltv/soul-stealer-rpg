@@ -612,8 +612,8 @@ export class Region implements Runtime {
     if (arg === 'bell-dock' || arg === 'bell-shrine') {
       const road = bellRoad(z.area, p, h.quests);
       requireRule(road?.action === arg, 'refusals.bellThenWalk');
-      p.x = road.target.x;
-      p.z = road.target.z;
+      p.x = lakePlaces[road.to].x;
+      p.z = lakePlaces[road.to].z;
       this.checkpoint();
       note(say('tidings.shortcut', { place: spot('lake', arg.slice(5)) }));
       return;

@@ -101,35 +101,35 @@ it('lights the lanterns first, then raises the flag, then sets the stele', () =>
   works.dispose();
 });
 it('brings each person of the story once their chapter is reached', () => {
-  const names = (h: Hero | undefined, area: 'shore' | 'lake', warden?: object) =>
-    met(h, area, warden as never).map((p) => p.name);
+  const people = (h: Hero | undefined, area: 'shore' | 'lake', warden?: object) =>
+    met(h, area, warden as never).map((p) => p.figure);
   const h = hero(),
     { choices } = h.journey!.story;
-  expect(names(h, 'shore')).toEqual(['Bà Tầm']);
-  expect(names(h, 'lake')).toEqual([]);
+  expect(people(h, 'shore')).toEqual(['tam']);
+  expect(people(h, 'lake')).toEqual([]);
   choices.push(0, 0);
-  expect(names(h, 'shore')).toEqual(['Bà Tầm', 'Thợ Lâm', 'Cô Vân']);
-  expect(names(h, 'lake')).toEqual([]);
+  expect(people(h, 'shore')).toEqual(['tam', 'lam', 'van']);
+  expect(people(h, 'lake')).toEqual([]);
   choices.push(0);
-  expect(names(h, 'lake')).toEqual(['Người giữ miếu']);
+  expect(people(h, 'lake')).toEqual(['keeper']);
   choices.push(0, 0, 0);
-  expect(names(h, 'shore')).toEqual(['Bà Tầm', 'Thợ Lâm', 'Cô Vân', 'Người tạc tượng']);
+  expect(people(h, 'shore')).toEqual(['tam', 'lam', 'van', 'carver']);
   // He leaves the ground to the fight, and comes back while Thạch Vệ rests.
-  expect(names(h, 'shore', { count: 1, joined: true })).not.toContain('Người tạc tượng');
-  expect(names(h, 'shore', { wait: 40 })).toContain('Người tạc tượng');
-  for (const nobody of [undefined, freshHero('Mới'), hero('story')]) expect(names(nobody, 'shore')).toEqual([]);
+  expect(people(h, 'shore', { count: 1, joined: true })).not.toContain('carver');
+  expect(people(h, 'shore', { wait: 40 })).toContain('carver');
+  for (const nobody of [undefined, freshHero('Mới'), hero('story')]) expect(people(nobody, 'shore')).toEqual([]);
   // Somebody waits at every stop of the journal.
-  for (const { visitor, stop } of journal)
-    expect(folk.some((p) => p.name === visitor && p.area === stop.area)).toBe(true);
+  const who = ['tam', 'lam', 'van', 'keeper', 'carver', 'tam'];
+  journal.forEach(({ stop }, i) => expect(folk.some((p) => p.figure === who[i] && p.area === stop.area)).toBe(true));
 });
 it('stands people and works within reach of their place, off the roads and the stepping stones', () => {
   for (const p of folk) {
-    expect(distance(p, marks(p.area)[journal[p.chapter].stop.id]), p.name).toBeLessThan(6);
-    expect(toRoad(p, p.area), p.name).toBeGreaterThan(0.9);
+    expect(distance(p, marks(p.area)[journal[p.chapter].stop.id]), p.figure).toBeLessThan(6);
+    expect(toRoad(p, p.area), p.figure).toBeGreaterThan(0.9);
     const size = new T.Box3().setFromBufferAttribute(figureOf(p.figure).getAttribute('position') as T.BufferAttribute);
-    expect(size.max.y, p.name).toBeLessThan(1.8);
-    expect(size.min.y, p.name).toBeGreaterThan(-0.12);
-    expect(figureOf(p.figure).getAttribute('position').count / 3, p.name).toBeLessThan(2000);
+    expect(size.max.y, p.figure).toBeLessThan(1.8);
+    expect(size.min.y, p.figure).toBeGreaterThan(-0.12);
+    expect(figureOf(p.figure).getAttribute('position').count / 3, p.figure).toBeLessThan(2000);
   }
   for (const [name, at] of Object.entries(worksAt)) {
     expect(distance(at, origin), name).toBeLessThan(9);

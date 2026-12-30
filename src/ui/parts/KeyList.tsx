@@ -4,18 +4,16 @@ import { choose, groundOf, keymapOf, ownKey, TOWER, WORLD, type Command } from '
 import { nameOfKey } from '../../engine/keys';
 import { useT } from '../../i18n/useT';
 import type { ModeId } from '../../modes';
-import { called } from '../habits';
+import { nameOf } from '../habits';
 import { useHud, type GameCommands } from '../store';
 import { Key, useKeymap } from './Button';
 
 interface KeyListProps {
   mode: ModeId;
   game: Pick<GameCommands, 'set'>;
-  /** Puts a name into the words of his class. */
-  say?: (text: string) => string;
 }
 
-export function KeyList({ mode, game, say = (text) => text }: KeyListProps) {
+export function KeyList({ mode, game }: KeyListProps) {
   const t = useT(mode);
   const settings = useHud((s) => s.settings);
   const now = useHud((s) => s.hand);
@@ -23,7 +21,7 @@ export function KeyList({ mode, game, say = (text) => text }: KeyListProps) {
   const map = useKeymap(hand);
   const [asked, setAsked] = useState<Command | null>(null);
   const [said, setSaid] = useState('');
-  const name = (command: Command) => say(called(t, command, hand));
+  const called = (command: Command) => t(nameOf(command, hand));
 
   useEffect(() => {
     if (!asked) return;
@@ -53,7 +51,7 @@ export function KeyList({ mode, game, say = (text) => text }: KeyListProps) {
       setAsked(null);
       const { swapped } = bound;
       // A slot that is still empty has moved out of the way without a word.
-      setSaid(swapped && map.offered.includes(swapped) ? t('keys.moved', { name: name(swapped), key: nameOfKey(ownKey(keymapOf({ ...settings, ...bound.change }, { ...hand }), swapped)) }) : '');
+      setSaid(swapped && map.offered.includes(swapped) ? t('keys.moved', { name: called(swapped), key: nameOfKey(ownKey(keymapOf({ ...settings, ...bound.change }, { ...hand }), swapped)) }) : '');
     };
     const leave = () => setAsked(null);
     window.addEventListener('keydown', hear, { capture: true });
@@ -74,7 +72,7 @@ export function KeyList({ mode, game, say = (text) => text }: KeyListProps) {
         {map.offered.map((command) => (
           <li key={command}>
             <button type="button" className="keys__one" aria-pressed={asked === command} onClick={() => (setSaid(''), setAsked(command))}>
-              <span>{name(command)}</span>
+              <span>{called(command)}</span>
               {asked === command ? <span className="keys__ask">{t('keys.ask')}</span> : <Key>{nameOfKey(ownKey(map, command))}</Key>}
             </button>
           </li>

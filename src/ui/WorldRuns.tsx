@@ -1,16 +1,17 @@
-import { useWords } from './words';
 import { useEffect, useState } from 'react';
+import { languageOf, type PlainKey } from '../i18n';
 import { serverNow } from '../net/world';
-import type { Say } from '../i18n';
 import { isLord } from '../world/lords';
+import { lordSaid } from '../world/relics';
 import {
   allowed,
+  doorSaid,
   doorsOf,
   duties,
   expeditions,
   fightAt,
-  fights,
   isNext,
+  medalSaid,
   nextDoor,
   omens,
   perils,
@@ -28,49 +29,45 @@ import { Choice } from './parts/Choice';
 import { Confirm, useAsk } from './parts/Confirm';
 import { Mark } from './parts/Mark';
 import type { AdventureProps } from './WorldAdventure';
-import { useT } from '../i18n/useT';
 import { Elsewhere } from './WorldHunts';
+import { DEPARTED, useLines, useWords } from './words';
 
-const Wish = ({ value, pick }: { value: Role; pick: (role: Role) => void }) => (
-  <Choice<Role>
-    label="Vai trò"
-    className="choice--words"
-    value={value}
-    onChange={pick}
-    options={(Object.keys(roles) as Role[]).map((value) => ({
-      value,
-      name: roles[value],
-      content: roles[value],
-    }))}
-  />
-);
-/** What is told of a fight. The lords of the Tower came after the dictionaries, so theirs stands there. */
-const nameOf = (t: Say, fight: Fight) => (isLord(fight) ? t(`lords.${fight}`) : fights[fight]);
-const placeOf = (t: Say, kind: Dungeon) => (isLord(kind) ? t(`lords.${kind}Place`) : expeditions[kind].name);
-const duty = (t: Say, fight: Fight, role: Role) =>
-  isLord(fight) ? t(`lords.${fight}_${role}`) : duties[fight][role];
-const peril = (t: Say, fight: Fight) => (isLord(fight) ? t(`lords.${fight}Peril`) : perils[fight]);
-/** What the floor does in this fight. Most of them leave it alone. */
-const Omen = ({ fight, t }: { fight: Fight; t: Say }) => {
-  const text = isLord(fight) ? t(`lords.${fight}Omen`) : omens[fight];
-  return text ? <p>{text}</p> : null;
-};
-const signals: Record<string, string> = { vi: 'Tiếng Việt', sign: 'Tín hiệu' };
-const prize = (kind: Dungeon, step: number, hard: boolean) => {
-  const { xp, ash } = spoils(kind, step, hard);
-  return xp + ' tu vi · ' + ash + ' tro';
-};
-const clock = (s: number) => (s < 60 ? s + ' giây' : Math.floor(s / 60) + ' phút ' + (s % 60) + ' giây');
+const jobs = {
+  lead: 'depths.lead',
+  blade: 'depths.blade',
+  cover: 'depths.cover',
+} as const satisfies Record<Role, PlainKey>;
+const signals = { vi: 'choices.vi', sign: 'depths.signs' } as const satisfies Record<string, PlainKey>;
 export function WorldRuns({ hero: h, frame: f, self, track, send, open, near, busy }: AdventureProps) {
   const v = useWords(h),
-    t = useT('world');
+    t = useLines(h);
+  const mode = (hard: boolean) => t(hard ? 'plan.hard' : 'depths.story');
+  const clock = (s: number) =>
+    s < 60 ? t('chronicle.seconds', { seconds: s }) : t('depths.waited', { minutes: Math.floor(s / 60), seconds: s % 60 });
+  const prize = (kind: Dungeon, step: number, hard: boolean) => t('depths.pay', spoils(kind, step, hard));
+  /** What the floor does in this fight. Most of them leave it alone. */
+  const omen = (fight: Fight) => omens[fight] && <p>{t(omens[fight])}</p>;
+  const peril = (fight: Fight) => (
+    <p>
+      {t('plan.hard')} · {t(perils[fight])}
+    </p>
+  );
+  const wish = (value: Role, pick: (role: Role) => void) => (
+    <Choice<Role>
+      label={t('depths.role')}
+      className="choice--words"
+      value={value}
+      onChange={pick}
+      options={roles.map((value) => ({ value, name: t(jobs[value]), content: t(jobs[value]) }))}
+    />
+  );
   const b = h.journey!.runs!,
     run = f.run?.kind === 'hunt' ? undefined : f.run,
     q = f.lobby?.kind === 'hunt' ? undefined : f.lobby;
   const [kind, select] = useState<Dungeon>(q?.kind ?? nextDoor(h) ?? 'kiln');
-  const [difficulty, mode] = useState('0'),
+  const [difficulty, choose] = useState('0'),
     [role, prefer] = useState<Role>('blade'),
-    [lang, speak] = useState('vi');
+    [lang, speak] = useState<keyof typeof signals>(languageOf('world') === 'vi' ? 'vi' : 'sign');
   useEffect(() => {
     near?.(kind);
     return () => near?.();
@@ -79,28 +76,31 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open, near, bu
     saved = ticketFor(h, kind, now),
     step = saved?.step ?? 0,
     hard = saved ? Number(saved.hard) : Number(difficulty);
-  const spec = expeditions[kind];
+  const spec = expeditions[kind],
+    fight = fightAt(kind, step),
+    named = (fight: Fight) => v(lordSaid(fight));
   // The checkpoint, or the fight that would be left. Whatever changes takes the question back.
   const [asked, ask, sent] = useAsk(f, (what) => (what === 'leave' ? run?.boss : [what, step]), busy);
   const enter = (how: string) => send(['run', kind, hard, how, role, lang].join(':'));
   if ((f.run ?? f.lobby)?.kind === 'hunt') return <Elsewhere say={t('hunts.elsewhere')} t={t} open={() => open('hunts')} />;
-  if (run)
+  if (run) {
+    const fight = fightAt(run.kind, run.step);
     return (
       <>
         <p className="settings__label">
-          {nameOf(t, fightAt(run.kind, run.step))} · {run.alive} người còn đứng
+          {named(fight)} · {t('depths.standing', { n: run.alive })}
         </p>
         <p>{run.hint}</p>
-        <Omen fight={fightAt(run.kind, run.step)} t={t} />
+        {omen(fight)}
         {run.role && (
           <p>
-            {roles[run.role]} · {v(duty(t, fightAt(run.kind, run.step), run.role))}
+            {t(jobs[run.role])} · {t(duties[fight][run.role])}
           </p>
         )}
         {asked === 'leave' ? (
           <Confirm
-            label="Xác nhận rời ải"
-            cancel="Đánh tiếp"
+            label={t('depths.confirmLeave')}
+            cancel={t('hunts.goOn')}
             busy={busy}
             onConfirm={() => {
               sent();
@@ -109,149 +109,141 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open, near, bu
             onCancel={() => ask('')}
           >
             <p>
-              {t('lords.leave', { boss: nameOf(t, fightAt(run.kind, run.step)) })} {t(expeditions[run.kind].fights.length > 1 ? 'lords.leaveKept' : 'lords.leaveOn')}
+              {t('lords.leave', { boss: named(fight) })} {t(expeditions[run.kind].fights.length > 1 ? 'lords.leaveKept' : 'lords.leaveOn')}
             </p>
           </Confirm>
         ) : (
           <Button disabled={busy} onClick={() => ask('leave')}>
-            Rời ải
+            {t('depths.leave')}
           </Button>
         )}
-        {run.role && h.journey!.friends && <Button onClick={() => open('community')}>Chặn hoặc báo cáo</Button>}
+        {run.role && h.journey!.friends && <Button onClick={() => open('community')}>{t('hunts.report')}</Button>}
       </>
     );
-  if (q)
+  }
+  if (q) {
+    const fight = fightAt(q.kind, q.step);
     return (
       <>
         <p className="settings__label">
-          {placeOf(t, q.kind)} · {q.hard ? 'Hiểm' : 'Truyện'} · Ải {q.step + 1}
+          {v(doorSaid(q.kind))} · {mode(q.hard)} · {t('depths.stage', { n: q.step + 1 })}
         </p>
         <p>
           {q.waited !== undefined
-            ? 'Đang tìm người · Đã chờ ' + clock(q.waited)
-            : (q.search ? 'Tìm thêm người' : 'Chờ sẵn sàng') + ' · ' + q.left + ' giây'}{' '}
-          · {signals[q.language]}
+            ? t('depths.seeking', { time: clock(q.waited) })
+            : t(q.search ? 'tidings.seekMore' : 'depths.waitReady') + ' · ' + t('chronicle.seconds', { seconds: q.left })}{' '}
+          · {t(signals[q.language as keyof typeof signals])}
         </p>
-        {q.waited !== undefined && <p>Cứ đợi ở Bến Đèn, có người cùng ải sẽ vào nhóm này.</p>}
+        {q.waited !== undefined && <p>{t('depths.waitHere')}</p>}
         {q.apart && (
           <p>
-            Bên {signals[q.language === 'vi' ? 'sign' : 'vi']} cũng có người tìm ải này. Muốn gặp họ, rời hàng chờ rồi
-            đổi ngôn ngữ.
+            {t('depths.apart', { language: t(signals[q.language === 'vi' ? 'sign' : 'vi']) })}
           </p>
         )}
         {q.names.map((name, i) => (
           <p key={i}>
-            <Mark of={q.ready[i] ? 'full' : 'hollow'} says={q.ready[i] ? 'Sẵn sàng' : 'Chưa sẵn sàng'} /> {name} ·{' '}
-            {roles[q.roles[i]]}
-            {i === 0 ? ' · Trưởng nhóm' : ''}
-            {q.mine === i ? ' · Bạn' : ''}
+            <Mark of={q.ready[i] ? 'full' : 'hollow'} says={t(q.ready[i] ? 'hunts.ready' : 'hunts.notReady')} /> {name === DEPARTED ? t('depths.left') : name} ·{' '}
+            {t(jobs[q.roles[i]])}
+            {i === 0 && ' · ' + t('depths.leader')}
+            {q.mine === i && ' · ' + t('depths.you')}
           </p>
         ))}
-        <Wish value={q.roles[q.mine]} pick={(k) => send('run:role:' + k)} />
-        <p>{v(duty(t, fightAt(q.kind, q.step), q.roles[q.mine]))}</p>
-        <Omen fight={fightAt(q.kind, q.step)} t={t} />
-        {q.hard && <p>Hiểm · {peril(t, fightAt(q.kind, q.step))}</p>}
-        {!isNext(h, q, now) && <p>Bạn vào giúp. Thắng vẫn được trả công, tiến độ của bạn giữ nguyên.</p>}
-        <p>Miễn phí. Thắng ải có công được {prize(q.kind, q.step, q.hard)} mỗi người.</p>
+        {wish(q.roles[q.mine], (k) => send('run:role:' + k))}
+        <p>{t(duties[fight][q.roles[q.mine]])}</p>
+        {omen(fight)}
+        {q.hard && peril(fight)}
+        {!isNext(h, q, now) && <p>{t('depths.helper')}</p>}
+        <p>{t('depths.payRule', { pay: prize(q.kind, q.step, q.hard) })}</p>
         {q.search
           ? q.mine === 0 && (
               <Button primary disabled={busy} onClick={() => send('run:seal')}>
-                Chốt nhóm
+                {t('depths.seal')}
               </Button>
             )
           : !q.ready[q.mine] && (
               <Button primary disabled={busy} onClick={() => send('run:ready')}>
-                Sẵn sàng
+                {t('hunts.ready')}
               </Button>
             )}
         <Button disabled={busy} onClick={() => send('run:leave')}>
-          Rời hàng chờ
+          {t('depths.leaveQueue')}
         </Button>
       </>
     );
+  }
   const need = allowed(h, kind),
     locked = busy || f.combat;
   return (
     <>
       <Choice<Dungeon>
-        label="Phụ bản"
+        label={t('field.dungeon')}
         className="choice--words"
-        options={doorsOf(h).map((value) => ({
-          value,
-          name: placeOf(t, value),
-          content: placeOf(t, value),
-        }))}
+        options={doorsOf(h).map((value) => ({ value, name: v(doorSaid(value)), content: v(doorSaid(value)) }))}
         value={kind}
         onChange={select}
       />
       <p className="settings__label">
-        {nameOf(t, spec.fights[step])} · Ải {step + 1}/{spec.fights.length}
+        {named(fight)} · {t('depths.stageOf', { n: step + 1, all: spec.fights.length })}
       </p>
-      {spec.fights.length > 1 && <p>{spec.fights.map((fight) => nameOf(t, fight)).join(' · ')}</p>}
-      <p>
-        1–4 người · {spec.minutes} phút · Miễn phí · {b.clears[kind] ?? 0} lần vượt
-      </p>
+      {spec.fights.length > 1 && <p>{spec.fights.map(named).join(' · ')}</p>}
+      <p>{t('depths.about', { minutes: spec.minutes, n: b.clears[kind] ?? 0 })}</p>
       {saved ? (
         <p>
-          Điểm lưu bản {hard ? 'Hiểm' : 'Truyện'} · còn {Math.ceil((saved.expires - now) / 3600000)} giờ
+          {t('depths.savedAt', { mode: mode(!!hard), n: Math.ceil((saved.expires - now) / 3600000) })}
         </p>
       ) : (
         <Choice
-          label="Độ khó"
+          label={t('depths.difficulty')}
           className="choice--words"
-          options={[
-            { value: '0', name: 'Truyện', content: 'Truyện' },
-            { value: '1', name: 'Hiểm', content: 'Hiểm' },
-          ]}
+          options={['0', '1'].map((value) => ({ value, name: mode(value === '1'), content: mode(value === '1') }))}
           value={difficulty}
-          onChange={mode}
+          onChange={choose}
         />
       )}
-      <Omen fight={fightAt(kind, step)} t={t} />
-      {!!hard && <p>Hiểm · {peril(t, fightAt(kind, step))}</p>}
-      {isLord(kind) ? (
-        <p>{t('lords.earn', spoils(kind, step, !!hard))}</p>
-      ) : (
-        <p>
-          {t('lords.kept', { n: ticketHours })} Giải thế, đỡ đòn hoặc {v('chém lõi')} đều đặn suốt trận để nhận{' '}
-          {prize(kind, step, !!hard)} ở ải này.
-        </p>
-      )}
+      {omen(fight)}
+      {!!hard && peril(fight)}
+      <p>
+        {isLord(kind)
+          ? t('lords.earn', spoils(kind, step, !!hard))
+          : t('depths.rule', { hours: ticketHours, core: t('craft.core'), pay: prize(kind, step, !!hard) })}
+      </p>
       {need ? (
-        <p className="world-unmet">{v(need)} để mở cửa.</p>
+        <p className="world-unmet">{t('depths.shut', { need: v(need) })}</p>
       ) : f.area !== 'shore' || distance(self, origin) >= 18 ? (
         <>
-          <p className="world-unmet">Tập hợp tại Bến Đèn.</p>
-          <Button onClick={() => track(f.area === 'shore' ? 'dock' : 'ferry')}>Chỉ đường</Button>
+          <p className="world-unmet">{t('hunts.gather')}</p>
+          <Button onClick={() => track(f.area === 'shore' ? 'dock' : 'ferry')}>{t('hunts.pin')}</Button>
         </>
       ) : (
         <>
-          {f.combat && <p className="world-unmet">Đang giao tranh</p>}
+          {f.combat && <p className="world-unmet">{t('field.isFighting')}</p>}
           <Button primary disabled={locked} onClick={() => enter('solo')}>
-            {saved ? 'Tiếp tục một mình' : 'Vào một mình'}
+            {saved ? t('depths.goOnAlone') : t('hunts.solo')}
           </Button>
-          <p className="settings__label">Đồng hành · Vai trò mong muốn</p>
-          <Wish value={role} pick={prefer} />
+          <p className="settings__label">
+            {t('hub.company')} · {t('depths.wish')}
+          </p>
+          {wish(role, prefer)}
           <Choice
-            label="Ngôn ngữ"
+            label={t('common.language')}
             className="choice--words"
-            value={lang}
-            onChange={speak}
-            options={Object.entries(signals).map(([value, name]) => ({ value, name, content: name }))}
+            value={lang as string}
+            onChange={(id) => speak(id as keyof typeof signals)}
+            options={Object.entries(signals).map(([value, name]) => ({ value, name: t(name), content: t(name) }))}
           />
           <div className="world-row">
             <Button disabled={locked} onClick={() => enter('party')}>
-              Mời đội hiện tại
+              {t('depths.inviteParty')}
             </Button>
             <Button disabled={locked} onClick={() => enter('seek')}>
-              Tìm người cùng ải
+              {t('depths.seek')}
             </Button>
           </div>
-          {saved && <p>Bạn cùng tổ chưa tới ải này vẫn vào giúp được.</p>}
+          {saved && <p>{t('depths.helpers')}</p>}
           {!saved ? null : asked === kind ? (
             <Confirm
-              label="Bỏ điểm lưu"
-              cancel="Giữ lại"
+              label={t('depths.drop')}
+              cancel={t('depths.keep')}
               busy={busy}
               onConfirm={() => {
                 sent();
@@ -260,17 +252,17 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open, near, bu
               onCancel={() => ask('')}
             >
               <p>
-                Mất {step} ải đã vượt, đánh lại từ {nameOf(t, spec.fights[0])} và chọn lại độ khó. Tu vi và tro đã nhận vẫn còn.
+                {t('depths.dropRule', { n: step, lord: named(spec.fights[0]) })}
               </p>
             </Confirm>
           ) : (
             <Button disabled={locked} onClick={() => ask(kind)}>
-              Bỏ điểm lưu
+              {t('depths.drop')}
             </Button>
           )}
         </>
       )}
-      {b.medals.length > 0 && <p>{b.medals.join(' · ')}</p>}
+      {b.medals.length > 0 && <p>{b.medals.map((medal) => v(medalSaid(medal))).join(' · ')}</p>}
     </>
   );
 }
