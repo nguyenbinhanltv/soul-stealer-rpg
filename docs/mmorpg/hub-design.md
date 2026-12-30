@@ -121,7 +121,7 @@ Thứ tự ưu tiên là nguy hiểm trực tiếp và HP, nguy cơ PvP, đồng
 | --- | --- | --- |
 | Kiếm tu | Cặp kiếm, Chém, Phi kiếm | Cơ bản hồi 3,5 giây, cần mục tiêu |
 | Võ phu | Quyền, Đấm, Song Kình | Cơ bản hồi 3,5 giây, tầm ngắn |
-| Trận sư | Bút, Vẽ phù, Bày Trận | Cơ bản hồi 8 giây, có thể đặt trận trước khi địch tới |
+| Trận sư | Bút, Vẽ phù, Bày Trận | Cơ bản hồi 7 giây, có thể đặt trận trước khi địch tới |
 
 Bản mẫu có nút và đếm hồi theo thời gian mẫu. Trong game dùng `voiceOf` cho lời dẫn, nút và tên đọc màn hình, `Frame.cast` và `dash` theo tick, không đếm lại theo đồng hồ riêng. Nét liền khi sẵn sàng, đứt và số giây khi hồi, mờ kèm lý do khi chưa đủ điều kiện. `ward.left` gắn đúng vị trí và phạm vi Trấn Lộ. Đỡ đúng nhịp có thể mở `turn` cho đòn thứ ba chủ động với sở trường `body`. Né đúng nhịp có thể mở `chase` cho đòn đáp trả theo mục tiêu và sở trường tương ứng. Cửa sổ cơ sở 4 giây. Chỉ hiện khi sở trường và điều kiện cho phép, thu ngay khi dùng, hết hạn hoặc đổi bộ. Không thêm tài nguyên.
 

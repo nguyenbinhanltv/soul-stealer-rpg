@@ -261,7 +261,7 @@ Mỗi lớp có tệp riêng, tệp chung chỉ nối chúng lại. Làm chiêu 
 
 ### Đề xuất, chưa làm
 
-- **Tháp:** Bày Trận trong Tháp vẫn hồi 8 giây (`circle.rests` trong `src/game/sealTable.ts`). Đổi sang 420 cho giống Thế Giới Mở là đổi luật của Tháp, cần tên luật mới và chờ đầu mùa. Chưa đo tầng trung vị với số đó.
+- **Tháp:** Bày Trận trong Tháp vẫn hồi 8 giây (`circle.rests` trong `src/game/sealTable.ts`). Đổi sang 420 cho giống Thế Giới Mở là đổi luật của Tháp, cần tên luật mới và chờ đầu mùa. Để cân bằng thì không cần: tầng trung vị của ba lớp trong Tháp đang cách nhau 0–7,1% ([số đo](expansion-balance.md#các-giới-hạn-đo-lại-ngày-30122026)). Chưa đo Tháp với 420.
 - **Bốn cặp lệch ở luật cũ của Băng Hồ** (khi tắt `arena`): số đo và đề xuất ở mục [Cân bằng](#cân-bằng) của giao đấu khác lớp.
 
 ## Trên bản công khai
