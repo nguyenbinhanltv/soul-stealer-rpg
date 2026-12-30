@@ -32,5 +32,3 @@ export function ofCalling(ctx: RenderContext, calling: CallingId, name: string, 
 /** Of everybody but the swordsman, who is drawn by actors/player.ts and most of vfx. */
 export const figuresOf = (ctx: RenderContext) => others.map((calling) => ofCalling(ctx, calling, 'figure', (its) => here[calling]!.createFigure(its)));
 export const effectsOf = (kit: Kit) => others.map((calling) => ofCalling(kit.ctx, calling, 'effects', (its) => here[calling]!.createEffects({ ...kit, ctx: its })));
-/** Whoever strikes with a blade leaves cuts in the air, on the ground and in those he meets. */
-export const cuts = ({ calling }: { readonly calling: CallingId }): boolean => calling === 'sword';

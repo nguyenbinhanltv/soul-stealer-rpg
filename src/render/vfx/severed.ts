@@ -1,5 +1,5 @@
 /** A body falls in two: a hair of light where the blade went through, and what spills once the halves part. */
-import { cuts } from '../callings';
+import { cuts } from '../bladed';
 import type { SceneSystem } from '../contracts';
 import { ENEMIES } from '../../game/config';
 import { Severed, STANDS, type Cut } from '../severed';

@@ -1,7 +1,7 @@
 /** The ronin's three cuts, what his step makes of the third, the one he draws, and the swings of those who fight him. */
 import { SOUL_COLOR } from '../palette';
 import type { CutForm, GameEvent, SimState } from '../../game/types';
-import { cuts } from '../callings';
+import { cuts } from '../bladed';
 import type { SceneSystem } from '../contracts';
 import type { Kit } from './kit';
 import { PIERCED, thrustNeedle } from './needles';

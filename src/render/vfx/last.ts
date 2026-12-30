@@ -1,7 +1,7 @@
 /** Đoạn Hồn: souls work loose from a lord on his knees, and one line of light goes through him, wider than he is tall. */
 import { ENEMIES, LAST } from '../../game/config';
 import type { GameEvent } from '../../game/types';
-import { cuts } from '../callings';
+import { cuts } from '../bladed';
 import type { SceneSystem } from '../contracts';
 import type { Kit } from './kit';
 import { rand } from './math';

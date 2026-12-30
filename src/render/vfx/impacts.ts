@@ -2,7 +2,7 @@
 import { Color } from 'three';
 import { BLADES, ENEMIES, isBoss } from '../../game/config';
 import type { GameEvent } from '../../game/types';
-import { cuts } from '../callings';
+import { cuts } from '../bladed';
 import type { SceneSystem } from '../contracts';
 import { FAMILY_COLORS, TIER_GLOW } from '../palette';
 import { groundAt } from './ground';

@@ -7,7 +7,7 @@
 import { PlaneGeometry, type Color } from 'three';
 import { BLADES, ICE } from '../../game/config';
 import type { GameEvent } from '../../game/types';
-import { cuts } from '../callings';
+import { cuts } from '../bladed';
 import type { SceneSystem } from '../contracts';
 import { FAMILY_COLORS, STORM_COLOR } from '../palette';
 import { RingBatch } from './batch';
