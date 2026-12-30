@@ -98,11 +98,9 @@ const repeatStop = [0, 1, 3, 1];
 export const workReady = (h: Hero, i: number) => repeatGoal(h, i) === journal[repeatStop[i]].stop;
 /** Mrs Tầm waits on the side of the dock that the road comes to, nearly five metres before its middle. */
 export const tam = { x: -1.3, z: 73.45 };
-/** Metres to a stop. Within three of Mrs Tầm he is as good as at the dock. */
-export function toStop({ area, id }: PointOfInterest, point: Site) {
-  const far = distance(point, marks(area)[id]);
-  return area === 'shore' && id === 'dock' ? Math.min(far, distance(point, tam) + 3) : far;
-}
+/** Metres to a stop. Within three of Mrs Tầm he has reached the dock, however near the forge behind her is. */
+export const toStop = ({ area, id }: PointOfInterest, point: Site) =>
+  area === 'shore' && id === 'dock' && distance(point, tam) <= 3 ? 0 : distance(point, marks(area)[id]);
 export const meet = (target: PointOfInterest, point: Site) =>
   point.area === target.area && toStop(target, point) <= (target.id === 'dummy' ? 3 : 6);
 

@@ -30,7 +30,7 @@ import { features, unlock } from '../../src/world/journey';
 import type { SaleView } from '../../src/world/market';
 import { doors } from '../../src/world/progression';
 import { HZ, type Frame, type Pose } from '../../src/world/protocol';
-import { places } from '../../src/world/shore';
+import { distance, places } from '../../src/world/shore';
 import { tale } from '../../src/world/story';
 import { Zone } from '../../src/world/zone';
 import { shown } from './spoken';
@@ -278,6 +278,25 @@ it('finds Mrs Tầm on every side of where she stands, and before the smith when
   Object.assign(self, places.forge);
   Object.assign(s, { trees: 0 });
   expect(named()).toEqual(['Thợ Lâm']);
+  // Close to her it is she, also on the side of the forge and while the tale leads him elsewhere.
+  Object.assign(self, { x: -2.6, z: 72.75 });
+  expect(named()).toEqual(['Bà Tầm']);
+});
+it('lets Mrs Tầm greet whoever is new before anybody else, wherever they are in her reach', () => {
+  const { hero, frame, self } = scene(),
+    [tam] = folk;
+  let beside = 0;
+  for (let x = -8; x <= 6; x += 0.25)
+    for (let z = 70; z <= 84; z += 0.25) {
+      Object.assign(self, { x, z });
+      const list = localActions({ hero, frame: frame(), self }).map(([id, said]) => [id, shown(said)]),
+        [near, dock] = [distance(self, tam) <= 3, distance(self, places.dock) <= 6];
+      if (near) beside++;
+      // The dummy, with its lessons, is the only other thing on that side.
+      if (near || dock) expect(list[0], `${x} ${z}`).toEqual(['story', 'Bà Tầm']);
+      else expect(list.map(([, said]) => said), `${x} ${z}`).not.toContain('Bà Tầm');
+    }
+  expect(beside).toBeGreaterThan(400);
 });
 
 it('reads a refusal before the party, the party before what is saved, and that before loot', () => {

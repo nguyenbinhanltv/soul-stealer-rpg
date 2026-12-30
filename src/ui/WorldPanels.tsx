@@ -115,12 +115,14 @@ export function localActions({ hero: h, frame: f, self: p }: Omit<Props, 'send'>
     const site = { ...p, area: f.area };
     const goal = storyGoal(h);
     const told = h.journey!.story.choices.length;
+    /** Somebody new, whom Mrs Tầm greets. Once he follows her tale she sends him on. */
+    const fresh = !told && !h.journey!.story.pinned;
     const met = journal.flatMap((a, i) => (meet(a.stop, site) ? [i] : []));
     met.sort((a, b) => toStop(journal[a].stop, site) - toStop(journal[b].stop, site));
     // Whoever the tale waits for answers before a neighbour who stands nearer.
-    const npc = goal && goal === journal[told].stop && met.includes(told) ? told : (met[0] ?? -1);
-    // Somebody new stands before Mrs Tầm. The button bears her name until he follows her tale, and not that of the forge behind.
-    if (!npc && !told && !h.journey!.story.pinned) list.unshift(['story', visitor(npc)]);
+    const npc = met.includes(told) && (fresh || goal === journal[told].stop) ? told : (met[0] ?? -1);
+    // The button bears her name then, and not that of the forge behind her.
+    if (fresh && !npc) list.unshift(['story', visitor(npc)]);
     else if (npc >= 0) list.push(['story', visitor(npc)]);
     else if (goal && meet(goal, site)) list.push(['story', say('field.story')]);
   }
