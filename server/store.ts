@@ -54,8 +54,6 @@ const SCHEMA = `
     at INTEGER NOT NULL
   ) WITHOUT ROWID;
   CREATE INDEX IF NOT EXISTS proofs_by_age ON proofs (at);
-
-  CREATE TABLE IF NOT EXISTS reign (one INTEGER PRIMARY KEY CHECK (one = 1), rules TEXT NOT NULL, since INTEGER NOT NULL);
 `;
 /**
  * What the tables above have gained since they first went live. Only ever add to them, and never what an older server
@@ -64,6 +62,8 @@ const SCHEMA = `
 const LATER = [
   /** The version of the game the run is played with. Null for tickets from before there were replays. */
   ['runs', 'rules', 'TEXT'],
+  /** The version that the server came with when it gave the ticket out. Null from one that did not write it down. */
+  ['runs', 'own', 'TEXT'],
   /** The points the replay came to. A line that an older server has written over since does not have them any more. */
   ['bests', 'proven', 'INTEGER'],
   ['bests', 'details', 'TEXT'],
@@ -185,7 +185,7 @@ const ownerOf = (salt: string, player: string) => `${salt}:${disguise(`${salt}:$
 const LOST = 'lost:';
 
 /** `day`: of the trial it is for, or null. */
-export type Claim = { state: 'open' | 'counted'; started: number; rules: string | null; day: string | null } | { state: 'unknown' };
+export type Claim = { state: 'open' | 'counted'; started: number; rules: string | null; own: string | null; day: string | null } | { state: 'unknown' };
 
 export class Store {
   private readonly db: DatabaseSync;
@@ -237,15 +237,15 @@ export class Store {
 
   // --- Runs ------------------------------------------------------------------
 
-  /** A ticket for a run by these rules. It carries the seed, so it is there before the run begins. */
-  begin(now: number, rules: string | null = null, daily = false): string {
+  /** A ticket for a run by these rules, from a server that came with its `own`. It carries the seed, so it is there before the run begins. */
+  begin(now: number, rules: string | null = null, daily = false, own: string | null = null): string {
     let id = randomUUID() as string;
     return this.together(() => {
       this.run('DELETE FROM runs WHERE started < :oldest', { oldest: now - TICKET_LASTS });
       if (daily) id = dealt(now) + id.slice(8);
       // One in 65536 would pass for a trial. And with the seed of another ticket the tape of one run would do for both.
       else while (isDailyRun(id) || this.isDealt(id.slice(0, 8))) id = randomUUID();
-      this.run('INSERT INTO runs (id, started, rules) VALUES (:id, :now, :rules)', { id, now, rules });
+      this.run('INSERT INTO runs (id, started, rules, own) VALUES (:id, :now, :rules, :own)', { id, now, rules, own });
       return id;
     });
   }
@@ -254,23 +254,12 @@ export class Store {
     return !!this.one("SELECT 1 FROM runs WHERE id > :seed AND id < :seed || 'g'", { seed });
   }
 
-  /**
-   * Since when the server has come with these rules. It asks before it deals a ticket, so none of its own is older. A restart
-   * leaves it as it was, and so does whoever asks for a ticket by other rules.
-   */
-  reignOf(rules: string, now: number): number {
-    const kept = this.one<{ rules: string; since: number }>('SELECT rules, since FROM reign');
-    if (kept?.rules === rules) return kept.since;
-    this.run('INSERT INTO reign (one, rules, since) VALUES (1, :rules, :now) ON CONFLICT (one) DO UPDATE SET rules = excluded.rules, since = excluded.since', { rules, now });
-    return now;
-  }
-
   /** What a ticket is worth to this player. One already counted for him is no error: his browser may not have heard the answer. */
   claim(id: string, player: string, now: number): Claim {
-    const run = this.one<{ started: number; player: string | null; rules: string | null }>('SELECT started, player, rules FROM runs WHERE id = :id AND started >= :oldest', { id, oldest: now - TICKET_LASTS });
+    const run = this.one<{ started: number; player: string | null; rules: string | null; own: string | null }>('SELECT started, player, rules, own FROM runs WHERE id = :id AND started >= :oldest', { id, oldest: now - TICKET_LASTS });
     if (!run || (run.player !== null && run.player !== player)) return { state: 'unknown' };
     // It is the trial of the day on which it began, however long it lasted.
-    return { state: run.player === null ? 'open' : 'counted', started: run.started, rules: run.rules, day: isDailyRun(id) ? dayOf(run.started) : null };
+    return { state: run.player === null ? 'open' : 'counted', started: run.started, rules: run.rules, own: run.own, day: isDailyRun(id) ? dayOf(run.started) : null };
   }
 
   /** Of two requests with one ticket only the first gets it unused. */
