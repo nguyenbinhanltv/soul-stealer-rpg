@@ -128,10 +128,11 @@ export const skills = {
 } satisfies Record<string, Move>;
 
 /** Hộ Thể: how fast he walks behind it, how much longer each blow makes it, and how many it takes. It stops whatever comes
- * from in front of him, half a circle wide. */
-export const ward = { walks: 0.6, more: 42, most: 3 } as const;
+ * from in front of him, half a circle wide. In a match it stands for `match` ticks, whatever it has taken. */
+export const ward = { walks: 0.6, more: 42, most: 3, match: 90 } as const;
 /** Until which frame it lasts after so many blows. */
-export const lastsFor = (notches: number) => skills.ward.startup + Math.min(skills.ward.holds[1], skills.ward.lasts + ward.more * notches);
+export const lastsFor = (notches: number, match = false) =>
+  skills.ward.startup + (match ? ward.match : Math.min(skills.ward.holds[1], skills.ward.lasts + ward.more * notches));
 /** Letting go of it after no blow, one, two or three: metres, how wide it opens to either side in radians, first cuts, and metres of
  * push for the view. */
 export const out = {
@@ -237,9 +238,12 @@ export const fresh = () => ({
   /** Those he drives back, from where, and the last tick in which he does. */
   driven: undefined as { ids: string[]; from: Point; until: number } | undefined,
 });
-/** What his own page is told of it: for how many ticks the ward has stood and how many blows it has taken, and what he has hit
- * with last, for how many ticks more that counts and of which system it was. */
-export type Seen = { blows: number; ward?: readonly [since: number, notches: number]; link?: readonly [by: Opener, left: number, family: Family] };
+/** What his own page is told of it: for how many ticks the ward has stood, how many blows it has taken and until which frame it
+ * lasts, if that is not what they make it, and what he has hit with last, for how many ticks more that counts and of which system
+ * it was. */
+export type Seen = { blows: number; ward?: readonly [since: number, notches: number, whole?: number]; link?: readonly [by: Opener, left: number, family: Family] };
+
+export const standsFor = ([, notches, whole = lastsFor(notches)]: NonNullable<Seen['ward']>) => whole;
 
 /** Whether both arms are up in this pose. He may let go at any moment of it. */
 export const behind = (anim: string) => anim === 'ward' || anim === 'ward_hit';
@@ -263,7 +267,7 @@ export function lacks(id: string, { craft }: Needs): Reason | undefined {
 export const gait = ({ ward: raised }: Has) => (raised ? ward.walks : 1);
 /** What there is to see of him while he has nothing else to do, and until when. */
 export const handOf = ({ ward: raised }: Partial<Seen>, tick: number) =>
-  raised && { anim: 'ward_hold', until: tick - raised[0] + 1 + lastsFor(raised[1]) };
+  raised && { anim: 'ward_hold', until: tick - raised[0] + 1 + standsFor(raised) };
 
 /** Half of what he sees ahead of him counts as the way he steers. */
 const cone = 0.7;

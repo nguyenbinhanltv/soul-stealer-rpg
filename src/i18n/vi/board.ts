@@ -21,6 +21,7 @@ export default areaLike<typeof english>()({
   showMine: ', xem hạng của tôi',
   range: 'Xem hạng {from} đến {to}',
   players: { other: '{n} người chơi' },
+  everybody: 'Tất cả',
 
   fellOn: 'Ngã ngày',
   enemies: 'Địch',
@@ -44,6 +45,7 @@ export default areaLike<typeof english>()({
   apart: 'Lúc lượt này bắt đầu chưa nối được bảng xếp hạng, nên lượt không được tính ở đó.',
   placed: 'Hạng {place} trên {among}, hạng {week} trong tuần',
   placedDay: `Hạng {place} trên {among} ở ${names.daily}`,
+  placedAs: 'Riêng {name}: hạng {place} trên {among}',
   first: '{n}',
   second: '{n}',
   third: '{n}',
@@ -87,5 +89,6 @@ export default areaLike<typeof english>()({
   omen: 'Điềm trời',
   arms: 'Kiếm mang theo',
   take: 'Vào thử thách',
+  trialAs: 'Bạn chơi bằng {name}, tầng nào cũng giống mọi người.',
   trialName: `${names.daily}, thử thách của ngày`,
 });

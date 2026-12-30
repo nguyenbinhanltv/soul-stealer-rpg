@@ -113,7 +113,7 @@ async function fits({ page }, language) {
     await page.waitForTimeout(250);
     const size = width + 'x' + height;
     if (width < 1000) await page.screenshot({ path: `artifacts/world-play/tower-gate-fits-${language}-${size}.jpg`, quality: 92 });
-    wrong.push(...(await page.evaluate(faults, '.lobby h1, .lobby__corner button, .lobby__mode, .lobby__arms, .lobby__seasons, .lobby__acts > *, .lobby__groups button')).map((what) => size + ': ' + what));
+    wrong.push(...(await page.evaluate(faults, '.lobby h1, .lobby__corner button, .lobby__mode, .lobby__calling, .lobby__arms, .lobby__seasons, .lobby__acts > *, .lobby__groups button')).map((what) => size + ': ' + what));
   }
   assert.deepEqual(wrong, [], 'the lobby in ' + language);
   await page.evaluate(() => localStorage.removeItem('hon-kiem.duels'));
@@ -143,7 +143,7 @@ try {
       // Into the Tower and out of the middle of a run.
       await p.through();
       assert(!page.url().includes('world'), 'The page is still the open world');
-      await p.named(w.backWhere, '.lobby__acts').waitFor();
+      await p.named(w.backWhere, '.lobby__seasons').waitFor();
       await p.picture('lobby', '.lobby__mode, .lobby__acts > *, .lobby__seasons, .lobby__groups button');
       if (size === 'desk') await fits(p, language);
       await p.press(w.begin, '.lobby__acts');
@@ -162,7 +162,7 @@ try {
 
       // Through it once more, and back without having played.
       await p.through();
-      await p.press(w.backWhere, '.lobby__acts');
+      await p.press(w.backWhere, '.lobby__seasons');
       await p.arrives(stood, 'from the lobby');
       // Whoever is back has not come by the gate any more.
       await page.goto(f.origin + '/');

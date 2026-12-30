@@ -16,11 +16,13 @@ import { importProfile, portable } from '../src/storage/portable';
 import { Bot } from './bot';
 
 /** The version that the players had until Xuyên Vân came, the one after it, whose runs did not say what somebody fights as, and the
- * last one that knew nobody but the swordsman, and the one that knew the fist fighter but not the master of seals. */
+ * last one that knew nobody but the swordsman, the one that knew the fist fighter but not the master of seals, and the one before
+ * the three were brought to the same height. */
 const BEFORE = '89316244f358ac4d';
 const UNCALLED = '9c36874c0c1a41bb';
 const ALONE = '84c39c1f8b024c87';
 const TWO = '35b9a53319686d38';
+const UNEVEN = 'd5badad1fdf97854';
 
 beforeEach(() => {
   const kept = new Map<string, string>();
@@ -38,10 +40,13 @@ it('knows the name of the rules, so that nobody gives them a new one without a t
 }, 60_000);
 
 it('takes what the versions before have saved, and nothing it does not know', () => {
-  for (const name of [TODAY, TWO, ALONE, UNCALLED, BEFORE, '94cc84aa8d26f7fe', 'dde75c490a95143d']) expect(compatible(name, TODAY)).toBe(true);
+  const before = [UNEVEN, TWO, ALONE, UNCALLED, BEFORE, '94cc84aa8d26f7fe', 'dde75c490a95143d'];
+  for (const name of [TODAY, ...before]) expect(compatible(name, TODAY)).toBe(true);
+  // The two others hit as hard as they do since today, so what they have saved goes with the same rules alone.
+  for (const calling of ['fist', 'seal']) for (const name of [TODAY, ...before]) expect(compatible(name, TODAY, calling)).toBe(name === TODAY);
   expect(compatible('0123456789abcdef', TODAY)).toBe(false);
   // A page from before does not know the skill or the callings, and must not play a tape that has them.
-  for (const name of [BEFORE, UNCALLED, ALONE, TWO]) expect(compatible(TODAY, name)).toBe(false);
+  for (const name of before) expect(compatible(TODAY, name)).toBe(false);
 });
 
 it('goes on with a run that the version before has left unfinished', () => {
@@ -82,16 +87,21 @@ const bytesOf = (tape: string) => Uint8Array.from(atob(tape), (c) => c.charCodeA
  */
 type Kept = { rules: string; saved: { ticks: number; state: string }; end: { ticks: number; state: string; outcome: Outcome }; file: string };
 
-it.each([
-  [BEFORE, 'sword'],
-  [UNCALLED, 'sword'],
-  [ALONE, 'sword'],
-  [TWO, 'fist'],
-])('opens a file that %s has written of the %s, and goes on from there to the same end', async (name, calling) => {
-  const kept = JSON.parse(readFileSync(new URL(`./fixtures/kept/${name}.json`, import.meta.url), 'utf8')) as Kept;
+const keptBy = (name: string) => JSON.parse(readFileSync(new URL(`./fixtures/kept/${name}.json`, import.meta.url), 'utf8')) as Kept;
+
+it('opens a file with a run of the fist fighter from before, and leaves that run alone', async () => {
+  await importProfile(keptBy(TWO).file, TODAY);
+  expect(checkpoint(TODAY)).toBeNull();
+  const [run] = journal().entries;
+  expect(run).toMatchObject({ rules: TWO, details: { calling: 'fist' } });
+  expect(compatible(run.rules, TODAY, 'fist')).toBe(false);
+});
+
+it.each([BEFORE, UNCALLED, ALONE, UNEVEN])('opens a file that %s has written of the swordsman, and goes on from there to the same end', async (name) => {
+  const kept = keptBy(name);
   await importProfile(kept.file, TODAY);
   const saved = checkpoint(TODAY)!;
-  expect(saved).toMatchObject({ rules: name, ticks: kept.saved.ticks, calling });
+  expect(saved).toMatchObject({ rules: name, ticks: kept.saved.ticks, calling: 'sword' });
 
   const sim = recorded(createSim());
   const next = sim.resumeTape(bytesOf(saved.tape), saved.seed);
@@ -99,7 +109,7 @@ it.each([
   expect([sim.state.tick, print(sim.state)]).toEqual([kept.saved.ticks, kept.saved.state]);
 
   const [run] = journal().entries;
-  expect(run).toMatchObject({ rules: name, wave: kept.end.outcome.wave, details: { calling } });
+  expect(run).toMatchObject({ rules: name, wave: kept.end.outcome.wave, details: { calling: 'sword' } });
   expect(replay(bytesOf(run.tape!), run.seed, run.ticks)).toMatchObject(kept.end.outcome);
   // The rest of it, by the same hand. The recorder rounds the stick towards the middle, so it has to be pushed a hair further.
   const hair = 1 + 1e-9;

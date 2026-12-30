@@ -7,6 +7,7 @@ import { enabled } from '../../src/world/journey';
 import { hasStature, profile } from '../../src/world/progression';
 import { applied } from '../../src/world/workshop';
 import { withdrawOrders } from './guilds';
+import { joinTerms } from './terms';
 import { askClose, joinTowers } from './tower';
 import type { LocationState } from './store';
 
@@ -356,6 +357,7 @@ async function move(db: Client, account: Moving, to: Identity, former?: Identity
   ]);
   if (other) {
     await joinTowers(db, other.id, id);
+    await joinTerms(db, other.id, id);
     await db.query('DELETE FROM world_account WHERE id=$1', [other.id]);
   }
   await db.query(

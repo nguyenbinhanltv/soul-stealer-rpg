@@ -20,9 +20,11 @@ async function open(search: string, storage: unknown) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('switches', () => {
-  it('are off until their default says otherwise', () => {
+  it('are off until they are ready for everybody', () => {
     expect(flagsFor('')).toEqual(DEFAULTS);
-    expect(Object.values(DEFAULTS)).not.toContain(true);
+    // Whoever opens one for everybody writes it down here first. It may be shut again without a word.
+    const ready: string[] = ['tower_classes'];
+    expect(Object.entries(DEFAULTS).filter(([name, on]) => on && !ready.includes(name))).toEqual([]);
   });
   it('are turned on by name, and a name that nothing has is let go', () => {
     expect(flagsFor('languages')).toEqual({ ...DEFAULTS, languages: true });

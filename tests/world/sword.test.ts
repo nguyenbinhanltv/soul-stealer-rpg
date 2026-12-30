@@ -501,6 +501,43 @@ describe('the stance of an enemy', () => {
   });
 });
 
+/** Out of the world for so many ticks, as for a lesson, a dungeon or a match, and back again. */
+function away({ z, p }: ReturnType<typeof ground>, ticks: number) {
+  z.remove(p.id);
+  for (let i = 0; i < ticks; i++) z.step();
+  z.people.set(p.id, p);
+}
+it('keeps nothing of a skill in which he was taken out of the world: a blow hurts and shakes him as ever, and he uses it again', () => {
+  for (const [keys, { total }, skill] of [[q, skills.thrust, 'thrust'], [r, skills.wheel, 'wheel'], [r, skills.myriad, 'myriad'], [finish, skills.issen, 'issen']] as const)
+    for (const at of [1, 5, 12, 20, 46, 60, 170, 200])
+      for (const ticks of [0, 3, 2 * HZ]) {
+        if (at > total) continue;
+        const g = ground(['brute', 0, 3]),
+          { craft, p } = g,
+          said = [skill, at, ticks].join(' ');
+        Object.assign(g.mob, { hp: 9999, max: 9999 });
+        Object.assign(craft, { heat: full, intent: skill === 'myriad' ? full : 0 });
+        if (skill === 'issen') g.open();
+        g.run(at, keys);
+        expect(!!(craft.way ?? craft.wheel ?? craft.rain) || at > 12, said).toBe(true);
+        away(g, ticks);
+        expect([craft.way, craft.wheel, craft.rain], said).toEqual([undefined, undefined, undefined]);
+        const { hp } = g.mob;
+        g.run(4 * HZ);
+        // Nothing of it goes on without him.
+        expect(g.mob.hp, said).toBe(hp);
+        const had = p.hp;
+        g.hurt(20);
+        expect([had - p.hp, p.anim], said).toEqual([20, 'hurt']);
+        g.run(HZ);
+        Object.assign(craft, { heat: full, intent: skill === 'myriad' ? full : 0 });
+        p.rests = {};
+        if (skill === 'issen') (Object.assign(p, g.start), Object.assign(g.mob, offset(g.start, 0, 3)), g.run(6 * HZ), g.open());
+        g.run(1, keys);
+        expect(!!(craft.way ?? craft.wheel ?? craft.rain), said).toBe(true);
+      }
+});
+
 it('begins with nothing after another set of skills, and keeps what he has through a change of gear', async () => {
   const { equip } = await import('../../src/world/zone');
   const g = ground(['husk', 0, 3]);

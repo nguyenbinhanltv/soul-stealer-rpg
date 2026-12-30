@@ -3,7 +3,7 @@
  * the profile in the open world on a device that has never been in the lobby, and the end of a day while the server is away.
  * Pictures go into artifacts/world-play. Needs `pnpm build:world` and `pnpm build:world:web`. */
 import assert from 'node:assert/strict';
-import { launch } from './world-browser.mjs';
+import { faults, launch } from './world-browser.mjs';
 import { serve, temporaryDatabase, until } from './world-fixture.mjs';
 import { startProvider } from './world-provider.mjs';
 import { has } from './world-sets.mjs';
@@ -63,27 +63,6 @@ await ask(`INSERT INTO world_character(id,session_key,hero,place)
     jsonb_build_object('schema',1,'active',true,'features','[]'::jsonb,'book',jsonb_build_object('passed',CASE WHEN n=1 THEN 3 WHEN n<4 THEN 2 WHEN n<8 THEN 1 ELSE 0 END))),'{}' FROM generate_series(1,30) n`);
 
 const f = await launch({ features: own, provider: provider.settings, database: db });
-/** Nothing is cut off to the side, nothing lies outside the screen, and no two ladders lie on each other. */
-const faults = (selector) => {
-  const page = document.querySelector(selector),
-    out = [];
-  for (const e of page.querySelectorAll('*')) {
-    const r = e.getBoundingClientRect(),
-      { overflowX, textOverflow } = getComputedStyle(e);
-    if (!r.width || !r.height || e.matches('.menu__title')) continue;
-    if (e.scrollWidth > e.clientWidth + 1 && overflowX !== 'visible' && textOverflow !== 'ellipsis' && !e.matches('.hub-groups, .meter, .sr-only')) out.push('cut: ' + (e.className.baseVal ?? e.className) + ' ' + e.textContent.slice(0, 40));
-    if (e.matches('button, h3, p, td, th, li') && !e.closest('.hub-groups') && (r.left < -2 || r.right > innerWidth + 2)) out.push('outside: ' + e.textContent.slice(0, 40));
-  }
-  // A realm is read at a glance: its name takes two lines at most.
-  for (const cell of page.querySelectorAll('.boards tbody .ladder__time')) {
-    const words = document.createRange();
-    words.selectNodeContents(cell);
-    const lines = new Set([...words.getClientRects()].map((r) => Math.round(r.top))).size;
-    if (lines > 2) out.push(lines + ' lines: ' + cell.textContent);
-  }
-  return out;
-};
-
 async function visit(language, [size, screen], { signedIn = true, off = false, features, lobby = true } = {}) {
   const w = words[language];
   const p = await f.play(undefined, {

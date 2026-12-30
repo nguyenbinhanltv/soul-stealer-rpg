@@ -14,9 +14,9 @@ import type { Calling } from '../../src/world/callings';
 import { ashFor, boardPage, locks, perOpponent, rating } from '../../src/world/ranks';
 import type { Match, Round, Side } from '../../src/world/versus';
 import { accountMark } from '../../server/world/tower';
-import { seasonOf } from '../../server/protocol';
+import { stampOf } from '../../server/protocol';
 import { playerMark, Reader, Signer } from '../../server/receipt';
-import { receiptKeys } from '../receiptKeys';
+import { receiptKeys, runId } from '../receiptKeys';
 import { fighter, lodge } from './household';
 import { isolated } from './isolated';
 
@@ -257,8 +257,8 @@ describe.skipIf(!url)('the ash of the arena', () => {
           const at = Date.now();
           return new Reader(known).open(
             signer.write({
-              ...{ run: randomUUID(), player: playerMark('one'), account: accountMark(account.id), wave: 25, points: 2500, time: 900 },
-              ...{ kills: 90, season: seasonOf(at), at },
+              ...{ run: runId(), player: playerMark('one'), account: accountMark(account.id), wave: 25, points: 2500, time: 900 },
+              ...{ kills: 90, season: stampOf(at), at },
             }),
           );
         };

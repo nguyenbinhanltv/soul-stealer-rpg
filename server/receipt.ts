@@ -1,7 +1,8 @@
 /**
  * A receipt says what a run in the Tower came to, in words that nobody else can write. The board signs it, because it has
  * played the run again and keeps the key. The page carries it, and the open world checks it: that server knows only the
- * public half, so whoever gets into it cannot make one. The two never talk to each other.
+ * public half, so whoever gets into it cannot make one. The board never tells the open world anything itself. It only
+ * asks it when the seasons are (almanac.ts).
  *
  *   RECEIPT_KEY          for the board: an Ed25519 key, PKCS #8 in base64
  *   WORLD_RECEIPT_KEYS   for the world: its public halves, SPKI in base64, with commas between them. Two while a key
@@ -10,7 +11,7 @@
  * `scripts/k3s.sh receipts` makes the pair and stores it. Nothing here ever writes the private half anywhere.
  */
 import { createHash, createPrivateKey, createPublicKey, sign, verify, type KeyObject } from 'node:crypto';
-import { isKey, seasonOf, type RunResult } from './protocol.ts';
+import { isCalling, isKey, stampOf, type Calling, type RunResult } from './protocol.ts';
 
 export interface Receipt extends RunResult {
   /** The ticket of the run. */
@@ -19,9 +20,12 @@ export interface Receipt extends RunResult {
   player: string;
   /** The account it is for, as the world calls it to the page. */
   account: string;
+  /** Says nothing about the seasons there are (`stampOf`). */
   season: number;
   /** When it was handed in, in milliseconds. */
   at: number;
+  /** What he fought as. Left out by a board from before there was a choice. */
+  calling?: Calling;
 }
 
 /** Goes in front of what is signed, so that a signature is good for a receipt and for nothing else. */
@@ -95,9 +99,9 @@ export class Reader {
     if (!key || !body || !signature || more !== undefined) return null;
     if (!verify(null, Buffer.from(MARK + `${name}.${body}`), key, Buffer.from(signature, 'base64url'))) return null;
     const receipt = JSON.parse(Buffer.from(body, 'base64url').toString()) as Receipt;
-    const { run, player, account, wave, points, kills, time, season, at } = receipt;
+    const { run, player, account, wave, points, kills, time, season, at, calling = 'sword' } = receipt;
     // Our own board has written it, but it may be a newer one that means something else by it.
-    const known = isKey(run) && isPlayer(player) && isAccount(account) && [wave, points, kills, season, at].every((n) => Number.isSafeInteger(n) && n >= 0) && wave > 0 && Number.isFinite(time) && time >= 0 && season === seasonOf(at);
-    return known ? { run, player, account, wave, points, kills, time, season, at } : null;
+    const known = isKey(run) && isPlayer(player) && isAccount(account) && [wave, points, kills, season, at].every((n) => Number.isSafeInteger(n) && n >= 0) && wave > 0 && Number.isFinite(time) && time >= 0 && season === stampOf(at) && isCalling(calling);
+    return known ? { run, player, account, wave, points, kills, time, season, at, calling } : null;
   }
 }

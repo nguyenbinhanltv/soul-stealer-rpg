@@ -3,6 +3,7 @@ import { area } from '../phrase';
 
 export default area({
   period: 'Period',
+  everybody: 'Everybody',
   all: 'All time',
   thisWeek: 'This week',
   week: 'Week',
@@ -41,11 +42,12 @@ export default area({
   // The last run on its way there
   sending: 'Entering the leaderboard',
   checking: 'The leaderboard is playing your run again to check it',
-  // Whoever is no swordsman has no place on it yet. Said before his run begins, and when it is over
+  // A server from before there was a choice knows the swordsman alone. Said before a run begins, and when it is over
   untaken: 'The leaderboard does not count runs as a {name} yet.',
   apart: 'The leaderboard was out of reach when this run began, so it does not count there.',
   placed: '{place} of {among}, {week} this week',
   placedDay: '{place} of {among} in the trial of the day',
+  placedAs: 'As a {name}: {place} of {among}',
   first: '{n}st',
   second: '{n}nd',
   third: '{n}rd',
@@ -88,6 +90,7 @@ export default area({
 
   // The trial of the day
   trial: 'One run for everybody, until midnight in Greenwich. The best of your tries counts.',
+  trialAs: 'You take it as a {name}, on the same floors as everybody.',
   omen: 'Omen',
   arms: 'Arms',
   take: 'Take the trial',

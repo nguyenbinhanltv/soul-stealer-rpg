@@ -1,8 +1,10 @@
 /** What this browser remembers of his runs. The settings show all of it in one list, and the pages of the hub each a part. */
 import { Fragment, useState } from 'react';
 import { RULES } from 'virtual:rules';
+import { carriesBlades } from '../../engine/calling';
 import { checkpoint } from '../../engine/checkpoint';
-import { journal, titleFor } from '../../engine/history';
+import { journal, titleFor, type Entry } from '../../engine/history';
+import { flags } from '../../flags';
 import { pages, paths } from '../../engine/manual';
 import { favourite, weekly } from '../../engine/weekly';
 import { useT } from '../../i18n/useT';
@@ -12,6 +14,8 @@ import type { BlessingId } from '../../game/types';
 import { useHud, type GameCommands } from '../store';
 import { fighting, voiced } from '../voice';
 import { Button } from './Button';
+import { CallingSign } from './CallingSign';
+import { SwordOnly } from './SwordOnly';
 
 interface Commands {
   game: GameCommands;
@@ -58,7 +62,13 @@ export function Offline({ game }: Commands) {
         >
           {t('journal.begin')}
         </Button>
-        {saved && <Button onClick={() => game.localRun(true, false, slot)}>{t('journal.goOn', { floor: saved.wave })}</Button>}
+        {saved && (
+          <Button onClick={() => game.localRun(true, false, slot)}>
+            {/* It goes on as whom it was begun, whoever is chosen now. */}
+            {flags.tower_classes && <CallingSign of={saved.calling} says />}
+            {t('journal.goOn', { floor: saved.wave })}
+          </Button>
+        )}
       </div>
     </>
   );
@@ -72,6 +82,7 @@ export function Week({ goals = true }: { goals?: boolean }) {
   const { current, previous, goal, target } = week;
   const kept = useHud((s) => s.tower.state === 'kept');
   const blade = favourite(current);
+  const armed = useHud((s) => carriesBlades(s.calling));
   const than = (now: number, last: number) => (previous.runs ? ` (${now > last ? '+' : ''}${countIn(t, now - last)})` : '');
   return (
     <>
@@ -106,7 +117,7 @@ export function Week({ goals = true }: { goals?: boolean }) {
           bosses: `${countIn(t, current.bosses)}${than(current.bosses, previous.bosses)}`,
         })}
       </p>
-      <p>{t('journal.favourite', { blade: blade ? t(`short.${blade}`) : '—' })}</p>
+      {(blade || armed) && <p>{t('journal.favourite', { blade: blade ? t(`short.${blade}`) : '—' })}</p>}
       <p className="settings__hint">{t(previous.runs ? 'journal.compared' : 'journal.uncompared')}</p>
       {goals && (
         <>
@@ -138,6 +149,7 @@ export function Seals() {
   return (
     <>
       <h3 className="menu__label">{t('journal.seals', { state: t(shown[3] ? 'journal.jade' : 'journal.sealsShort') })}</h3>
+      <SwordOnly />
       {paths.map((goal, i) => (
         <p key={i} className="settings__label">
           {shown[i] === goal ? '◆' : '◇'} {t(PATHS[i])} · {i === 3 && shut ? t('journal.sealsFirst') : `${shown[i]}/${goal}`}
@@ -154,6 +166,7 @@ export function Mastery() {
     <>
       <h3 className="menu__label">{t('journal.mastery')}</h3>
       <p className="settings__hint">{t('journal.masteryText')}</p>
+      <SwordOnly />
       {(['slash', 'pierce', 'crush'] as const).map((family) => (
         <p className="settings__label" key={family}>
           {t(`short.${family}`)} · {titleFor(t, mastery[family])} · {countIn(t, mastery[family])}
@@ -163,11 +176,13 @@ export function Mastery() {
   );
 }
 
+const playable = (run: Entry) => compatible(run.rules, RULES, run.details.calling);
+
 /** The last ten runs, to be read, watched and raced. That begins from the title, so `free` says whether he is there. */
 export function Runs({ game, free = true }: Commands & { free?: boolean }) {
   const t = useT('tower');
   const [{ entries }] = useState(journal);
-  const best = entries.filter((run) => run.tape && compatible(run.rules, RULES)).sort((a, b) => b.points - a.points || b.wave - a.wave)[0];
+  const best = entries.filter((run) => run.tape && playable(run)).sort((a, b) => b.points - a.points || b.wave - a.wave)[0];
   return (
     <>
       <h3 className="menu__label">{t('journal.journal')}</h3>
@@ -175,7 +190,10 @@ export function Runs({ game, free = true }: Commands & { free?: boolean }) {
       {!entries.length && <p className="settings__hint">{t('journal.none')}</p>}
       {entries.map((run, i) => (
         <details key={i}>
-          <summary>{t('journal.run', { floor: run.wave, points: run.points, day: dayIn(t, run.at) })}</summary>
+          <summary>
+            {flags.tower_classes && <CallingSign of={fighting(run.details.calling)} says />}
+            {t('journal.run', { floor: run.wave, points: run.points, day: dayIn(t, run.at) })}
+          </summary>
           <p>{t('journal.figures', { seconds: run.time, kills: run.kills, taken: Math.round(run.taken) })}</p>
           <p>{run.downfall ? t('journal.fell', { by: t(`short.${run.downfall.by}`), worst: t(`short.${run.downfall.worst}`) }) : t('journal.retired')}</p>
           <p>{run.details.blades.map(([family, tier]) => `${t(`short.${family}`)} ${tier}`).join(' · ')}</p>
@@ -185,7 +203,7 @@ export function Runs({ game, free = true }: Commands & { free?: boolean }) {
               .map(([blessing, level]) => `${t(`short.${blessing as BlessingId}`)} ×${level}`)
               .join(' · ')}
           </p>
-          {compatible(run.rules, RULES) && run.tape ? (
+          {playable(run) && run.tape ? (
             free && <Button onClick={() => game.watch(run)}>{t('journal.watch')}</Button>
           ) : (
             <p className="settings__hint">{t('journal.unwatchable')}</p>

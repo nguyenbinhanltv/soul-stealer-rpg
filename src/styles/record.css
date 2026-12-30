@@ -154,6 +154,17 @@
   font-size: 25px;
   line-height: 1.2;
 }
+/* Whose it is stands beside that, and takes no row from the text below. */
+.record__sub:has(+ .settings__hint) {
+  display: inline-block;
+  margin-right: 12px;
+}
+.record__sub + .settings__hint {
+  display: inline-block;
+}
+.record__title + .settings__hint {
+  margin: 4px 0 8px;
+}
 .record__tale {
   font-size: 17px;
   line-height: 1.5;
@@ -307,6 +318,12 @@
   }
   .record__service {
     display: none;
+  }
+  .record__sub:has(+ .settings__hint) {
+    margin-right: 8px;
+  }
+  .record__sub + .settings__hint {
+    font-size: var(--type-1);
   }
   .record__facts {
     gap: 22px;

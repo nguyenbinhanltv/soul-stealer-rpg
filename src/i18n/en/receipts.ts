@@ -220,6 +220,6 @@ export default area({
   unratedOften: 'Did not count · These two have already played {most} ranked matches within 24 hours',
   unratedSame: 'Did not count · Both fighters are played by one person',
   unratedUnlinked: 'Did not count · One of the two has no account any more',
-  unratedClosed: 'Did not count · No arena season is running',
+  unratedClosed: 'Did not count · No season is running',
   arena: 'Arena · +{ash} ash',
 });

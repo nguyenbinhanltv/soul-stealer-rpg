@@ -261,6 +261,14 @@
   left: 0;
   height: 2px;
 }
+/* The way back to the gate, for whoever has come by it. */
+.lobby__seasons .button {
+  min-height: 44px;
+  text-wrap: balance;
+}
+.lobby__box--tower:has(.lobby__seasons > .button) {
+  max-width: 640px;
+}
 .lobby__seasons .icon {
   width: 25px;
   height: 25px;
@@ -376,7 +384,7 @@
   gap: 0 26px;
   margin-top: var(--space-2);
 }
-.lobby__acts .button:not(.button--primary) {
+:is(.lobby__acts, .lobby__seasons) .button:not(.button--primary) {
   color: var(--text);
   font-size: var(--type-5);
 }
@@ -388,7 +396,7 @@
   font-family: var(--body);
   font-size: var(--type-3);
 }
-.lobby__acts small {
+:is(.lobby__acts, .lobby__seasons) small {
   color: var(--text-soft);
   font-family: var(--body);
   font-size: var(--type-3);
@@ -457,7 +465,7 @@
   .lobby__long,
   .lobby__seasons .lobby__label,
   .lobby__arms .lobby__label,
-  .lobby__acts small {
+  :is(.lobby__acts, .lobby__seasons) small {
     display: none;
   }
   .lobby__short {
@@ -594,7 +602,7 @@
     margin-top: -2px;
   }
   .lobby__mode {
-    min-height: clamp(44px, 13.3vh - 4px, 48px);
+    min-height: clamp(44px, 13.3vh - 8px, 48px);
   }
   .lobby__standing {
     margin-bottom: 0;
@@ -602,14 +610,10 @@
   .tower .button--primary {
     min-height: 44px;
   }
-  /* Whoever came by the gate has a third way. It stands under the others and not on the ronin, unless there are arms to choose:
+  /* Whoever came by the gate has a third way. All of it stands in two rows and not on the ronin, unless there are arms to choose:
      then the row is lower down, with no room under it, and passes only his feet. */
-  .lobby__box--tower:not(:has(.lobby__arms)) > .lobby__acts:has(> :nth-child(3)) {
-    max-width: 240px;
-  }
-  .lobby__box--tower:has(.lobby__acts > :nth-child(3)) {
-    max-width: 640px;
-    align-items: start;
+  .lobby__box--tower:not(:has(.lobby__arms)):has(.lobby__seasons > .button) {
+    grid-template-columns: minmax(0, 1fr);
   }
   .lobby__box:has(.lobby__carried) {
     max-width: none;
@@ -697,12 +701,26 @@
     order: 1;
   }
   /* Beside the name, in two short lines. */
-  .lobby__saves {
+  :is(.lobby__saves, .lobby__outdated) {
     position: static;
     width: 108px;
     line-height: 1.25;
     white-space: normal;
     order: -1;
+  }
+  /* There is room for what to do about it, and not for why. */
+  .lobby__outdated {
+    padding: 0;
+    background: none;
+  }
+  .lobby__outdated span {
+    display: none;
+  }
+  .lobby__outdated .link {
+    min-height: 44px;
+    font-size: var(--type-2);
+    line-height: 1.25;
+    text-align: left;
   }
 }
 @media (--side-tight), (--upright) {
@@ -759,10 +777,26 @@
     order: 1;
     margin-left: auto;
   }
+  /* What to do about it stands beside the name of the game, and why under it all, where the window is high enough. */
   .lobby__outdated {
-    position: static;
+    display: contents;
+  }
+  .lobby__outdated span {
+    overflow: hidden;
     width: 100%;
+    max-height: clamp(0px, (100vh - 700px) * 20, 60px);
+    font-size: var(--type-2);
     order: 2;
+  }
+  .lobby__outdated .link {
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+    width: 112px;
+    min-height: 44px;
+    font-size: var(--type-2);
+    line-height: 1.25;
+    text-align: right;
   }
   /* The name of the game leaves room on its right. */
   .lobby__saves {
@@ -806,7 +840,7 @@
   .lobby__line:has(.lobby__best) > .lobby__what {
     display: none;
   }
-  .lobby__acts:has(> :nth-child(3)) .button:not(.button--primary) {
+  .lobby__seasons .button {
     font-size: var(--type-4);
   }
   .lobby__arms .choice__option {

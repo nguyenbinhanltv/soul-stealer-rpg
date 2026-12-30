@@ -1,5 +1,6 @@
 /** Vạn Hồn Lục, the Record of Ten Thousand Souls: everybody he has met and every blade he has forged, to be turned about and looked at. */
 import { useEffect, useRef, type ReactNode } from 'react';
+import { carriesBlades } from '../../engine/calling';
 import { countMarks, marksOf } from '../../engine/duels';
 import { FAMILIES, isKnown, KINDS } from '../../engine/souls';
 import { BLADES, FIRST_MET, GUARD, isLord, MAX_TIER, RECORD, RELICS, UNDOING } from '../../game/config';
@@ -12,6 +13,7 @@ import { ArmsAhead } from '../parts/ArmsChoice';
 import { BladeGlyph } from '../parts/BladeGlyph';
 import { Button } from '../parts/Button';
 import { Laurels } from '../parts/Laurels';
+import { SwordOnly } from '../parts/SwordOnly';
 import { Turntable } from '../parts/Turntable';
 import { useHud, type GameCommands } from '../store';
 import { Menu, type MenuScreenProps } from './Menu';
@@ -150,6 +152,7 @@ function FoePage({ kind, game }: { kind: EnemyKind; game: GameCommands }) {
           <Button onClick={() => game.perform(!acting)}>{t(acting ? 'record.hold' : 'record.show')}</Button>
           <Button onClick={() => game.duel(kind)}>{t('record.duel')}</Button>
         </div>
+        <SwordOnly fight />
       </FoeText>
     </>
   );
@@ -196,17 +199,25 @@ function BladePage({ archetype, tier }: { archetype: BladeArchetype; tier: Blade
         {name} <span className="record__rank">{roman(tier)}</span>
       </h3>
       <Meaning name={name} of={t(FAMILY[archetype])} />
+      <SwordOnly />
       <BladeText archetype={archetype} tier={tier} />
     </>
   );
+}
+
+/** How much of the book he has found. Whoever carries no blades does not lack any. */
+export function useFound(): { now: number; all: number } {
+  const armed = useHud((s) => carriesBlades(s.calling));
+  const met = useHud((s) => Object.keys(s.souls.foes).length);
+  const forged = useHud((s) => FAMILIES.reduce((sum, family) => sum + s.souls.blades[family], 0));
+  return armed ? { now: met + forged, all: KINDS.length + FAMILIES.length * MAX_TIER } : { now: met, all: KINDS.length };
 }
 
 export function Record({ game, open, touch }: MenuScreenProps<GameCommands>) {
   const t = useT('tower');
   const close = useRef<HTMLButtonElement>(null);
   const page = useHud((s) => s.page);
-  const met = useHud((s) => Object.keys(s.souls.foes).length);
-  const forged = useHud((s) => FAMILIES.reduce((sum, family) => sum + s.souls.blades[family], 0));
+  const { now, all } = useFound();
   useFocusWhen(open, close);
   useEffect(() => {
     if (!open) return;
@@ -223,7 +234,7 @@ export function Record({ game, open, touch }: MenuScreenProps<GameCommands>) {
           {RECORD.name}
         </h2>
         <p className="record__motto display-italic">
-          {t('record.found', { title: t('record.title'), now: met + forged, all: KINDS.length + FAMILIES.length * MAX_TIER })}
+          {t('record.found', { title: t('record.title'), now, all })}
         </p>
       </header>
       <Contents game={game} />

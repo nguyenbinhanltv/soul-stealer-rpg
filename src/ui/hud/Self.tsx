@@ -88,7 +88,7 @@ export function Self({ game, touch }: SelfProps) {
   const gauge = useHud((s) => Math.floor(s.gauge));
   const need = useHud((s) => s.need);
   const index = useHud((s) => s.rank);
-  const { name } = rankAt(index);
+  const name = rankAt(t, index);
   const title = [name, rankIn(t, index)].filter(Boolean).join(' · ');
   return (
     <>

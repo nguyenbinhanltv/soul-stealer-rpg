@@ -1,8 +1,8 @@
 import type { TelegraphState } from '../game/types';
 import { HZ, type Pose } from './protocol';
 import { attacks, quake } from './warden';
-import { lane } from './bouts';
-import { isLord } from './lords';
+import { lane, palm } from './bouts';
+import { isLord, type Plate } from './lords';
 import { array } from './callings';
 import { moveOf, notice, second, warning } from './moves';
 import { distance, offset, toward, type Point } from './shore';
@@ -21,6 +21,20 @@ const draws = (a: Pose) => a.calling === 'seal' && (a.anim === 'cast' || a.anim 
 /** Where a circle lies: as far ahead as its radius tells. */
 export const drawnAt = (a: Pose) => offset(a, a.face, a.radius);
 
+/** So many metres behind him somebody he already stands against is hit by a rush as well. */
+const close = 0.6;
+/** What `threatened` says of a blow or of the second button of a fighter in a match, as pieces of the floor. */
+export function plates(a: Pose): Plate[] {
+  const { face, radius } = a;
+  if (draws(a)) return [{ shape: 'fan', ...drawnAt(a), face, reach: array.radius }];
+  if (!rushes(a)) return [{ shape: 'fan', x: a.x, z: a.z, face, reach: radius, half: arc(a.kind) }];
+  return [
+    { shape: 'lane', ...offset(a, face, -close), face, reach: radius + close, width: 2 * lane },
+    // Where he comes to a stop and strikes.
+    { shape: 'fan', ...offset(a, face, radius - palm / 2), face, reach: palm / 2 },
+  ];
+}
+
 export function threatened(a: Pose, p: Point, targeted: boolean) {
   // Their blows are told apart from them, see lords.ts.
   if (isLord(a.kind)) return false;
@@ -31,7 +45,7 @@ export function threatened(a: Pose, p: Point, targeted: boolean) {
       off = toward(a, p) - a.face,
       along = d * Math.cos(off);
     // Somebody he already stands against is hit as well.
-    return along > -0.6 && along < a.radius && Math.abs(d * Math.sin(off)) < lane;
+    return along > -close && along < a.radius && Math.abs(d * Math.sin(off)) < lane;
   }
   if (a.kind === 'wisp') return targeted && distance(a, p) < 13;
   if (a.kind === 'gate') return p.z >= a.z && p.z - a.z < gateLength && Math.abs(a.x - p.x) < gateWidth / 2;

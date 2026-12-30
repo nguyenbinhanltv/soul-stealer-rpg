@@ -2,7 +2,7 @@
  * Board tickets, identity and submitted tapes never cross this boundary. */
 import { ARMS_ORDER } from '../game/config';
 
-const keys = ['settings', 'record', 'souls', 'duels', 'arms'] as const;
+const keys = ['settings', 'record', 'records', 'souls', 'duels', 'arms'] as const;
 type Section = typeof keys[number];
 type Sections = Partial<Record<Section, string>>;
 const key = (id: Section) => 'hon-kiem.' + id;
@@ -28,13 +28,16 @@ const object = (x: unknown): x is Record<string, unknown> => !!x && typeof x ===
 const positive = (n: unknown) => typeof n === 'number' && Number.isFinite(n) && n >= 0;
 const counts = (x: unknown) => object(x) && Object.values(x).every(n => positive(n) && Number.isSafeInteger(n));
 
+const isRun = (x: unknown) => object(x) && positive(x.wave) && Number.isInteger(x.wave) && positive(x.points) && positive(x.time);
+
 function valid(id: Section, raw: string): boolean {
   if (id === 'arms') return ARMS_ORDER.some(arms => raw === arms);
   const v: unknown = JSON.parse(raw);
   if (!object(v)) return false;
   switch (id) {
     case 'settings': return v.version === 1 && object(v.chosen);
-    case 'record': return positive(v.wave) && Number.isInteger(v.wave) && positive(v.points) && positive(v.time);
+    case 'record': return isRun(v);
+    case 'records': return Object.values(v).every(isRun);
     case 'souls': return counts(v.foes) && counts(v.blades);
     case 'duels': return Object.values(v).every(d => object(d) && positive(d.time) && typeof d.unscathed === 'boolean');
   }

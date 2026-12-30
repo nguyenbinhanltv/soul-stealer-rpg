@@ -382,7 +382,8 @@ export function Commands({ hero, frame: f, self, touch, trying, invite, mute, re
   );
   const forge = t('craft.book');
   // Neither the map nor what belongs to the way is of any use in the arena.
-  const outside = !trying && !f.arena;
+  const outside = !trying && !f.arena,
+    shown = touch ? [] : skillsShown(f, self, touch, actors);
   const dash = hex('dash', t('glossary.dash'), <Icon name="dash" brushed />, <ActionHint action="dash" />, dashIn(f, self));
   return (
     <>
@@ -415,7 +416,7 @@ export function Commands({ hero, frame: f, self, touch, trying, invite, mute, re
         </nav>
       )}
       {!touch && (
-        <nav className="arsenal hub-keys" aria-label={t('controls.list')}>
+        <nav className="arsenal hub-keys" aria-label={t('controls.list')} data-many={shown.length > 1 || undefined}>
           {!flags.keys && outside && hex('forge', forge, <Icon name="book" />, <ActionHint action="book" />)}
           {!flags.keys && outside && hex('map', t('hub.map'), <Icon name="map" />, <ActionHint action="map" />)}
           {!trying &&
@@ -423,7 +424,7 @@ export function Commands({ hero, frame: f, self, touch, trying, invite, mute, re
             hex('toggleAuto', t('glossary.auto'), <Icon name="wheel" />, <ActionHint action="toggleAuto" />)}
           {hex('slash', t('craft.cut') + ' / ' + t('glossary.parry'), <Icon name={slash} brushed />, <ActionHint action="slash" />)}
           {flags.keys && dash}
-          {skillsShown(f, self, touch, actors).map(({ slot, id, rest, lacks, lit }) => {
+          {shown.map(({ slot, id, rest, lacks, lit }) => {
             const { icon, label } = face(id, c, craft, t, 'name', lacks && slot),
               Rings = craft && gauges?.[slot];
             return hex(slot, label, <Icon name={icon} brushed />, <ActionHint action={slot} />, rest, {

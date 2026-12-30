@@ -16,7 +16,7 @@ import { isSitting } from '../src/game/maze';
 import { SKY } from '../src/game/parry';
 import { Rng } from '../src/game/rng';
 import { createSim } from '../src/game/sim';
-import type { ArmsId, BillowState, BiomeId, BladePhase, CallingId, DenState, EnemyState, FormationId, GameEvent, PlayerInput, Sim, SimState, TelegraphState } from '../src/game/types';
+import type { ArmsId, BillowState, BiomeId, BladePhase, BlessingId, CallingId, DenState, EnemyState, FormationId, GameEvent, LotusState, PlayerInput, Sim, SimState, TelegraphState } from '../src/game/types';
 import type { Shockwave } from '../src/game/world';
 
 export const IDLE: PlayerInput = {
@@ -103,6 +103,9 @@ export class Bot {
   private callWait = 0;
   /** Simulation time from which it stands still, while the dead are looking. */
   private gaze: number | null = null;
+
+  /** A gift that it takes whenever it is there. Without one it has no favourites, so the balance is that of any three. */
+  favourite?: BlessingId;
 
   /** It takes up one formation and stays in it. */
   constructor(seed: number, skill: Skill = SENSIBLE, formation: FormationId = 'peacock') {
@@ -326,8 +329,7 @@ export class Bot {
     if (this.callWait <= 0) this.input.myriad = true;
   }
 
-  /** Has no favourites, so the balance is that of any three gifts. */
-  private choose({ player, offer }: SimState, lotuses: readonly { x: number; z: number }[]): void {
+  private choose({ player, offer }: SimState, lotuses: readonly LotusState[]): void {
     if (this.taste < 0) {
       this.taste = this.rng.next();
       this.daring = this.rng.chance(DARING);
@@ -335,7 +337,8 @@ export class Bot {
     }
     this.readLeft -= TICK;
     if (this.readLeft > 0) return;
-    const { x, z } = (this.daring && offer?.oath) || lotuses[Math.floor(this.taste * lotuses.length)];
+    const loved = this.favourite && lotuses.find(({ blessing }) => blessing === this.favourite);
+    const { x, z } = loved || (this.daring && offer?.oath) || lotuses[Math.floor(this.taste * lotuses.length)];
     if (Math.hypot(x - player.x, z - player.z) > OFFER.radius * 0.5) this.steer(x - player.x, z - player.z);
   }
 
@@ -988,6 +991,8 @@ export interface RunOptions {
   skill?: Skill;
   /** The formation the bot keeps. */
   formation?: FormationId;
+  /** The gift it goes for. */
+  favourite?: BlessingId;
   /** Stops after conquering this many zones or after this much time. */
   zones?: number;
   maxSeconds?: number;
@@ -1033,6 +1038,7 @@ export function playRun(options: RunOptions): RunReport {
   const { state } = sim;
   sim.startRun({ seed, biome: options.biome, arms: options.arms, calling: options.calling });
   const bot = botFor(options.calling, seed, skill, options.formation);
+  bot.favourite = options.favourite;
   const decide = options.decide ?? ((s: SimState) => bot.decide(s));
   const report: RunReport = {
     seed,

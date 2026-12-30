@@ -8,8 +8,9 @@ import { useT } from '../../i18n/useT';
 import { glossOf, roman } from '../format';
 import { BladeGlyph } from '../parts/BladeGlyph';
 import { Button } from '../parts/Button';
+import { SwordOnly } from '../parts/SwordOnly';
 import { nameOf, PAGES } from '../screens/pages';
-import { BladeText, FAMILY, FoeText, Tally } from '../screens/Record';
+import { BladeText, FAMILY, FoeText, Tally, useFound } from '../screens/Record';
 import { useHud, type GameCommands } from '../store';
 import type { Place } from './place';
 
@@ -39,10 +40,13 @@ function Told({ children }: { children: ReactNode }) {
 function Meet({ game, kind }: { game: GameCommands; kind: EnemyKind }) {
   const t = useT('tower');
   return (
-    <div className="settings__line">
-      <Button onClick={() => game.duel(kind)}>{t('record.duel')}</Button>
-      <Button onClick={() => game.openRecord({ sort: 'foe', kind })}>{t('pages.upClose')}</Button>
-    </div>
+    <>
+      <div className="settings__line">
+        <Button onClick={() => game.duel(kind)}>{t('record.duel')}</Button>
+        <Button onClick={() => game.openRecord({ sort: 'foe', kind })}>{t('pages.upClose')}</Button>
+      </div>
+      <SwordOnly fight />
+    </>
   );
 }
 
@@ -106,8 +110,7 @@ function Blades({ open, turn }: { open: Exhibit | null; turn(page: Exhibit): voi
 
 export function BookTab({ game, place }: TabProps) {
   const t = useT('tower');
-  const met = useHud((s) => Object.keys(s.souls.foes).length);
-  const forged = useHud((s) => FAMILIES.reduce((sum, family) => sum + s.souls.blades[family], 0));
+  const { now, all } = useFound();
   // It opens where he last was: whoever comes back from a duel or from the pond finds the same page again.
   const last = useHud((s) => s.page);
   const [open, show] = useState<Exhibit | null>(last.sort === 'foe' && last.kind === KINDS[0] ? null : last);
@@ -115,7 +118,7 @@ export function BookTab({ game, place }: TabProps) {
   return (
     <>
       <section className="settings__part">
-        <p>{t('record.found', { title: RECORD.name, now: met + forged, all: KINDS.length + FAMILIES.length * MAX_TIER })}</p>
+        <p>{t('record.found', { title: RECORD.name, now, all })}</p>
         {place !== 'title' && <p className="settings__hint">{t('pages.readOnly')}</p>}
         <h3 className="menu__label">{t('pages.foes')}</h3>
         <ul className="page-entries">
@@ -127,6 +130,7 @@ export function BookTab({ game, place }: TabProps) {
       </section>
       <section className="settings__part">
         <h3 className="menu__label">{t('pages.blades')}</h3>
+        <SwordOnly />
         <Blades open={open} turn={turn} />
       </section>
     </>

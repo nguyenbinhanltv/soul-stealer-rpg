@@ -27,6 +27,8 @@ export type Side = {
   numbers?: Numbers;
   /** Knows the rules for falls. They hold only where both do. */
   falls?: boolean;
+  /** And has all four skills, with the numbers of `withArts`. The same goes for them. */
+  arts?: boolean;
   /** Gives no ground, and does nothing else otherwise than before: he leans on the edge the whole match, does the very same at
    * a line in the open where nothing holds him, or stands still wherever he happens to be. */
   stays?: 'edge' | 'line' | 'open';
@@ -77,6 +79,7 @@ export function fight(
       session: true,
       numbers: s.numbers,
       falls: s.falls,
+      arts: s.arts,
     })),
   );
   const bodies = names.map((id) => r.z.people.get(id)!);

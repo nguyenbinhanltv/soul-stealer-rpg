@@ -1,7 +1,7 @@
 /** What the rules of more than one calling do alike. */
-import { SLASH } from '../../game/config';
 import type { Family } from '../build';
-import { distance, toward, type Point } from '../shore';
+import type { Plate, Stroke } from '../lords';
+import { distance, offset, toward, type Point } from '../shore';
 import type { Skill } from '../skills';
 import type { Mob, Zone } from '../zone';
 import type { Adept } from './rules';
@@ -21,15 +21,25 @@ export function begin(z: Zone, p: Adept, { id, slot, move: own }: Skill) {
 }
 
 type Blow = { family?: Family; heavy?: boolean };
-/** So many first cuts at once with a skill he has begun at `began`, of one of the three systems or of none. A breath kept after a
- * dodge makes it stronger, as it does a cut. */
+/** So many first cuts at once with a skill he has begun at `began`, of one of the three systems or of none. */
 export function strike(z: Zone, p: Adept, own: string, began: number, m: Mob, cuts: number, { family, heavy }: Blow = {}) {
-  const blow = (power: number) => ((SLASH.damage * cuts * power) / 100) * (p.still > z.t ? 1.25 : 1),
-    power = z.weighed(p, blow(p.stats.power), blow(p.stats.plain)),
+  const power = z.cuts(p, cuts),
     hit = family ? z.land(m, p, { family, power }) : z.hit(m, p, power, undefined, false, undefined, heavy);
   if (hit) Object.assign(hit, { own, began, geared: true });
 }
 
+/** How far somebody of the usual size reaches beyond the point where he stands. */
+export const body = 0.35;
+/** A blow that the others in a match see coming, on every tick until it strikes: where, and when. The number is the same on each. */
+export function sign(z: Zone, nth: number, plate: Plate, lands: number, { ends = lands, from = lands - z.notice, run }: Partial<Pick<Stroke, 'ends' | 'from' | 'run'>> = {}): Stroke[] {
+  if (z.t < from || z.t > ends) return [];
+  return [{ id: (lands % 4096) * 8 + nth, ...plate, from, lands, ends, ...(run && { run }) }];
+}
+/** The ground on which `along` finds somebody of the usual size. */
+export const strip = (from: Point, face: number, metres: number, half: number): Plate => ({
+  ...{ shape: 'lane', ...offset(from, face, -body), face },
+  ...{ reach: metres + 2 * body, width: 2 * (half + body) },
+});
 /** Whoever stands in a strip along the way from one place to the other. */
 export function along(z: Zone, p: Adept, from: Point, to: Point, half: number) {
   const face = toward(from, to),
@@ -39,7 +49,7 @@ export function along(z: Zone, p: Adept, from: Point, to: Point, half: number) {
     const d = distance(from, m),
       off = toward(from, m) - face,
       ahead = d * Math.cos(off),
-      body = m.kind === 'gate' ? 1.6 : m.kind === 'warden' ? 0.8 : 0.35;
-    return ahead > -body && ahead < far + body && Math.abs(d * Math.sin(off)) < half + body;
+      size = m.kind === 'gate' ? 1.6 : m.kind === 'warden' ? 0.8 : body;
+    return ahead > -size && ahead < far + size && Math.abs(d * Math.sin(off)) < half + size;
   });
 }

@@ -27,6 +27,7 @@ export default area({
   nothing: 'none',
 
   proven: 'Verified run',
+  ofCalling: '{what}, {name}',
   reach: '{points} points, {time}',
   expedition: 'Viễn Chinh Tứ Quý',
   classic: 'Thập Quan',

@@ -93,7 +93,7 @@ Bài kiểm tra trình duyệt cần Chromium cho Playwright. Lệnh `pnpm verif
 | `node scripts/verify/world-ladders.mjs` | Hồ sơ, trang bảng xếp hạng và việc trong ngày, mở từ sảnh, Thế Giới Mở và Võ Đài, trên máy tính và điện thoại, bằng hai ngôn ngữ. |
 | `node scripts/verify/world-tower-gate.mjs` | Qua cổng Tháp ở Bến Đèn rồi về lại chỗ cũ, trên máy tính và điện thoại, bằng hai ngôn ngữ. Xem [Cổng Tháp](#cổng-tháp-ở-bến-đèn). |
 | `node scripts/verify/world-arena-load.mjs` | Sức chứa của tiến trình Võ Đài và của hàng chờ. Xem [Võ Đài](#võ-đài). |
-| `node scripts/verify/world-duels.mjs` | Máy đấu giả lập đo ba lớp trong Võ Đài: tỉ lệ thắng khi ngang sức ở ba mức tay nghề, độ dài trận, và bên yếu hơn thắng bao nhiêu khi kém 5, 10 và 20% Lực chiến. Chia việc cho nhiều tiến trình, khoảng một phút, lâu hơn khi máy bận. In ra các ô ngang sức ngoài 45–55%, và báo lỗi vì chúng nếu có `--strict`. Thêm `--edge` để so người dựa mép sàn với chính người đó ở giữa sàn, khoảng năm phút với `--games=400`. Thêm `--falls` để đo khi cờ `falls` bật. |
+| `node scripts/verify/world-duels.mjs` | Máy đấu giả lập đo ba lớp trong Võ Đài: tỉ lệ thắng khi ngang sức ở ba mức tay nghề, độ dài trận, và bên yếu hơn thắng bao nhiêu khi kém 5, 10 và 20% Lực chiến. Chia việc cho nhiều tiến trình, khoảng một phút, lâu hơn khi máy bận. In ra các ô ngang sức ngoài 45–55%, và báo lỗi vì chúng nếu có `--strict`. Thêm `--edge` để so người dựa mép sàn với chính người đó ở giữa sàn, khoảng năm phút với `--games=400`. Thêm `--falls` để đo khi cờ `falls` bật, `--skills` để đo trận có đủ bốn chiêu. |
 | `node scripts/verify/world-hunts.mjs` | Máy đấu giả lập đi trọn ải săn ở ba cấp, ba lớp, tổ 1, 2 và 4. Báo lỗi khi một cấp cho tu vi mỗi giờ hơn cấp dưới quá 15%, khi vượt mức của phụ bản, khi quay đầu sớm lại lợi hơn, hoặc khi một mình không đi hết được. `--worn=ember,twin` mặc cặp áo và ngọc mạnh nhất, nên chạy cả hai lần. Khoảng một phút, lâu hơn khi máy bận. |
 | `node scripts/verify/world-hunt-load.mjs` | Đo một tiến trình vùng chở được bao nhiêu ải săn cùng lúc. Cần `pnpm build:world`. Thêm `--behind=fox` (hoặc `dragon`, `giant`, `kiln`, `palace`) để đo phòng của phụ bản đó, `--size=1` để đo phòng một người. |
 | `node scripts/verify/world-lords.mjs --lord=fox` | Đánh một thủ lĩnh của Tháp bằng trình duyệt, chụp từng đòn vào `artifacts/world-play/` và đếm số lần vẽ. Thêm `--party` cho bốn người, `--hard`, `--level=low`, `--seconds=400`. Cần bản dịch vụ và bản web đã dựng như trên. Trận chưa xong khi hết giờ thì lệnh báo lỗi, ảnh vẫn được giữ. |
@@ -242,8 +242,9 @@ Cờ `arena` trong `WORLD_FEATURES` mở Võ Đài. Cờ đang tắt trên bản
   | 128 | 256 | 11% | 4,7 ms | 9 ms |
 
   Phần CPU ở bảng dưới tính trên mọi tick, kể cả tick báo danh sách người chờ. Trên máy đã kín CPU, các số này gấp khoảng hai lần. Mỗi lần ghép trận với 200 người chờ mất dưới 1 ms, với 800 người mất 6–12 ms. Mỗi người tải xuống khoảng 12 KB mỗi giây.
+- **Bốn chiêu.** Tên `arena_skills` cho Võ Đài dùng đủ bốn chiêu của mỗi lớp, theo [luật ở trang các lớp](classes.md#bốn-chiêu-trong-võ-đài). Cần có sẵn `arena`, `skills`, `falls`, `skills_sword`, `skills_fist` và `skills_seal`. Trận nào có một người thiếu cờ thì cả trận đấu theo bộ một chiêu. Giá trị `all` có gồm tên này. **Rút lại** thì bỏ tên khỏi danh sách rồi khởi động lại: trận đang đấu bị hủy như mỗi lần dừng, trận sau trở về bộ một chiêu với số liệu cũ. Không có gì phải chuyển đổi trong CSDL.
 - **Rút lại.** Bỏ `arena` khỏi `WORLD_FEATURES` rồi khởi động lại. Bãi ở Băng Hồ trở về luật cũ với 300 HP. Kết quả đã ghi vẫn xem được. Không có thay đổi cấu trúc dữ liệu.
-- **Đấu hạng.** Cờ `ranked` cần thêm `account`, đang tắt trên bản công khai. Luật, kỳ đấu, cách mở và cách rút lại ở [trang riêng](ranked.md). Ba bảng của nó là phiên bản 9 của CSDL. Bảng được thêm ở lần khởi động đầu tiên sau khi phát hành, dù cờ tắt.
+- **Đấu hạng.** Cờ `ranked` cần thêm `account`, đang tắt trên bản công khai. Luật, cách mở và cách rút lại ở [trang riêng](ranked.md), lịch mùa ở [mục Mùa](#mua). Ba bảng của nó là phiên bản 9 của CSDL. Bảng được thêm ở lần khởi động đầu tiên sau khi phát hành, dù cờ tắt.
 
 ### Ải săn
 
@@ -309,6 +310,52 @@ Cờ `daily_tasks` cho mỗi người ba việc một ngày, làm được ở c
 - **Đọc và nhận.** `GET /world/tasks` để xem, `POST /world/tasks` để nhận, cần phiên đăng nhập.
 - **CSDL phiên bản 11** chỉ thêm một chỉ mục, không thêm bảng, và được tạo khi khởi động dù cờ bật hay tắt.
 - **Rút lại.** Bỏ `daily_tasks` khỏi `WORLD_FEATURES` rồi khởi động lại. Tro đã nhận được giữ.
+
+<a id="mua"></a>
+### Mùa
+
+Tháp và Võ Đài chung một lịch mùa. Luật nằm ở [trang riêng](seasons.md). Cờ `season` trong `WORLD_FEATURES` cho thấy mùa và trao danh hiệu, cần có `account`. Giá trị `all` không gồm cờ này, và cũng không gồm `tower`, nên muốn đủ thì ghi `all,account,tower,season`. Cờ đang tắt trên bản công khai.
+
+**Phát hành bản này không mở mùa nào.** Người vận hành mở bằng một lệnh, trong lúc máy chủ đang chạy:
+
+```sh
+kubectl -n indie-game-libraries exec deploy/soul-stealer-rpg-world -c world -- node world.mjs --season begin 2027-03-01
+```
+
+Lệnh chỉ nói nó sẽ làm gì. Đọc lại ngày, rồi chạy đúng lệnh đó thêm `go` ở cuối thì mới ghi:
+
+```text
+season 1, "Mùa thứ nhất" / "Season One", to come
+  begins 2027-03-01 00:00 UTC (2027-03-01 07:00 in Vietnam)
+  ends   2027-04-26 00:00 UTC (2027-04-26 07:00 in Vietnam), after 56 days
+nothing is written yet. The same with go at the end does it
+```
+
+| Sau `--season` | Việc |
+| --- | --- |
+| *(để trống)* | Các mùa đã có và sắp có |
+| `begin <lúc> [số tuần]` | Đặt mùa kế tiếp, tám tuần nếu không ghi khác |
+| `end <lúc>` | Dời lúc kết thúc của mùa đang chạy, hoặc của mùa kế tiếp nếu không có mùa nào chạy |
+| `name <số> <tên tiếng Việt> <tên tiếng Anh>` | Đặt tên. Mùa đầu tiên có tên sẵn, các mùa sau chỉ có số |
+| `drop` | Bỏ mùa cuối cùng, muộn nhất mười phút trước khi mùa đó bắt đầu |
+
+- **Lúc** là một ngày, tính từ 0 giờ UTC như tuần của bảng xếp hạng, hoặc một thời điểm có múi giờ: `2027-03-01T20:00+07:00`. Nên bắt đầu vào thứ hai, lệnh nhắc nếu không phải.
+- Lệnh từ chối hai mùa chồng lên nhau, và từ chối mọi lúc cách hiện tại chưa tới mười phút, để bảng xếp hạng kịp hỏi. Mùa sau được bắt đầu đúng lúc mùa trước kết thúc.
+- **Mở mùa đầu tiên xóa điểm chạy thử của đấu hạng.** Lệnh ghi có bao nhiêu người. Sao lưu trước.
+- Trên máy phát triển, đặt `WORLD_DB` rồi thay `node world.mjs` bằng `node artifacts/world/main.mjs`.
+
+**Trước khi mở mùa đầu tiên:**
+
+1. Thêm `season` vào `WORLD_FEATURES`, cùng với `account`. Danh hiệu của Tháp cần thêm `tower`, danh hiệu của Võ Đài cần thêm `ranked` (`all` đã gồm). Khởi động lại. Trang cũng phải bật cờ `tower` trong `src/flags.ts`: thiếu nó thì trang không gửi lượt nào của Tháp vào tài khoản, nên không ai có danh hiệu của Tháp.
+2. Đặt mùa bằng lệnh trên. Lệnh nhắc nếu thiếu `season`, `tower` hoặc `ranked`. Nó không thấy được cờ của trang.
+3. Xem bảng xếp hạng đã nghe chưa: `curl https://soul-stealer.alandev.io.vn/api/healthz` có `seasons` với `known` từ 1, `shown: true` và `heard` trong vòng vài phút. `null` là chưa từng hỏi được, xem `WORLD_URL` của container `board`.
+
+**Dữ liệu.** CSDL lên **phiên bản 12** ở lần khởi động đầu tiên, dù cờ tắt hay bật: thêm một cột cho `world_rank_term` và hai bảng trống. Tệp của bảng xếp hạng có thêm hai bảng. Bản trước mở được cả hai.
+
+**Rút lại.** Bỏ `season` khỏi `WORLD_FEATURES` rồi khởi động lại. Trang không còn nói gì về mùa. Bảng của các mùa và danh hiệu đã trao ở lại, mở lại thì hiện như cũ, và lượt chơi trong lúc tắt vẫn được tính. Về hẳn bản trước cũng giữ cả hai, với hai chỗ khác:
+
+- Bản trước của bảng xếp hạng không ghi bảng của mùa. Khi lên lại, phần thiếu được tìm từ bảng của các tuần, mỗi người mỗi tuần một lượt tốt nhất.
+- Bản trước của thế giới mở không ghi lượt của mùa cho tài khoản, và khi nhập hai tài khoản làm một thì bỏ danh hiệu của tài khoản bị nhập.
 
 ### Cổng Tháp ở Bến Đèn
 

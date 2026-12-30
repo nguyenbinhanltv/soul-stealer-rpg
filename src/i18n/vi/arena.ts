@@ -110,6 +110,7 @@ export default areaLike<typeof english>()({
   swordSecond: names.blade,
   fistSecond: 'Song Kình',
   sealSecond: 'Bày Trận',
+  allSkills: 'Chiêu',
   recovery: 'Thu đòn',
   seconds: '{n} giây',
 
@@ -152,6 +153,9 @@ export default areaLike<typeof english>()({
   whyAvoided: 'Bạn tránh được {n} trên {of} cú {blow}, đòn nặng nhất của {name}.',
   whyAvoidedPlain: 'Bạn tránh được {n} trên {of} đòn thường của {name}.',
   whyStruck: '{blow} trúng {name} {n} trên {of} lần. Riêng đòn này lấy {damage} HP.',
+  whyAvoidedSkills: 'Bạn tránh được {n} trên {of} đòn từ chiêu của {name}.',
+  whyStruckSkills: 'Chiêu của bạn trúng {name} {n} trên {of} lần, lấy {damage} HP.',
+  whySufferedSkills: 'Bạn trúng {n} trên {of} đòn từ chiêu, mất {damage} HP.',
   whyStruckPlain: 'Đòn thường của bạn trúng {name} {n} trên {of} lần, lấy {damage} HP.',
   whySuffered: 'Bạn trúng {n} trên {of} cú {blow}. Riêng đòn này lấy mất {damage} HP.',
   whySufferedPlain: 'Bạn trúng {n} trên {of} đòn thường, mất {damage} HP.',

@@ -227,7 +227,9 @@ export function choose(chosen: Chosen, hand: Hand, command: Command, code: strin
     const { swapped: other } = move(layout, command, code);
     if (here) swapped = other;
     // A slot that is empty there takes no key away from what can be used, nor one of these two from the skill he has always had.
-    else if (other && (empty(command, there) || (HOMES.includes(command) && other === secondOf(there)))) return before;
+    // A note from an earlier choice goes where it only says what stands there anyway, or it would hold for the other callings.
+    else if (other && (empty(command, there) || (HOMES.includes(command) && other === secondOf(there))))
+      return before[command] === carried(chosen.keys, there)[command] ? { ...before, [command]: undefined } : before;
     // An empty slot makes way without a note of it. For another calling it may hold the skill whose old key he has kept.
     const silent = other && chosen.keys.volley && !before[other] && HOMES.includes(other) && other !== secondOf(there);
     return { ...before, [command]: code, ...(other && !silent && { [other]: layout[command] }) };

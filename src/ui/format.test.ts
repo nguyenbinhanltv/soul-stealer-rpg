@@ -1,7 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { RANKS } from '../game/config';
 import { load, speakers } from '../i18n';
-import { clock, count, countIn, dayThere, ordinalIn, percent, rankAt, roman, times, weekThere } from './format';
+import type { CallingId } from '../game/types';
+import { voiced } from './voice';
+import { clock, count, countIn, dayThere, ordinalIn, percent, rankAt, rankIn, roman, times, weekThere } from './format';
 
 beforeAll(async () => void (await Promise.all([load('en'), load('vi')])));
 
@@ -39,8 +41,20 @@ describe('numbers the player reads', () => {
 
 describe('ranks', () => {
   it('carry their names, and numbers once those have run out', () => {
-    expect(RANKS.map((_, index) => rankAt(index).name)).toEqual(RANKS.map(({ name }) => name));
-    expect([6, 7, 20].map((index) => rankAt(index).name)).toEqual(['Hồn Chủ II', 'Hồn Chủ III', 'Hồn Chủ 16']);
-    expect(rankAt(20).meaning).toBe('Soul Sovereign');
+    for (const language of ['en', 'vi'] as const) {
+      const t = speakers[language];
+      expect(RANKS.map((_, index) => rankAt(t, index))).toEqual(RANKS.map(({ name }) => name));
+      expect([6, 7, 20].map((index) => rankAt(t, index))).toEqual(['Hồn Chủ II', 'Hồn Chủ III', 'Hồn Chủ 16']);
+    }
+    expect(rankIn(speakers.en, 20)).toBe('Soul Sovereign');
+  });
+
+  it('speak of what he fights with, whoever has no blade', () => {
+    const ranks = (calling: CallingId) => RANKS.map((_, index) => rankAt(voiced(speakers.vi, calling), index));
+    expect(ranks('sword')).toEqual(RANKS.map(({ name }) => name));
+    expect(ranks('fist')).toEqual(['Lãng Khách', 'Quyền Khách', 'Quyền Hào', 'Quyền Thánh', 'Quyền Ma', 'Hồn Chủ']);
+    expect(ranks('seal')).toEqual(['Lãng Khách', 'Trận Khách', 'Trận Hào', 'Trận Thánh', 'Trận Ma', 'Hồn Chủ']);
+    for (const calling of ['fist', 'seal'] as const)
+      expect(RANKS.map((_, index) => rankIn(voiced(speakers.en, calling), index)).join()).not.toMatch(/Blade|Sword/);
   });
 });

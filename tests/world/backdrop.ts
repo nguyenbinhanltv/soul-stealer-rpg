@@ -40,9 +40,9 @@ export function* tints(scene: Scene) {
   for (const { geometry, material, name, visible } of scene.children as Mesh[]) {
     if (!visible || !geometry || !name.startsWith('vfx.')) continue;
     // All of one kind have one colour.
-    const { uTint } = (material as ShaderMaterial).uniforms;
-    if (uTint) {
-      yield { name, tint: (uTint.value as Color).clone() };
+    const { uTint, uRims } = (material as ShaderMaterial).uniforms;
+    if (uTint || uRims) {
+      for (const tint of uTint ? [uTint.value] : uRims.value) yield { name, tint: (tint as Color).clone() };
       continue;
     }
     const tint = geometry.getAttribute('aTint') ?? geometry.getAttribute('aLook');

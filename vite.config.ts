@@ -6,6 +6,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, type Connect, type Plugin } from 'vite';
 import { bundleRules } from './scripts/rules.ts';
 import { styles } from './scripts/styles.ts';
+import { follow } from './server/almanac.ts';
 import { createApi } from './server/api.ts';
 import { Judge } from './server/judge.ts';
 import { Signer } from './server/receipt.ts';
@@ -27,7 +28,7 @@ const RULES = 'virtual:rules';
  * And it gives `vite` and `vite preview` a leaderboard of their own, kept in .data/ unless BOARD_FILE names another place.
  */
 function board(): Plugin {
-  const { VITEST, BOARD_FILE = '.data/board.sqlite', RECEIPT_KEY } = process.env;
+  const { VITEST, BOARD_FILE = '.data/board.sqlite', RECEIPT_KEY, WORLD_URL } = process.env;
   let shelf: Shelf | null = null;
 
   const mount = async ({ middlewares }: { middlewares: Connect.Server }, rules?: string) => {
@@ -39,6 +40,7 @@ function board(): Plugin {
     const store = await import('./server/store.ts').then(({ Store }) => new Store(BOARD_FILE)).catch(() => null);
     const answer = createApi(store && { store, judge: new Judge(store, own), signer: RECEIPT_KEY ? new Signer(RECEIPT_KEY) : null });
     middlewares.use((request, response, next) => (request.url?.startsWith('/api/') ? void answer(request, response) : next()));
+    if (store && WORLD_URL) follow(store, WORLD_URL);
   };
   return {
     name: 'board',

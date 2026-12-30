@@ -3,6 +3,7 @@ import { createElement as h } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GLANCE_MS, NOTHING, queued, READ_MS, reel, SCENES, staysFor, type News, type Queue } from '../src/ui/hud/queue';
 import { HOLD_MS, Notes } from '../src/ui/hud/Banners';
+import { speakers } from '../src/i18n';
 import { secondsLeft } from '../src/ui/format';
 import { Hints, notices, type Notice } from '../src/ui/notices';
 import type { HudBanner } from '../src/ui/store';
@@ -108,7 +109,7 @@ describe('the news in turn', () => {
     const shown: { title: string; at: number; late: number }[] = [];
     const came = new Map<number, number>();
     const from = performance.now();
-    const line = reel((banner) => banner && shown.push({ title: `${banner.kind} ${typeof banner.title === 'string' ? banner.title : ''}`, at: performance.now() - from, late: performance.now() - from - came.get(banner.id)! }), HOLD_MS);
+    const line = reel((banner) => banner && shown.push({ title: `${banner.kind} ${typeof banner.title === 'string' ? banner.title : banner.title(speakers.vi)}`, at: performance.now() - from, late: performance.now() - from - came.get(banner.id)! }), HOLD_MS);
     line.run(true);
     for (const [at, make] of said) {
       vi.advanceTimersByTime(at - (performance.now() - from));

@@ -581,7 +581,7 @@ const former = {
 };
 /** What came after them hangs on the accounts too. */
 const tower = ['world_tower', 'world_tower_link', 'world_tower_run', 'world_tower_import', 'world_settings'];
-const own = [...tower, ...['access', 'code', 'device', 'ended', 'ousted'].map((k) => 'world_account_' + k), 'world_account'];
+const own = ['world_term_climb', 'world_term_honour', ...tower, ...['access', 'code', 'device', 'ended', 'ousted'].map((k) => 'world_account_' + k), 'world_account'];
 it.skipIf(!url)('fills the accounts of a database from before without touching anything else', () =>
   isolated(async (current, reopen, pg) => {
     const guest = await current().create('Khách'),
@@ -600,7 +600,7 @@ it.skipIf(!url)('fills the accounts of a database from before without touching a
       for (const t of own) delete all[t];
       return {
         ...all,
-        world_migration: all.world_migration.filter((r) => !/"version": ([6789]|1[01])\b/.test(r)),
+        world_migration: all.world_migration.filter((r) => !/"version": ([6789]|1[012])\b/.test(r)),
         // Playing for a place needs an account, so it opens together with them.
         world_opening: all.world_opening.filter((r) => !/"feature": "ranked"/.test(r)),
       };

@@ -6,17 +6,19 @@
  *                 of the database for each of the last days lie beside it
  *   RULES_FILE    the rules of this version, from `pnpm build`; dist/rules.js unless told otherwise
  *   RECEIPT_KEY   signs what the open world pays for (receipt.ts); without it there are no receipts
+ *   WORLD_URL     where the open world tells when the seasons are (almanac.ts); without it there are none
  */
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, join } from 'node:path';
+import { follow } from './almanac.ts';
 import { createApi, type Desk } from './api.ts';
 import { Judge } from './judge.ts';
 import { Signer } from './receipt.ts';
 import { Shelf } from './shelf.ts';
 import { Store } from './store.ts';
 
-const { PORT = '8081', HOST = '127.0.0.1', BOARD_FILE = 'data/board.sqlite', RULES_FILE = 'dist/rules.js', RECEIPT_KEY } = process.env;
+const { PORT = '8081', HOST = '127.0.0.1', BOARD_FILE = 'data/board.sqlite', RULES_FILE = 'dist/rules.js', RECEIPT_KEY, WORLD_URL } = process.env;
 const FOLDER = dirname(BOARD_FILE);
 const HOUR = 3600_000;
 
@@ -54,8 +56,13 @@ if (desk) {
     attempt('copy the board', () => store.keepCopy(join(FOLDER, 'copies'), Date.now()));
     attempt('tidy the rules', () => judge.shelf.tidy(Date.now()));
   };
+  const rightSeasons = () => attempt('put the boards of the seasons right', () => store.arrangeTerms(Date.now()));
   keepHouse();
+  rightSeasons();
   setInterval(keepHouse, HOUR).unref();
+  // During a release the server from before goes on beside this one for a moment.
+  setTimeout(rightSeasons, HOUR).unref();
+  if (WORLD_URL) follow(store, WORLD_URL);
 }
 
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {

@@ -1,8 +1,9 @@
 import { presetCount, strength, type Hero, type Family, type Source } from './build';
-import { heavy, numbersOf } from './bouts';
+import { heavy, numbersOf, type Numbers } from './bouts';
 import { say, textOf, thing, type Saying } from './say';
 import { callingOf, type Calling } from './callings';
 import type { Peer } from './community';
+import type { Stroke } from './lords';
 import { HZ } from './protocol';
 import { perOpponent, type Standing, type Title, type Verdict } from './ranks';
 import type { Point } from './shore';
@@ -92,8 +93,7 @@ export type RecordBook = {
   banner?: Banner;
 };
 export const newRecord = (): RecordBook => ({ count: 0, medals: 0, last: [], pairs: [], protection: 0 });
-export const ringRadius = 12;
-export const ringCenter = { x: -71, z: 43 };
+export { ringCenter, ringRadius } from './shore';
 export type DuelView = {
   blade: Family;
   id: string;
@@ -115,11 +115,17 @@ export type DuelView = {
   /** The number of the round, or of the next one during the pause before it. */
   round?: number;
   wins?: [number, number];
+  /** Where both have all their skills: every blow of the other side that can be seen coming. Then nothing else tells of them. */
+  strokes?: Stroke[];
 };
 /** Somebody in the arena as others see them before they fight: how strong, and what makes it up. */
 export type Rival = Peer & { calling: Calling; might: number; parts: [Source, number][]; title?: Title };
 /** One side of a match. `numbers` are what the match itself goes by. */
-export type Corner = Rival & { numbers: { health: number; blow: number; heavy: number; recovery: number } };
+export type Corner = Rival & {
+  numbers: { health: number; blow: number; heavy: number; recovery: number };
+  /** With all four skills, which goes by another table. */
+  arts?: true;
+};
 /** `shade`: the second side is a shadow, which the server plays with the gear of a real fighter. It has a name only if that
  * one lends it. */
 export type Pairing = { id: string; even?: true; ranked?: true; shade?: true; sides: [Corner, Corner] };
@@ -179,7 +185,6 @@ export const wearing = (h: Hero, set: number): Hero => (set === h.active ? h : {
 /** The strength of the strongest set. */
 export const best = (h: Hero) =>
   Math.max(...h.presets.slice(0, presetCount(h)).map((_, set) => strength(wearing(h, set)).total));
-const tenth = (n: number) => Math.round(n * 10) / 10;
 export function rival(id: string, h: Hero): Rival {
   const { total, parts } = strength(h);
   return {
@@ -191,12 +196,15 @@ export function rival(id: string, h: Hero): Rival {
   };
 }
 export function corner(id: string, h: Hero, blade: Family, even: boolean): Corner {
-  const n = numbersOf(h, even);
-  return {
-    ...rival(id, h),
-    numbers: { health: n.health, blow: tenth(n.power), heavy: tenth(heavy(n, blade)), recovery: n.recovery },
-  };
+  return { ...rival(id, h), numbers: weighed(numbersOf(h, even), blade) };
 }
+/** A blow is told in tenths, and in hundredths where both have all their skills: what a new fighter strikes with there is no
+ * whole number of tenths. */
+export const weighed = (n: Numbers, blade: Family): Corner['numbers'] => {
+  const parts = n.art ? 100 : 10,
+    told = (x: number) => Math.round(x * parts) / parts;
+  return { ...{ health: n.health, recovery: n.recovery }, ...{ blow: told(n.power), heavy: told(heavy(n, blade)) } };
+};
 export type ChallengeView = {
   /** Whoever agrees here fights in a room of the arena, where `might` counts unless both want it `even`. */
   arena?: true;

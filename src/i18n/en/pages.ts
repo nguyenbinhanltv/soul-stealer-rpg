@@ -59,6 +59,8 @@ export default area({
   feats: 'Training',
   foes: 'Foes',
   upClose: 'See it up close',
+  asSword: 'You fight here as the swordsman.',
+  ofSword: 'For the swordsman alone.',
   readOnly: 'From here you can only read. What starts something new waits in the lobby.',
   readOwn: 'Back to the board',
 
