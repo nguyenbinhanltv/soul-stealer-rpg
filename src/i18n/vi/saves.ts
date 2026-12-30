@@ -25,6 +25,7 @@ export default areaLike<typeof english>()({
   nothing: 'chưa có',
 
   proven: 'Lượt đã xác nhận',
+  ofCalling: '{what}, {name}',
   reach: '{points} điểm, {time}',
   expedition: 'Viễn Chinh Tứ Quý',
   classic: 'Thập Quan',
