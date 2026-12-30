@@ -75,6 +75,8 @@ export class WorldEffects {
   private readonly stroke: InkStroke;
   /** Where everybody is. The view says so once it knows. */
   field = nobody;
+  /** Whether it is a match, in which a ward stands for as long as any other. */
+  match = false;
   /** Whether his own finishing cut leaves a stroke of ink. */
   pure = false;
   /** Whether everybody has the other skills of his calling, too. */

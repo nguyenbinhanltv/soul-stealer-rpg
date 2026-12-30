@@ -7,7 +7,7 @@ import { nextBlow, strokesIn } from '../world/lords';
 import { HZ, type Frame, type Pose } from '../world/protocol';
 import { freshBreath } from '../world/relics';
 import { distance, type Point } from '../world/shore';
-import { restOf, skillIn, slotsOf } from '../world/skills';
+import { homeOf, restOf, skillIn, slotsOf } from '../world/skills';
 import { threatened } from '../world/telegraph';
 import { looks } from './crafts';
 
@@ -18,8 +18,8 @@ export function hostile(a: Pose, f: Frame) {
 /** This is an indication of danger, never a promise of a hit. Only wisp missiles have a target in the protocol. */
 export function incoming(actors: Pose[], f: Frame, self: Pose) {
   return (
-    !!nextBlow(strokesIn(f.run), self, f.tick, true) ||
-    actors.some((a) => a.hp > 0 && a.warn > f.tick && hostile(a, f) && threatened(a, self, !!f.aimed?.includes(a.id)))
+    !!nextBlow(strokesIn(f), self, f.tick, true) ||
+    (!f.duel?.strokes && actors.some((a) => a.hp > 0 && a.warn > f.tick && hostile(a, f) && threatened(a, self, !!f.aimed?.includes(a.id))))
   );
 }
 
@@ -45,7 +45,7 @@ export function skillsShown(f: Frame, self: Pose, touch: boolean, actors: readon
     const { id, move } = skillIn(calling, slot, craft)!,
       // What another skill of this slot rests for is not for him to wait for: a ward that stands can always be let go.
       rest = !craft || move.cooldown ? restOf(f, self, slot) : 0,
-      whole = f.duel ? terms.rest : move.cooldown,
+      whole = f.duel && slot === homeOf(calling) ? terms.rest : move.cooldown,
       lacks = craft && lackOf(calling, id, has),
       usable = !rest && !lacks,
       lit = !!craft && !!look.lit?.(id, craft, usable);

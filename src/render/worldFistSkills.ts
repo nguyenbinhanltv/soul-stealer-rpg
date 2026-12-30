@@ -110,7 +110,7 @@ export class FistSkills {
     private readonly kit: WorldKit,
     private readonly light: { readonly flash: number },
     private readonly fists: WorldFists,
-    private readonly known: { readonly field: Field },
+    private readonly known: { readonly field: Field; readonly match?: boolean },
   ) {}
 
   clear() {
@@ -260,7 +260,7 @@ export class FistSkills {
     if (here <= 0) return true;
     const { at, face, notches, share, tint } = w,
       power = this.power(share) * here,
-      whole = secondsOf(lastsFor(notches) - skills.ward.startup),
+      whole = secondsOf(lastsFor(notches, this.known.match) - skills.ward.startup),
       left = Math.max(0, 1 - stood / whole),
       radius = RING.radius * (1 - 0.7 * goes);
     marks.circle(at.x, at.z, radius, RING.line, RING.seed, AIR, 0.95 * power, 0.4 * share * here, Math.max(0.02, left));

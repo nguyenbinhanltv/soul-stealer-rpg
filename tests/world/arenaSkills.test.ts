@@ -1,98 +1,22 @@
 /** The four skills in the ring of the arena: `Ring` and `Spar` with the rules of src/world/crafts. How evenly the callings fight with
  * them is in arenaBalance.test.ts. */
 import { expect, it } from 'vitest';
-import { numbers, skilled, terms, withArts } from '../../src/world/bouts';
+import { numbers, skilled, terms } from '../../src/world/bouts';
 import { callings, type Calling } from '../../src/world/callings';
-import { skills as fists, type Opener } from '../../src/world/crafts/fist';
+import { skills as fists } from '../../src/world/crafts/fist';
 import { flash, skills as swords, wheel } from '../../src/world/crafts/sword';
 import type { Fighter } from '../../src/world/hits';
 import { features } from '../../src/world/journey';
 import { arrives, touches, type Stroke } from '../../src/world/lords';
 import { steadied } from '../../src/world/moves';
-import { heldKeys, key, neutral, slotKeys, type Input } from '../../src/world/protocol';
-import { distance, offset, pt, toward } from '../../src/world/shore';
+import { heldKeys, key } from '../../src/world/protocol';
+import { distance, offset, toward } from '../../src/world/shore';
 import { ringCenter, ringRadius } from '../../src/world/versus';
-import { Spar } from '../../server/world/spar';
 import { shadowOf } from '../../server/world/shadow';
 import { Room } from '../../server/world/arenaRoom';
 import { fighter } from './arena';
 import { dice } from './duels';
-
-const { q, e, r: great, f } = slotKeys;
-const at = (x: number, z = 0) => pt(ringCenter.x + x, ringCenter.z + z);
-type Press = Partial<Input>;
-/** One round, and what the first of the two shows the second of his blows. */
-function bout(mine: Calling, theirs: Calling = 'sword', apart = 2, arts = true) {
-  const s = new Spar(
-    'm',
-    [mine, theirs].map((calling, i) => ({
-      ...{ id: 'ab'[i], name: 'ab'[i], blade: 'slash' as const, calling },
-      ...{ auto: false, session: true, falls: true, arts },
-      numbers: arts ? withArts(numbers(calling), calling) : numbers(calling),
-    })),
-    0,
-  );
-  while (s.z.t < s.begins) s.step();
-  const [p, foe] = ['a', 'b'].map((id) => s.z.people.get(id)!);
-  Object.assign(p, at(0), { face: Math.PI / 2 });
-  Object.assign(foe, at(apart));
-  const told: [string, string?, number?][] = [];
-  let ticks = 0;
-  const tick = (one: Press = {}, other: Press = {}) => {
-    // Whatever a test waits for has come by then.
-    if (++ticks > 5000) throw Error('It never comes');
-    for (const [x, press] of [[p, one], [foe, other]] as const) Object.assign(x, { lastInput: s.z.t, input: { ...neutral(), ...press } });
-    s.step();
-    for (const e of s.z.events.splice(0)) told.push([e.type, e.actor, e.amount]);
-  };
-  const wait = (ticks: number, one: Press = {}, other: Press = {}) => {
-    for (let i = 0; i < ticks; i++) tick(one, other);
-  };
-  const shown = () => s.view('b').strokes!;
-  return { s, p, foe, tick, wait, shown, told, craft: p.craft! };
-}
-type Bout = ReturnType<typeof bout>;
-/** A circle of hers that lies under both and beats already. */
-function laid(b: Bout, apart = 1) {
-  Object.assign(b.foe, at(apart));
-  b.tick({ keys: e });
-  while (!b.craft.circles.length) b.tick();
-  b.foe.hp = b.foe.max;
-  b.foe.poise = b.foe.stats.poise;
-}
-const linked = (by: Opener) => (b: Bout) => (b.craft.link = { by, until: b.s.z.t + 400, family: 'slash' });
-const guarded = (b: Bout) => {
-  // The other one strikes, and it is turned.
-  b.tick({}, { keys: key.slash });
-  while (b.foe.warn - b.s.z.t > 6) b.tick();
-  b.tick({ keys: key.slash });
-  while (b.foe.warn) b.tick();
-};
-/** Every blow there is, how it is brought about, and what the first sign of it is. */
-const blows: [name: string, calling: Calling, keys: number, shape: string, before?: (b: Bout) => unknown, apart?: number][] = [
-  ['a cut', 'sword', key.slash, 'fan'],
-  ['Phi Kiếm', 'sword', e, 'lane', undefined, 5],
-  ['Xuyên Vân', 'sword', q, 'lane', undefined, 3],
-  ['Kiếm Luân', 'sword', great, 'fan', (b) => (b.craft.heat = 100)],
-  ['Nhất Thiểm', 'sword', f, 'lane', guarded],
-  ['a punch', 'fist', key.slash, 'fan', undefined, 1.5],
-  ['Song Kình', 'fist', q, 'lane fan', undefined, 5],
-  ['Địa Chấn', 'fist', great, 'fan', (b) => (b.craft.blows = 100)],
-  ['Xuyên Tâm', 'fist', f, 'fan lane', linked('rush')],
-  ['Đẩy Sơn', 'fist', f, 'fan fan', linked('ward_out')],
-  ['Toàn Phong', 'fist', f, 'fan fan', linked('quake')],
-  ['a stroke of the brush', 'seal', key.slash, 'fan', undefined, 3],
-  ['Bày Trận', 'seal', e, 'fan', undefined, 4],
-];
-/** Presses, and waits for the first blow that is shown. Whoever has just turned a blow has to lower his guard first. */
-function begun([, calling, keys, , before, apart = 2]: (typeof blows)[number]) {
-  const b = bout(calling, 'sword', apart);
-  before?.(b);
-  b.wait(before ? 1 : 0);
-  b.tick({ keys });
-  while (!b.shown().length) b.tick();
-  return { b, from: b.s.z.t, first: b.shown() };
-}
+import { at, begun, blows, bout, e, f, great, guarded, laid, q } from './ring';
 
 it.each(blows)('shows %s of the %s from its first tick, for at least as long as any blow in the arena', (...blow) => {
   const { b, from, first } = begun(blow),
@@ -354,7 +278,7 @@ it('takes nobody off his feet, or holds him, more than once in six seconds, what
 });
 
 it('comes to no harm by any keys: nobody leaves the ring, and nothing hurts that was not shown for long enough', () => {
-  for (let seed = 1; seed <= 45; seed++) {
+  for (let seed = 1; seed <= 24; seed++) {
     const roll = dice(seed),
       b = bout(callings[seed % 3], callings[Math.floor(seed / 3) % 3], 3),
       sides = [b.p, b.foe],

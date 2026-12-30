@@ -8,7 +8,8 @@ import type { Look } from './look';
 
 const charged = ({ blows = 0 }: Seen) => Math.min(1, blows / full);
 /** How much of a ward is left, and of the time in which Liên Hoàn can follow. */
-const standing = ([since, notches]: NonNullable<Seen['ward']>) => Math.max(0, Math.min(1, 1 - (since - skills.ward.startup) / (lastsFor(notches) - skills.ward.startup)));
+const standing = ([since, notches, whole = lastsFor(notches)]: NonNullable<Seen['ward']>) =>
+  Math.max(0, Math.min(1, 1 - (since - skills.ward.startup) / (whole - skills.ward.startup)));
 
 /** A ward that runs out, and inside it the blows it has taken. */
 const Ward = ({ craft }: { craft: Seen }) =>

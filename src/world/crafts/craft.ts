@@ -5,7 +5,8 @@ import type { Calling } from '../callings';
 import type { Move } from '../frames';
 import type { Feature } from '../journey';
 import type { Area } from '../build';
-import type { Point } from '../shore';
+import type { Frame } from '../protocol';
+import { ringCenter, ringRadius, type Point } from '../shore';
 import * as fist from './fist';
 import * as seal from './seal';
 import * as sword from './sword';
@@ -20,6 +21,9 @@ export const fresh = (): Own => ({ ...sword.fresh(), ...fist.fresh(), ...seal.fr
 export type Seen = Partial<sword.Seen & fist.Seen & seal.Seen>;
 /** Where one can walk: in this area, over its water in winter if the ice bears him, and in a match not beyond the rope. */
 export type Ground = readonly [area: Area, winter: boolean, iceOpen: boolean, rope?: Point & { radius: number }];
+/** The same of what a page is told. The rope is the end of it only where both have all their skills. */
+export const groundOf = ({ area, winter, iceOpen, duel }: Pick<Frame, 'area' | 'winter' | 'iceOpen' | 'duel'>): Ground =>
+  duel?.strokes ? [area, winter, true, { ...ringCenter, radius: ringRadius }] : [area, winter, iceOpen];
 /** `open`: somebody whose stance is broken is near enough. `place`: where he stands. */
 export type Needs = { craft?: Own | Seen; open?: boolean; place?: { at: Point; ground: Ground } };
 

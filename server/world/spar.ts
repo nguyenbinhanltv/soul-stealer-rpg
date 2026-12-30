@@ -1,10 +1,10 @@
-import { heavy, palm, settles, terms, uniform, vigor, type Numbers } from '../../src/world/bouts';
+import { guardTicks, heavy, palm, settles, terms, uniform, vigor, type Numbers } from '../../src/world/bouts';
 import { freshHero, type Family } from '../../src/world/build';
 import { craftsmen, rush, stride, type Calling } from '../../src/world/callings';
 import { fresh, gaitOf, lackOf } from '../../src/world/crafts/craft';
 import { sign } from '../../src/world/crafts/common';
 import { ask } from '../../src/world/crafts/rules';
-import { flash, opening, wheel } from '../../src/world/crafts/sword';
+import { flash, opening, past } from '../../src/world/crafts/sword';
 import { skills as fists } from '../../src/world/crafts/fist';
 import { getUp, goDown } from '../../src/world/downs';
 import type { Fighter } from '../../src/world/hits';
@@ -12,7 +12,7 @@ import { nextBlow, type Stroke } from '../../src/world/lords';
 import { combos, isDown, moveOf, outOf, posture, second, steadied, warning } from '../../src/world/moves';
 import { neutral, HZ, key, type Pose } from '../../src/world/protocol';
 import { court } from '../../src/world/runs';
-import { homeOf, pressed, skillIn, type Skill } from '../../src/world/skills';
+import { heldFor, homeOf, pressed, skillIn, strikesAt, type Skill } from '../../src/world/skills';
 import { beyond, distance, offset, toward, type Point } from '../../src/world/shore';
 import {
   ringCenter,
@@ -439,13 +439,13 @@ export class Spar {
   private warned(a: Contender) {
     const { p, side } = a,
       { t } = this.z;
-    if (this.arts) return (nextBlow(this.coming(a), p, t)?.warn ?? Infinity) - t <= 12;
+    if (this.arts) return (nextBlow(this.coming(a), p, t)?.warn ?? Infinity) - t <= guardTicks;
     for (const b of this.fighters.values())
       if (
         b.side !== side &&
         alive(b.p) &&
         b.p.warn >= t &&
-        b.p.warn - t <= 12 &&
+        b.p.warn - t <= guardTicks &&
         (b.target === p.id || (b.ring && threatened(b.p, p, true)))
       )
         return true;
@@ -520,7 +520,7 @@ export class Spar {
     if (keys & key.slash && !busy && t - p.lastSlash >= 25 && this.warned(a)) {
       a.joined = true;
       if (arts) this.stop(a);
-      p.guard = t + 12;
+      p.guard = t + guardTicks;
       p.lastSlash = t;
       p.warn = 0;
       p.anim = 'guard';
@@ -610,12 +610,12 @@ export class Spar {
     a.target = target.id;
     a.cast = false;
     a.tabled = true;
-    const held = id === 'issen' ? flash.notice : warning(move);
+    const held = heldFor(skill);
     if (!held) {
       p.castUntil = -1;
       return ask('use', z, p, skill);
     }
-    const first = id === 'wheel' ? wheel.beat : move.startup,
+    const first = strikesAt(skill),
       began = t + held - first;
     a.winds = { skill, began };
     p.warn = t + held;
@@ -635,7 +635,11 @@ export class Spar {
     const { p, winds } = a,
       z = this.arts!,
       { skill, began } = winds!;
-    if (target) p.face = toward(p, target);
+    if (target) {
+      p.face = toward(p, target);
+      // His own page carries him so far.
+      if (skill.id === 'issen') p.radius = past(p, target);
+    }
     if (z.t < began) return;
     a.winds = undefined;
     p.input.x = p.input.z = 0;

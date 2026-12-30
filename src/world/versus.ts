@@ -76,8 +76,7 @@ export type RecordBook = {
   banner?: Banner;
 };
 export const newRecord = (): RecordBook => ({ count: 0, medals: 0, last: [], pairs: [], protection: 0 });
-export const ringRadius = 12;
-export const ringCenter = { x: -71, z: 43 };
+export { ringCenter, ringRadius } from './shore';
 export type DuelView = {
   blade: Family;
   id: string;

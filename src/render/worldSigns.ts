@@ -5,6 +5,8 @@ import type { Sign } from './vfx/telegraphs';
 
 /** Above the numbers of the foes and of the blows of the bell, see worldGround.ts. */
 const numbered = 2e5;
+/** The number of the plate of a stroke. The front that runs over it has the next one. */
+export const numberOf = ({ id }: Pick<Stroke, 'id'>) => numbered + 2 * id;
 /** Both stay as they are for as long as they are shown, and fade when they are over instead of flashing as a blow that lands:
  * the plate, empty again, and the front, full and about to strike. */
 const calm = { time: 1, duration: 1e4 },
@@ -17,7 +19,7 @@ const placed = (id: number, { shape, x, z, face, reach, half = Math.PI, width = 
 /** What the floor shows of a stroke on this tick: its plate, which fills until it strikes, and then the front that runs
  * over it. */
 export function signs(s: Stroke, tick: number): Sign[] {
-  const id = numbered + 2 * s.id;
+  const id = numberOf(s);
   if (tick < s.lands) return [{ ...placed(id, s), time: Math.max(0, tick - s.from) / HZ, duration: (s.lands - s.from) / HZ }];
   const at = s.run && front(s, tick);
   return at ? [{ ...placed(id, s), ...calm }, { ...placed(id + 1, at), ...hot }] : [];

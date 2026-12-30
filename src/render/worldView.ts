@@ -490,7 +490,7 @@ export class WorldView {
   /** What is seen of him. His own page knows from `craft` what his hand does while he has nothing else to do, and goes on moving
    * him by the pose he is really in. Of the others the region says so, see Interest. */
   private handed(a: Pose, { craft, duel, tick }: Frame): Pose {
-    const hand = craft && !duel && (a.anim === 'idle' || a.anim === 'run') && tables[a.calling ?? 'sword'].handOf(craft, tick);
+    const hand = craft && (!duel || duel.strokes) && (a.anim === 'idle' || a.anim === 'run') && tables[a.calling ?? 'sword'].handOf(craft, tick);
     return hand ? { ...a, ...hand } : a;
   }
   private play(v: Avatar, a: Pose, dt: number, own: boolean, link: WorldLink, time: number, stick: Point) {
@@ -534,7 +534,7 @@ export class WorldView {
       else if (distance(a, this.predicted) < 19)
         this.effects.dash(run, root.position, a.face, own ? {} : { remote: true, hostile: this.rival(link.frame, a) }, this.allies(link.frame));
     }
-    if (own && link.frame?.craft && !link.frame.duel && !link.staged)
+    if (own && link.frame?.craft && (!link.frame.duel || link.frame.duel.strokes) && !link.staged)
       for (const e of this.skills.draw(a, this.motion.lead, v.actor.progress)) this.leads(e, goal, link.frame);
     if (own && link.frame?.areaPreview && !link.frame.duel && !link.staged) {
       const stroke = this.hand.draw(a, goal, v.actor.progress, time * 1000);
@@ -880,6 +880,7 @@ export class WorldView {
     this.paired = link.hero ? this.swords(link.hero, frame, self) : [];
     this.fightsWith = link.hero ? current(link.hero).pair : [];
     this.effects.skilled = !!frame.craft;
+    this.effects.match = !!frame.duel?.strokes;
     const p = this.predicted;
     const env = this.cast.env;
     const hall = frame.run?.kind === 'hunt' ? undefined : frame.run;
@@ -1029,7 +1030,7 @@ export class WorldView {
     this.threats.draw(link.actors.values(), frame, p, time - this.stamp / 1000, dt, time, this.settings.patterns);
     this.waiting(link, frame, self, input);
     if (frame.ward && self.calling === 'seal') this.effects.held(frame.ward);
-    if (frame.craft?.open && !frame.duel) {
+    if (frame.craft?.open && (!frame.duel || frame.duel.strokes)) {
       const passed = Math.max(0, time - this.stamp / 1000) * HZ;
       this.effects.opened(frame.craft.open.map(([id, left]) => [id, left - passed] as const), p, !isWay(local.anim));
     }
