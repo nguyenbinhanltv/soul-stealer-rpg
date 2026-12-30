@@ -69,6 +69,10 @@ export class InkStroke {
     this.middle.set(p.x, 1.08, p.z);
     this.facing = facing;
   }
+  /** The cut that it follows lands at another time after all, or never. */
+  lands(at: number) {
+    this.born = at;
+  }
   private along(k: number, r: number, out: T.Vector3) {
     const angle = T.MathUtils.lerp(this.way.from, this.way.to, k);
     return out

@@ -4,6 +4,7 @@ import { closeMatch } from './lanternWars';
 import { canLead, lead } from './guilds';
 import { battleReceipt } from '../../src/world/versus';
 import { Boards, boardsSchema, boardsVersion, cleared, look } from './boards';
+import { credited, payments, tasksOf, tasksSchema, tasksVersion } from './tasks';
 import { Books, Reader, booksSchema, type Keep } from './books';
 import { askErase, clearJournals, erase, eraseSchema, forgetRest, keepHero, nextErasure } from './erase';
 import { hallSchema, transact, type HallRequest } from './hall';
@@ -12,6 +13,7 @@ import { boardOf, judge, leave, rankSchema, standingOf, tidyRanks } from './rank
 import { leftToday } from './rewards';
 import {
   checkReceipt,
+  farthest,
   keepAccount,
   paidBefore,
   payRun,
@@ -26,6 +28,7 @@ import {
 import type { Receipt as Run } from '../receipt';
 import { hunted } from '../../src/world/hunts';
 import type { Look } from '../../src/world/boards';
+import { extras, type Extra } from '../../src/world/tasks';
 import { passage } from '../../src/world/runs';
 import { huntCredit, journal, ordinary, recordHunt } from '../../src/world/expedition';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
@@ -123,6 +126,8 @@ type Mutation = {
   when?: (h: Hero) => boolean;
   /** A mere sentence leaves a receipt without data, like one of an older release. Nothing in the game does that. */
   apply: (h: Hero) => Word;
+  /** What the receipt keeps beside what was said. */
+  also?: Partial<Detail>;
 };
 /** `said` is missing for an order that an older release has carried out. */
 export type Receipt = { id: string; hero: Hero; message: string; said?: Saying[] };
@@ -266,12 +271,11 @@ export class WorldStore {
       rows: [{ kept }],
     } = await this.db.query<{ kept: boolean }>("SELECT to_regclass('world_tower') IS NOT NULL AS kept");
     this.towers = this.accounts || kept;
-    if (this.towers) {
-      // Two of its indexes are on the journal, which may be long the first time.
-      await this.db.query('SET statement_timeout=0');
-      await this.db.query(towerSchema);
-      await this.db.query('SET statement_timeout=5000');
-    }
+    // Some of these indexes are on the journal, which may be long the first time.
+    await this.db.query('SET statement_timeout=0');
+    if (this.towers) await this.db.query(towerSchema);
+    await this.db.query(tasksSchema);
+    await this.db.query('SET statement_timeout=5000');
     await align(this.db);
     // Snapshot the whole cohort before opening the listener, including dormant heroes. Whoever came after the realm had
     // opened to everybody starts at its beginning, also when an older release made them.
@@ -283,7 +287,7 @@ export class WorldStore {
       CREATE TABLE IF NOT EXISTS world_opening(
         feature text PRIMARY KEY, at timestamptz NOT NULL DEFAULT now());
       INSERT INTO world_migration(version) SELECT v FROM generate_series(1,${schemaVersion}) v
-        WHERE ${this.towers} OR v<>${towerVersion} UNION SELECT ${boardsVersion} ON CONFLICT DO NOTHING`);
+        WHERE ${this.towers} OR v<>${towerVersion} UNION VALUES (${boardsVersion}),(${tasksVersion}) ON CONFLICT DO NOTHING`);
     if (this.flags.includes('realm')) {
       await this.db.query(
         `INSERT INTO world_realm_start(id,xp)
@@ -394,6 +398,19 @@ export class WorldStore {
   /** One of the boards, for whoever reads it. */
   board(me: Account, of: Look) {
     return this.run(() => look(this.db, me, of));
+  }
+  /** What of the open world is there to do a task in, for whoever has tasks at all. */
+  get extras(): Extra[] {
+    return extras.filter((f) => (f === 'rift' ? this.rifts : this.flags.includes(f)));
+  }
+  /** The tasks of the day of this fighter. `pay`: what is done is booked first, and no more often however often he asks. */
+  tasks(id: string, pay = false) {
+    return this.run(async () => {
+      const now = await tasksOf(this.db, id, this.extras);
+      if (!pay) return { ...now, paid: [] };
+      const paid = await this.write(payments(now).map((one) => ({ id, version: null, ...one })));
+      return { ...(paid.length ? await tasksOf(this.db, id, this.extras) : now), paid };
+    });
   }
   /** The gear for somebody's shadow fight: that of the nearest in strength among some linked fighters who are picked by
    * chance. Beyond what every match shows of a fighter nothing leaves here, and the name only if its owner lends it. */
@@ -561,6 +578,10 @@ export class WorldStore {
       const done = await change?.(this.db, me);
       return { stale: !!done?.stale, view: await towerView(this.db, me) };
     });
+  }
+  /** How far somebody has come in the Tower, on whatever device. */
+  farthest({ id }: Holder) {
+    return this.run(() => farthest(this.db, id));
   }
   /** Books a run that the board has signed, once and for one fighter. An account without one keeps what was proven, and the
    * ash can be had until the receipt is too old. `paid` and `brought` are there only for whoever got it this very time. */
@@ -781,7 +802,7 @@ export class WorldStore {
     const receipts: Receipt[] = [];
     const ledger = [],
       risen = new Map<string, number>();
-    for (const { id, source, command, version, apply, when } of actions) {
+    for (const { id, source, command, version, apply, when, also } of actions) {
       const hero = accounts.get(id)!;
       if (when && !when(hero)) continue;
       const key = id + '/' + source;
@@ -797,7 +818,7 @@ export class WorldStore {
       const had = hero.xp;
       const note = apply(hero),
         message = wordsOf(note),
-        detail = message && typeof note !== 'string' ? detailOf(note) : undefined;
+        detail = message && typeof note !== 'string' ? { ...detailOf(note), ...also } : undefined;
       syncBench(hero);
       const { bench, relics } = hero.journey ?? {};
       const holding = holdings(hero),
@@ -1101,9 +1122,11 @@ export class WorldStore {
       for (const e of events)
         if (e.match && (await closeMatch(this.db, e.match))) {
           const b = e.match,
-            verdicts = this.ranks && b.ranked ? await judge(this.db, b) : undefined;
+            verdicts = this.ranks && b.ranked ? await judge(this.db, b) : undefined,
+            counts = this.flags.includes('daily_tasks') ? await credited(this.db, b) : undefined;
           for (const { id } of [...b.members, ...(b.subs ?? [])]) {
             const verdict = verdicts?.get(id),
+              paired = counts?.get(id),
               ash = verdict?.ash;
             actions.push({
               id,
@@ -1111,6 +1134,7 @@ export class WorldStore {
               command: b.war ? 'war' : 'duel',
               version: null,
               apply: (h) => battleReceipt(h, id, b, Date.now(), verdict),
+              ...(paired && { also: { paired } }),
             });
             // A line of its own, because the limit of the day goes by where the ash is from.
             if (ash) actions.push({ id, source: 'arena/' + b.id, command: 'ranked', version: null, apply: (h) => prize(h, ash) });

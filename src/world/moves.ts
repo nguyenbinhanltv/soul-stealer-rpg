@@ -3,11 +3,11 @@ import type { Calling } from './callings';
 import { skills as fistSkills } from './crafts/fist';
 import { skills as sealSkills } from './crafts/seal';
 import { skills as swordSkills } from './crafts/sword';
-import { always, frames, jolt, paced, phases, type Cut, type Live, type Marks, type Move } from './frames';
+import { always, frames, jolt, paced, phases, type Cut, type Heard, type Live, type Marks, type Move } from './frames';
 import { HZ, type Frame, type Pose } from './protocol';
 
 export { jolt, paced, secondsOf } from './frames';
-export type { Cut, Heard, Live, Marks, Move, Part } from './frames';
+export type { Cut, Feel, Heard, Live, Marks, Move, Part } from './frames';
 
 /**
  * When everything in a move happens, for all who have to agree on it: the region, the page that runs ahead of it, the clips
@@ -26,7 +26,8 @@ type Dash = Live & {
 };
 
 type Three<T> = readonly [T, T, T];
-function cuts(clock: Three<number>, trails: Three<Marks['trail']>, rate?: number) {
+/** `feel`: how long each of them holds, and the frames of its clips in which the weapon has met whoever stands before him. */
+function cuts(clock: Three<number>, trails: Three<Marks['trail']>, feel: { holds: Three<number>; meets?: Three<number>; low: Omit<Heard, 'at' | 'name'> }, rate?: number) {
   const [first, second, third] = clock.map((seconds, i): Cut => {
     const { total, lands } = paced({ seconds, lands: SLASH.hitAt });
     return {
@@ -39,16 +40,23 @@ function cuts(clock: Three<number>, trails: Three<Marks['trail']>, rate?: number
       chain: 30,
       clip: 'slash_' + (i + 1),
       marks: { hits: [lands], trail: trails[i], sparks: [lands], sound: [{ at: lands, name: 'slash', rate }] },
+      feel: { holds: [feel.holds[i]], meets: feel.meets?.[i], swing: { at: 0, name: 'slash', rate } },
     };
   });
-  const last: Cut = { ...third, marks: { ...third.marks, shake: { at: third.startup, ...jolt } } };
+  // Something low lies under the last one, and it goes through the view of whoever strikes.
+  const last: Cut = {
+    ...third,
+    marks: { ...third.marks, shake: { at: third.startup, ...jolt } },
+    feel: { ...third.feel, holds: third.feel!.holds, low: { at: third.startup, name: 'stomp', ...feel.low } },
+  };
+  const shaped = { ...last, feel: { ...last.feel!, meets: undefined } };
   return {
     slash_1: first,
     slash_2: second,
     slash_3: last,
     // Its two other shapes, straight ahead and all around him, sent only where callings are open. All three begin alike.
-    slash_3n: { ...last, clip: 'thrust' },
-    slash_3w: { ...last, clip: 'whirl' },
+    slash_3n: { ...shaped, clip: 'thrust' },
+    slash_3w: { ...shaped, clip: 'whirl' },
   };
 }
 
@@ -66,20 +74,20 @@ const dash: Dash = {
 };
 
 const sword = {
-  ...cuts(SLASH.duration, [[7, 13], [7, 13], [8, 14]]),
+  ...cuts(SLASH.duration, [[7, 13], [7, 13], [8, 14]], { holds: [3, 3, 5], meets: [9, 9, 11], low: { rate: 1.5, gain: 0.3 } }),
   dash,
   ...swordSkills,
 } satisfies Record<string, Move>;
 
 const fist = {
-  ...cuts([0.36, 0.36, 0.5], [[7, 19], [7, 19], [10, 24]]),
+  ...cuts([0.36, 0.36, 0.5], [[7, 19], [7, 19], [10, 24]], { holds: [2, 2, 5], meets: [8, 8, 11], low: { rate: 1.3, gain: 0.35 } }),
   dash,
   ...fistSkills,
 } satisfies Record<string, Move>;
 
 const seal = {
   // The brush has no pace of its own yet, so its clips are drawn out to that of a sword. It is lighter than a blade to hear.
-  ...cuts(SLASH.duration, [[8, 17], [8, 17], [11, 20]], 1.45),
+  ...cuts(SLASH.duration, [[8, 17], [8, 17], [11, 20]], { holds: [2, 2, 4], low: { rate: 1.8, gain: 0.22 } }, 1.45),
   dash,
   ...sealSkills,
 } satisfies Record<string, Move>;
@@ -122,6 +130,8 @@ export const downs = {
   get_up: { total: 40, out: 24 },
   stagger: { total: 36, out: 36 },
 } as const;
+/** Heard as he touches the ground. */
+export const thud: Heard = { at: downs.fall.touches, name: 'stomp', rate: 0.72, gain: 0.5 };
 export const isDown = (anim: string): anim is keyof typeof downs => anim === 'fall' || anim === 'get_up' || anim === 'stagger';
 /** Whoever has been hit for all of his posture staggers. It mends by so many points a frame, so many frames after the last blow. */
 export const posture = { rests: 75, mends: 0.5 } as const;

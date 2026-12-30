@@ -38,6 +38,8 @@ export interface Act<S extends State = State> {
   steady: boolean;
   /** The same action all over again. */
   again: boolean;
+  /** The next `part` begins where he is in the last one, so there is nothing to blend. */
+  follows?: boolean;
   /** A loop begins with its first frame now. Otherwise it goes on from wherever the clock has got to. */
   begins?: boolean;
   /** Metres per second over the ground, and how the legs manage that under the torso. */
@@ -243,13 +245,13 @@ export class FigureMotion<S extends State = State> {
     return act.aloft || over === true || (over !== undefined && this.timeIn(clip, act) >= over * this.motion.duration(clip));
   }
 
-  private play(clip: State, { duration, part, steady }: Readonly<Act<S>>, layer: number, dt: number): void {
+  private play(clip: State, { duration, follows, part, steady }: Readonly<Act<S>>, layer: number, dt: number): void {
     const { by } = this.way(clip);
     const [from, to] = part && by !== 'ground' && by !== 'time' ? [part[0] / HZ, part[1] / HZ] : [0, this.motion.duration(clip)];
     const pace = steady && duration > 0 && by !== 'ground' && by !== 'time' ? (to - from) / duration : 0;
-    const fade = this.fadeTo(clip, duration);
+    const fade = follows ? 0 : this.fadeTo(clip, duration);
     // What is to be there at once has nothing to do with where his feet were.
-    if (!fade && layer === LEGS) this.footing?.lift();
+    if (!fade && !follows && layer === LEGS) this.footing?.lift();
     this.motion.play(clip, fade && Math.max(fade, (this.kit.manner.pictures ?? 0) * dt), layer, pace, part && { from, to });
   }
 

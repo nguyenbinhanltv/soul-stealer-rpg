@@ -279,7 +279,7 @@ For releases and the cluster, see [Deployment](docs/DEPLOYMENT.md#troubleshootin
 
 ## License
 
-[MIT](LICENSE) © 2026 [nguyenbinhanltv](https://github.com/nguyenbinhanltv), for everything in this repository: code, documents, pictures and models.
+[Apache License 2.0](LICENSE) © 2026 [nguyenbinhanltv](https://github.com/nguyenbinhanltv), for everything in this repository: code, documents, pictures and models.
 
 The figure of the ronin was generated with [Tripo](https://www.tripo3d.ai) and finished in [AAA Studio](https://github.com/nguyenbinhanltv/aaa-studio). The other models are built by the scripts in `scripts/blender`.
 

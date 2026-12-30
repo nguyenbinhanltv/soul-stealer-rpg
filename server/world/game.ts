@@ -780,7 +780,8 @@ export class WorldGame {
     else if (arg === 'travel') {
       requireRule(!c.arena, 'refusals.leaveArena');
       this.move([c], this.travel(c, port));
-    } else if (this.rooms && (arg === 'arena:enter' || arg === 'arena:leave')) {
+    } else if (arg === 'tower:enter') this.move([c], this.climb(c, port));
+    else if (this.rooms && (arg === 'arena:enter' || arg === 'arena:leave')) {
       const going = arg === 'arena:enter';
       // Pressed twice, the second time has nothing left to do.
       if (going !== c.arena) this.move([c], going ? this.enter([c]) : this.exit(c));
@@ -894,6 +895,34 @@ export class WorldGame {
     c.truce = false;
     this.parties.update();
   }
+  /** Through the gate into the Tower, which needs no server. Their place in the region is free from here on, like that of
+   * somebody who has been away for long, but the spot at the gate is kept, and there they stand when they join again. */
+  private async climb(c: Client, port: RegionPort) {
+    requireRule(enabled(c.account.hero, 'tower_gate'), 'towerGate.closed');
+    requireRule(!c.arena, 'refusals.leaveArena');
+    requireRule(!c.moving, 'refusals.crossing');
+    // Alone, as the Tower is. Nobody loses a party without having been told.
+    requireRule(this.parties.ids(c.id).length === 1, 'towerGate.party');
+    c.moving = true;
+    try {
+      const seats = await port.ask({ op: 'depart', ids: [c.id], tower: true });
+      // Before anybody can join as them again.
+      await this.db.save(seats.map(([id, place]) => [id, place]));
+      const road = c.unsaved(Date.now(), true);
+      if (road) this.db.keepRoad(c.id, ...road).catch(this.fail);
+      c.send({ op: 'tower' });
+      c.ws?.close(1000);
+      c.ws = undefined;
+      this.forget(c.id);
+    } finally {
+      c.moving = false;
+    }
+  }
+  private forget(id: string) {
+    this.parties.remove(id);
+    this.friends.forget(id);
+    this.players.delete(id);
+  }
   private async travel(leader: Client, source: RegionPort) {
     const from = leader.area,
       to = from === 'shore' ? 'lake' : 'shore',
@@ -1000,9 +1029,7 @@ export class WorldGame {
           const place = c.account.place;
           this.port(c.where)?.send({ op: 'remove', id });
           this.db.save([[id, place.hp > 0 ? { ...place, ...origin } : place]]).catch(this.fail);
-          this.parties.remove(id);
-          this.friends.forget(id);
-          this.players.delete(id);
+          this.forget(id);
         }
       } else if (now - c.last > 15000 || c.ws.bufferedAmount > 512 * 1024) c.ws.terminate();
       else if (ping) {

@@ -1,0 +1,39 @@
+/** The boards as they are opened over the lobby and over a run. The Tower draws its own, and of the others the server of
+ * the open world says which it keeps. Nothing of that world is loaded before somebody turns to it. */
+import { Suspense, useState, type ReactNode } from 'react';
+import { languageOf, loadOpenWorld } from '../../i18n';
+import { useT } from '../../i18n/useT';
+import { ArenaBoard } from '../arena/Board';
+import type { Stop } from '../hub/way';
+import { useSession } from '../lobby/useSession';
+import { worldPage } from '../worldPage';
+import { BoardsPage, type Boards } from './BoardsPage';
+import { Shut, whyNot } from './Shut';
+
+const outside = import.meta.env.VITE_WORLD === '1';
+/** Its words come in the language of the lobby, which is not always that of the open world. */
+const fetched = () => Promise.all([import('./WorldBoard'), loadOpenWorld(languageOf('tower'))]).then(([module]) => module);
+const WorldBoard = outside ? worldPage(fetched) : null;
+
+export function LobbyBoards({ tower }: { tower: () => ReactNode }) {
+  const t = useT('tower');
+  const [at] = useState<Stop<string>>({ id: 0, page: 'boards', top: 0 });
+  const { known, left, ask } = useSession(outside);
+  const boards: Boards = { tower };
+  if (WorldBoard) {
+    const kept = known.session?.boards,
+      waiting = <p className="ladder__note">{t('carried.loading')}</p>;
+    const unless = (why: ReturnType<typeof whyNot>, board: ReactNode) => (why ? <Shut mode="tower" why={why} left={left} ask={ask} /> : board);
+    const world = (doors?: typeof kept) => () =>
+      unless(
+        whyNot(known, 'noBoards', (session) => !!session.boards),
+        <Suspense fallback={waiting}>
+          <WorldBoard mode="tower" doors={doors} calling={known.session?.fighter?.calling} />
+        </Suspense>,
+      );
+    boards.realm = world();
+    if (kept?.length) boards.dungeons = world(kept);
+    boards.arena = () => unless(whyNot(known, 'noRanks', (session) => !!session.ranked), <ArenaBoard mode="tower" />);
+  }
+  return <BoardsPage mode="tower" at={at} boards={boards} />;
+}

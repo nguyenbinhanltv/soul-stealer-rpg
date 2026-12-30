@@ -103,7 +103,8 @@
 .lobby__short {
   display: none;
 }
-/* What his saves wait for. It hangs there as well, and a page that is out of date is seen to first. */
+/* What his saves wait for, or the tasks of the day. It hangs there as well, one line at a time, and a page that is out of
+ * date is seen to first. */
 .lobby__saves {
   position: absolute;
   top: calc(100% + var(--space-3));
@@ -111,7 +112,7 @@
   margin: 0;
   text-align: right;
 }
-.lobby__outdated ~ .lobby__saves {
+:is(.lobby__outdated, .lobby__saves) ~ .lobby__saves {
   display: none;
 }
 /* It hangs over the picture, so that nothing has to make room for something so rare. */
@@ -588,6 +589,10 @@
     --between: 6px;
     --apart: 0px;
   }
+  /* Its buttons end where the arms begin. */
+  .lobby__corner {
+    margin-top: -2px;
+  }
   .lobby__mode {
     min-height: clamp(44px, 13.3vh - 4px, 48px);
   }
@@ -596,6 +601,15 @@
   }
   .tower .button--primary {
     min-height: 44px;
+  }
+  /* Whoever came by the gate has a third way. It stands under the others and not on the ronin, unless there are arms to choose:
+     then the row is lower down, with no room under it, and passes only his feet. */
+  .lobby__box--tower:not(:has(.lobby__arms)) > .lobby__acts:has(> :nth-child(3)) {
+    max-width: 240px;
+  }
+  .lobby__box--tower:has(.lobby__acts > :nth-child(3)) {
+    max-width: 640px;
+    align-items: start;
   }
   .lobby__box:has(.lobby__carried) {
     max-width: none;
@@ -791,6 +805,9 @@
   }
   .lobby__line:has(.lobby__best) > .lobby__what {
     display: none;
+  }
+  .lobby__acts:has(> :nth-child(3)) .button:not(.button--primary) {
+    font-size: var(--type-4);
   }
   .lobby__arms .choice__option {
     padding: 0 7px;

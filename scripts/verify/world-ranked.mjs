@@ -15,11 +15,11 @@ const f = await launch({ features: 'all,account', serverBundle, provider: provid
   ask = (text, ...values) => f.db.connection.query(text, values);
 const words = {
   vi: {
-    arena: 'Võ Đài', tower: 'Tháp Vô Hạn', records: 'Ghi chép', board: 'Bảng hạng', kind: 'Đấu hạng', seek: 'Tìm trận đấu hạng', searching: /Đang tìm trận đấu hạng/,
+    arena: 'Võ Đài', tower: 'Tháp Vô Hạn', records: 'Ghi chép', boards: 'Bảng xếp hạng', board: 'Bảng hạng', kind: 'Đấu hạng', seek: 'Tìm trận đấu hạng', searching: /Đang tìm trận đấu hạng/,
     title: 'Khe Suối', fist: 'Võ phu', mine: /Xem hạng của tôi/, before: 'Hạng 26 đến 50', rated: 'Điểm hạng', leave: 'Hủy trận', locked: /Tìm lại được sau/, results: 'Kết quả', found: 'Trận đấu hạng. Tự bắt đầu, không cần bấm.',
   },
   en: {
-    arena: 'Arena', tower: 'Infinite Tower', records: 'Records', board: 'Board', kind: 'Ranked', seek: 'Find a ranked match', searching: /Searching for a ranked match/,
+    arena: 'Arena', tower: 'Infinite Tower', records: 'Records', boards: 'Leaderboard', board: 'Board', kind: 'Ranked', seek: 'Find a ranked match', searching: /Searching for a ranked match/,
     title: 'Brook', fist: 'Brawler', mine: /Show my place/, before: 'Places 26 to 50', rated: 'Rating', leave: 'Call it off', locked: /You can search again in/, results: 'Results', found: 'Ranked match. It begins by itself.',
   },
 };
@@ -33,7 +33,8 @@ const faults = (selector) => {
     const r = e.getBoundingClientRect(),
       { overflowX, textOverflow } = getComputedStyle(e);
     // The heading of a page has always had a swash that reaches out of its box.
-    if (!r.width || !r.height || e.matches('.menu__title')) continue;
+    // The row of groups moves along where they do not all fit, and fades out there (`data-beyond`).
+    if (!r.width || !r.height || e.matches('.menu__title, .hub-groups[data-beyond]')) continue;
     if (e.scrollWidth > e.clientWidth + 1 && overflowX !== 'visible' && textOverflow !== 'ellipsis') out.push('cut: ' + (e.className.baseVal ?? e.className) + ' ' + e.textContent.slice(0, 40));
     if (e.matches('button, h2, h3, p, small, td, th, li') && (r.left < -2 || r.right > innerWidth + 2)) out.push('outside: ' + e.textContent.slice(0, 40));
   }
@@ -56,16 +57,19 @@ async function enter(name, language, points, how = {}, calling = 'sword') {
   await ask('UPDATE world_character SET session_key=gen_random_uuid()::text WHERE id=$1', acc.id);
   for (const [board, n] of [['all', points], [calling, points - 12]])
     await ask('INSERT INTO world_rank(fighter,term,board,rating,played,won,drawn) VALUES ($1,0,$2,$3,7,4,1)', acc.id, board, n);
-  const prepare = (page) =>
-    page.addInitScript((language) => {
+  const prepare = async (page) => {
+    await page.addInitScript((language) => {
       if (location.protocol !== 'http:') return;
       localStorage.setItem('hon-kiem.settings', JSON.stringify({ version: 1, chosen: { autoSlash: false, language } }));
       sessionStorage.setItem('hon-kiem.try', 'hub,languages');
     }, language);
+    // The boards of all modes are on one page, and it opens on the one of the Tower.
+    await page.route('**/api/scores*', (route) => route.fulfill({ json: { span: 'all', rows: [], total: 0 } }));
+  };
   const p = await f.play(undefined, { ...how, prepare });
   await p.context.addCookies([{ name: 'hk_world', value: acc.cookie.split('=')[1], domain: '127.0.0.1', path: '/world', httpOnly: true, sameSite: 'Strict' }]);
   // For the whole visit: the lobby goes on asking for the leaderboard, which there is none of here, for up to a minute.
-  p.lobby = true;
+  p.lobby = p.board = true;
   await p.page.goto(f.origin + '/?try=hub,languages');
   await p.page.locator('.lobby__who .laurel').waitFor();
   const w = words[language];
@@ -131,6 +135,7 @@ try {
   await a.page.setViewportSize({ width: 1280, height: 720 });
   assert.match(await a.page.locator('.lobby__who').innerText(), new RegExp(a.w.title));
   await a.page.locator('.lobby__groups').getByRole('button', { name: a.w.records }).click();
+  await a.page.locator('.page-tabs').getByRole('button', { name: a.w.boards, exact: true }).click();
   await a.page.locator('.page-tabs').getByRole('button', { name: a.w.arena, exact: true }).click();
   await a.page.locator('.ranks__table').waitFor();
   await fits(a, '.tower-page');
@@ -252,6 +257,8 @@ try {
 
   // --- One leaves the next one before it has begun, and has to wait ---------------------------------------------------
   await again();
+  // The page he searched from goes away by itself. Until then the key would only close it.
+  await a.page.locator('.world-panel').waitFor({ state: 'hidden' });
   await a.page.keyboard.press('Escape');
   await a.press('This match');
   await a.press(a.w.leave);

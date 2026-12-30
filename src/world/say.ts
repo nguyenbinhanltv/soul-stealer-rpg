@@ -16,10 +16,12 @@ import refusals from '../i18n/vi/refusals.ts';
 import relics from '../i18n/vi/relics.ts';
 import rift from '../i18n/vi/rift.ts';
 import story from '../i18n/vi/story.ts';
+import tasks from '../i18n/vi/tasks.ts';
 import things from '../i18n/vi/things.ts';
 import tidings from '../i18n/vi/tidings.ts';
+import towerGate from '../i18n/vi/towerGate.ts';
 
-const book = { craft, dealings, dungeons, gate, glossary, hunts, lessons, lords, receipts, refusals, relics, rift, story, things, tidings };
+const book = { craft, dealings, dungeons, gate, glossary, hunts, lessons, lords, receipts, refusals, relics, rift, story, tasks, things, tidings, towerGate };
 /** What plans and tables say to the page alone goes by codes as well. The server never sends one of them, so their words
  * are not loaded here: whoever reads them has the dictionary. */
 type Pages = {
@@ -131,8 +133,10 @@ export const textOf = (said: Said): string =>
 
 export const wordsOf = (said: Word): string => (typeof said === 'string' ? said : textOf(said));
 
-/** What a receipt keeps beside its sentence: what was said, what came and went by it, and whom else it is about. */
-export type Detail = { said: Saying[]; came?: Goods; went?: Goods; whom?: string[] };
+/** What a receipt keeps beside its sentence: what was said, what came and went by it, and whom else it is about. `paired`
+ * is only there for a match that counts for the tasks of the day (`credited`): the rounds that this one and the other one
+ * have won. */
+export type Detail = { said: Saying[]; came?: Goods; went?: Goods; whom?: string[]; paired?: [number, number] };
 export function detailOf(note: Said): Detail {
   const said = listed(note);
   const total = (which: 'came' | 'went') => {

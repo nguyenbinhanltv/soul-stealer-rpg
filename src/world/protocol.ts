@@ -1,5 +1,6 @@
 import type { Area, Hero, Family, Weapon } from './build';
 import type { Calling } from './callings';
+import type { Heard } from './frames';
 import type { Saying } from './say';
 import type { boarding, Point } from './shore';
 import type { Slot } from '../slots';
@@ -126,6 +127,9 @@ export type Effect = Point & {
   actor?: string;
   /** Never sent either: his own page tells of it `ahead` of the region, or the region says what that page has shown and sounded already. */
   told?: 'ahead' | 'echo';
+  /** Nor these, with the flag `feel`: in how many seconds the blow lands whose trace it is, and what is heard at this place and not seen. */
+  lands?: number;
+  heard?: Heard;
   /** Which circle on the ground, and how wide it is. */
   ring?: number;
   radius?: number;
@@ -262,4 +266,6 @@ export type Reply =
   | { op: 'saving'; active: boolean }
   | { op: 'team'; members: Member[]; invite?: { name: string; id: string }; ping?: Signal }
   | { op: 'ping'; nonce: number }
+  /** They have gone through the gate of the Tower, which the page runs by itself. Nothing follows. */
+  | { op: 'tower' }
   | ({ op: 'blocked' } & Spoken);

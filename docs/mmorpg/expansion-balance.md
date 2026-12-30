@@ -213,7 +213,17 @@ Lấy giá tro mỗi bước bằng 12 lần số tinh thạch. Mỗi mức vũ 
 
 Nhẹ chân không có lợi cho người chủ yếu đỡ đòn, dù theo nhánh nào. Theo [bàn giao](gameplay-mac.md), giữ nét này chuyên né và ghi rõ khi chọn tại lò. Chưa đo với Võ phu và Trận sư.
 
-**Khi bật vùng thử.** Sau khi quái tách nhau và bị đẩy lùi, `pnpm verify:world:builds --preview --without=stature` chưa xác nhận lợi thế Lưỡi rộng ở Bãi đông. Trên 2.424 cặp mỗi lối đánh, thời gian dọn bãi tăng khoảng 0,35% với Phản Kiếm và 0,30% với Lướt Kiếm. Bảng trên mô tả bộ mặc định. Giữ +8% tầm quét và −5% sát thương ở mọi cấu hình theo quyết định ngày 28/12, giữ nguyên bài kiểm.
+**Khi bật vùng thử.** Nhát chém thứ ba từng đẩy kẻ nhẹ lùi 0,36 m. Vòng quét rộng bắt thêm kẻ đứng ở rìa rồi đẩy họ ra khỏi tầm của nhát sau, nên người quét phải đi theo. Bỏ lực đẩy thì Lưỡi rộng nhanh hơn 0,42% và 0,32% (200 hạt giống, biên ±0,23), còn đổi khoảng cách giữa các quái thì không có gì khác. Vì vậy lực đẩy nay chỉ kéo dài 2 khung, tức 0,12 m (`SHOVE` trong `reactions.ts`).
+
+| Bãi đông, Lưỡi rộng, vùng thử bật | Phản Kiếm | Lướt Kiếm | `verify:world:builds` |
+| --- | --- | --- | --- |
+| `--preview`, mọi tính năng hiện có, 101 hạt giống | nhanh hơn 0,59% ±0,37 | nhanh hơn 0,44% ±0,37 | đạt |
+| Như trên, 400 hạt giống | nhanh hơn 0,38% ±0,18 | nhanh hơn 0,34% ±0,18 | |
+| `--preview --without=stature`, 101 hạt giống | nhanh hơn 0,35% ±0,35 | nhanh hơn 0,18% ±0,35 | **chưa đạt** ở Lướt Kiếm |
+| Như trên, 400 hạt giống | nhanh hơn 0,24% ±0,18 | nhanh hơn 0,19% ±0,18 | |
+| Tắt thêm bốn cờ `skills`, 400 hạt giống | nhanh hơn 0,04% ±0,16 | nhanh hơn 0,09% ±0,15 | |
+
+**Còn mở, chờ chủ dự án quyết.** Lợi thế thật chỉ khoảng 0,2–0,4%, còn 101 hạt giống cho biên ±0,35, nên bài kiểm lúc đạt lúc không tùy tính năng đang bật. Các số khác của vùng thử không sửa được việc này: đã thử 16 bộ (khoảng cách giữa các quái 0,4–1,3 m, khoảng cách quái với người 1,0–1,9 m, thời gian choáng 5–24 khung, thời gian giữa hai lần choáng). Quái cách người 1,2 hoặc 1,4 m trông như đủ ở 200 hạt giống, nhưng 1,3 m đo với 400 hạt giống chỉ nhanh hơn 0,25% và 0,13%, không hơn số đang dùng. Ba lối ra: chạy bài kiểm này với 400 hạt giống, cho Lưỡi rộng mạnh hơn, hoặc nhận rằng ở bãi đông nét này gần như không đổi gì. Khi tắt vùng thử, bộ mặc định cũng không đạt nữa từ khi có bốn chiêu: chậm hơn 0,2% ±0,3 ở Phản Kiếm, còn tắt bốn cờ `skills` thì đạt. Bảng đầu mục đo trước khi có bốn chiêu. Giữ +8% tầm quét và −5% sát thương ở mọi cấu hình theo quyết định ngày 28/12, giữ nguyên bài kiểm.
 
 **Tận dụng đồ cũ.** Bộ cơ bản cũ vẫn giữ đủ chỉ số ở +0. Món phụ cùng loại cần ba phôi và 90 tro sau khi sở hữu công thức. Tháo đồ dự phòng trả một phôi khóa nếu đã dùng ít nhất ba phôi, không trả nguyên liệu cao cấp. Đổi 10 tinh thạch dư lấy một phôi khóa sau khi đã có một món +9. Hiển thị cảnh báo chi phí cơ hội, không tự đổi. Không có vòng tháo rồi rèn tạo lãi hoặc cho điểm nghề vượt nguyên liệu đã thực tiêu.
 

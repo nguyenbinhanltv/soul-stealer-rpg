@@ -382,7 +382,8 @@ export const hud = new HudStore();
 
 /** Subscribes to one value. Select primitives or stored references, not fresh objects. */
 export function useHud<T>(select: (state: HudState) => T): T {
-  return useSyncExternalStore(hud.subscribe, () => select(hud.get()));
+  const read = () => select(hud.get());
+  return useSyncExternalStore(hud.subscribe, read, read);
 }
 
 /** What the interface can ask of the game. */

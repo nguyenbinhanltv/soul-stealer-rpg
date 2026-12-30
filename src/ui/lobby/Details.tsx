@@ -17,7 +17,7 @@ import { tap } from '../parts/tap';
 import { useHud, type GameCommands } from '../store';
 import type { Call } from '../WorldEntry';
 import { stageOf, type Door, type Known, type Stage } from './doors';
-import { LAST_REALM, realmName } from './realm';
+import { nextOf, realmName } from './realm';
 
 /** The one button that goes on. The lobby keeps hold of it, for the key that presses it from anywhere. */
 type Primary = Ref<HTMLButtonElement>;
@@ -44,8 +44,20 @@ function Arms({ onChange }: { onChange: GameCommands['setArms'] }) {
   );
 }
 
-/** `own`: what his fighter in the open world is, if he has one. */
-export function TowerDetails({ game, primary, hint, start, daily, own }: { game: GameCommands; primary: Primary; hint?: string; start(): void; daily(): void; own?: CallingId }) {
+interface TowerProps {
+  game: GameCommands;
+  primary: Primary;
+  hint?: string;
+  start(): void;
+  daily(): void;
+  /** Back to the gate that he has come by, if he has. */
+  back?(): void;
+  busy: boolean;
+  /** What his fighter in the open world is, if he has one. */
+  own?: CallingId;
+}
+
+export function TowerDetails({ game, primary, hint, start, daily, back, busy, own }: TowerProps) {
   const t = useT('tower');
   const armed = useHud((s) => carriesBlades(s.calling));
   return (
@@ -65,21 +77,25 @@ export function TowerDetails({ game, primary, hint, start, daily, own }: { game:
             {t('glossary.daily')} <small>{t('lobby.dailyNote')}</small>
           </span>
         </Button>
+        {back && (
+          <Button sending={busy} onClick={back}>
+            <span>
+              {t('towerGate.back')} <small>{t('towerGate.backNote')}</small>
+            </span>
+          </Button>
+        )}
       </div>
     </div>
   );
 }
 
-/** What comes after the stage he is at. The last realm has none, and there he gathers marks. */
 function Next({ t, at }: { t: Say; at: Stage }) {
-  const { rank, phase, waiting, final, remaining } = at;
-  const further = phase < 2 ? { rank, phase: phase + 1 } : { rank: rank + 1, phase: 0 };
-  const name = waiting ? t('glossary.breakthrough') : final ? t('lobby.merit') : realmName(t, { ...at, ...further, final: further.rank === LAST_REALM });
+  const [name, takes] = nextOf(t, at);
   return (
     <div>
       <p className="lobby__label">{t('lobby.next')}</p>
       <p className="lobby__next display">{name}</p>
-      <p className="lobby__note">{waiting ? t('lobby.atDoor') : t('lobby.untilNext', { left: remaining })}</p>
+      <p className="lobby__note">{takes}</p>
     </div>
   );
 }

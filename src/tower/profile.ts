@@ -206,6 +206,8 @@ export function readSent(value: unknown): Sent | null {
 /** The wave counts first, then points, then who was quicker. */
 export const farther = (a: Reach, b: Reach): boolean => a.wave - b.wave > 0 || (a.wave === b.wave && (a.points > b.points || (a.points === b.points && a.time < b.time)));
 const best = <R extends Reach>(a: R | null, b: R | null): R | null => (!a || (b && farther(b, a)) ? b : a);
+/** The farthest of them, for whoever asks how far he has come and not as whom. */
+export const farthestOf = (runs: readonly (Reach | null)[]): Reach | null => runs.reduce(best<Reach>, null);
 /** Of two that came equally far the one that was there first. */
 const first = (a: Proven | null, b: Proven | null) => {
   const [one, other] = [best(a, b), best(b, a)];

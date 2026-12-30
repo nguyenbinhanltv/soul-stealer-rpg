@@ -245,7 +245,7 @@ A TARAE master prompt should keep that skeleton and add timestamps of the video 
 
 - `docs/mmorpg/kiem-lai-research.md:78`: learn emphasis and economy from other works; reuse Hồn Kiếm's own materials, layout, fonts, motion, sound and controls. No frames, quotes, character likeness, music or identifying graphics of the work in the game. **Applies directly to TARAE**: video frames stay in research notes outside the repository.
 - `docs/concepts/prompts/common.txt`: original designs only, no gore, no text or logo, Đông Sơn bronze-drum ornament, no kanji or kana, readable from a high three-quarter camera. "Brutal" gore of TARAE is outside this.
-- Every asset needs a clear source and rights (`docs/mmorpg/expansion-delivery.md`, "Chuẩn bị ngoài mã nguồn"). README licence section: MIT for code, docs, pictures and models; fonts OFL.
+- Every asset needs a clear source and rights (`docs/mmorpg/expansion-delivery.md`, "Chuẩn bị ngoài mã nguồn"). README licence section: Apache 2.0 for code, docs, pictures and models; fonts OFL.
 - Soul swords plan: "No outline, ever", "At rest it is quiet", gold only for tier V.
 
 ## 13. Unreal port, and what a TARAE-like look would mean

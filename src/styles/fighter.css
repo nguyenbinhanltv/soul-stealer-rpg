@@ -115,6 +115,7 @@
     max-width: 306px;
   }
   .lobby__box--tower > .lobby__calling {
+    /* Over the whole box, which has one column on the smallest phones. */
     grid-column: 1 / -1;
   }
   .lobby__calling p {

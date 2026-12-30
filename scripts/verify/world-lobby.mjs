@@ -102,7 +102,7 @@ try {
 
   // --- They sign in, and it is theirs ------------------------------------------------------------------------------
   await guest.page.goto(f.origin + '/');
-  await guest.page.locator('.lobby__link').click();
+  await guest.button('Đăng nhập để giữ nhân vật này').click();
   await guest.page.waitForURL(/world/);
   await guest.page.locator('.world-entry').waitFor();
   await guest.page.getByRole('button', { name: /^Xác nhận liên kết/ }).click();
@@ -111,7 +111,7 @@ try {
   await guest.page.goto(f.origin + '/');
   await guest.page.locator('button.lobby__who').waitFor();
   assert.match(await guest.who(), /Mộc Lan\s+Võ phu, /);
-  assert.equal(await guest.page.locator('.lobby__link').count(), 0);
+  assert.equal(await guest.button('Đăng nhập để giữ nhân vật này').count(), 0);
   await guest.shot('account');
 
   // --- Straight into the arena, and back to it the next time -------------------------------------------------------

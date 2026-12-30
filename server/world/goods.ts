@@ -157,7 +157,7 @@ export function flow(
     if (lamp) return { goods: {}, ash: -lamps[Number(lamp[1])] };
   } else if (from === 'hunt') {
     return { goods: note.raw ? { [note.raw]: 1 } : {}, ash: 0 };
-  } else if (from === 'drop' || from === 'room' || from === 'trail' || from === 'tower' || from === 'arena') {
+  } else if (from === 'drop' || from === 'room' || from === 'trail' || from === 'tower' || from === 'arena' || from === 'task') {
     const found = from === 'trail' ? note.found : [];
     return { goods: Object.fromEntries(found.map((k) => [k, 1])), ash: note.ash };
   }
