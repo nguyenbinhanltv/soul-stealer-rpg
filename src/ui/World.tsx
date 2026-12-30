@@ -679,7 +679,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
       return nearby.length ? (
         nearby.map(([id, name]) => (
           <Button key={id} onClick={() => interact(id)}>
-            {v(name)}
+            {opening(v(name))}
           </Button>
         ))
       ) : (
@@ -1237,7 +1237,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                 <div className="world-actions">
                   {actions.map(([id, name], i) => (
                     <button className="button display" key={id} onClick={() => interact(id)}>
-                      {id === 'travel' && gathering ? t('field.gather') : v(name)}
+                      {id === 'travel' && gathering ? t('field.gather') : opening(v(name))}
                       {i === 0 && !touch && !errand && <ActionHint action="interact" />}
                       {i === 1 && second && !touch && <SecondHint />}
                     </button>
