@@ -66,6 +66,12 @@ export default areaLike<typeof english>()({
   soulsFor_fist: 'Hồn tới Nội Lực kế tiếp',
   lordNext_fist: ', ra tay cùng Liên Hoàn kế tiếp',
   kneels_fist: 'Đã quỵ. Liên Hoàn kết liễu nó',
+  force_seal: 'Pháp Lực',
+  ronin_seal: names.seal,
+  slash_seal: 'Vẽ',
+  soulsFor_seal: 'Hồn tới Pháp Lực kế tiếp',
+  lordNext_seal: ', ra tay cùng Khai Trận kế tiếp',
+  kneels_seal: 'Đã quỵ. Khai Trận kết liễu nó',
 
   floor: 'Tầng {floor}',
   floorOf: 'Bản đồ. Tầng {floor}, {season}',

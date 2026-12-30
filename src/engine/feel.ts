@@ -4,6 +4,7 @@
  */
 import type { DamageSource, EnemyKind, GameEvent } from '../game/types';
 import { felt, skills, stages } from '../world/crafts/fist';
+import * as seal from '../world/crafts/seal';
 import type { Marks } from '../world/frames';
 
 export interface Feel {
@@ -11,6 +12,8 @@ export interface Feel {
   shake?: number;
   /** A direction on the ground, and how far the view is pushed along it, in metres. */
   kick?: readonly [x: number, z: number, metres: number];
+  /** A share of its distance that the view goes back, and for how many seconds. */
+  back?: readonly [share: number, seconds: number];
   /** Seconds for which time stands still. */
   stop?: number;
   /** Of two stops in short order only the first one counts, unless the second weighs more. */
@@ -27,12 +30,15 @@ export const ALWAYS = 2;
 const HEFT: Record<EnemyKind, number> = { husk: 1, wisp: 0.8, toad: 1, spider: 1.2, mada: 1, kasa: 1.2, brute: 2.2, gate: 0, warden: 0, rival: 0, dragon: 0, giant: 0, fox: 0 };
 const ELITE = 0.8;
 /** What he does with his own hands, as opposed to his flying blades. */
-const BY_HAND: ReadonlySet<DamageSource> = new Set<DamageSource>(['katana', 'thrust', 'issen', 'parry', 'hurl', 'turned', 'crescent', 'rush', 'burst', 'quake', 'chain']);
+const BY_HAND: ReadonlySet<DamageSource> = new Set<DamageSource>(['katana', 'thrust', 'issen', 'parry', 'hurl', 'turned', 'crescent', 'rush', 'burst', 'quake', 'chain', 'grand', 'unseal']);
 /**
  * The skills of the fist fighter: how far they push the view is told by the open world, and here a blow that meets somebody is felt
  * in the hand as well. The first palm of Song Kình and the low blows of Liên Hoàn are only knocks.
  */
-function driven({ skill, stage, count, facing, x, z, toX, toZ }: Extract<GameEvent, { type: 'act' }>): Feel | null {
+function driven({ skill, stage, count, facing, x, z, toX, toZ, circle }: Extract<GameEvent, { type: 'act' }>): Feel | null {
+  if (seal.isWork(skill)) return written(seal.felt(skill, stage), count, circle?.left);
+  // A circle that beats is felt by those in it.
+  if (skill === 'inscribe') return null;
   // A blow that his arms have stopped drives him back a little.
   if (skill === 'ward') return stage >= stages.ward.first && stage <= stages.ward.third ? { shake: 0.2, kick: along(facing, -0.12), stop: 0.05 } : null;
   const shake: Marks['shake'] = skill === 'rush' ? (stage === 2 ? skills.rush.marks.shake : undefined) : felt(skill, stage, Math.hypot(toX - x, toZ - z));
@@ -40,6 +46,12 @@ function driven({ skill, stage, count, facing, x, z, toX, toZ }: Extract<GameEve
   if (skill === 'quake') return { shake: 0.44, ...(count && { stop: 0.07 }) };
   const { push = 0.1 } = shake;
   return { kick: along(facing, count ? push : push / 2), ...(count && { shake: 0.2, stop: 0.05 }) };
+}
+/** Of the skills of a master of seals only two shake the ground: the wide circle, from which the view steps back, and the one that bursts, by as much as was left of it. */
+function written(shake: Marks['shake'] | undefined, count: number, left: number = seal.unseal.strokes): Feel | null {
+  if (!shake) return null;
+  const { back, seconds } = shake;
+  return { shake: back ? 0.4 : 0.14 + (0.2 * left) / seal.unseal.strokes, ...(back && { back: [back, seconds] }), ...(count && { stop: 0.06 }) };
 }
 /** So many who fall within so many seconds are one great blow. */
 export const REAPED = { count: 3, within: 0.25 };

@@ -104,9 +104,9 @@ function SwordGauge({label,value:intent,ready:calls=false}:{label:string;value:n
   );
 }
 
-/** Nội Lực, for whoever grows stronger himself where others get a blade. */
+/** Nội Lực or Pháp Lực, for whoever grows stronger himself where others get a blade. */
 export function Force() {
-  const t = useT('tower');
+  const t = useVoice();
   const force = useHud((s) => s.force);
   return (
     <p className="force" lang="vi">

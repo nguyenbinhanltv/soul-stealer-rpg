@@ -90,12 +90,14 @@ const HINTS = {
   bolt: ['counter', LEVIN.name, 'soon'],
   follows: ['counter', line('world.chain'), 'now'],
   blows: ['counter', line('world.quake')],
+  burns: ['counter', line('world.unseal')],
 } satisfies Record<string, readonly [HudBanner['kind'], Told, HudBanner['when']?]>;
 type Hint = keyof typeof HINTS;
 
 /** What a calling calls otherwise than the swordsman, and what is nothing for it. The words themselves have a line of its own: see voice.ts. */
 const OWN: Partial<Record<CallingId, Partial<Record<Hint, Told | null>>>> = {
   fist: { turned: line('world.ward'), last: line('world.chain'), dredge: line('world.quake'), issen: null, drawn: null, ride: null, point: null, formations: null },
+  seal: { turned: line('world.shift'), last: line('world.unseal'), dredge: line('world.unseal'), blows: line('world.grand'), bolt: null, issen: null, drawn: null, ride: null, point: null, formations: null },
 };
 
 /** Hearing the bell teaches the same as being told to strike it. */

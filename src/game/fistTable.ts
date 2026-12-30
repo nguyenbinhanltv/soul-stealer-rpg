@@ -3,22 +3,8 @@
  * tests/fist.test.ts compares the two. What a blow takes, shakes and throws is the Tower's own. A frame is a tick, counted from the press.
  */
 import { PARRY } from './config';
-import type { AttackId, BladeArchetype, DamageSource } from './types';
-
-/** What a blow of a skill does. `power` is times the damage of a first blow, and `push` is for something as light as a husk. */
-export interface Force {
-  readonly power: number;
-  readonly push: number;
-  readonly stagger: number;
-  readonly poise: number;
-  readonly source: DamageSource;
-  /** What it undoes: see counters.ts. */
-  readonly family?: BladeArchetype;
-  readonly lifts?: true;
-  /** Nothing could follow it, not even for a lord on his knees. */
-  readonly last?: true;
-}
-const force = (source: DamageSource, power: number, push: number, stagger: number, poise: number, more: Pick<Force, 'family' | 'lifts' | 'last'> = {}): Force => ({ source, power, push, stagger, poise, ...more });
+import { force } from './force';
+import type { AttackId } from './types';
 
 export const FIST = {
   health: 150,

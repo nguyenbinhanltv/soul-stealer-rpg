@@ -44,7 +44,7 @@ export function resonanceOf(w: World): number {
 export function refreshMultipliers(w: World): void {
   const { player, soul, oath } = w.state;
   const burst = !player.autoSlash;
-  player.attackSpeed = (1 + soul.fervor * SOUL.attackSpeed) * (burst ? SLASH.burstSpeed : 1) * (oath === 'frail' ? SWORN.frail.attackSpeed : 1);
+  player.attackSpeed = (1 + soul.fervor * SOUL.attackSpeed) * (burst ? SLASH.burstSpeed : 1) * (oath === 'frail' ? SWORN.frail.attackSpeed : 1) * (callingOf(w).haste?.(w) ?? 1);
   player.damageMul = powerOf(w) * callingOf(w).souls.power(w) * (burst ? SLASH.burstDamage : 1);
   const school = w.state.school;
   if (school) {
