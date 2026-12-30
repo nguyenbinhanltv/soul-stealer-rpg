@@ -33,7 +33,7 @@ export function CallingChoice({ game, className, own }: { game: GameCommands; cl
     <div className={className} data-own={own}>
       <Choice label={t('glossary.calling')} className="choice--words choice--callings" options={options} value={calling} onChange={(id) => game.setCalling(id)} />
       <p role="status">
-        {t(`lobby.plays_${calling}`)}
+        {t(`lobby.${calling}Plays`)}
         {taken && !taken.includes(calling) && ` ${t('board.untaken', { name: t(`glossary.${calling}`) })}`}
       </p>
     </div>

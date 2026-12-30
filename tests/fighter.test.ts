@@ -29,7 +29,9 @@ const session = (fighter?: Traveler, more: Partial<Session> = {}) =>
 
 const asked: string[] = [];
 let unasked = true;
-const game = new Proxy({}, { get: (_, name) => (name === 'tower' ? { unasked } : (...given: unknown[]) => void asked.push([name, ...given].join(' '))) }) as GameCommands;
+/** `ownCalling` only passes on what his fighter is, which no page here does more than show. */
+const say = (name: string | symbol, given: unknown[]) => void (name !== 'ownCalling' && asked.push([name, ...given].join(' ')));
+const game = new Proxy({}, { get: (_, name) => (name === 'tower' ? { unasked } : (...given: unknown[]) => say(name, given)) }) as GameCommands;
 const answers = (reply: Session | null) => vi.stubGlobal('fetch', async () => (reply ? { ok: true, json: async () => reply } : { ok: false, status: 503 }));
 
 beforeAll(async () => void (await Promise.all([load('en'), load('vi')])));
