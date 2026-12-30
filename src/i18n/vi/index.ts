@@ -22,6 +22,7 @@ import notices from './notices';
 import pages from './pages';
 import picture from './picture';
 import practice from './practice';
+import ranked from './ranked';
 import record from './record';
 import relics from './relics';
 import run from './run';
@@ -57,6 +58,7 @@ export default {
   pages,
   picture,
   practice,
+  ranked,
   record,
   relics,
   run,

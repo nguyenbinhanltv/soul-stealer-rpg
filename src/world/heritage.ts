@@ -6,24 +6,9 @@ import { requireRule } from './rules';
 import { numbered, say, takes, type Saying } from './say';
 import { tier } from './arts';
 
-export const bells = ['Hồi trúc', 'Hồi nước', 'Hồi lửa', 'Hồi đá'];
-export const memories = [
-  ['Nét trúc', 'Một vết cắt ngang, một vết nứt dọc. Hôm nay con đã biết mượn sức rừng.'],
-  ['Đèn miếu', 'Hai đường qua hồ, một bóng người mang đèn. Trên mặt băng vẫn in dấu nước.'],
-  ['Tua lửa', 'Từ tro lạnh, thợ rèn nhặt được một sợi chỉ còn đỏ.'],
-  ['Đá vọng', 'Nếu người ở bến cũng nghe được, tiếng chuông nào còn cô độc?'],
-  ['Lời truyền', 'Người nhận kiếm lại đặt kiếm xuống. Đến lượt ai đứng bên hình nhân?'],
-  ['Hoa thuyền', 'Một hạt sen được giữ qua sáu chuyến đò.'],
-  ['Huyền đăng', 'Dấu của người đã trở về bến ở Quy Chân.'],
-] as const;
-export const endings = ['Đò đèn', 'Đèn đáp chuông', 'Đò quai sắt', 'Chuông lò cũ'];
+/** The keepsakes by the names that the house of a guild keeps. Pages name them by their number, `things.memory0`. */
+export const memories = ['Nét trúc', 'Đèn miếu', 'Tua lửa', 'Đá vọng', 'Lời truyền', 'Hoa thuyền', 'Huyền đăng'];
 export type RunStyle = 'story' | 'party' | 'hard' | 'hardParty';
-export const modes: Record<RunStyle, string> = {
-  story: 'Truyện đơn',
-  party: 'Truyện tổ',
-  hard: 'Hiểm đơn',
-  hardParty: 'Hiểm tổ',
-};
 export type MemoryRecord = {
   at: number;
   period: string;
@@ -156,16 +141,8 @@ export function echoRun(h: Hero, id: string, e: Passage, now: number) {
     };
   }
 }
-export const routeQuiz = {
-  ice: [
-    ['Mặt hồ đã đóng. Cửa nào dẫn qua bờ bắc?', 'Cầu phía đông', 'Khe băng phía tây', 1],
-    ['Ai có thể làm vỡ lớp băng ở khe?', 'Dụ Thạch quỷ nện sát khe', 'Đứng chờ cạnh bến', 0],
-  ],
-  bridge: [
-    ['Băng tan. Chỗ nào có trụ đá vững?', 'Cầu phía đông', 'Khe phía tây', 0],
-    ['Đã qua được dòng xiết, mang đèn đến đâu?', 'Quay về thuyền', 'Tới Miếu cổ', 1],
-  ],
-} as const;
+/** The answer that is right to each of the two questions about a way over the lake. */
+export const routeQuiz = { ice: [1, 0], bridge: [0, 1] } as const;
 export function memoryCommand(h: Hero, site: Site, arg: string, now: number): Saying {
   const b = heritage(h),
     j = h.journey;
@@ -183,7 +160,7 @@ export function memoryCommand(h: Hero, site: Site, arg: string, now: number): Sa
       'refusals.lakeThenDummy',
     );
     const k = kind as 'ice' | 'bridge';
-    if (+val !== routeQuiz[k][+index][3]) return say('receipts.waterAgain');
+    if (+val !== routeQuiz[k][+index]) return say('receipts.waterAgain');
     if (++b.waters.study < 2) return say('receipts.waterRight');
     b.waters[k] = true;
     award(b);

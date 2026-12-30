@@ -26,7 +26,6 @@ const callings: Calling[] = ['sword', 'fist', 'seal'];
 const self = { id: 'me', kind: 'ronin', x: 0, z: 0, hp: 9, calling: 'sword' } as Pose;
 const foe = { id: 'm1', kind: 'husk', x: 0, z: 3, hp: 9 } as Pose;
 const frame = (craft?: Seen, rests: Frame['rests'] = {}) => ({ tick: 9, cast: 0, rests, craft }) as Frame;
-const plain = (text: string) => text;
 
 beforeAll(async () => void (await Promise.all([load('en'), load('vi')])));
 beforeEach(() => void Object.assign(flags, { keys: true }));
@@ -55,16 +54,16 @@ describe('the buttons of a swordsman', () => {
 
   it('are one for each slot, in the order of the keys', () => {
     expect(shown(frame({ heat: 100, intent: 0 })).map(({ slot, id }) => slot + ' ' + id)).toEqual(['q thrust', 'e cast', 'r wheel', 'f issen']);
-    const { icon, label } = face('thrust', 'sword', {}, speakers.vi, plain);
+    const { icon, label } = face('thrust', 'sword', {}, speakers.vi);
     expect([icon, label]).toEqual(['pierce', 'Xuyên Vân']);
-    expect(face('myriad', 'sword', {}, speakers.en, plain).label).toBe('Vạn Kiếm Quy Tông (ten thousand swords)');
-    expect(face('myriad', 'sword', {}, speakers.en, plain, 'short').label).toBe('Vạn Kiếm');
+    expect(face('myriad', 'sword', {}, speakers.en).label).toBe('Vạn Kiếm Quy Tông (ten thousand swords)');
+    expect(face('myriad', 'sword', {}, speakers.en, 'short').label).toBe('Vạn Kiếm');
   });
 
   it('are the old one as long as he has nothing else, or his page has the old keys', () => {
     const old = [{ slot: 'e', id: 'cast' }];
     expect(shown(frame())).toMatchObject(old);
-    expect(face('cast', 'sword', undefined, speakers.vi, plain)).toEqual({ icon: 'volley', label: 'Phi kiếm' });
+    expect(face('cast', 'sword', undefined, speakers.vi)).toEqual({ icon: 'volley', label: 'Phi kiếm' });
     Object.assign(flags, DEFAULTS);
     const all = frame({ heat: 100, intent: 100 });
     expect(craftOf(all)).toBeUndefined();
@@ -107,8 +106,8 @@ describe('the buttons of a fist fighter', () => {
 
   it('are one for each slot, in the order of the keys', () => {
     expect(shown({ blows: 0 }).map(({ slot, id }) => slot + ' ' + id)).toEqual(['q rush', 'e ward', 'r quake', 'f chain_thrust']);
-    expect(face('ward', 'fist', {}, speakers.vi, plain)).toEqual({ icon: 'ward', label: 'Hộ Thể' });
-    expect(face('quake', 'fist', {}, speakers.en, plain).label).toBe('Địa Chấn (earthquake)');
+    expect(face('ward', 'fist', {}, speakers.vi)).toEqual({ icon: 'ward', label: 'Hộ Thể' });
+    expect(face('quake', 'fist', {}, speakers.en).label).toBe('Địa Chấn (earthquake)');
   });
 
   it('turn E into letting go while a ward stands, whatever that ward itself still rests for', () => {
@@ -130,7 +129,7 @@ describe('the buttons of a fist fighter', () => {
   it('show on F how the next chain ends, and only its name while nothing has landed', () => {
     const f = (craft: Seen, touch = false) => {
       const last = shown(craft, {}, touch).find(({ slot }) => slot === 'f');
-      return last && [last.id, last.lit, face(last.id, 'fist', craft, speakers.vi, plain, 'short', last.lacks && last.slot)];
+      return last && [last.id, last.lit, face(last.id, 'fist', craft, speakers.vi, 'short', last.lacks && last.slot)];
     };
     expect(f({ blows: 0 })).toEqual(['chain_thrust', false, { icon: 'chain', label: 'Liên Hoàn' }]);
     expect(f({ blows: 0 }, true)).toBeUndefined();
@@ -165,8 +164,8 @@ describe('the buttons of a master of seals', () => {
 
   it('are one for each slot, in the order of the keys', () => {
     expect(shown({ charge: 0 }).map(({ slot, id }) => slot + ' ' + id)).toEqual(['q shift', 'e inscribe', 'r grand', 'f unseal']);
-    expect(face('grand', 'seal', {}, speakers.vi, plain)).toEqual({ icon: 'widen', label: 'Đại Trận' });
-    expect(face('unseal', 'seal', {}, speakers.en, plain).label).toBe('Khai Trận (circle burst)');
+    expect(face('grand', 'seal', {}, speakers.vi)).toEqual({ icon: 'widen', label: 'Đại Trận' });
+    expect(face('unseal', 'seal', {}, speakers.en).label).toBe('Khai Trận (circle burst)');
   });
 
   it('wait for a circle that she can get to, and Đại Trận for its beats too', () => {

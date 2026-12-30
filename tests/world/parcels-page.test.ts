@@ -48,7 +48,7 @@ function page(of: typeof WorldCommunity | typeof WorldMarket, tab: string, v: Ha
 
 it('asks about goods only under a receipt that brought some, and says what became of it', () => {
   const v = hall({ market: market({}), staff: false });
-  expect(page(WorldMarket, 'Sổ ví', v).split('Kiểm tra hàng')).toHaveLength(2);
+  expect(page(WorldMarket, 'purse', v).split('Kiểm tra hàng')).toHaveLength(2);
   // The question stays open while the shelf of the market changes.
   expect(stands('parcel:' + ref, { sales: [], led: [], own: [] })).toBe(true);
   const entry = { id: ref, at: 0, note: '', parcel: { lines: [{ good: 'ore' as Good, n: 3 }] } };
@@ -93,12 +93,12 @@ it('gives support one case at a time: how much, who else has to agree, and never
 
 it('shows support the last daily look, and a difference with what to do', () => {
   const v = hall({ market: market({ books: books() }), cases: [ticket()] });
-  const all = page(WorldCommunity, 'Hỗ trợ', v);
+  const all = page(WorldCommunity, 'support', v);
   expect(all).toMatch(/Đối soát [^|]+ · \|?Khớp/);
   expect(all).toContain('Hàng đã giao đủ');
   // A question about goods is no complaint about its author.
   expect(all).not.toContain('Hạn chế 24 giờ');
-  expect(page(WorldCommunity, 'Hỗ trợ', { ...v, staff: false })).not.toContain('Đối soát');
+  expect(page(WorldCommunity, 'support', { ...v, staff: false })).not.toContain('Đối soát');
   const off = { ...books().goods, silver: row(2), ore: row(-1500) };
   const markup = renderToStaticMarkup(h(BooksReport, { books: books({ ok: false, wrongReceipts: 1, goods: off }) }));
   expect(markup).toContain('world-unmet');

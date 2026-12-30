@@ -1,34 +1,46 @@
-import { voiceOf } from '../world/voice';
 import { useState } from 'react';
+import { chapterTitle, work } from '../world/agenda';
 import {
   carved,
   carveAt,
-  carvings,
   chapterOf,
   ending,
   journal,
   meet,
   nextCarving,
   reading,
-  repeat,
   repeatGoal,
+  repeats,
   storyGoal,
   workReady,
   type PointOfInterest,
 } from '../world/story';
-import { marks } from '../world/shore';
+import { say, spot, type Saying } from '../world/say';
 import { vowed } from '../world/runs';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
 import { Confirm, useAsk } from './parts/Confirm';
 import { pressing } from './pending';
+import { useLines, useWords } from './words';
 import type { AdventureProps } from './WorldAdventure';
 
-const tabs = ['Chuyện bến', 'Việc lặp', 'Hồi tưởng'].map((t) => ({ name: t, value: t, content: t }));
+/** What the book tells of a chapter, of the side job in it and of a job that comes again, by their numbers. */
+const carving = (i: number, n: number) => say(`story.carving${i}x${n}` as 'story.carving0x0');
+const tale = (i: number, n: number) => say(`story.carving${i}x${n}Tale` as 'story.carving0x0Tale');
+const echo = (chapter: number, choice: number) => say(`story.echo${chapter}x${choice}` as 'story.echo0x0');
+/** Who gives the jobs that come again: two of them come from the smith. */
+const givers = [0, 1, 3, 1];
 export function WorldStory({ hero: h, frame, self, send, track, open, busy, sending }: AdventureProps) {
-  const v = voiceOf(h);
+  const t = useLines(h),
+    read = useWords(h);
   const s = h.journey!.story;
-  const [tab, set] = useState(s.pinned.startsWith('work') ? 'Việc lặp' : 'Chuyện bến');
+  const [tab, set] = useState(s.pinned.startsWith('work') ? 'jobs' : 'tale');
+  const who = (chapter: number) => t(`chronicle.visitor${chapter}` as 'chronicle.visitor0');
+  const line = (chapter: number) => t(`chronicle.line${chapter}` as 'chronicle.line0');
+  const choice = (chapter: number, i: number) => t(`chronicle.choice${chapter}x${i}` as 'chronicle.choice0x0');
+  const prize = (i: number) => t(`story.job${i}` as 'story.job0');
+  /** What came of the answers so far reads on as one text. */
+  const told = (said: readonly Saying[]) => said.map(read).join(' ');
   const [memory, review] = useState(-1);
   const [alternative, other] = useState(false);
   const point = { ...self, area: frame.area };
@@ -43,9 +55,9 @@ export function WorldStory({ hero: h, frame, self, send, track, open, busy, send
     return (
       <div className="world-row">
         <Button aria-pressed={s.pinned === key} {...own('pin:' + (s.pinned === key ? 'off' : key))}>
-          {s.pinned === key ? 'Bỏ theo dõi' : 'Theo đuổi'}
+          {s.pinned === key ? t('chronicle.unfollow') : t('chronicle.follow')}
         </Button>
-        {!at(target) && <Button onClick={() => track(id)}>Ghim {marks(frame.area)[id].label}</Button>}
+        {!at(target) && <Button onClick={() => track(id)}>{t('chronicle.pin', { place: read(spot(frame.area, id)) })}</Button>}
       </div>
     );
   }
@@ -54,7 +66,7 @@ export function WorldStory({ hero: h, frame, self, send, track, open, busy, send
     if (k >= 0)
       return (
         <Confirm
-          label="Xác nhận"
+          label={t('relics.confirm')}
           busy={busy}
           onConfirm={() => {
             sent();
@@ -62,14 +74,16 @@ export function WorldStory({ hero: h, frame, self, send, track, open, busy, send
           }}
           onCancel={() => ask('')}
         >
-          <p>{labels[k]} · Sau khi chọn có thể xem lại nhánh kia trong Hồi tưởng.</p>
+          <p>
+            {labels[k]} · {t('chronicle.otherBranch')}
+          </p>
         </Confirm>
       );
     return (
       <div className="world-row">
-        {labels.map((t, i) => (
-          <Button key={t} disabled={busy} onClick={() => ask(keys[i])}>
-            {t}
+        {labels.map((label, i) => (
+          <Button key={label} disabled={busy} onClick={() => ask(keys[i])}>
+            {label}
           </Button>
         ))}
       </div>
@@ -78,52 +92,59 @@ export function WorldStory({ hero: h, frame, self, send, track, open, busy, send
   return (
     <>
       <Choice
-        label="Theo đuổi"
+        label={t('chronicle.follow')}
         className="choice--words"
         value={tab}
-        options={tabs}
-        onChange={(t) => {
-          set(t);
+        options={[
+          { value: 'tale', content: t('chronicle.tale') },
+          { value: 'jobs', content: t('chronicle.jobs') },
+          { value: 'memories', content: t('chronicle.memories') },
+        ].map((o) => ({ ...o, name: o.content }))}
+        onChange={(next) => {
+          set(next);
           ask('');
         }}
       />
-      {tab === 'Chuyện bến' && (
+      {tab === 'tale' && (
         <>
           {part && goal ? (
             <>
               <p className="settings__label">
-                {part.visitor} · {n}/6 chương
+                {t('chronicle.chapterOf', { visitor: who(n), n })}
               </p>
-              <h3 className="display">{part.title}</h3>
+              <h3 className="display">{read(chapterTitle(n))}</h3>
               {n === 3 && h.quests.includes('lake') && !s.oath && at(part.stop) ? (
                 <>
-                  <p>{ending(s)} Khi cả bến lẫn miếu cần người, con sẽ trở về đâu?</p>
-                  {decision(['Đón thuyền', 'Giữ chuông', 'Để lúc khác'], ['oath:boat', 'oath:bell', 'oath:later'])}
+                  <p>
+                    {told(ending(s))} {t('chronicle.whereTo')}
+                  </p>
+                  {decision(
+                    [t('chronicle.meetBoat'), t('chronicle.keepBell'), t('chronicle.anotherTime')],
+                    ['oath:boat', 'oath:bell', 'oath:later'],
+                  )}
                 </>
               ) : goal === part.stop && at(goal) ? (
                 <>
-                  <p>{part.line}</p>
-                  {n === 5 && vowed(h) && <p>{vowed(h)}</p>}
+                  <p>{line(n)}</p>
+                  {n === 5 && vowed(h) && <p>{read(vowed(h)!)}</p>}
                   {decision(
-                    part.choices,
-                    part.choices.map((_, i) => 'choose:' + n + ':' + i),
+                    [0, 1].map((i) => choice(n, i)),
+                    [0, 1].map((i) => 'choose:' + n + ':' + i),
                   )}
                 </>
               ) : (
                 <>
                   <p>
-                    {v(goal.text)} · {marks(goal.area)[goal.id].label}
+                    {read(goal.said)} · {read(spot(goal.area, goal.id))}
                   </p>
                   {n === 0 && (
                     <p>
-                      Ta cần một bấc khô. Ở bãi cuối gần cầu, {v('chặt tre')} đổ vào quái hoặc dụ Thạch quỷ nện sát cây.
-                      Hạ quái tại bãi để nhặt ba đốt.
+                      {t('chronicle.dryWick', { fell: t('craft.bamboo') })}
                     </p>
                   )}
                   {reading(s) && (
                     <p>
-                      Dạy người thì mình phải làm được. Đỡ lúc vòng báo vừa khép, hoặc lướt khỏi vùng nện sát nhịp. Đỡ ở
-                      hình nhân cũng tính.
+                      {t('chronicle.readBlows')}
                     </p>
                   )}
                   {pin('story', goal)}
@@ -132,53 +153,55 @@ export function WorldStory({ hero: h, frame, self, send, track, open, busy, send
             </>
           ) : (
             <>
-              <h3 className="display">Đèn trở về</h3>
-              <p>{ending(s)}</p>
+              <h3 className="display">{t('chronicle.lanternsHome')}</h3>
+              <p>{told(ending(s))}</p>
             </>
           )}
           {n > 0 && (
             <>
-              <h3 className="display">Những việc còn dở</h3>
+              <h3 className="display">{t('chronicle.unfinished')}</h3>
               {s.choices.map(
                 (_, i) =>
                   !s.side.includes(i) && (
                     <div key={i} className="world-recipe">
-                      <p>{journal[i].side.text}</p>
+                      <p>{read(journal[i].side.said)}</p>
                       {at(journal[i].side) ? (
-                        <Button {...own('side:' + i)}>Hoàn tất</Button>
+                        <Button {...own('side:' + i)}>{t('chronicle.finish')}</Button>
                       ) : (
                         pin('side' + i, journal[i].side)
                       )}
                     </div>
                   ),
               )}
-              {s.side.length === s.choices.length && <p>Đã trọn các việc gặp trên đường.</p>}
+              {s.side.length === s.choices.length && <p>{t('chronicle.sideDone')}</p>}
             </>
           )}
         </>
       )}
-      {tab === 'Việc lặp' && (
+      {tab === 'jobs' && (
         <>
-          <p>Thành quả của từng việc đều được lưu. Chỉ một việc xuất hiện trên đường đi.</p>
-          {repeat.map(([title, visitor, award], i) => {
+          <p>{t('chronicle.jobsKept')}</p>
+          {Array.from({ length: repeats }, (_, i) => {
             const target = repeatGoal(h, i);
             const ready = workReady(h, i),
               next = nextCarving(s, i);
             return (
-              <section key={title} className="world-recipe">
+              <section key={i} className="world-recipe">
                 <h3 className="display">
-                  {v(title)} · {s.records[i]}
+                  {read(work(i))} · {s.records[i]}
                 </h3>
                 <p>
-                  {v((ready ? 'Đủ công · Gặp ' + visitor : target.text) + ' · ' + award)}
+                  {ready ? t('chronicle.jobReady', { visitor: who(givers[i]) }) : read(target.said)} · {prize(i)}
                 </p>
                 <p className="settings__label">
-                  Khắc {carved(s, i)}/{carveAt.length} ·{' '}
-                  {next ? 'Còn ' + next.left + ' lần tới ' + next.name : 'Đã đủ nét'}
+                  {t('chronicle.carved', { done: carved(s, i), all: carveAt.length })} ·{' '}
+                  {next
+                    ? t('chronicle.untilCarving', { n: next.left, carving: read(carving(i, next.n)) })
+                    : t('chronicle.carvedAll')}
                 </p>
                 {ready && at(target) ? (
                   <Button primary {...own('work:' + i + ':' + s.records[i])}>
-                    Nhận dấu khắc
+                    {t('chronicle.takeMark')}
                   </Button>
                 ) : (
                   pin('work' + i, target)
@@ -188,32 +211,33 @@ export function WorldStory({ hero: h, frame, self, send, track, open, busy, send
           })}
         </>
       )}
-      {tab === 'Hồi tưởng' && (
+      {tab === 'memories' && (
         <>
           <p>
-            {s.marks} dấu việc · {n ? ending(s) : 'Hãy gặp bà Tầm và thắp đèn cho bến.'}
+            {t('chronicle.jobMarks', { n: s.marks })} ·{' '}
+            {n ? told(ending(s)) : t('chronicle.beginHere')}
           </p>
-          {h.journey?.heritage && <Button onClick={() => open('memories')}>Bốn hồi chuông</Button>}
-          {repeat.map(
-            ([title, , award], i) =>
+          {h.journey?.heritage && <Button onClick={() => open('memories')}>{t('chronicle.fourBells')}</Button>}
+          {Array.from(
+            { length: repeats },
+            (_, i) =>
               carved(s, i) > 0 && (
-                <details key={title} className="world-camps">
+                <details key={i} className="world-camps">
                   <summary>
-                    {v(award)} · {carved(s, i)}/{carveAt.length}
+                    {prize(i)} · {carved(s, i)}/{carveAt.length}
                   </summary>
-                  {carvings[i].slice(0, carved(s, i)).map(([name, line]) => (
-                    <p key={name}>
-                      {name} · {line}
+                  {Array.from({ length: carved(s, i) }, (_, k) => (
+                    <p key={k}>
+                      {read(carving(i, k))} · {read(tale(i, k))}
                     </p>
                   ))}
                 </details>
               ),
           )}
           {s.choices.map((chosen, i) => {
-            const a = journal[i],
-              index = alternative ? 1 - chosen : chosen;
+            const index = alternative ? 1 - chosen : chosen;
             return (
-              <section key={a.title} className="world-recipe">
+              <section key={i} className="world-recipe">
                 <Button
                   aria-pressed={memory === i}
                   onClick={() => {
@@ -221,16 +245,16 @@ export function WorldStory({ hero: h, frame, self, send, track, open, busy, send
                     other(false);
                   }}
                 >
-                  {a.title}
+                  {read(chapterTitle(i))}
                 </Button>
                 {memory === i && (
                   <>
-                    <p>{a.line}</p>
+                    <p>{line(i)}</p>
                     <p>
-                      {a.choices[index]} · {a.echoes[index]}
+                      {choice(i, index)} · {read(echo(i, index))}
                     </p>
-                    {s.side.includes(i) && <p>{a.extra}</p>}
-                    <Button onClick={() => other(!alternative)}>{alternative ? 'Chuyện đã qua' : 'Nếu chọn khác'}</Button>
+                    {s.side.includes(i) && <p>{t(`story.extra${i}` as 'story.extra0')}</p>}
+                    <Button onClick={() => other(!alternative)}>{alternative ? t('chronicle.asItWas') : t('chronicle.otherwise')}</Button>
                   </>
                 )}
               </section>

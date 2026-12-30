@@ -143,4 +143,13 @@ export default area({
   carving3x12Tale: 'In his old age smith Lâm began again with his left hand.',
   carving3x13: 'Hammer laid down',
   carving3x13Tale: 'Smith Lâm lays the hammer down and says that from now on you carve for yourself.',
+
+  // What the vow and the last two choices came to
+  oathLater: 'You chose when it was time.',
+  oathKept: 'You kept your word.',
+  oathOther: 'You chose another way.',
+  ending0x0: 'A lamp lights the way home for the ferry.',
+  ending0x1: 'Lamplight and bell answer each other.',
+  ending1x0: 'The iron handle came through every knock unbroken.',
+  ending1x1: 'The old bell hangs beside the forge again.',
 });

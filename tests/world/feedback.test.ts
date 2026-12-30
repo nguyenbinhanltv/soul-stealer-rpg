@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { HOSTILE_COLOR, SLASH_COLOR, SOUL_COLOR, setWarning } from '../../src/render/palette';
 import { flashColor, answerText, healthDrain } from '../../src/render/worldFeedback';
+import { speakers } from '../../src/i18n';
 import type { Effect } from '../../src/world/protocol';
 
 const hit: Effect = { type: 'hit', amount: 3, x: 0, z: 0 };
@@ -20,15 +21,16 @@ it('keeps the dynamic warning light for hurt and uses slash light for a confirme
 });
 
 it('keeps guard, counter, ice and dodge distinct and localizes the answer to each calling', () => {
-  expect(answerText(parry, false)).toBe('ĐỠ');
-  expect(answerText(parry, true)).toBe('');
-  expect(answerText({ ...parry, evaded: true }, true)).toBe('NÉ');
-  expect(answerText({ ...parry, amount: 0 }, true)).toBe('ĐỠ');
+  expect(answerText(speakers.vi, parry, false)).toBe('ĐỠ');
+  expect(answerText(speakers.vi, parry, true)).toBe('');
+  expect(answerText(speakers.vi, { ...parry, evaded: true }, true)).toBe('NÉ');
+  expect(answerText(speakers.vi, { ...parry, amount: 0 }, true)).toBe('ĐỠ');
   for (const [by, label] of [['sword', 'PHẢN KIẾM'], ['fist', 'PHẢN QUYỀN'], ['seal', 'PHẢN PHÙ']] as const)
-    expect(answerText({ ...parry, amount: 1, by }, true)).toBe(label);
-  expect(answerText({ ...parry, type: 'shield' }, true)).toBe('KHIÊN');
-  expect(answerText({ ...parry, type: 'shield' }, false)).toBe('');
-  expect(answerText({ ...parry, type: 'shield' }, false, true)).toBe('KHIÊN');
+    expect(answerText(speakers.vi, { ...parry, amount: 1, by }, true)).toBe(label);
+  expect(answerText(speakers.vi, { ...parry, type: 'shield' }, true)).toBe('KHIÊN');
+  expect(answerText(speakers.vi, { ...parry, type: 'shield' }, false)).toBe('');
+  expect(answerText(speakers.vi, { ...parry, type: 'shield' }, false, true)).toBe('KHIÊN');
+  expect(answerText(speakers.en, { ...parry, evaded: true }, true)).toBe('DODGE');
 });
 
 it('drains color continuously below 30% of current max HP and retains the existing death treatment', () => {

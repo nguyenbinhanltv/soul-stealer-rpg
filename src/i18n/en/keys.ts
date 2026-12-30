@@ -53,4 +53,6 @@ export default area({
   myriadWorld: hub.company,
   formationWorld: 'Interact',
   cycleTargetWorld: hub.arts,
+  cycleTargetWorld_fist: hub.arts,
+  cycleTargetWorld_seal: hub.arts,
 });

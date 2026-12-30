@@ -1,0 +1,105 @@
+/* Whoever has skills of his own in the tower: what the field layout does not draw for him, and what the old one draws instead of the blades. */
+
+/* Over the skills, at their end. */
+.fight-refusal {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--space-2));
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: max-content;
+  margin: 0;
+  padding: var(--space-1) var(--space-4);
+  font: 500 var(--type-3) / 1.4 var(--body);
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--text);
+  background: var(--shade);
+  pointer-events: none;
+}
+.force {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: var(--type-2);
+  white-space: nowrap;
+}
+.force b {
+  color: var(--text);
+  font-weight: inherit;
+}
+/* Where the sword intent of the others has its row. */
+.souls .force {
+  grid-column: 1 / -1;
+}
+.souls:has(.force) .fervor {
+  grid-column: 3;
+}
+
+/* The old layout: bars in a row, as wide as their names. */
+.arsenal--skills .ability {
+  width: auto;
+  min-width: 92px;
+  padding-bottom: var(--caption);
+}
+.ability--skill .ability__name .icon {
+  width: 26px;
+  height: 26px;
+}
+.ability--skill[data-lit='true'] .ability__name {
+  color: rgb(var(--bright));
+}
+.ui:not(.field) .thumb .hub-cool {
+  position: absolute;
+  top: 28%;
+  left: 50%;
+  font: 500 var(--type-4) / 1 var(--body);
+  font-variant-numeric: lining-nums tabular-nums;
+  color: rgb(var(--bright));
+  text-shadow: 0 1px 3px rgb(var(--ink));
+  transform: translate(-50%, -50%);
+}
+.ui:not(.field) .thumb--lit .thumb__disc {
+  background: rgb(var(--paper) / 0.34);
+}
+/* The seconds stand on the sign, so it steps back until they are gone. */
+.ui:not(.field) .thumb:has(.hub-cool) .icon {
+  opacity: 0.26;
+}
+/* A word to a line: `Toàn Phong` in one is as wide as the button. */
+.ui:not(.field) .thumb--skill .thumb__label {
+  width: min-content;
+  line-height: 1.05;
+  text-align: center;
+}
+
+/* Whom he sets out as. */
+:is(.title__calling, .lobby__calling) p {
+  margin: var(--space-2) 0 0;
+  color: var(--text-soft);
+  font-size: var(--type-2);
+}
+:is(.title__calling, .lobby__calling) p:empty {
+  display: none;
+}
+/* On its side a phone has room for it only over the ronin, clear of the name on the left and the tools on the right. */
+@media (--side) {
+  .title__calling {
+    position: absolute;
+    top: var(--top);
+    right: calc(var(--right) + 156px);
+    padding: 0 var(--space-5) var(--space-3);
+    background: rgb(var(--ink) / 0.5);
+  }
+  .title__start .title__calling p {
+    max-width: none;
+  }
+  .lobby__box--tower > .lobby__calling {
+    display: flex;
+    grid-column: span 2;
+    align-items: center;
+    gap: var(--space-6);
+  }
+  .lobby__calling p {
+    margin: 0;
+  }
+}

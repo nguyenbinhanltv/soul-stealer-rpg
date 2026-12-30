@@ -6,6 +6,7 @@ import { lackOf } from '../world/crafts/craft';
 import { nextBlow, strokesIn } from '../world/lords';
 import { HZ, type Frame, type Pose } from '../world/protocol';
 import { freshBreath } from '../world/relics';
+import type { PlainCode } from '../world/say';
 import { distance, type Point } from '../world/shore';
 import { restOf, skillIn, slotsOf } from '../world/skills';
 import { threatened } from '../world/telegraph';
@@ -23,13 +24,16 @@ export function incoming(actors: Pose[], f: Frame, self: Pose) {
   );
 }
 
-export function response(hero: Hero, f: Frame, p: Point) {
+/** What his next answer brings. There is little room beside his portrait, so the names go without their meaning. */
+export function response(hero: Hero, f: Frame, p: Point): PlainCode | undefined {
   const art = equippedArt(hero)?.art;
-  if (f.turn && art === 'body') return 'Tá Lực';
-  if (f.chase && art === 'breath') return 'Đáp trả';
-  if (f.ward && art === 'ward' && distance(f.ward, p) <= wardReach) return 'Trấn Lộ';
+  if (f.turn && art === 'body') return 'field.bodyArt';
+  if (f.chase && art === 'breath') return 'field.answer';
+  if (f.ward && art === 'ward' && distance(f.ward, p) <= wardReach) return 'field.wardArt';
   // A breath that is only being kept gives way to the guard that is ready.
-  return f.held ? 'Luyện đỡ' : f.still && (!f.guard || freshBreath(f)) ? 'Tĩnh Thủy' : f.guard ? 'Đỡ' : '';
+  if (f.held) return 'field.practiseParry';
+  if (f.still && (!f.guard || freshBreath(f))) return 'field.stillWater';
+  if (f.guard) return 'glossary.parry';
 }
 
 /** What he has of all his skills. The keys of the old layout have no place for more than the first one. */

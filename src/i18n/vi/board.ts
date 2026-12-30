@@ -40,6 +40,7 @@ export default areaLike<typeof english>()({
 
   sending: 'Đang gửi lên bảng xếp hạng',
   checking: 'Bảng xếp hạng đang chơi lại lượt của bạn để kiểm tra',
+  untaken: 'Bảng xếp hạng chưa tính lượt chơi của {name}.',
   apart: 'Lúc lượt này bắt đầu chưa nối được bảng xếp hạng, nên lượt không được tính ở đó.',
   placed: 'Hạng {place} trên {among}, hạng {week} trong tuần',
   placedDay: `Hạng {place} trên {among} ở ${names.daily}`,

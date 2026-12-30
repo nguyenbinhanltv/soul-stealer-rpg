@@ -11,7 +11,7 @@ import {
   greetings,
   guildName,
   helped,
-  hoursText,
+  hoursOf,
   lightPrices,
   projectGoal,
   shares,
@@ -25,7 +25,8 @@ import { canLead, lead } from '../../server/world/guilds';
 import { Parties } from '../../server/world/party';
 import { isolated } from './isolated';
 import { origin } from '../../src/world/shore';
-import { spoken } from './spoken';
+import { say } from '../../src/world/say';
+import { shown, spoken } from './spoken';
 const heard = (tx: Hall) => Object.fromEntries([...tx.words].map(([id, said]) => [id, spoken(said)]));
 function setup(ids = ['a', 'b', 'c', 'd']) {
   const data = newHall(),
@@ -787,7 +788,7 @@ it('shows the hours of a guild and of each member, chosen from five parts of the
   const { act, create, view } = setup(),
     g = create();
   expect(dayparts).toHaveLength(5);
-  expect(hoursText(0b01010)).toBe('Trưa, Tối');
+  expect(hoursOf(0b01010)).toEqual(['guild.noon', 'guild.evening']);
   act('a', 'guild:hours:guild:10');
   act('b', 'guild:hours:me:24');
   expect(g).toMatchObject({ hours: 10, members: [{ id: 'a' }, { id: 'b', hours: 24 }] });
@@ -939,7 +940,7 @@ it('lets the owner choose the greeting and the lantern colour once the flag stan
   for (const id of ['a', 'b']) expect(friends(id).guild).toMatchObject({ dye: 2 });
   expect(view('d').directory[0]).toMatchObject({ greet: 2 });
   act('d', 'guild:apply:' + g.id);
-  expect(told('a', 'guild:accept:d').d).toBe('Đã vào bang Vân Đài · ' + greetings[2]);
+  expect(told('a', 'guild:accept:d').d).toBe('Đã vào bang Vân Đài · ' + shown(say(greetings[2])));
   expect(friends('d').guild).toMatchObject({ dye: 2 });
 });
 it('shows the last three copies members have put up, and takes one away with its owner', () => {
@@ -950,7 +951,7 @@ it('shows the last three copies members have put up, and takes one away with its
     act('a', 'guild:invite:' + id);
     act(id, 'guild:join:' + g.id);
   }
-  const what = memories.map(([name]) => name);
+  const what = memories;
   const shown = () => friends('d').guild!.shown?.map((e) => e.name + ' ' + e.what);
   ids.forEach((id, i) => (people.get(id)!.hero.journey!.heritage!.display = i));
   for (const id of ids) {
@@ -1165,7 +1166,7 @@ it.skipIf(!process.env.WORLD_TEST_DB)(
       for (const field of ['lights', 'dye'])
         await admin.query('update world_character set hero=hero#-$1', [['journey', 'friends', 'guild', field]]);
       await reopen();
-      const shown = [{ id: a.id, name: 'Nguyệt', what: memories[0][0] }];
+      const shown = [{ id: a.id, name: 'Nguyệt', what: memories[0] }];
       expect((await copies())[0]).toEqual({ ...before[0], shown });
     }),
 );

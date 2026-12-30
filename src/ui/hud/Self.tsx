@@ -7,9 +7,11 @@ import { ActionHint, KeyHint } from '../parts/Button';
 import { Icon } from '../parts/icons';
 import { tap } from '../parts/tap';
 import { Coin, Vital } from '../parts/Vital';
-import face from '../portraits/sword.png';
+import { portraits } from '../portraits';
 import { useHud, type GameCommands } from '../store';
-import { LOW_HEALTH } from './Vitals';
+import { fighting, useVoice } from '../voice';
+import { useBlow, useLook } from './Skills';
+import { Force, LOW_HEALTH } from './Vitals';
 
 interface SelfProps {
   game: GameCommands;
@@ -26,6 +28,7 @@ function Tool({ label, onPress, on, children }: { label: string; onPress(): void
 
 function Tools({ game, touch }: SelfProps) {
   const t = useT('tower');
+  const blow = useBlow();
   const pad = useHud((s) => s.pad);
   const auto = useHud((s) => s.autoSlash);
   const menu = (
@@ -46,7 +49,7 @@ function Tools({ game, touch }: SelfProps) {
       {touch ? [book, menu] : [menu, book]}
       {touch && (
         <Tool label={t('settings.autoSlash')} on={auto} onPress={() => game.toggleAuto()}>
-          <Icon name="slash" />
+          <Icon name={blow} />
         </Tool>
       )}
     </nav>
@@ -56,11 +59,12 @@ function Tools({ game, touch }: SelfProps) {
 /** Whether he strikes by himself. On a desk the sign is the switch; under a thumb that stands among the tools. */
 function Auto({ game, touch }: SelfProps) {
   const t = useT('tower');
+  const blow = useBlow();
   const on = useHud((s) => s.autoSlash);
   const sign = (
     <>
       <i>
-        <Icon name="slash" />
+        <Icon name={blow} />
       </i>
       <span>{t('settings.autoSlash')}</span>
     </>
@@ -75,7 +79,9 @@ function Auto({ game, touch }: SelfProps) {
 }
 
 export function Self({ game, touch }: SelfProps) {
-  const t = useT('tower');
+  const t = useVoice();
+  const look = useLook();
+  const face = useHud((s) => portraits[fighting(s.hand.calling)]);
   const hp = useHud((s) => Math.ceil(s.hp));
   const max = useHud((s) => Math.ceil(s.maxHp));
   const mail = useHud((s) => s.mail);
@@ -103,9 +109,13 @@ export function Self({ game, touch }: SelfProps) {
           shown: hp + ' / ' + max + (mail > 0 ? ' +' + mail : ''),
         }}
         rank={
-          <span className="rank__meaning" lang="vi">
-            {name}
-          </span>
+          look ? (
+            <Force />
+          ) : (
+            <span className="rank__meaning" lang="vi">
+              {name}
+            </span>
+          )
         }
         purse={<span aria-hidden="true">{touch ? gauge + ' / ' + need : t('fight.souls', { now: gauge, need })}</span>}
         growth={{ label: t('fight.soulsFor'), value: gauge / need, text: t('fight.soulsNow', { now: gauge, need }) }}

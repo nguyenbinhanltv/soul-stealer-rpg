@@ -20,6 +20,7 @@ import type { GameCommands } from '../src/ui/store';
 import { craftsmen } from '../src/world/callings';
 import { realms } from '../src/world/progression';
 import { voice } from '../src/world/voice';
+import { foreign } from './names';
 import { stage } from './world/stage';
 
 const en = { ...fetchedEnglish, ...englishOpenWorld, carried: englishCarried };
@@ -63,6 +64,14 @@ describe('the dictionaries', () => {
           }
     expect(Object.keys(vietnamese.glossary)).toEqual(Object.keys(en.glossary));
   });
+  it('leave nothing but names in Vietnamese on an English page', () => {
+    const left = Object.entries(books.en).flatMap(([area, lines]) =>
+      Object.entries(lines).flatMap(([key, phrase]) =>
+        (typeof phrase === 'string' ? [phrase] : Object.values(phrase as object)).flatMap((line) => foreign(line).map((word) => `${area}.${key}: ${word}`)),
+      ),
+    );
+    expect(left).toEqual([]);
+  });
   it('have a name for every mode', () => {
     expect(MODES.map((mode) => [en.glossary[mode], vietnamese.glossary[mode]])).toEqual([
       ['Infinite Tower', 'Tháp Vô Hạn'],
@@ -81,7 +90,8 @@ describe('the dictionaries', () => {
     }
     expect([ours.myriad, ours.book]).toEqual([MYRIAD.name, RECORD.name]);
     expect([ours.sword, ours.fist, ours.seal]).toEqual([craftsmen.sword.name, craftsmen.fist.name, craftsmen.seal.name]);
-    expect([ours.martialWay, ours.innerWay]).toEqual([craftsmen.fist.way, craftsmen.sword.way]);
+    expect([ours.martialWay, ours.innerWay]).toEqual(['Võ đạo', 'Luyện khí']);
+    expect([craftsmen.fist.way, craftsmen.sword.way]).toEqual(['martial', 'inner']);
     const steps = realms.map(([name]) => name as string);
     expect(steps).toEqual(steps.map((_, i) => ours[`martial${i + 1}` as keyof typeof ours]));
     expect(steps.map(voice('sword'))).toEqual(steps.map((_, i) => ours[`inner${i + 1}` as keyof typeof ours]));
@@ -118,6 +128,42 @@ describe('the English of the hub', () => {
       }
     // As the rules name them, for whoever reads the names.
     for (const [id, { name, meaning }] of [...Object.entries(BLESSINGS), ...Object.entries(BONDS)]) expect(hubLines.short[id as keyof typeof hubLines.short]).toBe(`${name} (${meaning})`);
+  });
+});
+
+describe('the English of the open world', () => {
+  const every = Object.entries({ ...englishOpenWorld, relics: fetchedEnglish.relics }).flatMap(([area, lines]) =>
+    Object.entries(lines as Area).flatMap(([key, phrase]) =>
+      (typeof phrase === 'string' ? [phrase] : Object.values(phrase)).map((line): [key: string, line: string] => [area + '.' + key, line]),
+    ),
+  );
+  const names: Record<string, string> = englishOpenWorld.things as never;
+  it('has one name for a place, on the map, in a list and in the middle of a rule', () => {
+    const camps = Object.keys(names).filter((key) => key.startsWith('shore-camp')).map((key) => names[key]);
+    expect(camps).toHaveLength(9);
+    const told = every.flatMap(([key, line]) => (line.match(/\b(Bamboo|Bell) \p{L}+ \d/giu) ?? []).map((name) => [key, name]));
+    expect(told.filter(([, name]) => !camps.includes(name))).toEqual([]);
+    // On a map it stands without its article and without what it means.
+    const signs = Object.keys(names).filter((key) => /^sign-(shore|lake)-/.test(key));
+    expect(signs.length).toBeGreaterThan(12);
+    expect(signs.filter((key) => !names[key.slice(5)].toLowerCase().includes(names[key].toLowerCase()))).toEqual([]);
+  });
+  it('calls what is carried to the boat, and what is set afloat, a lantern and never a lamp', () => {
+    const lanterns = [
+      ...['plan.takeLamp', 'plan.cutLamp', 'plan.lampInGrove', 'plan.holdLamps', 'plan.gateOrLamps', 'plan.lampOnBoat', 'relics.gate'],
+      ...['field.takeLamp', 'field.twoLamps', 'field.lampsMissing', 'field.boatRule', 'refusals.boatAll', 'refusals.boatNear'],
+      ...['tidings.firstLamp', 'tidings.threeLamps', 'chronicle.lampsAfloat', 'chronicle.lampRule', 'chronicle.nextLampCosts'],
+      ...['chronicle.confirmLamp', 'chronicle.lampTakes', 'chronicle.setAfloat', 'chronicle.takeIn', 'plan.floatLamp', 'plan.lamps'],
+      ...['receipts.lampAfloat', 'receipts.lampsHidden', 'receipts.lampsShown', 'refusals.lampLit', 'refusals.lampsAll', 'refusals.noLamp'],
+    ];
+    const lines = every.filter(([key]) => lanterns.includes(key));
+    expect(new Set(lines.map(([key]) => key)).size).toBe(lanterns.length);
+    expect(lines.filter(([, line]) => !/\blanterns?\b/i.test(line) || /\blamps?\b/i.test(line))).toEqual([]);
+  });
+  it('closes the valves of the kiln everywhere, which is what touching them does', () => {
+    const lines = every.filter(([, line]) => /\bvalves?\b/i.test(line));
+    expect(lines.length).toBeGreaterThan(10);
+    expect(lines.filter(([, line]) => /\b(open a|shut the|go out)\b/i.test(line))).toEqual([]);
   });
 });
 

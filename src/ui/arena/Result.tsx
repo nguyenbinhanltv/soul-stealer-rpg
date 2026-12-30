@@ -13,21 +13,28 @@ import { Menu } from '../screens/Menu';
 import type { Notice } from '../hub/Frame';
 import { clock, count, sideOf } from '../WorldBout';
 import { beside, useDevice } from '../WorldRivals';
+import { kept, useWords } from '../words';
+import { RankChange, rankedOrder, verdictOn } from './Ranked';
 import { useRematch } from './rematch';
 
 /** What kind of match it was. Whose shadow it was is only said if that one has lent the name. */
-const kind = (t: Say, { shade, even }: Outcome, name: string) =>
-  shade && name ? t('arena.kindShadeOf', { name }) : t(shade ? 'arena.kindShade' : even ? 'arena.kindEven' : 'glossary.arena');
+const kind = (t: Say, { shade, even, ranked }: Outcome, name: string) =>
+  shade && name
+    ? t('arena.kindShadeOf', { name })
+    : t(shade ? 'arena.kindShade' : even ? 'arena.kindEven' : ranked ? 'ranked.kindOf' : 'glossary.arena');
 /** What the server says about the match has all been said already, except that the first one a day with somebody earns a medal. */
 function recorded({ journey }: Hero, { id }: Outcome) {
   const { last, pairs } = journey!.record!,
     entry = last.find((m) => m.id === id);
-  return { summary: entry?.summary, medal: !!entry && pairs.some((p) => p.at === entry.at) };
+  return { entry, medal: !!entry && pairs.some((p) => p.at === entry.at) };
 }
 /** The one plain fact that decided it. */
 function why(t: Say, last: Outcome, side: Side, me: string, name: string, counted?: Counted): string {
   const v = verdictOf(last, side, me, counted);
-  if (v.why === 'left') return v.mine ? t('arena.whyYouLeft') : t('arena.whyTheyLeft', { name });
+  if (v.why === 'left') {
+    if (last.idle) return v.mine ? t('ranked.whyYouIdle') : t('ranked.whyTheyIdle', { name });
+    return v.mine ? t('arena.whyYouLeft') : t('arena.whyTheyLeft', { name });
+  }
   if (v.why === 'even') return t(v.each ? 'arena.whyEven' : 'arena.whyNobody');
   if ('round' in v) {
     const { mine, round: n, left } = v,
@@ -222,8 +229,12 @@ export function Result({ last, me, hero, counted, view, touch, open, busy, level
     name = last.shade ? t('arena.shadow') : foe.name,
     wins = { mine: last.score[side], theirs: last.score[1 - side] },
     about = { last, side, name };
-  const { summary, medal } = recorded(hero, last),
-    said = summary && notice?.text.startsWith(summary) ? undefined : notice;
+  const words = useWords(hero),
+    { entry, medal } = recorded(hero, last),
+    ash = verdictOn(hero, last)?.ash,
+    // As it is told on this page, which is not the sentence that is kept beside it.
+    told = [entry && words(kept(entry.summary, entry.said && [entry.said])), ash && t('receipts.arena', { ash })],
+    said = told.some((text) => text && notice?.text.startsWith(text)) ? undefined : notice;
   const [rematch, blade, press] = useRematch({ last, me, hero, view, device, level, send });
   useLayoutEffect(() => {
     if (open) ref.current?.focus({ preventScroll: true });
@@ -251,7 +262,7 @@ export function Result({ last, me, hero, counted, view, touch, open, busy, level
     ? t(last.winner === side ? 'arena.victory' : 'arena.defeat')
     : t(last.winner === null ? 'arena.drawn' : last.winner === side ? 'arena.won' : 'arena.lost', wins);
   const search = () => {
-    send(`vs:open:${blade}${last.even ? ':even' : ''}${device}`);
+    send(last.ranked ? rankedOrder(blade, device) : `vs:open:${blade}${last.even ? ':even' : ''}${device}`);
     close();
   };
   const enter = (e: KeyboardEvent) => {
@@ -267,6 +278,8 @@ export function Result({ last, me, hero, counted, view, touch, open, busy, level
           <header>
             <small>
               {kind(t, last, foe.name)}
+              {/* Where strengths are equal, a phone writes a long name out in full nowhere else. */}
+              {last.even && !last.shade && ' · ' + foe.name}
               {medal && '. ' + t('arena.medal')}
             </small>
             <h2 className="result__title display" id="result-title">
@@ -275,6 +288,7 @@ export function Result({ last, me, hero, counted, view, touch, open, busy, level
             <p>{why(t, last, side, me, name, counted)}</p>
           </header>
           {last.rounds.length > 0 && <Rounds rounds={last.rounds} side={side} />}
+          <RankChange hero={hero} last={last} standing={view?.standing} />
         </div>
         <div className="result__more">
           {!last.even && (changed(last) ? <MightEach {...about} /> : <Might {...about} />)}
@@ -303,7 +317,14 @@ export function Result({ last, me, hero, counted, view, touch, open, busy, level
                 )
               )}
               {!view?.search && (
-                <Button primary={is === 'barred'} hint={is === 'barred' ? hint : undefined} sending={busy} onClick={search}>
+                <Button
+                  primary={is === 'barred'}
+                  hint={is === 'barred' ? hint : undefined}
+                  sending={busy}
+                  // The next one for the place goes by the points after this one.
+                  disabled={last.ranked && !view?.standing}
+                  onClick={search}
+                >
                   {t('arena.another')}
                 </Button>
               )}

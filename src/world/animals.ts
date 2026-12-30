@@ -5,7 +5,7 @@ import { requireRule } from './rules';
 import { type Saying, say, spot, takes, thing } from './say';
 import { deposits, total, use } from './workshop';
 import type { Signal } from './protocol';
-export const stable = { horse: 'Ngựa đường trúc', deer: 'Hươu tuyết', bird: 'Chim đèn', fox: 'Cáo trúc' } as const;
+const kinds = ['horse', 'deer', 'bird', 'fox'] as const;
 export type Mount = 'horse' | 'deer';
 export type Pet = 'bird' | 'fox';
 export type Stable = {
@@ -88,7 +88,7 @@ export function keep(h: Hero, p: Site, arg: string): Saying {
     else delete b.mount;
     return say('receipts.stabled');
   }
-  requireRule(Object.hasOwn(stable, arg), 'refusals.petUnknown');
+  requireRule((kinds as readonly string[]).includes(arg), 'refusals.petUnknown');
   const kind = arg as Mount | Pet,
     won = !b.owned.includes(kind);
   if (!b.owned.includes(kind)) {

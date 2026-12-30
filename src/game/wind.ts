@@ -31,7 +31,7 @@ const AFLOAT = 2;
 const WAVERS = 0.9;
 const HOME = ARENA.radius - 3.5;
 /** One Flash and a ride set it off as well as a dash. */
-const RUSHES: ReadonlySet<string> = new Set(['dash', 'issen', 'thrust', 'ride']);
+const RUSHES: ReadonlySet<string> = new Set(['dash', 'issen', 'thrust', 'ride', 'rush']);
 
 /** Whether it may blow at all: in autumn, while there is a fight. The flood, the maze and heaven have a weather of their own, and before the soldiers of the night the air stands still. */
 export function hasWind({ army, biome, dragon, duel, fox, ordeal, wave }: SimState): boolean {

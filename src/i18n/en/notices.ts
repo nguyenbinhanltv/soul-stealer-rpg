@@ -125,6 +125,31 @@ export default area({
   allBolts: 'You took every bolt: tempered once more',
   noBolt: 'Not a bolt has touched you: tempered once more',
 
+  // What a brawler hears instead, under the key of the line that it takes the place of, and what only he hears
+  forms_fist: 'Your third blow follows your step: in, out or aside',
+  turned_fist: 'Raise your arms as the ring closes, and they take the blow',
+  fire_fist: 'Strike as fire reaches you, and it flies back',
+  last_fist: 'Its strength is spent: end it now',
+  guard_fist: 'A fallen lord serves you now: Liên Hoàn calls it',
+  slashCounters_fist: 'Toàn Phong knocks souls loose, even out of a belly',
+  pierceCounters_fist: 'The first palm of Song Kình tears paper, whatever it is about to do',
+  crushCounters_fist: 'What cracks stone and shells lets every blow go deeper',
+  dredge_fist: 'Broken ground hurls ghosts out of the water',
+  spider_fist: 'The second palm of Song Kình and Địa Chấn crack her shell',
+  web_fist: 'Strike the web, and it tears',
+  storm_fist: 'Lightning seeks you. Lead it onto them',
+  ordeal_fist: 'Heaven tries you. Dash clear, or take it on your raised arms',
+  bolt_fist: 'Your arms hold the bolt: your next skills are thunder',
+  wind_fist: 'With the wind at your back you dash further',
+  whirl_fist: 'Strike a whirl of leaves, or dash through it: off it goes',
+  grove_fist: 'Strike the bamboo, and it falls the way you strike',
+  ferry_fist: 'Strike its soul lanterns down before it is gone',
+  armyGong_fist: 'When it sounds, stand still',
+  armyBows_fist: 'You never stirred: the general bows, and the wind of your blows grows',
+  follows: 'A skill has landed: this can follow it',
+  blows: 'Your blows have gathered enough wind: strike the ground',
+  force: 'Your blows land harder, and you can take more',
+
   // Names of skills and of dangers, which stay Vietnamese
   beyondName: 'Sát Khí',
   chainName: 'Phản Kiếm Liên Hoàn',
@@ -133,4 +158,6 @@ export default area({
   shadowName: 'Ảo Ảnh',
   foundName: 'Phá Mê',
   passedName: 'Vượt Kiếp',
+  levinName: 'Lôi Kiếm',
+  levinName_fist: 'Lôi Quyền',
 });

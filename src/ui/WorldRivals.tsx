@@ -3,11 +3,12 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Say } from '../i18n';
 import { useT } from '../i18n/useT';
 import { serverNow } from '../net/world';
-import { current, familyName, strength, type Family, type Hero } from '../world/build';
+import { current, strength, type Family, type Hero } from '../world/build';
 import { callingOf } from '../world/callings';
 import { charmName, weaponName } from '../world/compare';
 import { enabled } from '../world/journey';
 import { HZ } from '../world/protocol';
+import { thing } from '../world/say';
 import {
   apart,
   levels,
@@ -19,11 +20,11 @@ import {
   type Level,
   type Search,
 } from '../world/versus';
-import { voiceOf } from '../world/voice';
 import { clock, count } from './WorldBout';
 import { BladeChoice, StrengthChoice } from './WorldVersus';
 import { Lend } from './WorldLend';
 import { useMediaQuery } from './hooks';
+import { useWords } from './words';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
 
@@ -34,6 +35,8 @@ export const useDevice = () => (useMediaQuery('(pointer: coarse)') ? ':touch' : 
 export interface Arms {
   blade: Family;
   even: boolean;
+  /** Whether the search is for a match that counts for the place. */
+  ranked?: boolean;
   /** How well a shadow is to play. */
   level: Level;
 }
@@ -54,7 +57,7 @@ export function Searching({ search, others = 0, hero, tick, send }: { search: Se
     <section ref={part} className="hub-search">
       {search.wide && <Wide {...{ search, tick, send }} wide={search.wide} />}
       <h3 className="display">
-        {t('arena.searching')} <time>{clock(waited)}</time>
+        {t(search.ranked ? 'ranked.searching' : 'arena.searching')} <time>{clock(waited)}</time>
       </h3>
       <p>{search.even ? t('arena.anybody') : range}</p>
       {!search.even && !search.wide && search.might > strength(hero).total && <p className="hub-soft">{t('arena.strongest')}</p>}
@@ -159,12 +162,12 @@ export function Shade({ hero, offered, arms, bring, send }: Bringing & { offered
 /** Whom others meet when they fight the shadow of this fighter: the set he wears, and his name if he lends it. */
 export function OwnShade({ hero, lend }: { hero: Hero; lend: () => void }) {
   const t = useT('world'),
-    say = voiceOf(hero);
+    say = useWords(hero);
   return (
     <section className="hub-shade" data-own>
       <h3 className="display">{t('arena.ownShade')}</h3>
       <p>
-        {t(`glossary.${callingOf(hero)}`)}, {[familyName[current(hero).pair[0]], weaponName(hero), charmName(hero)].map(say).join(', ')}
+        {t(`glossary.${callingOf(hero)}`)}, {[thing(current(hero).pair[0]), weaponName(hero), charmName(hero)].map(say).join(', ')}
       </p>
       <p>
         {t('glossary.power')} {count(strength(hero).total)}. {hero.journey?.friends?.shade ? t('arena.lent', { name: hero.name }) : t('arena.nameless')}

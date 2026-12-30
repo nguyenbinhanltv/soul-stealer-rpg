@@ -22,6 +22,7 @@ export function nameOf(command: Command, hand: Hand): PlainKey {
   const skill = hand.calling && hand.slots.length > 1 ? looks[hand.calling].slots[command as Slot] : undefined;
   if (skill) return skill;
   if (hand.ground === 'world' && command === secondOf(hand)) return flags.keys && hand.calling ? `keys.${hand.calling}Skill` : 'keys.volleyWorld';
+  if (hand.ground === 'world' && command === 'book' && hand.calling && hand.calling !== 'sword') return `keys.cycleTargetWorld_${hand.calling}`;
   return (hand.ground === 'tower' ? TOWER : WORLD)[command] ?? (`keys.${command}` as PlainKey);
 }
 
@@ -50,7 +51,7 @@ export interface Tidings {
   read(): void;
 }
 /** Told once for the keys and once for a gamepad, in each mode. Nothing if there is nothing to say. */
-export function tidings(veteran: boolean, say: (text: string) => string = (text) => text): Tidings | null {
+export function tidings(veteran: boolean): Tidings | null {
   const { settings, hand, pad } = hud.get(),
     what = hand.ground + (pad ? '.pad' : '');
   if (!first(what, veteran)) return null;
@@ -62,7 +63,7 @@ export function tidings(veteran: boolean, say: (text: string) => string = (text)
     line: (t) =>
       others
         .map((command) => {
-          const name = say(t(command === 'toggleAuto' ? 'glossary.auto' : nameOf(command, hand)));
+          const name = t(command === 'toggleAuto' ? 'glossary.auto' : nameOf(command, hand));
           // What has no button of its own is found on the page that Select opens.
           return `${name} ${pad ? padName(pad, buttonsOf(map, command)[0] ?? 'select') : nameOfKey(ownKey(map, command))}`;
         })

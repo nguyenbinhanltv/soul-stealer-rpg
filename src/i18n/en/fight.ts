@@ -58,10 +58,20 @@ export default area({
   letGo: 'Let go',
   recall: 'Recall',
   rests: 'Ready in {seconds} s',
-  recalling: 'Returning',
+  recalling: 'Coming back',
   actions: 'Actions',
   lordNext: ', comes with the next One Flash',
   lordRests: ', rests',
+
+  // A brawler, who has no blades: what the same places say for him
+  force: 'Nội Lực',
+  ronin_fist: names.fist,
+  slash_fist: 'Punch',
+  soulsFor_fist: 'Souls towards your next Nội Lực',
+  lordNext_fist: ', comes with the next Liên Hoàn',
+  kneels_fist: 'Beaten down. Liên Hoàn ends it',
+  // His bare fists do not let the lightning go.
+  laden_fist: { one: '1 skill hit left', other: '{n} skill hits left' },
 
   // The floor
   floor: 'Floor {floor}',

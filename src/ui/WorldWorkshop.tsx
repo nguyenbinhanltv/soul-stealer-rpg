@@ -1,6 +1,6 @@
-import { callingOf, craftsmen } from '../world/callings';
-import type { Word } from '../world/say';
-import { useWords, whyNot } from './words';
+import { callingOf } from '../world/callings';
+import { numbered, say, thing, type Said, type Word } from '../world/say';
+import { number, opening, placeIn, useLines, useWords, whyNot } from './words';
 import { Fragment, useEffect, useState } from 'react';
 import {
   canTry,
@@ -8,26 +8,25 @@ import {
   capacity,
   decorations,
   deposits,
+  engraved,
   engravings,
-  gearNames,
   jobGrades,
-  jobs,
   knownPatterns,
   lineOf,
   linePrice,
   lot,
+  materials,
   nodesAt,
   orderSkill,
   patternPrice,
-  patterns,
   quality,
-  restLeft,
+  restOf,
   shelvedBy,
   slotOf,
-  stock,
   tariff,
   techniques,
   total,
+  trades,
   upgrade,
   usedBy,
   wideHelps,
@@ -40,34 +39,35 @@ import { resolveHero, strength, type Hero } from '../world/build';
 import { enabled } from '../world/journey';
 import { orderPoints } from '../world/market';
 import { hasStature } from '../world/progression';
-import { distance, marks, places } from '../world/shore';
+import { distance, places } from '../world/shore';
 import { serverNow } from '../net/world';
-import { useT } from '../i18n/useT';
 import { Button } from './parts/Button';
-import { figure, losses } from '../world/compare';
+import { losses } from '../world/compare';
 import { WorldCompare } from './WorldCompare';
 import { Choice } from './parts/Choice';
 import { Confirm } from './parts/Confirm';
 import { Mark } from './parts/Mark';
-import { engravingName, wishFor } from './trial';
+import { wishFor } from './trial';
 import type { AdventureProps } from './WorldAdventure';
+import type { PlainKey } from '../i18n';
 
-const options = (words: string[]) => words.map((value) => ({ value, name: value, content: value }));
 const describe = (h: Hero) => {
-  const { power, tempo, max } = resolveHero(h);
+  const { power, tempo, max } = resolveHero(h),
+    health = String(max);
   // Beside Lực chiến with its thousands, a dot can no longer stand for the decimal comma.
   return hasStature(h)
-    ? 'Lực ' + figure(power) + ' · Tốc ' + figure(tempo) + ' · ' + max + ' HP · Lực chiến ' + figure(strength(h).total)
-    : 'Lực ' + power.toFixed(1) + ' · Tốc ' + tempo.toFixed(1) + ' · ' + max + ' HP';
+    ? say('bench.figuresMight', { power: number(power, 2), tempo: number(tempo, 2), health, might: strength(h).total })
+    : say('bench.figures', { power: power.toFixed(1), tempo: tempo.toFixed(1), health });
 };
-const linePrices = { free: 'miễn phí', paper: '1 bản khắc', ash: '30 tro' };
-const names = Object.keys(stock) as Material[];
+const linePrices = {
+  free: 'bench.priceFree',
+  paper: 'bench.pricePaper',
+  ash: 'bench.priceAsh',
+} as const satisfies Record<string, PlainKey>;
+/** The parts of the workshop. The page of the trades opens on the second one. */
+const parts = { forge: 'bench.forge', jobs: 'bench.trades', materials: 'glossary.materials' } as const satisfies Record<string, PlainKey>;
+type Part = keyof typeof parts;
 type Offer = { cmd: string; name: string; rev: number };
-const turns = (from: number, to: number) => (
-  <>
-    {figure(from)} <Mark of="next" says="thành" /> {figure(to)}
-  </>
-);
 export function WorldWorkshop({
   hero: h,
   frame,
@@ -78,24 +78,30 @@ export function WorldWorkshop({
   jobsFirst = false,
   tab: first = '',
 }: AdventureProps & { jobsFirst?: boolean }) {
-  const t = useT('world');
+  const t = useLines(h),
+    v = useWords(h);
   const b = h.journey!.bench!,
-    v = useWords(h),
     /** Whether every change is shown on the card first. */
     carded = frame.areaPreview || enabled(h, 'relics');
   const model = (it: Item) =>
-    v(gearNames[it.model]) + ' +' + it.level + (it.id === it.model ? '' : ' · ' + it.id.slice(1));
+    v(say('plan.gearAt', { gear: thing(it.model), level: it.level })) + (it.id === it.model ? '' : ' · ' + it.id.slice(1));
+  const wares = (k: Material, n: number) => v(say(`wares.${k}`, { n })),
+    listing = (all: string[]) => all.join(', '),
+    turns = (from: number, to: number) => (
+      <>
+        {number(from, 2)} <Mark of="next" says={t('loadout.becomes')} /> {number(to, 2)}
+      </>
+    );
   // The marks are drawn on the blade, so nobody sees them on a hand wrap or a brush.
   const sword = callingOf(h) === 'sword';
-  const shown = (k: Decor) => (k === 'mold' && !sword ? 'Chỉ hiện trên kiếm +9 của ' + craftsmen.sword.name + '.' : decorations[k]);
+  const shown = (k: Decor) => (k === 'mold' && !sword ? t('bench.moldSword', { calling: t('glossary.sword') }) : t(`bench.${k}`));
   const on = enabled(h, 'jobs');
-  const [tab, setTab] = useState(first === 'Vật liệu' ? first : jobsFirst && on ? 'Nghề' : 'Rèn');
+  const [tab, setTab] = useState<Part>(first === 'materials' ? first : jobsFirst && on ? 'jobs' : 'forge');
   const [chosen, choose] = useState(b.refs[h.active].weapon?.id ?? '');
   const [offer, ask] = useState<Offer>();
   const [count, size] = useState('1');
-  const [selected, select] = useState(jobs.includes(first) ? first : jobs[b.pin ?? 0]);
+  const [idx, select] = useState(first.startsWith('trade') ? +first.slice(5) : (b.pin ?? 0));
   const [wrong, tryAgain] = useState(false);
-  const idx = jobs.indexOf(selected);
   const can = canWork(h),
     ready = frame.area === 'shore' && distance(self, places.forge) <= 12 && !frame.combat;
   const now = serverNow(),
@@ -118,22 +124,29 @@ export function WorldWorkshop({
       {name}
     </Button>
   );
-  const pointing = (id: string, label: string) => <Button onClick={() => track(id)}>Ghim {label}</Button>;
+  const pointing = (id: string, label: PlainKey) => <Button onClick={() => track(id)}>{t(label)}</Button>;
   const quantity = (
-    <Choice className="choice--words" label="Số lượng" value={count} onChange={size} options={options(['1', '5', '10'])} />
+    <Choice
+      className="choice--words"
+      label={t('bench.quantity')}
+      value={count}
+      onChange={size}
+      options={['1', '5', '10'].map((value) => ({ value, name: value, content: value }))}
+    />
   );
   const wideNote = (
-    <p>{v('Lưỡi rộng chỉ đổi nhát quét của Đột phá II.')}{wideHelps(h) ? '' : ' Chưa có tác dụng với bộ này.'}</p>
+    <p>
+      {t('craft.wideRule')}
+      {!wideHelps(h) && ' ' + t('bench.wideIdle')}
+    </p>
   );
   const inventory = (
-    <p>
-      {figure(h.ash)} tro · {figure(b.issued - b.spent)} tinh thạch · {figure(total(b, 'blank'))} phôi
-    </p>
+    <p>{v([say('loadout.ash', { amount: h.ash }), say('bench.stones', { n: b.issued - b.spent }), say('bench.blanks', { n: total(b, 'blank') })])}</p>
   );
   if (offer && offer.rev === h.version && usable) {
     const copy = structuredClone(h),
       next = copy.journey!.bench!;
-    let result: Word = '',
+    let result: Said = [],
       error: Word = '',
       trial: Hero | undefined;
     try {
@@ -144,16 +157,16 @@ export function WorldWorkshop({
     } catch (e) {
       error = whyNot(e);
     }
-    const changes = names.filter((k) => total(b, k) !== total(next, k));
+    const changes = materials.filter((k) => total(b, k) !== total(next, k));
     const piece = /^decor:(\w+)/.exec(offer.cmd)?.[1] as Decor | undefined;
     return (
       <>
-        <p className="settings__label">Lò rèn · Bộ {h.active + 1}</p>
+        <p className="settings__label">{t('bench.forgeSet', { n: h.active + 1 })}</p>
         <h3 className="display">{offer.name}</h3>
         {error ? (
           <>
             <p className="world-unmet">{v(error)}</p>
-            <Button onClick={() => ask(undefined)}>Quay lại</Button>
+            <Button onClick={() => ask(undefined)}>{t('common.back')}</Button>
           </>
         ) : (
           <>
@@ -161,17 +174,21 @@ export function WorldWorkshop({
             {trial && <p>{t('relics.ifWorn', { n: h.active + 1 })}</p>}
             {carded ? (
               <WorldCompare before={h} after={trial ?? copy} workshop />
-            ) : describe(h) !== describe(copy) && (
+            ) : v(describe(h)) !== v(describe(copy)) && (
               <>
-                <p>Trước · {describe(h)}</p>
-                <p>Sau · {describe(copy)}</p>
-                {hasStature(h) && !!losses(h, copy).length && <p className="world-alert">Mất {losses(h, copy).join(' · ')}</p>}
+                <p>{t('bench.before')} · {v(describe(h))}</p>
+                <p>{t('bench.after')} · {v(describe(copy))}</p>
+                {hasStature(h) && !!losses(h, copy).length && (
+                  <p className="world-alert">
+                    {t('relics.lost')} {losses(h, copy).map(v).join(' · ')}
+                  </p>
+                )}
               </>
             )}
             {offer.cmd.endsWith(':wide') && wideNote}
             {piece && <p>{shown(piece)}</p>}
             <Confirm
-              label="Xác nhận"
+              label={t('relics.confirm')}
               busy={busy}
               onConfirm={() => {
                 ask(undefined);
@@ -179,17 +196,17 @@ export function WorldWorkshop({
               }}
               onCancel={() => ask(undefined)}
             >
-              {offer.cmd.startsWith('melt') && <p>Tháo vĩnh viễn. Chỉ nhận lại một phôi khóa.</p>}
-              {piece && <p>Món này không lấy lại được. Cất đi và bày lại miễn phí.</p>}
+              {offer.cmd.startsWith('melt') && <p>{t('bench.meltRule')}</p>}
+              {piece && <p>{t('bench.decorRule')}</p>}
               <p>
-                Tro {turns(h.ash, copy.ash)} · Tinh thạch {turns(b.issued - b.spent, next.issued - next.spent)}
+                {t('glossary.ash')} {turns(h.ash, copy.ash)} · {t('glossary.stone')} {turns(b.issued - b.spent, next.issued - next.spent)}
               </p>
               {!!changes.length && (
                 <p>
                   {changes.map((k, i) => (
                     <Fragment key={k}>
                       {i > 0 && ' · '}
-                      {stock[k]} {turns(total(b, k), total(next, k))} ({lot(next, k).bound} khóa)
+                      {v(thing(k))} {turns(total(b, k), total(next, k))} ({t('bench.bound', { amount: String(lot(next, k).bound) })})
                     </Fragment>
                   ))}
                 </p>
@@ -205,9 +222,10 @@ export function WorldWorkshop({
   const q = it && upgrade(h, it),
     id = it && it.id + ':' + it.revision;
   const worn = it ? usedBy(b, it.id) : [];
-  const others = it ? shelvedBy(h, it.id).map((c) => craftsmen[c].name) : [];
+  const others = it ? shelvedBy(h, it.id).map((c) => t(`glossary.${c}`)) : [];
   const slot = it && slotOf(it.model);
-  const moulds = knownPatterns(h);
+  const moulds = knownPatterns(h),
+    mould = (k: number) => v(numbered('pattern', k));
   const tempering = it && it.level >= 8 && (!b.proof || (it.level === 9 && !b.badges.includes(it.id)));
   const grade = b.grades[idx],
     skill = b.skill[idx],
@@ -215,33 +233,33 @@ export function WorldWorkshop({
   return (
     <>
       <p className="settings__label">
-        Bộ {h.active + 1} · {b.items.length}/{capacity} món
+        {t('bench.room', { set: h.active + 1, held: b.items.length, all: capacity })}
       </p>
       {inventory}
       <Choice
-        label="Xưởng"
+        label={t('bench.title')}
         className="choice--words"
         value={tab}
-        options={options(on ? ['Rèn', 'Nghề', 'Vật liệu'] : ['Rèn', 'Vật liệu'])}
-        onChange={setTab}
+        options={(Object.keys(parts) as Part[]).filter((value) => on || value !== 'jobs').map((value) => ({ value, name: t(parts[value]), content: t(parts[value]) }))}
+        onChange={(id) => setTab(id as Part)}
       />
       {!can ? (
-        <p className="world-unmet">{v('Cần 1.200 tu vi và ô kỹ năng II. Học tại Kiếm phổ.')}</p>
+        <p className="world-unmet">{t('craft.needBook')}</p>
       ) : (
         !ready && (
           <div className="world-row">
-            <p className="world-unmet">{frame.combat ? 'Đang giao tranh' : 'Chế tạo và đổi đồ tại lò rèn'}</p>
-            {frame.area === 'shore' ? pointing('forge', 'lò rèn') : pointing('ferry', 'thuyền về bến')}
+            <p className="world-unmet">{frame.combat ? t('field.isFighting') : t('bench.atForge')}</p>
+            {frame.area === 'shore' ? pointing('forge', 'relics.pin') : pointing('ferry', 'field.pinBoatHome')}
           </div>
         )
       )}
-      {tab === 'Rèn' && (
+      {tab === 'forge' && (
         <>
           {!it ? (
-            <p className="world-unmet">{v('Mở vũ khí hoặc bùa ở mục Trang bị của Kiếm phổ.')}</p>
+            <p className="world-unmet">{t('craft.openGear')}</p>
           ) : (
             <>
-              <div className="choice choice--words world-row" role="group" aria-label="Chọn món">
+              <div className="choice choice--words world-row" role="group" aria-label={t('bench.choosePiece')}>
                 {b.items.map((x) => (
                   <button
                     key={x.id}
@@ -257,64 +275,61 @@ export function WorldWorkshop({
                 ))}
               </div>
               <h3 className="display">
-                {model(it)} · {quality(it.level)}
+                {model(it)} · {v(quality(it.level))}
               </h3>
               <p>
                 {worn.length
-                  ? 'Đang dùng ở bộ ' + worn.map((i) => i + 1).join(', ')
+                  ? t('bench.usedIn', { sets: listing(worn.map((i) => String(i + 1))) })
                   : others.length
-                    ? 'Đang dùng ở bộ của ' + others.join(', ')
-                    : 'Trong kho'}
-                {it.guarded ? ' · Đã bảo vệ' : ''}
+                    ? t('bench.usedBy', { others: listing(others) })
+                    : t('bench.inChest')}
+                {it.guarded && ' · ' + t('bench.guarded')}
               </p>
               <p>
-                {describe(h)} ·{' '}
-                {slot === 'weapon' ? 'Lực PvE +' + it.level * 0.5 + '%' : 'HP +' + it.level + '%'}
+                {v(describe(h))} ·{' '}
+                {slot === 'weapon'
+                  ? t('bench.powerPve', { share: String(it.level * 0.5) })
+                  : t('bench.moreHealth', { share: it.level })}
               </p>
               {it.level < 9 ? (
                 <div className="world-recipe">
                   <p>
-                    +{q.n} · {q.crystals} tinh thạch, {figure(q.ash)} tro, {q.blanks} phôi
+                    +{q.n} · {listing([say('bench.stones', { n: q.crystals }), say('loadout.ash', { amount: q.ash }), say('bench.blanks', { n: q.blanks })].map(v))}
                   </p>
                   {q.missing.length ? (
                     <p className="world-unmet">{v(q.missing)}</p>
                   ) : (
-                    usable && offerFor('raise:' + id, 'Cường hóa +' + q.n)
+                    usable && offerFor('raise:' + id, t('bench.raise', { level: q.n }))
                   )}
                 </div>
               ) : (
                 <>
                   <p>
                     {b.badges.includes(it.id)
-                      ? v('Huy hiệu · Kiếm bất động')
-                      : 'Đeo món này rồi đỡ chuẩn tại hình nhân để nhận dấu Huyền.'}
+                      ? t('craft.badgeStill')
+                      : t('bench.stillWay')}
                   </p>
                   <p>
-                    {v(
-                      b.pure?.includes(it.id)
-                        ? 'Huy hiệu · Kiếm vô trần · Nhát kết để lại nét mực riêng'
-                        : 'Đeo món này rồi chọn Thử không trúng đòn tại hình nhân ' +
-                            'để nhận Kiếm vô trần và nét mực riêng.',
-                    )}
+                    {t(b.pure?.includes(it.id) ? 'craft.badgePure' : 'craft.badgeWay')}
                   </p>
                 </>
               )}
               {it.level >= 2 && !b.learned && usable && (
                 <>
-                  <p>Thợ Lâm · Muốn giữ nguyên thế đánh khi vừa lên Tinh, con khắc gì?</p>
-                  {wrong && <p>Mỗi nét đều có đánh đổi. Thử lại.</p>}
+                  <p>{t('bench.question')}</p>
+                  {wrong && <p>{t('bench.wrong')}</p>}
                   <div className="world-row">
-                    <Button onClick={() => tryAgain(true)}>{v('Lưỡi rộng')}</Button>
-                    {free('lesson:blank', 'Để trống')}
+                    <Button onClick={() => tryAgain(true)}>{t('lessons.wide')}</Button>
+                    {free('lesson:blank', t('things.none'))}
                   </div>
                 </>
               )}
               {tempering && (
-                <p>{v('Mang món đang đeo đến hình nhân, chọn Luyện đỡ đòn rồi chém khi vòng đỏ khép.')}</p>
+                <p>{t('craft.bringToDummy')}</p>
               )}
               {(tempering || (it.level === 9 && !b.pure?.includes(it.id))) &&
                 frame.area === 'shore' &&
-                pointing('dummy', 'hình nhân')}
+                pointing('dummy', 'field.pinDummy')}
               {it.level >= 3 && slot === 'weapon' && wideNote}
               {it.level >= 3 &&
                 it.lines.map((tone, i) => {
@@ -324,13 +339,13 @@ export function WorldWorkshop({
                   return (
                     <div key={i} className="world-recipe">
                       <p>
-                        Nét {i + 1} · {v(engravings[tone])}
-                        {using ? ' · Đang dùng' : ''}
+                        {t('bench.line', { n: i + 1 })} · {t(engravings[tone])}
+                        {using && ' · ' + t('relics.alternate-true')}
                       </p>
-                      {tone === 'plain' && <p>{v(engravings[line])}</p>}
+                      {tone === 'plain' && <p>{t(engravings[line])}</p>}
                       {tone === 'plain' && using && canTry(h, slot) && (
                         <>
-                          <p>Thử trước 30 giây ở hình nhân. Chưa khắc, không tốn gì.</p>
+                          <p>{t('bench.tryRule')}</p>
                           {frame.area === 'shore' && (
                             <Button
                               onClick={() => {
@@ -338,7 +353,7 @@ export function WorldWorkshop({
                                 track('dummy');
                               }}
                             >
-                              Thử {v(engravingName(slot))} ở hình nhân
+                              {t('bench.tryLine', { line: v(engraved(line)) })}
                             </Button>
                           )}
                         </>
@@ -347,11 +362,11 @@ export function WorldWorkshop({
                         <div className="world-row">
                           {offerFor(
                             'line:' + id + ':' + i + ':' + next,
-                            (tone === 'plain' ? 'Khắc' : 'Bỏ nét') + ' · ' + linePrices[linePrice(b, it, i, next)],
+                            (tone === 'plain' ? t('loadout.carve') : t('bench.lineOff')) + ' · ' + t(linePrices[linePrice(b, it, i, next)]),
                           )}
                           {pick?.id === it.id &&
                             !using &&
-                            offerFor('switch:' + id + ':' + i, 'Dùng nét ' + (i + 1))}
+                            offerFor('switch:' + id + ':' + i, t('bench.useLine', { n: i + 1 }))}
                         </div>
                       )}
                     </div>
@@ -359,70 +374,78 @@ export function WorldWorkshop({
                 })}
               {usable && (
                 <div className="world-row">
-                  {pick?.id !== it.id && offerFor('equip:' + id, 'Trang bị')}
-                  {free('protect:' + id, it.guarded ? 'Bỏ bảo vệ' : 'Bảo vệ')}
-                  {offerFor('copy:' + id, 'Rèn thêm · 3 phôi, 90 tro')}
+                  {pick?.id !== it.id && offerFor('equip:' + id, t('loadout.equip'))}
+                  {free('protect:' + id, it.guarded ? t('bench.unguard') : t('bench.guard'))}
+                  {offerFor('copy:' + id, t('bench.copy'))}
                   {!it.guarded &&
                     !worn.length &&
                     !others.length &&
                     it.id !== it.model &&
-                    offerFor('melt:' + id, 'Tháo món này')}
+                    offerFor('melt:' + id, t('bench.melt'))}
                 </div>
               )}
             </>
           )}
           {b.waiting.map((x) => (
             <div key={x.id}>
-              <p>Ngăn chờ · {model(x)}</p>
-              {usable && (enabled(h, 'relics') ? offerFor : free)('take:' + x.id, 'Nhận vào kho')}
+              <p>
+                {t('bench.waiting')} · {model(x)}
+              </p>
+              {usable && (enabled(h, 'relics') ? offerFor : free)('take:' + x.id, t('bench.takeIn'))}
             </div>
           ))}
           {enabled(h, 'story') && (
             <div className="world-recipe">
               <p>
                 {sword
-                  ? 'Khuôn vân · Chỉ đổi vẻ ngoài của vũ khí. Ai ở gần cũng thấy.'
-                  : 'Khuôn vân · Chỉ hiện trên kiếm của ' + craftsmen.sword.name + '.'}
+                  ? t('bench.mouldRule')
+                  : t('bench.mouldSword', { calling: t('glossary.sword') })}
               </p>
               {!moulds.length ? (
-                <p className="world-unmet">Hoàn tất chương V để mở khuôn đầu tiên</p>
+                <p className="world-unmet">{t('bench.mouldFirst')}</p>
               ) : (
                 can && (
                   <div className="world-row">
                     {moulds.map((k) =>
                       b.pattern === k
-                        ? free('pattern:0', 'Gỡ ' + patterns[k - 1])
-                        : free('pattern:' + k, 'Khắc ' + patterns[k - 1]),
+                        ? free('pattern:0', t('bench.mouldOff', { mould: mould(k) }))
+                        : free('pattern:' + k, t('bench.mouldOn', { mould: mould(k) })),
                     )}
                     {usable &&
                       moulds.length === 1 &&
-                      offerFor('mould', 'Học ' + patterns[2 - moulds[0]] + ' · ' + patternPrice + ' tro')}
+                      offerFor('mould', t('bench.mouldLearn', { mould: mould(3 - moulds[0]), ash: patternPrice }))}
                   </div>
                 )
               )}
             </div>
           )}
           <p>
-            Đã nhận {figure(b.issued)} tinh thạch · Đã dùng {figure(b.spent)}. Mỗi 100 tu vi sau 1.200 nhận một viên.
+            {t('bench.stoneRule', { issued: b.issued, spent: b.spent })}
           </p>
         </>
       )}
-      {tab === 'Nghề' && on && (
+      {tab === 'jobs' && on && (
         <>
-          <Choice label="Sổ nghề" className="choice--words" value={selected} options={options(jobs)} onChange={select} />
+          <Choice
+            label={t('field.professions')}
+            className="choice--words"
+            value={String(idx)}
+            options={trades.map((value) => ({ value: String(value), name: v(numbered('trade', value)), content: v(numbered('trade', value)) }))}
+            onChange={(i) => select(+i)}
+          />
           <h3 className="display">
-            {selected} · Bậc {grade + 1}
+            {v(numbered('trade', idx))} · {t('plan.grade', { n: grade + 1 })}
           </h3>
           <p>
-            {skill} công · {b.orders[idx]} đơn đã giao
+            {t('bench.work', { amount: String(skill) })} · {t('bench.delivered', { n: b.orders[idx] })}
           </p>
           <div className="world-row">
             {can &&
-              free('pin:' + (b.pin === idx ? 'off' : idx), b.pin === idx ? 'Bỏ ghim nghề' : 'Ghim nghề')}
+              free('pin:' + (b.pin === idx ? 'off' : idx), b.pin === idx ? t('bench.unpinTrade') : t('bench.pinTrade'))}
             {usable &&
               offerFor(
                 'order:' + idx + ':' + b.orders[idx],
-                'Giao 3 ' + stock[product] + ' cho thợ · +' + orderSkill + ' công',
+                t('bench.deliver', { goods: wares(product, 3), work: orderSkill }),
               )}
           </div>
           {deposits.map(
@@ -430,15 +453,15 @@ export function WorldWorkshop({
               d.job === idx && (
                 <div key={i} className="world-row">
                   <p>
-                    {marks(d.area)[d.id].label} · {d.area === 'lake' ? 'Băng Hồ' : 'Bến Đèn'} ·{' '}
-                    {restLeft(b, i, now) || 'Đến lượt'}
-                    {h.journey!.wallet?.job && i >= orderPoints && ' · Chưa tính vào đơn thợ'}
+                    {opening(placeIn(v, d.area, d.id))} · {v(thing(d.area))} ·{' '}
+                    {restOf(b, i, now) ? t('field.timeLeft', { time: restOf(b, i, now) }) : t('bench.due')}
+                    {h.journey!.wallet?.job && i >= orderPoints && ' · ' + t('bench.notForOrder')}
                   </p>
                   {can && node === i && !frame.combat ? (
-                    b.due[i] > now ? null : free('gather:' + i, 'Thu ' + stock[product])
+                    b.due[i] > now ? null : free('gather:' + i, t('field.gatherGood', { good: v(thing(product)) }))
                   ) : (
                     <Button onClick={() => track(d.area === frame.area ? d.id : 'ferry')}>
-                      {d.area === frame.area ? 'Ghim điểm' : 'Tới thuyền'}
+                      {d.area === frame.area ? t('bench.pinPoint') : t('bench.toBoat')}
                     </Button>
                   )}
                 </div>
@@ -446,74 +469,76 @@ export function WorldWorkshop({
           )}
           {grade < 3 && (
             <p>
-              Bậc kế · {jobGrades[grade + 1]} công và nộp 1 {stock[techniques[idx * 4 + grade].id]} mẫu.
+              {t('bench.nextGrade', { work: String(jobGrades[grade + 1]), goods: wares(techniques[idx * 4 + grade].id, 1) })}
             </p>
           )}
           {usable &&
             grade < 3 &&
             skill >= jobGrades[grade + 1] &&
-            offerFor('learn:' + idx + ':' + (grade + 1), 'Nộp mẫu học bậc ' + (grade + 2))}
+            offerFor('learn:' + idx + ':' + (grade + 1), t('bench.learnGrade', { n: grade + 2 }))}
           {quantity}
           {techniques.slice(idx * 4, idx * 4 + 4).map(({ id, cost }, i) => (
             <div className="world-recipe" key={id}>
               <p>
-                {stock[id]}
+                {v(thing(id))}
                 {i <= grade &&
-                  (Object.keys(cost).length
-                    ? ' · Cần ' +
-                      Object.entries(cost)
-                        .map(([k, v]) => v! * n + ' ' + stock[k as Material])
-                        .join(' · ')
-                    : ' · Thu ở bãi')}
+                  ' · ' +
+                    (Object.keys(cost).length
+                      ? t('bench.takes', {
+                          goods: Object.entries(cost)
+                            .map(([k, each]) => wares(k as Material, each! * n))
+                            .join(' · '),
+                        })
+                      : t('bench.fromCamps'))}
               </p>
-              {i > grade && <p className="world-unmet">Cần bậc {i + 1}</p>}
+              {i > grade && <p className="world-unmet">{t('bench.needsGrade', { n: i + 1 })}</p>}
               {i <= grade &&
                 usable &&
                 !!Object.keys(cost).length &&
-                offerFor('make:' + (idx * 4 + i) + ':' + n, 'Làm ' + n + ' ' + stock[id])}
+                offerFor('make:' + (idx * 4 + i) + ':' + n, t('bench.make', { goods: wares(id, n) }))}
             </div>
           ))}
         </>
       )}
-      {tab === 'Vật liệu' && (
+      {tab === 'materials' && (
         <>
-          <p>Thợ bán đồ khóa. Chế tạo dùng phần khóa trước, giữ riêng từng sản phẩm.</p>
+          <p>{t('bench.chestRule')}</p>
           {quantity}
-          {names
+          {materials
             .filter((k) => total(b, k) || ['blank', 'reed', 'ore'].includes(k))
             .map((k) => (
               <div className="world-recipe" key={k}>
                 <p>
-                  {stock[k]} · {total(b, k)} trong kho · {lot(b, k).bound} khóa
+                  {v(thing(k))} · {t('bench.held', { amount: String(total(b, k)) })} · {t('bench.bound', { amount: String(lot(b, k).bound) })}
                 </p>
                 {usable &&
                   ['blank', 'reed', 'ore'].includes(k) &&
                   offerFor(
                     'buy:' + k + ':' + n,
-                    'Mua ' + n + ' ' + stock[k] + ' · ' + (k === 'blank' ? 15 : 5) * n + ' tro',
+                    t('bench.buy', { goods: wares(k, n), ash: (k === 'blank' ? 15 : 5) * n }),
                   )}
               </div>
             ))}
-          {usable && b.items.some((x) => x.level === 9) && offerFor('exchange', 'Đổi 10 tinh thạch lấy một phôi khóa')}
+          {usable && b.items.some((x) => x.level === 9) && offerFor('exchange', t('bench.exchange'))}
           {on && (
             <>
-              <h3 className="display">Đồ bày</h3>
-              {(Object.keys(decorations) as Decor[]).map((k) => {
-                const made = techniques.findIndex((t) => t.id === k),
+              <h3 className="display">{t('bench.ornaments')}</h3>
+              {decorations.map((k) => {
+                const made = techniques.findIndex(({ id }) => id === k),
                   set = b.decor?.[k];
                 return (
                   <div className="world-recipe" key={k}>
                     <p>
-                      {stock[k]}
-                      {set === undefined ? '' : set ? ' · Đang bày' : ' · Đã cất'} · {shown(k)}
+                      {v(thing(k))}
+                      {set !== undefined && ' · ' + (set ? t('bench.setUp') : t('bench.away'))} · {shown(k)}
                     </p>
                     {set !== undefined ? (
-                      can && free('decor:' + k + ':' + (1 - set), set ? 'Cất đi' : 'Bày lại')
+                      can && free('decor:' + k + ':' + (1 - set), set ? t('bench.putAway') : t('bench.setUpAgain'))
                     ) : total(b, k) ? (
-                      usable && offerFor('decor:' + k + ':1', 'Bày · Dùng 1 ' + stock[k])
+                      usable && offerFor('decor:' + k + ':1', t('bench.decorate', { goods: wares(k, 1) }))
                     ) : (
                       <p className="world-unmet">
-                        Cần 1 {stock[k]} · {jobs[Math.floor(made / 4)]} bậc {(made % 4) + 1} làm được
+                        {t('bench.madeBy', { goods: wares(k, 1), trade: v(numbered('trade', Math.floor(made / 4))), n: (made % 4) + 1 })}
                       </p>
                     )}
                   </div>

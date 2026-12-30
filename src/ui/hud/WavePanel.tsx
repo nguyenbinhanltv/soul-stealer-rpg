@@ -1,8 +1,9 @@
 /** The number of the floor, the way to the next lord, what is left to do, and the omen over it all. */
-import { LEVIN, OMENS, stepOf, WAVES_PER_ZONE } from '../../game/config';
+import { OMENS, stepOf, WAVES_PER_ZONE } from '../../game/config';
 import type { Say } from '../../i18n';
 import { useT } from '../../i18n/useT';
 import { useHud, type HudState } from '../store';
+import { useVoice } from '../voice';
 
 /** What is left to do on this floor. */
 export function goalOf(t: Say, { bolts, offer, wavePhase, boss, gate, remaining: n }: HudState): string {
@@ -37,13 +38,13 @@ function Omen() {
 
 /** His blades have lightning in them. */
 function Levin() {
-  const t = useT('tower');
+  const t = useVoice();
   const laden = useHud((s) => s.laden);
   if (laden === 0) return null;
   return (
     <p className="wave__omen" data-omen="levin">
       <span className="wave__sign display" lang="vi">
-        {LEVIN.name}
+        {t('notices.levinName')}
       </span>
       <span>{t('fight.laden', { n: laden })}</span>
     </p>

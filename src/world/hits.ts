@@ -1,13 +1,14 @@
 import { current, resolveHero, type Family, type Hero, type Weapon } from './build';
 import { callingOf, craftsmen, type Calling } from './callings';
 import { fresh, switchOf, type Own } from './crafts/craft';
-import { HZ, label, neutral, type Kind, type Pose } from './protocol';
+import { HZ, neutral, type Kind, type Pose } from './protocol';
 import { enabled } from './journey';
 import { wornRelics } from './relics';
 import type { Reason } from './skills';
 import type { Slot } from '../slots';
 import { origin, type Point } from './shore';
-import type { PlainCode } from './say';
+import { say, textOf, thing, type PlainCode } from './say';
+import { isLord } from './lords';
 
 export function actor(id: string, kind: Kind, pos: Point, hp: number): Pose {
   return {
@@ -17,7 +18,7 @@ export function actor(id: string, kind: Kind, pos: Point, hp: number): Pose {
     z: pos.z,
     hp,
     max: hp,
-    name: label[kind],
+    name: textOf(isLord(kind) ? say(`lords.${kind}`) : thing(kind)),
     face: 0,
     anim: 'idle',
     until: 0,

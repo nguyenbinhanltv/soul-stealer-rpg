@@ -10,6 +10,7 @@
 @import './menus.css';
 @import './lobby.css';
 @import './ladder.css';
+@import './ranks.css';
 @import './settings.css';
 @import './page.css';
 @import './record.css';
@@ -22,3 +23,4 @@
 @import './tower.css';
 @import './towerPages.css';
 @import './towerEnds.css';
+@import './fighter.css';

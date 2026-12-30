@@ -1,4 +1,4 @@
-import type { Hero } from './build';
+import { level, type Hero } from './build';
 import { doors, progression, realms, type Door, type Method, type RealmBook } from './realms';
 import { requireRule } from './rules';
 import { joined, numbered, say, thing, type Saying } from './say';
@@ -26,17 +26,29 @@ export function ahead(h: Hero): Weight | undefined {
   const { rank, waiting } = profile(h)!;
   return weights[waiting ? progression(h.xp, h.journey!.book.passed + 1).rank : rank + 1];
 }
-const percent = (n: number) => '+' + n.toLocaleString('vi-VN') + '%';
 /** What the way from one realm to another gives, in one short line. */
-export const gift = (to: Weight, from = weights[0]) =>
-  percent(to.power - from.power) + ' lực, ' + percent(to.health - from.health) + ' HP tối đa';
+export const gift = (to: Weight, from = weights[0]) => say('receipts.realmGift', { power: to.power - from.power, health: to.health - from.health });
 /** The same for a hero who has just moved up, or nothing while the realm stays or weighs nothing. */
 function given(from: Weight, h: Hero): Saying | undefined {
   const to = weight(h);
-  if (to.power > from.power) return say('receipts.realmGift', { power: to.power - from.power, health: to.health - from.health });
+  if (to.power > from.power) return gift(to, from);
 }
-const periodSaid = (at: ReturnType<typeof progression>) =>
+type Place = ReturnType<typeof progression>;
+export const periodSaid = (at: Place) =>
   at.waiting ? thing('brimming') : at.final ? say('things.marks', { n: at.marks }) : numbered('period', at.phase);
+/** A place on the way: the realm, and how far into it. */
+export const stageSaid = (at: Place): Saying[] => [numbered('realm', at.rank + 1), periodSaid(at)];
+/** Where somebody stands. Whoever does not cultivate has a level. */
+export function rankSaid(h: Hero): Saying[] {
+  const at = profile(h);
+  return at ? stageSaid(at) : [say('plan.level', { n: level(h.xp) })];
+}
+/** The next mark on the way. Within a realm it is only the next part of it. */
+export const nextStage = (at: Place): Saying =>
+  at.final ? say('plan.nextMark') : at.phase < 2 ? numbered('period', at.phase + 1) : numbered('realm', at.rank + 2);
+/** How far it is to there, for a bar that has to say so. */
+export const meterSaid = (at: Place): Saying =>
+  at.waiting ? say('plan.meterFull') : say('plan.meter', { earned: at.earned, span: at.span });
 /** What to say when tu vi alone has carried somebody over a mark. A door says so by itself. */
 export function reached(before: Hero | undefined, after: Hero): Saying[] | undefined {
   const from = before && profile(before),

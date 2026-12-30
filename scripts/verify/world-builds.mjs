@@ -37,11 +37,12 @@ const shared = chosen.filter((f) => f !== 'classes');
 const limit = 240 * HZ;
 // One pack is gone in six seconds, before any window has opened twice. Three without a break fit into one ward.
 const packs = 3;
+const titles = { body: 'Tá Lực', breath: 'Truy Ảnh', ward: 'Trấn Lộ' };
 const sets = [
   ['Để trống', 'none', false],
   ...arts.paths.flatMap((art) => [
-    [arts.titles[art], art, false],
-    [arts.titles[art] + ' ngược', art, true],
+    [titles[art], art, false],
+    [titles[art] + ' ngược', art, true],
   ]),
 ].map(([name, art, alternate]) => ({ name, art, alternate }));
 // Everybody may choose the two switches of the sword book that suit the art, so each set is played both ways.

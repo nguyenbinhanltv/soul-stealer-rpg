@@ -1,23 +1,18 @@
+import { bellTitle } from '../world/agenda';
 import { callingOf } from '../world/callings';
-import { voiceOf } from '../world/voice';
 import { useState } from 'react';
-import { familyName } from '../world/build';
 import { enabled } from '../world/journey';
 import {
   lampFrom,
   lampLimit,
   lampPrice,
-  bells,
-  memories,
-  endings,
   heritage,
   routeQuiz,
   trophies,
   display,
   scene,
-  modes,
 } from '../world/heritage';
-import { xpText } from '../world/progression';
+import { numbered, spot, thing } from '../world/say';
 import { ending } from '../world/story';
 import { distance, places } from '../world/shore';
 import { Button } from './parts/Button';
@@ -25,19 +20,16 @@ import { Choice } from './parts/Choice';
 import { Confirm, useAsk } from './parts/Confirm';
 import { Mark } from './parts/Mark';
 import { pressing } from './pending';
+import { useLines, useWords } from './words';
 import type { AdventureProps } from './WorldAdventure';
 
-const mark = (yes: boolean, text: string) => (
-  <p>
-    {yes ? <Mark of="done" /> : '·'} {yes && 'Đã xong · '}
-    {text}
-  </p>
-);
 export function WorldHeritage({ hero: h, self, frame: f, send, track, open, busy, sending }: AdventureProps) {
   const b = heritage(h),
     home = enabled(h, 'home'),
     j = h.journey!;
-  const [tab, set] = useState('Bốn hồi chuông'),
+  const t = useLines(h),
+    read = useWords(h);
+  const [tab, set] = useState('bells'),
     [pick, select] = useState(String(b?.stone ? 3 : ([0, 1, 2, 3].find((i) => !b?.keeps.includes(i)) ?? 0)));
   const lamps = b?.lamps ?? 0,
     price = lampPrice(lamps);
@@ -49,11 +41,21 @@ export function WorldHeritage({ hero: h, self, frame: f, send, track, open, busy
     atDummy = f.area === 'shore' && distance(self, places.dummy) <= 3;
   const a = b.bamboo,
     w = b.waters;
+  const mark = (yes: boolean, text: string) => (
+    <p>
+      {yes ? <Mark of="done" /> : '·'} {yes && t('chronicle.done') + ' · '}
+      {text}
+    </p>
+  );
+  const keepsake = (i: number) => read(numbered('memory', i));
+  const tale = (i: number) => t(`chronicle.keepsake${i}` as 'chronicle.keepsake0');
+  const ends = (lamp: number) => t(`chronicle.scene${lamp - 1}` as 'chronicle.scene0');
   const trackHome = () => track(f.area === 'shore' ? 'dock' : 'ferry');
-  const go = <Button onClick={trackHome}>Về Bến Đèn</Button>;
+  const go = <Button onClick={trackHome}>{t('chronicle.backToDock')}</Button>;
   const own = pressing(send, sending, 'path:memory:');
   const route = w.ice ? 'bridge' : 'ice',
-    quiz = routeQuiz[route][w.study];
+    quiz = w.study < routeQuiz[route].length;
+  const asks = (what: 'question' | 'way0x' | 'way1x') => t(`chronicle.${route}${what}${w.study}` as 'chronicle.icequestion0');
   const shelf = display(h),
     light = scene(h),
     earned = trophies(h);
@@ -61,142 +63,148 @@ export function WorldHeritage({ hero: h, self, frame: f, send, track, open, busy
   return (
     <>
       <Choice
-        label="Hồi tưởng"
+        label={t('chronicle.memories')}
         className="choice--words"
-        options={['Bốn hồi chuông', home ? 'Bến nhà' : 'Kỷ vật', 'Kỷ lục'].map((name) => ({
-          name,
-          content: name,
-          value: name,
-        }))}
+        options={[
+          { value: 'bells', content: t('chronicle.fourBells') },
+          { value: 'home', content: home ? t('chronicle.homeDock') : t('chronicle.keepsakes') },
+          { value: 'records', content: t('chronicle.records') },
+        ].map((o) => ({ ...o, name: o.content }))}
         value={tab}
         onChange={set}
       />
-      {tab === 'Bốn hồi chuông' && (
+      {tab === 'bells' && (
         <>
-          <p>Giữ mãi {b.keeps.filter((k) => k < 4).length}/4 kỷ vật · Làm theo thứ tự tùy thích, không có hạn chót.</p>
+          <p>{t('chronicle.keptForGood', { n: b.keeps.filter((k) => k < 4).length })}</p>
           <Choice
-            label="Từng hồi"
+            label={t('chronicle.eachBell')}
             className="choice--words"
-            options={bells.map((name, i) => ({ name, value: String(i), content: name }))}
+            options={[0, 1, 2, 3].map((i) => ({ name: read(bellTitle(i)), value: String(i), content: read(bellTitle(i)) }))}
             value={pick}
             onChange={select}
           />
           <h3 className="display">
-            {memories[n][0]}
-            {claim ? ' · Đã nhận' : ''}
+            {keepsake(n)}
+            {claim ? ' · ' + t('chronicle.received') : ''}
           </h3>
-          {claim && <p>{voiceOf(h)(memories[n][1])}</p>}
+          {claim && <p>{tale(n)}</p>}
           {!n && (
             <>
-              {mark(a.cut, voiceOf(h)('Chặt tre trúng quái.'))}
-              {mark(a.lure, 'Dụ cú nện hạ tre trúng quái, né đường đổ.')}
-              {mark(a.guard, 'Đỡ chuẩn một cảnh báo ngoài bến.')}
-              {mark(a.again !== undefined, 'Hạ quái ở cùng một bãi trúc với hai bộ khác nhau. Bộ 2 mở từ 1.200 tu vi.')}
+              {mark(a.cut, t('craft.bambooHit'))}
+              {mark(a.lure, t('chronicle.lureFell'))}
+              {mark(a.guard, t('chronicle.parryOutside'))}
+              {mark(
+                a.again !== undefined,
+                t('chronicle.twoSets', { xp: 1200 }),
+              )}
               {a.again === undefined &&
                 Object.entries(a.first).map(([camp, set]) => (
                   <p key={camp}>
-                    Bãi trúc {+camp + 1} · Đã dùng bộ {set + 1}
+                    {read(spot('shore', 'camp' + camp))} · {t('chronicle.setUsed', { set: set + 1 })}
                   </p>
                 ))}
-              {!claim && <Button onClick={() => track(f.area === 'shore' ? 'camp5' : 'ferry')}>Tìm bãi trúc 6</Button>}
+              {!claim && <Button onClick={() => track(f.area === 'shore' ? 'camp5' : 'ferry')}>{t('chronicle.findCamp')}</Button>}
             </>
           )}
           {n === 1 && (
             <>
-              {mark(w.ice, 'Qua khe băng, tới Miếu cổ.')}
-              {mark(w.bridge, 'Qua cầu đá, tới Miếu cổ.')}
+              {mark(w.ice, t('chronicle.overIce'))}
+              {mark(w.bridge, t('chronicle.overBridge'))}
               {w.bridge !== w.ice && quiz ? (
                 <>
-                  <p>Có thể tập đường còn lại ở hình nhân, không cần chờ mùa.</p>
+                  <p>{t('chronicle.noSeasonNeeded')}</p>
                   {atDummy ? (
                     <>
-                      <p className="settings__label">{quiz[0]}</p>
+                      <p className="settings__label">{asks('question')}</p>
                       <div className="world-row">
                         {[0, 1].map((i) => (
                           <Button key={i} {...own('route:' + route + ':' + w.study + ':' + i)}>
-                            {quiz[i + 1]}
+                            {asks(i ? 'way1x' : 'way0x')}
                           </Button>
                         ))}
                       </div>
                     </>
                   ) : (
-                    <Button onClick={() => track(f.area === 'shore' ? 'dummy' : 'ferry')}>Thử đường còn lại</Button>
+                    <Button onClick={() => track(f.area === 'shore' ? 'dummy' : 'ferry')}>{t('chronicle.tryOtherWay')}</Button>
                   )}
                 </>
               ) : null}
-              {!claim && <Button onClick={() => track(f.area === 'shore' ? 'ferry' : 'shrine')}>Tới Miếu cổ</Button>}
+              {!claim && <Button onClick={() => track(f.area === 'shore' ? 'ferry' : 'shrine')}>{t('chronicle.toShrine')}</Button>}
             </>
           )}
           {n === 2 && (
             <>
-              {mark(!!b.kiln, 'Dụ Thợ giữ than nện trúng trụ.')}
-              {mark(b.fire, 'Tự mở van ở Bóng lò. Vượt hai ải với cùng bộ, trong một lượt Lò chìm.')}
-              <p>Tua đỏ sẽ xuất hiện trên yên thú cưỡi.</p>
+              {mark(!!b.kiln, t('chronicle.lureKeeper'))}
+              {mark(
+                b.fire,
+                t('chronicle.openValve'),
+              )}
+              <p>{t('chronicle.redTassel')}</p>
             </>
           )}
           {n === 3 && (
             <>
-              {mark(!!b.stone || claim, 'Đỡ hoặc lướt qua đòn Chủ chuông và thắng trận.')}
-              {mark(claim, 'Thắp một đèn ở bến sau khi thắng.')}
+              {mark(!!b.stone || claim, t('chronicle.beatLord'))}
+              {mark(claim, t('chronicle.lightAfter'))}
               {b.stone &&
                 (atDock ? (
                   <Button primary {...own('light')}>
-                    Thắp đèn hồi đá
+                    {t('chronicle.lightStone')}
                   </Button>
                 ) : (
                   go
                 ))}
             </>
           )}
-          {n >= 2 && enabled(h, 'runs') && <Button onClick={() => open('runs')}>Chọn phụ bản</Button>}
-          {claim && <Button onClick={() => set(home ? 'Bến nhà' : 'Kỷ vật')}>Xem kỷ vật</Button>}
+          {n >= 2 && enabled(h, 'runs') && <Button onClick={() => open('runs')}>{t('chronicle.toDungeons')}</Button>}
+          {claim && <Button onClick={() => set('home')}>{t('chronicle.seeKeepsake')}</Button>}
         </>
       )}
-      {(tab === 'Bến nhà' || tab === 'Kỷ vật') && (
+      {tab === 'home' && (
         <>
-          <h3 className="display">{light ? endings[light - 1] : 'Một chỗ để về'}</h3>
+          <h3 className="display">{light ? ends(light) : t('chronicle.somewhereToGo')}</h3>
           <p className={light ? undefined : 'world-unmet'}>
-            {light ? ending(j.story) : 'Hoàn tất sáu chương để thấy cảnh kết của bạn tại bến.'}
+            {light ? ending(j.story).map(read).join(' ') : t('chronicle.finishStory')}
           </p>
-          {!light && <Button onClick={() => open('story')}>Tiếp tục truyện</Button>}
-          {!earned.length && <p>Thử Bốn hồi chuông để nhận kỷ vật đầu tiên.</p>}
+          {!light && <Button onClick={() => open('story')}>{t('chronicle.goOn')}</Button>}
+          {!earned.length && <p>{t('chronicle.firstKeepsake')}</p>}
           {home && earned.length > 0 && (
             <>
-              <p>Đặt một món bên trái sân đèn. Bạn có thể góp một bản ở Nhà đèn, rời bang vẫn giữ bản gốc.</p>
+              <p>{t('chronicle.showOne')}</p>
               {!atDock && go}
             </>
           )}
           {earned.map((i) => (
             <section className="world-recipe" key={i}>
               <p className="settings__label">
-                {memories[i][0]}
-                {shelf === i ? ' · Đang trưng' : ''}
+                {keepsake(i)}
+                {shelf === i ? ' · ' + t('chronicle.onShow') : ''}
               </p>
-              <p>{voiceOf(h)(memories[i][1])}</p>
+              <p>{tale(i)}</p>
               {i === 0 && (
                 <p>
                   {callingOf(h) === 'sword'
-                    ? 'Ba đốt trúc khảm ngọc trên vỏ kiếm của bạn.'
-                    : 'Ba đốt trúc khảm ngọc chỉ hiện trên vỏ kiếm.'}
+                    ? t('chronicle.jadeOnYours')
+                    : t('chronicle.jadeOnSwords')}
                 </p>
               )}
               {atDock &&
                 home &&
                 (i === shelf ? (
-                  <Button {...own('hide')}>Cất kỷ vật</Button>
+                  <Button {...own('hide')}>{t('chronicle.putAway')}</Button>
                 ) : (
-                  <Button {...own('show:' + i)}>Đặt {memories[i][0]}</Button>
+                  <Button {...own('show:' + i)}>{t('chronicle.setUp', { keepsake: keepsake(i) })}</Button>
                 ))}
             </section>
           ))}
           {home && (
             <>
               <h3 className="display">
-                Đèn trên nước · {lamps}/{lampLimit}
+                {t('chronicle.lampsAfloat')} · {lamps}/{lampLimit}
               </h3>
-              <p>Thả đèn quanh bến bằng tro. Chỉ bạn thấy, không tăng sức mạnh.</p>
+              <p>{t('chronicle.lampRule')}</p>
               {h.xp < lampFrom ? (
-                <p className="world-unmet">Mở ở {xpText(lampFrom)} tu vi.</p>
+                <p className="world-unmet">{t('chronicle.opensAt', { xp: lampFrom })}</p>
               ) : !atDock ? (
                 !earned.length && go
               ) : (
@@ -204,11 +212,11 @@ export function WorldHeritage({ hero: h, self, frame: f, send, track, open, busy
                   {lamps < lampLimit &&
                     (h.ash < price ? (
                       <p className="world-unmet">
-                        Đèn kế cần {xpText(price)} tro · Đang có {xpText(h.ash)}
+                        {t('chronicle.nextLampCosts', { price, ash: h.ash })}
                       </p>
                     ) : asked ? (
                       <Confirm
-                        label="Xác nhận · Thả đèn"
+                        label={t('chronicle.confirmLamp')}
                         busy={busy}
                         onConfirm={() => {
                           sent();
@@ -217,34 +225,34 @@ export function WorldHeritage({ hero: h, self, frame: f, send, track, open, busy
                         onCancel={() => ask('')}
                       >
                         <p>
-                          Dùng {xpText(price)} tro, còn {xpText(h.ash - price)}. Cất đi và thả lại miễn phí.
+                          {t('chronicle.lampTakes', { price, left: h.ash - price })}
                         </p>
                       </Confirm>
                     ) : (
                       <Button disabled={busy} onClick={() => ask('lamp')}>
-                        Thả đèn · {xpText(price)} tro
+                        {t('chronicle.setAfloat', { price })}
                       </Button>
                     ))}
-                  {!!lamps && <Button {...own('lamps')}>{b.dim ? 'Thả lại' : 'Cất đèn'}</Button>}
+                  {!!lamps && <Button {...own('lamps')}>{b.dim ? t('chronicle.afloatAgain') : t('chronicle.takeIn')}</Button>}
                 </div>
               )}
             </>
           )}
           {home && enabled(h, 'echoes') && enabled(h, 'teaching') && !b.echo && (
             <>
-              <h3 className="display">Lời truyền</h3>
-              {mark(b.keeps.length >= 4, 'Gom bốn hồi chuông.')}
-              {mark(!!light && shelf !== undefined, 'Kết truyện rồi đặt một kỷ vật tại bến.')}
-              {mark(!!j.school?.best[3], voiceOf(h)('Giải Tam thức với bộ kiếm mượn.'))}
+              <h3 className="display">{keepsake(4)}</h3>
+              {mark(b.keeps.length >= 4, t('chronicle.gatherFour'))}
+              {mark(!!light && shelf !== undefined, t('chronicle.endAndShow'))}
+              {mark(!!j.school?.best[3], t('craft.threeBorrowed'))}
               {!j.school?.best[3] ? (
-                <Button onClick={() => open('teaching')}>Tập Tam thức</Button>
+                <Button onClick={() => open('teaching')}>{t('chronicle.practiseThree')}</Button>
               ) : (
                 atDock &&
                 b.keeps.length >= 4 &&
                 !!light &&
                 shelf !== undefined && (
                   <Button primary {...own('pass')}>
-                    Ghi lời truyền
+                    {t('chronicle.passOn')}
                   </Button>
                 )
               )}
@@ -252,20 +260,19 @@ export function WorldHeritage({ hero: h, self, frame: f, send, track, open, busy
           )}
         </>
       )}
-      {tab === 'Kỷ lục' && (
+      {tab === 'records' && (
         <>
           <p>
-            Mỗi tháng lưu lượt Chủ chuông nhanh nhất theo chế độ. Nếu bằng thời gian, ưu tiên lượt trúng ít đòn hơn. Thắp đèn
-            sau mỗi lần muốn ghi sổ.
+            {t('chronicle.recordRule')}
           </p>
           {!volume.length && (
             <Button
               onClick={() => {
                 select('3');
-                set('Bốn hồi chuông');
+                set('bells');
               }}
             >
-              Xem Hồi đá
+              {t('chronicle.seeStone')}
             </Button>
           )}
           {volume.map((period) => (
@@ -274,11 +281,13 @@ export function WorldHeritage({ hero: h, self, frame: f, send, track, open, busy
               {Object.values(b.volumes[period]).map((v) => (
                 <div key={v.mode}>
                   <p className="settings__label">
-                    {modes[v.mode]} · {(v.ticks / 60).toFixed(1)} giây · Trúng {v.hits} đòn
+                    {t(`chronicle.${v.mode}Mode`)} · {t('chronicle.seconds', { seconds: (v.ticks / 60).toFixed(1) })} ·{' '}
+                    {t('chronicle.hitsTaken', { n: v.hits })}
                   </p>
                   <p>
-                    Bộ {v.set + 1} · {v.pair.map((k) => voiceOf(h)(familyName[k])).join(' và ')} ·{' '}
-                    {endings[v.lamp - 1] ?? 'Chưa kết truyện'}
+                    {t('chronicle.set', { set: v.set + 1 })} ·{' '}
+                    {t('chronicle.pair', { first: read(thing(v.pair[0])), second: read(thing(v.pair[1])) })} ·{' '}
+                    {v.lamp ? ends(v.lamp) : t('chronicle.notEnded')}
                   </p>
                 </div>
               ))}
