@@ -381,7 +381,7 @@ Phần còn lại của Thế Giới Mở mở lần lượt từ trên xuống,
 Nhóm này đi cùng công tắc của trang (`hub`, `keys`, `tower`...), theo thứ tự ghi ở từng mục phía trên. Sáu nhóm sau tính từ dòng này.
 
 ```text
-realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,skills_fist,skills_seal,falls
+realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,skills_fist,skills_seal,falls,arena_skills
 ```
 
 - **Xem gì.** `/readyz` trả 200, `/metrics` có thêm `arena`. Ai đang mở trang phải tải lại một lần vì `skills` đổi giao thức. Đăng nhập một kiếm sĩ thật: có Trang bị, Áo và ngọc, Sổ nghề ở Kiếm phổ.
@@ -390,7 +390,7 @@ realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,s
 ### 1. Truyện và dẫn đường (`story`)
 
 ```text
-realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,skills_fist,skills_seal,falls,story,routes
+realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,skills_fist,skills_seal,falls,arena_skills,story,routes
 ```
 
 - **Xem gì.** Kiếm sĩ mới bấm Việc kế thấy chương I, tới Bến gặp Bà Tầm. Ghim một nơi trên bản đồ thì có nút Đi tới. Hai chương cuối nằm sau phụ bản: khi nhóm 3 chưa mở, truyện dừng ở chương V, trang ghi rõ lối vào chưa mở và Việc kế không nhắc tới.
@@ -399,7 +399,7 @@ realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,s
 ### 2. Truyền dạy, bến nhà và lời truyền (`people`)
 
 ```text
-realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,skills_fist,skills_seal,falls,story,routes,teaching,home,echoes
+realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,skills_fist,skills_seal,falls,arena_skills,story,routes,teaching,home,echoes
 ```
 
 - **Xem gì.** Ở hình nhân có thêm Mượn kiếm. Trang Hồi tưởng có Bến nhà. Hai kỷ vật cuối chờ phụ bản và trang ghi như vậy.
@@ -408,7 +408,7 @@ realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,s
 ### 3. Phụ bản (`runs`)
 
 ```text
-realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,skills_fist,skills_seal,falls,story,routes,teaching,home,echoes,runs
+realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,skills_fist,skills_seal,falls,arena_skills,story,routes,teaching,home,echoes,runs
 ```
 
 - **Xem gì.** Kiếm sĩ đã hạ Thạch Vệ thấy Vào phụ bản ở Bến. Chương V mở tiếp ở đó. Hỏi người chơi họ kẹt ở thủ lĩnh nào. Theo dõi tick P95 của Bến Đèn trong `/metrics`.
@@ -417,7 +417,7 @@ realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,s
 ### 4. Sở trường (`arts`)
 
 ```text
-realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,skills_fist,skills_seal,falls,story,routes,teaching,home,echoes,runs,arts,body_art,sword_bond,formations
+realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,skills_fist,skills_seal,falls,arena_skills,story,routes,teaching,home,echoes,runs,arts,body_art,sword_bond,formations
 ```
 
 - **Xem gì.** Mỗi lớp chỉ thấy sở trường của mình: Kiếm Sĩ có Truy Ảnh, Võ phu có Tá Lực, Trận sư có Trấn Lộ. Người dưới cảnh giới 4 chưa thấy gì.
@@ -427,7 +427,7 @@ realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,s
 ### 5. Thú và tự săn (`pets`)
 
 ```text
-realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,skills_fist,skills_seal,falls,story,routes,teaching,home,echoes,runs,arts,body_art,sword_bond,formations,pets,auto
+realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,skills_fist,skills_seal,falls,arena_skills,story,routes,teaching,home,echoes,runs,arts,body_art,sword_bond,formations,pets,auto
 ```
 
 - **Xem gì.** Thú có ở trang Thú sau chương II. Tự săn cần tài khoản đã liên kết và chương I. Thử trên điện thoại thật. Xem người tự tay đánh có phải chờ bãi lâu hơn quá 10% không.
@@ -438,7 +438,7 @@ realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,s
 Có thể mở từng cờ một. Trước mỗi cờ đọc mục riêng của nó ở trên.
 
 ```text
-realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,skills_fist,skills_seal,falls,story,routes,teaching,home,echoes,runs,arts,body_art,sword_bond,formations,pets,auto,hunts,lords,rift,boards,daily_tasks,tower_gate
+realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,skills_fist,skills_seal,falls,arena_skills,story,routes,teaching,home,echoes,runs,arts,body_art,sword_bond,formations,pets,auto,hunts,lords,rift,boards,daily_tasks,tower_gate
 ```
 
 - **Xem gì.** Ở Bến có Ải săn. Phụ bản có thêm ba cửa. `/metrics` có `hunts`. Bảng xếp hạng có thêm Võ cảnh và Phụ bản. Sảnh có Việc trong ngày. Cổng Tháp chỉ hiện khi trang có `hub`.

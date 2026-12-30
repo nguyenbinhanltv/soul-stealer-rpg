@@ -2,8 +2,8 @@
  * that of docs/mmorpg/operations.md, "Mở nhóm", and `tests/world/opening.test.ts` holds one against the other. */
 const steps = {
   ground: [
-    'realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,skills_fist,skills_seal,falls',
-    ['journey', 'path', 'guide', 'calling', 'loadout'],
+    'realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,skills_fist,skills_seal,falls,arena_skills',
+    ['journey', 'path', 'guide', 'calling', 'loadout', 'wardrobe'],
   ],
   story: ['story,routes', ['visit', 'boarding', 'gate', 'switch']],
   people: ['teaching,home,echoes', ['teaching', 'heritage']],
@@ -24,8 +24,8 @@ export const setOf = (group) => {
 };
 export const checksOf = (group) => steps[group][1];
 /** Nobody opens these with the rest: a guild and a market want somebody on duty, `pvp` is not in the plan, `ranked` waits for
- * thirty real matches. */
-export const closed = ['guild', 'market', 'pvp', 'ranked'];
+ * thirty real matches, and the first season for `ranked`. */
+export const closed = ['guild', 'market', 'pvp', 'ranked', 'season'];
 
 const outside = process.env.HK_FEATURES;
 /** For the checks that play the rules without a server: the switches of HK_FEATURES, or every one there is. */
@@ -33,5 +33,5 @@ export const given = ({ features, requested }) => (outside === undefined ? [...f
 /** Whether a check of a server started with `own` may expect this feature. */
 export const has = (feature, own = 'all') => {
   const names = (outside ?? own).split(',').map((name) => name.trim());
-  return names.includes(feature) || (names.includes('all') && !['account', 'tower'].includes(feature));
+  return names.includes(feature) || (names.includes('all') && !['account', 'tower', 'season'].includes(feature));
 };
