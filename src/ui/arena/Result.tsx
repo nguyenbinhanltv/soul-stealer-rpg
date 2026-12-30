@@ -278,6 +278,8 @@ export function Result({ last, me, hero, counted, view, touch, open, busy, level
           <header>
             <small>
               {kind(t, last, foe.name)}
+              {/* Where strengths are equal, a phone writes a long name out in full nowhere else. */}
+              {last.even && !last.shade && ' · ' + foe.name}
               {medal && '. ' + t('arena.medal')}
             </small>
             <h2 className="result__title display" id="result-title">

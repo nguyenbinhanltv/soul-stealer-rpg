@@ -656,7 +656,7 @@ export class Lantern extends Post {
     const { z, p } = this,
       c = camps[bruteCamp];
     p.auto = pupil.auto;
-    this.bearer = z.join('lantern', freshHero('Người đưa đèn'), setOut);
+    this.bearer = z.join('lantern', freshHero(textOf(thing('bearer'))), setOut);
     Object.assign(this.bearer, { auto: false, face: toward(setOut, yonder) });
     // West of the post, so there is a moment to choose the ground before they come. Twice as hardy as in the open, or
     // they would be gone before the first answer to a blow has opened anything.

@@ -407,7 +407,7 @@ export function exchange(tx: Hall, cmd: string): Said {
   }
   if (op === 'style') {
     const k = integer(a, 0, finery.length - 1),
-      price = finery[k][1],
+      price = finery[k],
       look = numbered('finery', k);
     requireRule(!w.cosmetics.includes(k), 'dealings.fineryOwned');
     debit(tx, id, price);

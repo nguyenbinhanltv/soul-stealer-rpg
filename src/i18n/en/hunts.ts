@@ -26,9 +26,6 @@ export default area({
   closed: 'Hunts of this grade open at the realm {realm}.',
   needXp: 'You need {xp} more cultivation. Hunts of a lower grade give some too.',
   needDoor: 'You have to pass the trial {door} at the stone tablet.',
-  bamboo: 'Mượn lực (Borrowed Force)',
-  rhythm: 'Giữ nhịp (Keeping Time)',
-  return: 'Trả kiếm (Returning the Blade)',
   seeRealm: `See ${names.realm.toLowerCase()}`,
 
   last: 'Last hunt: {grade} · {cleared} of {all} stages',
@@ -89,6 +86,8 @@ export default area({
 
   stoneTip: 'His blows are slow and heavy. Dash behind him.',
   bellTip: 'Parry the sweep. When he shakes the ground, dash out of the ring.',
+  bellTip_fist: 'Parry the sweep. When he shakes the ground, dash out of the ring.',
+  bellTip_seal: 'Parry the sweep. When he shakes the ground, dash out of the ring.',
   twinsTip: 'They strike in turn. Bring down either one first.',
   lanternTip: 'He shoots from afar. Get close to him.',
 

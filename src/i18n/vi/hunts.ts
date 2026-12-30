@@ -22,9 +22,6 @@ export default areaLike<typeof english>()({
   closed: 'Cấp này mở từ {realm}.',
   needXp: 'Cần thêm {xp} tu vi. Ải săn cấp thấp hơn cũng cho tu vi.',
   needDoor: 'Cần qua ải {door} tại bia đá.',
-  bamboo: 'Mượn lực',
-  rhythm: 'Giữ nhịp',
-  return: 'Trả kiếm',
   seeRealm: `Xem ${names.realm}`,
 
   last: 'Chuyến trước: {grade} · qua {cleared}/{all} chặng',
@@ -85,6 +82,8 @@ export default areaLike<typeof english>()({
 
   stoneTip: 'Đòn chậm mà nặng · Lướt ra sau lưng',
   bellTip: 'Đỡ nhát quét · Chấn địa thì lướt khỏi vòng',
+  bellTip_fist: 'Đỡ cú quét · Chấn địa thì lướt khỏi vòng',
+  bellTip_seal: 'Đỡ cú quét · Chấn địa thì lướt khỏi vòng',
   twinsTip: 'Hai con thay nhau đánh · Hạ con nào trước cũng được',
   lanternTip: 'Bắn từ xa · Áp sát mà đánh',
 

@@ -7,36 +7,35 @@ import type { Say } from '../i18n';
 import { useT } from '../i18n/useT';
 import { answered, askSession, readSession, type CodeSet, type Session, type Traveler } from '../net/account';
 import type { Calling } from '../world/callings';
-import { xpText } from '../world/progression';
-import { voice } from '../world/voice';
+import { stageSaid } from '../world/progression';
 import { known } from '../world/protocol';
 import { eraseDays } from '../world/rules';
 import { AccountCodes } from './AccountCodes';
 import { moment, moved, settling, undo } from './accountText';
-import { Button, KeyHint } from './parts/Button';
 import { useKeyboardInset } from './hooks';
+import { stageOf } from './lobby/doors';
+import { Button, KeyHint } from './parts/Button';
 import { type Control, ControlList } from './parts/ControlList';
 import { Icon } from './parts/icons';
 import { Menu } from './screens/Menu';
 import { useHud } from './store';
+import { day, linesFor, reader } from './words';
 
-export const worldControls: readonly Control[] = [
-  { action: 'Di chuyển', does: ['up', 'left', 'down', 'right'], touch: 'Kéo bên trái', pad: ['stick'] },
-  { action: 'Chém và đỡ', does: ['slash'], mouse: 'left', touch: 'Chém', pad: ['west'] },
-  { action: 'Lướt', does: ['dash'], touch: 'Lướt', pad: ['south'] },
-  { action: 'Phi kiếm', does: ['second'], mouse: 'right', touch: 'Phi kiếm', pad: ['r1'] },
-  { action: 'Tương tác', does: ['interact'], touch: 'Chạm tên', pad: ['east'] },
-  { action: 'Bản đồ', does: ['map'], pad: ['north'] },
-  { action: 'Kiếm phổ', does: ['book'], pad: ['l1'] },
-  { action: 'Đồng hành', does: ['party'], pad: ['l2'] },
-  { action: 'Tự đánh', does: ['toggleAuto'], pad: ['r3'] },
-  { action: 'Trình đơn', keys: [['Esc']], pad: ['start'] },
-];
-/** The same buttons in the words of whoever presses them. `decided`: it is known as what he fights, and so where his skill is. */
-export function controlsIn(say: (text: string) => string, t: Say, decided = true): readonly Control[] {
-  const list = worldControls
-    .filter(({ does }) => decided || does?.[0] !== 'second')
-    .map((c) => ({ ...c, action: say(c.action), touch: c.touch && say(c.touch) }));
+/** The buttons in the words of whoever presses them. `decided`: it is known as what he fights, and so where his skill is. */
+export function controlsIn(t: Say, decided = true): readonly Control[] {
+  const all: readonly Control[] = [
+    { action: t('controls.move'), does: ['up', 'left', 'down', 'right'], touch: t('controls.moveTouch'), pad: ['stick'] },
+    { action: t('craft.cutAndParry'), does: ['slash'], mouse: 'left', touch: t('craft.cut'), pad: ['west'] },
+    { action: t('glossary.dash'), does: ['dash'], touch: t('glossary.dash'), pad: ['south'] },
+    { action: t('craft.blades'), does: ['second'], mouse: 'right', touch: t('craft.blades'), pad: ['r1'] },
+    { action: t('keys.formationWorld'), does: ['interact'], touch: t('field.tapName'), pad: ['east'] },
+    { action: t('hub.map'), does: ['map'], pad: ['north'] },
+    { action: t('craft.book'), does: ['book'], pad: ['l1'] },
+    { action: t('hub.company'), does: ['party'], pad: ['l2'] },
+    { action: t('glossary.auto'), does: ['toggleAuto'], pad: ['r3'] },
+    { action: t('hub.menu'), keys: [['Esc']], pad: ['start'] },
+  ];
+  const list = all.filter(({ does }) => decided || does?.[0] !== 'second');
   if (!flags.keys) return list;
   // The four skills have taken the buttons of the pages, and the thumb that the map had.
   return [
@@ -79,8 +78,14 @@ export function endTry() {
   }
 }
 
-function summary(player: Traveler) {
-  return [player.name, player.rank, xpText(player.xp) + ' tu vi', player.area === 'lake' ? 'Băng Hồ' : 'Bến Đèn']
+function summary(t: Say, player: Traveler) {
+  const at = stageOf(player);
+  return [
+    player.name,
+    at && reader(t, undefined)(stageSaid(at)),
+    t('plan.cultivated', { xp: player.xp }),
+    t(player.area === 'lake' ? 'things.lake' : 'things.shore'),
+  ]
     .filter(Boolean)
     .join(' · ');
 }
@@ -106,7 +111,7 @@ export default function WorldEntry({
   useKeyboardInset();
   const [account, setAccount] = useState<Session>();
   const [message, say] = useState(
-      new URLSearchParams(location.search).has('login') ? 'Đăng nhập chưa hoàn tất. Bạn có thể thử lại.' : '',
+      new URLSearchParams(location.search).has('login') ? t('entry.halfway') : '',
     ),
     [busy, setBusy] = useState(false);
   const [restore, setRestore] = useState(restoring);
@@ -217,7 +222,7 @@ export default function WorldEntry({
     say('');
     try {
       const { ok, data } = await askSession({ action });
-      if (!ok) say(answered(t, data.error, data.said) || 'Đăng nhập không thành công');
+      if (!ok) say(answered(t, data.error, data.said) || t('entry.refused'));
       else if (data.url) location.assign(data.url);
       else if (data.codes && data.set) show({ codes: data.codes, set: data.set, into: false });
       else {
@@ -225,7 +230,7 @@ export default function WorldEntry({
         read();
       }
     } catch {
-      say(action === 'codes' ? t('account.failed') : action === 'void' ? t('account.unsaved') : 'Chưa thể đăng nhập. Vui lòng thử lại.');
+      say(action === 'codes' ? t('account.failed') : action === 'void' ? t('account.unsaved') : t('entry.later'));
     } finally {
       setBusy(false);
     }
@@ -288,7 +293,7 @@ export default function WorldEntry({
         leaveLandscape();
         // Someone is signed in after all, or no longer. Ask again who it is before offering a button.
         if (status === 409 || (status === 401 && account.name)) read();
-        say(answered(t, data.error, data.said) || 'Không thể vào thế giới');
+        say(answered(t, data.error, data.said) || t('entry.shut'));
         setBusy(false);
         return;
       }
@@ -300,7 +305,7 @@ export default function WorldEntry({
         const n = data.account?.codes;
         return stayed(n === undefined ? t('account.recovered') : t('account.recoveredLeft', { n }));
       }
-      if (act === 'keep') return stayed(data.name ? 'Đã giữ lại ' + data.name + '.' : t('account.stays'));
+      if (act === 'keep') return stayed(data.name ? t('entry.kept', { name: data.name }) : t('account.stays'));
       // Somebody who has just signed in and has no codes gets them now, when nobody asks for the provider again.
       if (act === 'confirm' && data.account?.codes === 0 && !data.account.until) {
         const { codes, set } = (await askSession({ action: 'codes' }).catch(() => undefined))?.data ?? {};
@@ -317,8 +322,8 @@ export default function WorldEntry({
       leaveLandscape();
       say(
         restore && !account.name
-          ? 'Chưa nhận được trả lời. Thử lại ngay, mã này vẫn dùng được.'
-          : 'Không thể kết nối đến bến',
+          ? t('entry.codeWaits')
+          : t('entry.offline'),
       );
       setBusy(false);
       return;
@@ -331,7 +336,7 @@ export default function WorldEntry({
     return (
       <Menu className="title world-entry world-entry--own" labelledBy="title-name" open>
         <div className="title__start world-entry__codes">
-          <h1 id="title-name" className="display" lang="vi">
+          <h1 id="title-name" className="display">
             {t('account.listTitle')}
           </h1>
           <p>{t('account.listWhy', { provider })}</p>
@@ -361,8 +366,8 @@ export default function WorldEntry({
                 name="code"
                 // Copied from paper, letter by letter, and spent the moment it works.
                 type={act === 'recover' ? 'text' : 'password'}
-                aria-label="Mã khôi phục"
-                placeholder="Mã khôi phục"
+                aria-label={t('entry.code')}
+                placeholder={t('entry.code')}
                 required
                 maxLength={64}
                 autoComplete="off"
@@ -372,15 +377,15 @@ export default function WorldEntry({
           ) : (
             <div className="world-entry__fields">
               <input
-                aria-label="Tên nhân vật"
+                aria-label={t('entry.name')}
                 required
                 name="name"
                 minLength={2}
                 maxLength={18}
-                placeholder="Tên nhân vật"
+                placeholder={t('entry.name')}
                 autoComplete="off"
               />
-              {account?.invite && <input aria-label="Mã mời" placeholder="Mã mời" name="invite" type="password" required />}
+              {account?.invite && <input aria-label={t('entry.invite')} placeholder={t('entry.invite')} name="invite" type="password" required />}
             </div>
           ))}
         {fate && (
@@ -406,12 +411,12 @@ export default function WorldEntry({
             {pending.undo && <p>{undo(t, provider, pending.undo)}</p>}
             {pending.current && (
               <p>
-                {pending.erase ? provider : 'Khách'} · {summary(pending.current)}
+                {pending.erase ? provider : t('lobby.guest')} · {summary(t, pending.current)}
               </p>
             )}
             {pending.erase &&
               (account.name ? (
-                <p>Trong {eraseDays} ngày, vào lại là giữ được. Sau đó không lấy lại được nữa.</p>
+                <p>{t('entry.eraseRule', { n: eraseDays })}</p>
               ) : (
                 <p>{t('account.closeWarning')}</p>
               ))}
@@ -420,36 +425,36 @@ export default function WorldEntry({
             {pending.recover && <p>{t('account.lostWarning', { provider })}</p>}
             {pending.target && (
               <p>
-                {provider} · {summary(pending.target)}
+                {provider} · {summary(t, pending.target)}
               </p>
             )}
             {pending.current && pending.target && (
-              <p>Giữ riêng hai nhân vật. Cần mã khôi phục khách để chuyển.</p>
+              <p>{t('entry.apart')}</p>
             )}
           </div>
         )}
         {act && (
           <button type="submit" className="button button--primary display" disabled={busy}>
             {busy
-              ? 'Đang vào…'
+              ? t('entry.entering')
               : {
-                  choose: 'Chọn lớp',
-                  erase: account?.name ? 'Xóa ' + account.name : t('account.close'),
+                  choose: t('entry.choose'),
+                  erase: account?.name ? t('entry.erase', { name: account.name }) : t('account.close'),
                   codes: held?.codes ? t('account.renew') : t('account.make'),
                   recover: t('account.recover'),
-                  keep: closing ? t('account.stay') : 'Giữ lại ' + account?.name,
+                  keep: closing ? t('account.stay') : t('entry.keep', { name: account?.name ?? '' }),
                   confirm: pending?.undo
                     ? t('account.recover')
                     : pending?.target
-                      ? 'Chọn nhân vật này'
+                      ? t('entry.take')
                       : account?.name
-                        ? 'Xác nhận liên kết'
+                        ? t('entry.link')
                         : opening
                           ? t('account.open')
-                          : 'Tạo và liên kết',
-                  continue: 'Tiếp tục',
-                  restore: 'Khôi phục',
-                  create: 'Vào thế giới',
+                          : t('entry.make'),
+                  continue: t('hub.resume'),
+                  restore: t('entry.restore'),
+                  create: t('lobby.enterWorld'),
                 }[act]}
             {!touch && act !== 'erase' && <KeyHint pad="start">Enter</KeyHint>}
           </button>
@@ -465,10 +470,10 @@ export default function WorldEntry({
             onClick={() => {
               if (account.linked || parting) return void accountAction('logout');
               part(true);
-              say('Đổi rồi thì chỉ còn mã khôi phục mới giữ lại được ' + account.name + '.');
+              say(t('entry.changeRule', { name: account.name ?? '' }));
             }}
           >
-            {parting ? 'Vẫn đổi' : 'Dùng nhân vật khác'}
+            {parting ? t('entry.changeAnyway') : t('entry.other')}
           </Button>
         )}
         {held && !pending && !account.name ? (
@@ -489,17 +494,17 @@ export default function WorldEntry({
             <Button onClick={() => void accountAction(other)}>
               {pending?.erase
                 ? account?.name
-                  ? 'Giữ nhân vật'
+                  ? t('entry.stay')
                   : t('account.stay')
                 : pending?.codes
                   ? t('account.later')
                   : pending
-                    ? 'Hủy đăng nhập'
+                    ? t('entry.cancel')
                     : account?.name
-                      ? 'Đổi tài khoản'
+                      ? t('entry.switch')
                       : other === 'recover'
                         ? t('account.lost', { provider })
-                        : 'Đăng nhập · ' + provider}
+                        : t('entry.signIn', { provider })}
             </Button>
           )
         )}
@@ -515,20 +520,20 @@ export default function WorldEntry({
       <p className="world-entry__note" role="status">
         {message ||
           (account?.leaving
-            ? account.name + ' sẽ bị xóa ngày ' + new Date(account.leaving).toLocaleDateString('vi-VN') + '.'
+            ? t('entry.leaving', { name: account.name ?? '', day: day(account.leaving) })
             : pending
-              ? 'Xác nhận với ' + provider
+              ? t('entry.confirm', { provider })
               : closing
                 ? t('account.closing', { day: new Date(closing) })
                 : account?.name
-                  ? 'Nhân vật · ' + account.name
+                  ? t('entry.who', { name: account.name })
                   : held
                     ? t('account.bare', { provider })
                     : account
                       ? restore
-                        ? 'Dùng mã sẽ kết thúc phiên cũ.'
-                        : 'Đã có nhân vật?'
-                      : 'Đang kết nối…')}
+                        ? t('entry.endsOld')
+                        : t('entry.already')
+                      : t('entry.connecting'))}
         {!account && message && (
           <button
             type="button"
@@ -538,7 +543,7 @@ export default function WorldEntry({
               retry((n) => n + 1);
             }}
           >
-            Kết nối lại
+            {t('entry.reconnect')}
           </button>
         )}
         {held && !pending && !renewing && !account.leaving && (account.name ? !held.codes && !held.until : true) && (
@@ -571,15 +576,15 @@ export default function WorldEntry({
               setRestore(!restore);
             }}
           >
-            {restore ? 'Tạo nhân vật' : 'Dùng mã khôi phục'}
+            {t(restore ? 'lobby.make' : 'lobby.code')}
           </button>
         )}
       </p>
       <ControlList
+        mode="world"
         touch={touch}
         controls={controlsIn(
-          flags.keys && account?.calling ? voice(account.calling) : (text) => text,
-          t,
+          linesFor(t, flags.keys ? account?.calling : undefined),
           !flags.keys || (!!account && (!account.callings?.length || !!account.name)),
         )}
         compact

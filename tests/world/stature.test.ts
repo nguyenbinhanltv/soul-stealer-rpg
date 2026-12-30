@@ -28,7 +28,7 @@ import { offset, places, pt } from '../../src/world/shore';
 import { applied } from '../../src/world/workshop';
 import { equip, Zone } from '../../src/world/zone';
 import { Encounter } from '../../server/world/encounter';
-import { spoken } from './spoken';
+import { shown, spoken } from './spoken';
 
 const before = features.filter((f) => f !== 'stature');
 type Wear = {
@@ -119,7 +119,7 @@ it('says in one line what a new realm gave, and nothing more while it stays', ()
   expect(spoken(reached(h, step))).toBe('Đã tới Luyện Cốt · Trung kỳ');
   for (const x of [h, after]) unlock(x, before, 0);
   expect(spoken(reached(h, after))).toBe('Đã tới Thông Mạch · Sơ kỳ');
-  expect(gift(weights[9])).toBe('+9% lực, +13,5% HP tối đa');
+  expect(spoken(gift(weights[9]))).toBe('+9% lực, +13,5% HP tối đa');
 });
 
 it('changes no number, no blow and no page while the switch is off or a hero has no journey', () => {
@@ -404,16 +404,16 @@ it('compares gear by Lực chiến and names what is lost', () => {
   const other = structuredClone(h);
   craft(other, 'mist');
   const [a, b] = [h, other].map((x) => strength(x).total);
-  expect(compareGear(h, other).changes[0]).toEqual(['Lực chiến', a, b]);
+  expect(compareGear(h, other).changes[0]).toEqual(['glossary.power', a, b]);
   const less = number(Number((resolveHero(h).power - resolveHero(other).power).toFixed(4)));
-  expect(losses(h, other)).toEqual([less + ' lực', 'bộ Bình Minh']);
+  expect(losses(h, other).map((x) => shown(x))).toEqual([less + ' lực', 'bộ Bình Minh']);
   expect(losses(h, h)).toEqual([]);
   const card = text(renderToStaticMarkup(createElement(WorldCompare, { before: h, after: other })));
   expect(card).toContain('Lực chiến| ' + number(a) + '  ' + number(b) + ' (−' + number(a - b) + ')');
   const table = (hero: Hero) =>
     text(
       renderToStaticMarkup(
-        createElement(Forge, { hero, frame, self: places.forge, send() {}, open() {}, tab: 'Trang bị', setTab() {} } as never),
+        createElement(Forge, { hero, frame, self: places.forge, send() {}, open() {}, tab: 'gear', setTab() {} } as never),
       ),
     );
   expect(table(h)).toContain('Lực chiến|' + number(a) + '|' + number(b) + '|−' + number(a - b));

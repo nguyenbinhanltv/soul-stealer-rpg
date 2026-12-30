@@ -2,13 +2,19 @@ import { useState, type ReactNode } from 'react';
 import type { Report } from '../world/community';
 import { goods, parcelQuestions, parcelReasons } from '../world/market';
 import type { BooksView, Good, Line, Wallet } from '../world/market';
-import { xpText as number } from '../world/progression';
-import { stock } from '../world/workshop';
+import { say, thing } from '../world/say';
+import type { PlainKey } from '../i18n';
+import { useT } from '../i18n/useT';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
+import { dayAndHour, number, useWords } from './words';
 
-const answers = { open: 'Hàng · Chờ đối chiếu', closed: 'Hàng · Đã đối chiếu', repaid: 'Hàng · Đã bù' };
-const list = (lines: Line[]) => lines.map((l) => l.n + ' ' + stock[l.good]).join(' · ');
+const answers = {
+  open: 'trade.goodsOpen',
+  closed: 'trade.goodsClosed',
+  repaid: 'trade.goodsRepaid',
+} as const satisfies Record<string, PlainKey>;
+const list = (lines: Line[]) => lines.map((l) => say(`wares.${l.good}`, { n: l.n }));
 
 interface QuestionProps {
   entry: Wallet['history'][number];
@@ -21,19 +27,26 @@ interface QuestionProps {
 }
 /** Under a receipt that brought goods: asks support to compare them with the book of the market, once. */
 export function ParcelQuestion({ entry, lost = false, asked, busy = false, ask, send }: QuestionProps) {
-  const { id, parcel } = entry;
+  const { id, parcel } = entry,
+    t = useT('world'),
+    v = useWords(undefined);
   if (!parcel) return null;
-  if (parcel.review && !(lost && parcel.review === 'open')) return <p>{answers[parcel.review]}</p>;
-  if (!asked) return <Button onClick={() => ask(true)}>Kiểm tra hàng · {id.slice(0, 6)}</Button>;
+  if (parcel.review && !(lost && parcel.review === 'open')) return <p>{t(answers[parcel.review])}</p>;
+  if (!asked)
+    return (
+      <Button onClick={() => ask(true)}>
+        {t('trade.checkGoods')} · {id.slice(0, 6)}
+      </Button>
+    );
   return (
     <>
-      <p>Sổ chợ ghi đã giao {list(parcel.lines)}. Chọn điều chưa đúng để gửi yêu cầu, mỗi lần giao một phiếu.</p>
+      <p>{t('trade.askGoods', { goods: v(list(parcel.lines)) })}</p>
       {parcelQuestions.map((text, n) => (
         <Button key={text} disabled={busy} onClick={() => send('review:missing:' + id + ':' + n)}>
-          {text}
+          {t(text)}
         </Button>
       ))}
-      <Button onClick={() => ask(false)}>Quay lại</Button>
+      <Button onClick={() => ask(false)}>{t('common.back')}</Button>
     </>
   );
 }
@@ -47,6 +60,8 @@ interface CaseProps {
 }
 /** One question about goods, for support. One proposes how much to make up for, another one agrees. */
 export function ParcelCase({ ticket: { id, target, parcel }, me, now, ask }: CaseProps) {
+  const t = useT('world'),
+    v = useWords(undefined);
   const { lines, repaid = [], proposal: p } = parcel!,
     left = lines.filter((l) => !repaid.includes(l.good)),
     [chosen, pick] = useState(left[0].good),
@@ -54,70 +69,71 @@ export function ParcelCase({ ticket: { id, target, parcel }, me, now, ask }: Cas
     [amount, set] = useState(1);
   const most = lines.reduce((n, l) => n + (l.good === good ? l.n : 0), 0),
     n = Math.min(amount, most),
-    chest = 'Vào rương của ' + target.name + ', mỗi loại một lần cho lần giao này.';
+    goodsOf = (l: Line) => v(list([l])),
+    chest = t('trade.intoChest', { name: target.name });
   const waits = p && p.at + 86400000 >= now;
   return (
     <>
       <p>
-        Giao dịch {parcel!.ref.slice(0, 8)} · {new Date(parcel!.at).toLocaleString('vi-VN')} · Đã giao{' '}
-        {list(lines)} · {parcelQuestions[parcel!.question]}
-        {repaid.length > 0 && ' · Đã bù ' + repaid.map((g) => stock[g]).join(', ')}
+        {t('trade.delivery', { ref: parcel!.ref.slice(0, 8), date: dayAndHour(parcel!.at), goods: v(list(lines)) })} ·{' '}
+        {t(parcelQuestions[parcel!.question])}
+        {repaid.length > 0 && ' · ' + t('trade.madeGood', { goods: repaid.map((g) => v(thing(g))).join(', ') })}
       </p>
       {target.id === me ? (
-        <p className="world-unmet">Cần người khác xử lý phiếu này.</p>
+        <p className="world-unmet">{t('trade.otherHand')}</p>
       ) : (
         <>
           {waits ? (
             <>
               <p>
-                Đề nghị bù {p.n} {stock[p.good]} · {parcelReasons[p.reason]}
+                {t('trade.offerWas', { goods: goodsOf(p) })} · {t(parcelReasons[p.reason])}
               </p>
               {p.by === me ? (
-                <p>Chờ người duyệt thứ hai</p>
+                <p>{t('trade.second')}</p>
               ) : (
-                ask('Duyệt bù ' + p.n + ' ' + stock[p.good], 'review:accept:' + id + ':' + p.code, chest)
+                ask(t('trade.agree', { goods: goodsOf(p) }), 'review:accept:' + id + ':' + p.code, chest)
               )}
             </>
           ) : (
             <>
-              <p>Đối chiếu sổ chợ và lần đối soát trước khi đề nghị bù.</p>
+              <p>{t('trade.lookFirst')}</p>
               {left.length > 1 && (
                 <Choice
-                  label="Hàng cần bù"
+                  label={t('trade.which')}
                   className="choice--words"
                   options={goods
                     .filter((g) => left.some((l) => l.good === g))
-                    .map((g) => ({ value: g, name: stock[g], content: stock[g] }))}
+                    .map((g) => ({ value: g, name: v(thing(g)), content: v(thing(g)) }))}
                   value={good}
                   onChange={(g) => pick(g as Good)}
                 />
               )}
-              <div className="world-row" role="group" aria-label="Số lượng bù">
+              <div className="world-row" role="group" aria-label={t('trade.howMany')}>
                 <Button disabled={n <= 1} onClick={() => set(n - 1)}>
-                  Bớt
+                  {t('trade.fewer')}
                 </Button>
                 <span className="settings__label">
-                  {n}/{most} {stock[good]}
+                  {n}/{most} {v(thing(good))}
                 </span>
                 <Button disabled={n >= most} onClick={() => set(n + 1)}>
-                  Thêm
+                  {t('trade.more')}
                 </Button>
               </div>
               {parcelReasons.map((reason, i) => (
                 <div key={reason}>
                   {ask(
-                    'Đề nghị · ' + reason,
+                    t('trade.propose', { why: t(reason) }),
                     'review:offer:' + id + ':' + i + ':' + good + ':' + n,
-                    'Đề nghị bù ' + n + ' ' + stock[good] + '. Cần người thứ hai duyệt trong 24 giờ.',
+                    t('trade.proposeRule', { goods: goodsOf({ n, good }) }),
                   )}
                 </div>
               ))}
             </>
           )}
           {ask(
-            (repaid.length ? 'Phần còn lại' : 'Hàng') + ' đã giao đủ',
+            repaid.length ? t('trade.restRight') : t('trade.allRight'),
             'review:reject:' + id,
-            'Phiếu đóng lại, không hỏi lại được cho lần giao này.',
+            t('trade.closes'),
           )}
         </>
       )}
@@ -128,23 +144,25 @@ export function ParcelCase({ ticket: { id, target, parcel }, me, now, ask }: Cas
 const signed = (n: number) => (n > 0 ? '+' : '−') + number(Math.abs(n));
 /** The last daily look at the books, for support. */
 export function BooksReport({ books: r }: { books: BooksView }) {
-  const at = 'Đối soát ' + new Date(r.at).toLocaleString('vi-VN') + ' · ';
-  if (r.ok) return <p>{at}Khớp</p>;
+  const t = useT('world'),
+    v = useWords(undefined);
+  const date = dayAndHour(r.at);
+  if (r.ok) return <p>{t('trade.booksRight', { date })}</p>;
   const off = [
-    r.difference && 'Đồng ' + signed(r.difference),
-    r.ash.difference && 'Tro ' + signed(r.ash.difference),
-    ...goods.map((g) => r.goods[g].difference && stock[g] + ' ' + signed(r.goods[g].difference)),
-    r.wrongReceipts && r.wrongReceipts + ' biên nhận ghi sai',
-    r.unexplainedStock && r.unexplainedStock + ' rương khác biên nhận cuối',
-    r.unexplainedAsh && r.unexplainedAsh + ' túi tro khác biên nhận cuối',
-    r.other && r.other + ' lỗi khác',
+    r.difference && t('trade.offCoins', { coins: signed(r.difference) }),
+    r.ash.difference && t('glossary.ash') + ' ' + signed(r.ash.difference),
+    ...goods.map((g) => r.goods[g].difference && v(thing(g)) + ' ' + signed(r.goods[g].difference)),
+    r.wrongReceipts && t('trade.offReceipts', { n: r.wrongReceipts }),
+    r.unexplainedStock && t('trade.offChests', { n: r.unexplainedStock }),
+    r.unexplainedAsh && t('trade.offAsh', { n: r.unexplainedAsh }),
+    r.other && t('trade.offOther', { n: r.other }),
   ].filter(Boolean);
   return (
     <>
       <p className="world-unmet">
-        {at}Lệch · {off.join(' · ')}
+        {t('trade.booksWrong', { date })} · {off.join(' · ')}
       </p>
-      <p>Báo người vận hành số đối soát {r.id}. Chưa duyệt bù khi chưa rõ nguyên nhân.</p>
+      <p>{t('trade.booksRule', { id: String(r.id) })}</p>
     </>
   );
 }

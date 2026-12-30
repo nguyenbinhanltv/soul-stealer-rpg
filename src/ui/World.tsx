@@ -1,13 +1,14 @@
-import { Activity, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Activity, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { present, within, nextAtDock } from '../world/hub';
 import { nameOfKey } from '../engine/keys';
 import { WorldApp } from '../engine/WorldApp';
 import { flags } from '../flags';
+import { languageOf, type PlainKey, type Say } from '../i18n';
 import { useT } from '../i18n/useT';
 import type { LoadedAssets } from '../render/assets';
 import { serverNow } from '../net/world';
 import { crowded, huntPrompt } from '../world/hunts';
-import { expeditions, readyPrompt } from '../world/runs';
+import { readyPrompt } from '../world/runs';
 import { current, presetCount, type Area, type Hero } from '../world/build';
 import { apart as gapOf } from '../world/versus';
 import { HZ, type Frame, type Pose, type Signal } from '../world/protocol';
@@ -40,9 +41,9 @@ import { SkillButton, Stick, TouchButton } from './touch/TouchControls';
 import { controlsIn, exit, type Call, type Newcomer } from './WorldEntry';
 import { Choosing } from './WorldCalling';
 import { terms } from '../world/bouts';
-import { craftsmen, type Calling } from '../world/callings';
+import type { Calling } from '../world/callings';
 import { dashIn, frameData } from '../world/moves';
-import { direction, quest, wardenStatus } from '../world/route';
+import { direction, firstOnWay, quest, wardenStatus } from '../world/route';
 import { attacks } from '../world/warden';
 import { gateContribution } from '../world/gate';
 import { Found, Pause } from './arena/Pause';
@@ -55,13 +56,12 @@ import { remaining, useArms } from './WorldRivals';
 import { WorldGate } from './WorldGate';
 import { inRift, RiftStrip } from './WorldRift';
 import { forPin, Forge, gateText, localActions, MapPanel, Party, type Team } from './WorldPanels';
-import { forms as lessons } from '../world/teaching';
 import { callingOf } from '../world/callings';
 import { enabled } from '../world/journey';
 import { hasStature, profile, reached } from '../world/progression';
 import { waitingSouls } from '../world/relics';
-import { joined, listed, readSaid, say, textOf, type Word } from '../world/say';
-import { kept, useWords, wordFrame, wordsNow } from './words';
+import { joined, listed, readSaid, say, sign, thing, type Saying, type Word } from '../world/say';
+import { kept, linesNow, nameOf, opening, placeIn, signIn, useLines, useWords, wordFrame, wordsNow } from './words';
 import { Boards, chapters, WorldAdventure, type Page } from './WorldAdventure';
 import { WorldJournal } from './WorldJournal';
 import { HuntMap, huntOf, huntProgress, huntTask, lordTip, outingPage } from './WorldHunts';
@@ -77,14 +77,16 @@ import '../styles/arena.css';
 type Panel = Page | Study | 'near' | 'map' | 'party' | 'forge' | 'help' | 'journal' | 'settings' | 'arena';
 const titles = {
   ...chapters,
-  skills: 'Võ kỹ',
-  traits: 'Mạch tu luyện',
-  stats: 'Chỉ số nhân vật',
-  near: 'Tương tác',
-  forge: 'Kiếm phổ',
-  party: 'Đồng hành',
-  journal: 'Nhân vật',
-};
+  skills: 'field.techniques',
+  traits: 'field.channels',
+  stats: 'field.fighterFigures',
+  near: 'keys.formationWorld',
+  forge: 'craft.book',
+  party: 'hub.company',
+  journal: 'hub.character',
+  arena: 'glossary.arena',
+  settings: 'common.settings',
+} as const satisfies Partial<Record<Panel, PlainKey>>;
 /** Where each page stands. What is offered at a place (`near`) belongs to that place and to no group. */
 const book: Book<Panel> = {
   character: ['journal', 'stats', 'traits', 'plan', 'realm', 'calling'],
@@ -138,19 +140,23 @@ function Arriving({ progress }: { progress: number }) {
   );
 }
 
+/** What somebody of the party calls. */
+const callOf = ({ text, said }: Signal): Word => kept(text, said && [said]);
 const dashReady = (f: Frame, self: Pose) =>
   Math.max(0, 1 - dashIn(f, self) / (f.duel ? terms : frameData[self.calling ?? 'sword']).dash.cooldown);
-function fieldHint(state?: Extract<Frame['warden'], { count: number }>) {
+function fieldHint(state?: Extract<Frame['warden'], { count: number }>): Saying {
   if (state && !state.joined) return wardenStatus(state);
-  if (state?.move) return state.move === 'fan' ? 'Quét rộng · Lướt ra sau' : textOf(say(attacks.ring.tip));
-  if (state?.opening) return 'Sơ hở · Đánh trả';
-  if (state?.phase) return state.untouched ? 'Chưa trúng · Đỡ hoặc lướt' : 'Đỡ hoặc lướt ra sau';
-  return state?.untouched ? 'Chưa trúng đòn · Đỡ hoặc lướt' : 'Đỡ nhát quét hoặc lướt ra sau lưng';
+  if (state?.move) return state.move === 'fan' ? say('field.wideSweep') : say(attacks.ring.tip);
+  if (state?.opening) return say('field.openNow');
+  if (state?.phase)
+    return state.untouched
+      ? say('field.unhurtShort')
+      : say('field.parryOrDash');
+  return state?.untouched ? say('field.unhurt') : say('craft.sweepHint');
 }
 
 
 export default function World({ assets, newcomer, arena = false, call }: { assets: LoadedAssets; newcomer?: Newcomer; arena?: boolean; call?: Call }) {
-  const t = useT('world');
   /** Before there is a fighter: the cards, or one calling tried at a dummy. */
   const [choice, choose] = useState<{ calling?: Calling; trying?: boolean } | undefined>(newcomer && {});
   const forgeTab = useRef('');
@@ -168,8 +174,8 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
   const focusId = useRef<string>(undefined);
   const [progress, load] = useState(0);
   const [lost, graphics] = useState(false);
-  const [status, setStatus] = useState(''),
-    [notice, tell] = useState<Said>(),
+  const [status, setStatus] = useState<Word>(''),
+    [note, tell] = useState<Said>(),
     [blocked, block] = useState<Word>('');
   const [pinned, setPin] = useState<{ area: Area; id: string }>(),
     [team, setTeam] = useState<Team>();
@@ -200,7 +206,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
   blows.current ??= new Tally();
   /** The arena looked for an opponent when it was heard of last, and what it had found. `cut`: the connection was lost since. */
   const seeking = useRef({ on: false, cut: false, wide: false, shade: false });
-  const [ping, setPing] = useState<Signal>();
+  const [heard, setPing] = useState<Signal>();
   const signalTimer = useRef(0);
   const first = useRef<Visit | null>(null);
   const known = useRef<Hero>(undefined);
@@ -213,9 +219,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
     let disposed = false;
     const read = (said: Word) => wordsNow(app.current?.link.hero)(said);
     const toast = (said: Word, weight: number) => {
-      const text = read(said);
-      notes.current!.add(text, weight);
-      return text;
+      notes.current!.add(read(said), weight, undefined, () => read(said));
     };
     const engine = new WorldApp(
       host.current!,
@@ -228,10 +232,10 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
           const { on, cut, wide, shade } = seeking.current,
             { search, last } = m.view;
           // The arena itself was started again, and with it went every search.
-          if (on && cut && !search && !m.view.match) toast(t('arena.stopped'), REFUSED);
+          if (on && cut && !search && !m.view.match) toast(say('arena.stopped'), REFUSED);
           // Whatever the search brings is said once, for whoever has no page open.
-          if (search?.wide && !wide) toast(t('arena.apart', { n: gapOf(search.might, search.wide.might) }) + ' · ' + t('arena.bothAgree'), PARTY);
-          else if (search?.shade && !shade) toast(t('arena.meanwhile'), PARTY);
+          if (search?.wide && !wide) toast([say('arena.apart', { n: gapOf(search.might, search.wide.might) }), say('arena.bothAgree')], PARTY);
+          else if (search?.shade && !shade) toast(say('arena.meanwhile'), PARTY);
           seeking.current = { on: !!search, cut: false, wide: !!search?.wide, shade: !!search?.shade };
           setEnded(last?.home ? last : undefined);
           setFights(m.view);
@@ -251,7 +255,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
           // Whoever still chooses a calling plays without a server, and with somebody who is not kept.
           if (m.epoch) first.current ??= begin(m.me, m.hero, Date.now());
           const said = readSaid(m.said);
-          if (m.receipt) toast(said ? joined(say('tidings.lastKept'), said) : 'Lần lưu gần nhất · ' + m.receipt, LOOT);
+          if (m.receipt) toast(said ? joined(say('tidings.lastKept'), said) : read(say('tidings.lastKept')) + ' · ' + m.receipt, LOOT);
         }
         if (m.op === 'hero') toast(kept(m.message, m.said), asked ? SAVED : LOOT);
         if (m.op === 'hero' || (m.op === 'welcome' && m.epoch)) {
@@ -267,8 +271,8 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
         if (m.op === 'team') {
           setTeam(m);
           if (m.ping) {
-            const { text, said } = m.ping;
-            setPing({ ...m.ping, text: toast(kept(text, said && [said]), PARTY) });
+            setPing(m.ping);
+            toast(callOf(m.ping), PARTY);
             clearTimeout(signalTimer.current);
             signalTimer.current = window.setTimeout(() => setPing(undefined), 12000);
           } else
@@ -305,7 +309,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
         }
       })
       .catch(() => {
-        if (!disposed) block('Không tải được cảnh. Kiểm tra WebGL 2 rồi tải lại.');
+        if (!disposed) block(say('field.noScene'));
       });
     return () => {
       disposed = true;
@@ -323,6 +327,10 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
   // Between a lost connection and the next frame the last one stays, and with it whatever is open or typed.
   const stale = !!live.current && !me;
   const { hero, frame, self, actors = [] } = live.current ?? {};
+  const t = useLines(hero),
+    v = useWords(hero);
+  const notice = note && { ...note, text: note.again?.() ?? note.text },
+    ping = useMemo(() => heard && { ...heard, text: v(callOf(heard)) }, [heard, v]);
   /** In the arena there is no way to go, nobody to talk to and nothing to pick up. */
   const apart = !!frame?.arena,
     search = fights?.search;
@@ -344,7 +352,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
     refresh((t) => t + 1);
   };
   tabOf.current = (page) =>
-    page === 'forge' ? forgeTab.current || (hero?.journey?.active && !atStone ? 'Trang bị' : 'Kiếm kỹ') : undefined;
+    page === 'forge' ? forgeTab.current || (hero?.journey?.active && !atStone ? 'gear' : 'skills') : undefined;
   function go(step: () => void) {
     step();
     if (way.trail.length) notes.current!.clear();
@@ -422,21 +430,21 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
         : [];
   /** Somebody waits for an answer in the arena: whoever has asked by name, or whom the search has found further away. */
   const asked = fights?.from || friends?.from || (search?.wide && !search.wide.yes);
-  const actions: [string, string][] = run?.choice
+  const actions: [string, Word][] = run?.choice
     ? [
-        ['run:boat', 'Giữ thuyền'],
-        ['run:bell', 'Phá chuông'],
+        ['run:boat', say('field.guardBoat')],
+        ['run:bell', say('field.breakBell')],
       ]
     : practice
-      ? (practice.scene?.acts ?? (practice.demo ? [['study:try', 'Tự thử']] : []))
+      ? (practice.scene?.acts ?? (practice.demo ? [['study:try', say('field.tryYourself')]] : []))
       : apart && !duel
         ? [['arena', t(asked ? 'arena.answer' : search?.shade ? 'arena.shade' : search ? 'arena.searching' : 'arena.find')]]
       : frame?.lobby
-        ? [[outingPage(frame), frame.lobby.search ? 'Đang tìm nhóm' : 'Xác nhận nhóm']]
+        ? [[outingPage(frame), frame.lobby.search ? say('field.seekingParty') : say('field.confirmParty')]]
       : friends?.from && !duel && !frame?.combat
         ? [['arena', t('arena.answer')]]
         : hero?.journey?.active && nearby.length > 1
-          ? [['near', nearby[0][0] === 'train' ? 'Hình nhân' : nearby[0][1] + '…']]
+          ? [['near', nearby[0][0] === 'train' ? say('field.atDummy') : opening(v(nearby[0][1])) + '…']]
           : nearby;
   // A dungeon and the teacher's demonstration ask their one question in the middle of a fight.
   const offered = !frame?.combat || !!run || !!practice?.demo || !!practice?.scene;
@@ -452,7 +460,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
     if (menu === 'near' && !Object.hasOwn(chapters, arg)) leave();
     if (Object.hasOwn(chapters, arg)) openPage(arg as Page);
     else if (arg === 'open') {
-      if (atStone && !hero?.rootKnown) openPage('forge', 'Kiếm kỹ');
+      if (atStone && !hero?.rootKnown) openPage('forge', 'skills');
       else panel('forge');
     } else if (arg === 'travel' && gathering) panel('party');
     else send(arg);
@@ -500,12 +508,12 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
     else if (k === 'select' && !menu && (flags.hub || flags.keys)) go(() => way.again(apart ? 'arena' : 'journal'));
     if (k === 'map' || k === 'forge' || k === 'party') panel(k);
   };
+  const placeOf = (region: Area, id: string) => placeIn(v, region, id);
   /** A shadow is named on this page, in its language. */
   const called = (a: Pose) => {
     const match = apart && duel ? fights?.match : undefined;
     if (match?.shade && a.id !== self?.id) return nameIn(t, match, match.sides[1]);
-    const guards = run?.kind !== 'hunt' && run?.said?.foes[a.id];
-    return guards ? v(kept(a.name, [guards])) : a.name;
+    return nameOf(a, v);
   };
   /** Between two rounds in the arena, when another set can be chosen. */
   const pausing = apart && !!duel?.count && (duel.round ?? 1) > 1;
@@ -519,14 +527,18 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
         ? 'dock'
         : 'camp' + trip.camp
       : (!following && frame?.walking) || (manual ? goal : target);
+  // The arena has no roads, so nothing leads anywhere there.
+  const road = frame && self && direction(frame, pinId, self);
+  const ahead = road && placeOf(frame.area, firstOnWay(frame, pinId, self));
+  // `title` stands alone, and only the name of a place needs a capital for that.
   const dest = hunt
-    ? { ...hunt.goal, label: huntProgress(t, hunt) }
+    ? { ...hunt.goal, label: huntProgress(t, hunt), title: huntProgress(t, hunt) }
     : friend && within(friend, area) && friend.online !== false
-      ? { x: friend.x, z: friend.z, label: friend.name }
-      : frame && self
-        ? direction(frame, pinId, self)
+      ? { x: friend.x, z: friend.z, label: friend.name, title: friend.name }
+      : road && ahead
+        ? { ...road, label: ahead, title: opening(ahead) }
         : null;
-  const placeName = frame && self && Object.values(marks(frame.area)).find((place) => distance(self, place) < 6)?.label;
+  const by = frame && self && Object.entries(marks(frame.area)).find(([, place]) => distance(self, place) < 6)?.[0];
   const atDestination = !!(self && dest && distance(self, dest) < 2);
   const reachedPin = !!(manual && !practice && frame && self && distance(self, marks(frame.area)[goal]) < 2);
   const campWait = pinId.startsWith('camp') ? frame?.campWait?.[Number(pinId.slice(4))] : 0;
@@ -565,8 +577,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
   useFocusWhen(!menu && !result && !!fields, root);
   /** The same fighter plays in another tab, and this one can take over. */
   const elsewhere = typeof blocked === 'string' ? blocked.includes('tab') : listed(blocked)[0].code === 'gate.otherTab';
-  const v = useWords(hero),
-    calling = self?.calling ?? 'sword';
+  const calling = self?.calling ?? 'sword';
   const [blow] = BLOWS[calling];
   const craft = frame && craftOf(frame);
   const martial = hero && profile(hero);
@@ -589,14 +600,14 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
     ? ''
     : self && self.hp <= 0
       ? run
-        ? 'Đã gục · Chờ đồng đội'
-        : 'Đã gục'
+        ? t('field.downWaiting')
+        : t('field.slain')
       : threat
-        ? 'Đòn sắp tới'
+        ? t('field.blowComes')
         : low
-          ? 'Nguy cấp'
+          ? t('field.lowHealth')
           : loss
-            ? 'Trúng đòn'
+            ? t('field.hit')
             : '';
   const alarm = alert && (
     <div className="hub-alert" role="status">
@@ -625,30 +636,30 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
       <div className="world-row">
         {!practice && !run && !duel && enabled(hero, 'teaching') && (
           <Button onClick={() => openPage('teaching')}>
-            {hero.journey?.school?.received && !hero.journey.school.received.accepted ? 'Có bài mới' : 'Truyền dạy'}
+            {hero.journey?.school?.received && !hero.journey.school.received.accepted ? t('field.newLesson') : t('field.teaching')}
           </Button>
         )}
-        {!run && enabled(hero, 'pvp') && <Button onClick={() => openPage('versus')}>Tranh đèn</Button>}
+        {!run && enabled(hero, 'pvp') && <Button onClick={() => openPage('versus')}>{t('things.duel')}</Button>}
         {!duel && !run && !apart && enabled(hero, 'arena') && (
           <>
             <Button onClick={() => send('arena:enter')}>{t('arena.enter')}</Button>
             <Button onClick={() => openPage('arena')}>{t(friends?.from ? 'arena.answer' : 'arena.asking')}</Button>
           </>
         )}
-        {!duel && !run && enabled(hero, 'market') && <Button onClick={() => openPage('market')}>Chợ bến</Button>}
+        {!duel && !run && enabled(hero, 'market') && <Button onClick={() => openPage('market')}>{t('field.market')}</Button>}
         {!duel && !run && hero.journey?.active && hero.journey.friends && (
-          <Button onClick={() => openPage('community')}>Nhà đèn</Button>
+          <Button onClick={() => openPage('community')}>{t('things.project0')}</Button>
         )}
         {!duel && !hunt && enabled(hero, 'runs') && (
           <Button onClick={() => openPage('runs')}>
-            {run ? 'Phụ bản' : frame.lobby ? 'Xác nhận nhóm' : 'Tìm nhóm'}
+            {run ? t('field.dungeon') : t(frame.lobby ? 'field.confirmParty' : 'field.findParty')}
           </Button>
         )}
         {!duel && (hunt || !run) && enabled(hero, 'hunts') && (
           <Button onClick={() => openPage('hunts')}>{t('hunts.title')}</Button>
         )}
       </div>
-      {hero.journey?.friends?.guild?.closing && <p>Bang của bạn đang chờ giải tán.</p>}
+      {hero.journey?.friends?.guild?.closing && <p>{t('field.guildCloses')}</p>}
     </>
   );
   const track = (id: string) => {
@@ -660,8 +671,11 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
     ...[at?.id, hero, hall, team, ping, fights, friends, arms, actors.length, at?.tab, game?.mute, goal, pinId],
     ...[status, lost, stale, sending, touch, game?.level, folded],
     frame && glance(frame),
-    nearby.join(),
+    nearby.map(([id, name]) => id + v(name)).join(),
+    t,
   ];
+  /** What is gathered: whoever cultivates has cultivation, everybody else experience. */
+  const unit = t(martial ? 'plan.cultivation' : 'plan.experience');
   const pageOf = ({ page, tab }: Stop<Panel>) => {
     if (!fields || !hero || !frame || !self || !game) return null;
     if (page === 'skills' || page === 'traits' || page === 'stats')
@@ -670,18 +684,18 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
       return nearby.length ? (
         nearby.map(([id, name]) => (
           <Button key={id} onClick={() => interact(id)}>
-            {v(name)}
+            {opening(v(name))}
           </Button>
         ))
       ) : (
-        <p>Đã rời vị trí tương tác.</p>
+        <p>{t('field.walkedOff')}</p>
       );
     if (page === 'forge')
       return (
         <Forge
           {...fields}
           open={openPage}
-          tab={tab ?? 'Kiếm kỹ'}
+          tab={tab ?? 'skills'}
           setTab={(value) => {
             if (!at || at.page !== 'forge') return;
             forgeTab.current = at.tab = value;
@@ -708,33 +722,33 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
           paths={
             <>
               <div className="world-row">
-                <Button onClick={() => openPage('stats')}>Chỉ số</Button>
-                <Button onClick={() => openPage('skills')}>Võ kỹ</Button>
-                <Button onClick={() => openPage('traits')}>Mạch tu luyện</Button>
-                {!apart && <Button onClick={() => openPage('forge')}>{v('Kiếm phổ')}</Button>}
+                <Button onClick={() => openPage('stats')}>{t('field.figures')}</Button>
+                <Button onClick={() => openPage('skills')}>{t('field.techniques')}</Button>
+                <Button onClick={() => openPage('traits')}>{t('field.channels')}</Button>
+                {!apart && <Button onClick={() => openPage('forge')}>{t('craft.book')}</Button>}
               </div>
               {dest && !run && !duel && !practice && !apart && (
                 <div className="world-row">
                   <span>
-                    {manual ? 'Đã ghim' : v(task)} · {dest.label}
+                    {manual ? t('field.pinned') : v(task)} · {dest.title}
                   </span>
-                  <Button onClick={() => openPage('map')}>Xem bản đồ</Button>
+                  <Button onClick={() => openPage('map')}>{t('field.seeMap')}</Button>
                   {!manual && Object.hasOwn(marks(frame.area), pinId) && (
-                    <Button onClick={() => track(pinId)}>Ghim {dest.label}</Button>
+                    <Button onClick={() => track(pinId)}>{t('chronicle.pin', { place: dest.label })}</Button>
                   )}
                 </div>
               )}
               {martial && !apart && (
                 <div className="world-row">
-                  <Button onClick={() => openPage('plan')}>Việc kế</Button>
-                  <Button onClick={() => openPage('realm')}>Võ cảnh</Button>
-                  {enabled(hero, 'classes') && <Button onClick={() => openPage('calling')}>Lớp</Button>}
-                  {enabled(hero, 'story') && <Button onClick={() => openPage('story')}>Theo đuổi</Button>}
+                  <Button onClick={() => openPage('plan')}>{t('field.plan')}</Button>
+                  <Button onClick={() => openPage('realm')}>{t('glossary.realm')}</Button>
+                  {enabled(hero, 'classes') && <Button onClick={() => openPage('calling')}>{t('glossary.calling')}</Button>}
+                  {enabled(hero, 'story') && <Button onClick={() => openPage('story')}>{t('field.story')}</Button>}
                   {enabled(hero, 'story') && hero.journey?.heritage && (
-                    <Button onClick={() => openPage('memories')}>Hồi tưởng</Button>
+                    <Button onClick={() => openPage('memories')}>{t('chronicle.memories')}</Button>
                   )}
-                  {enabled(hero, 'auto') && <Button onClick={() => openPage('hunt')}>Tự săn</Button>}
-                  {enabled(hero, 'pets') && <Button onClick={() => openPage('stable')}>Thú</Button>}
+                  {enabled(hero, 'auto') && <Button onClick={() => openPage('hunt')}>{t('receipts.trip')}</Button>}
+                  {enabled(hero, 'pets') && <Button onClick={() => openPage('stable')}>{t('field.stable')}</Button>}
                   {enabled(hero, 'boards') && <Boards open={openPage} />}
                 </div>
               )}
@@ -783,8 +797,8 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
               {tab && (
                 <p>
                   {member
-                    ? member.name + ' · ' + (near ? near.hp + ' / ' + near.max + ' HP' : 'Chưa cập nhật')
-                    : 'Người này đã rời nhóm.'}
+                    ? member.name + ' · ' + (near ? near.hp + ' / ' + near.max + ' HP' : t('field.notSeen'))
+                    : t('field.leftParty')}
                 </p>
               )}
               {ways}
@@ -816,13 +830,15 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
     if (page === 'help')
       return (
         <>
-          <p>Thế giới vẫn tiếp diễn khi mở trình đơn. {frame.online} người đang chơi.</p>
+          <p>
+            {t('field.goesOn')} {t('field.online', { n: frame.online })}
+          </p>
           <div className="world-row">
             <Button aria-pressed={!game.mute} onClick={() => hot.current('mute')}>
               {t('common.sound')} · {t(game.mute ? 'choices.false' : 'choices.true')}
             </Button>
-            <Button onClick={() => openPage('skills')}>Võ kỹ</Button>
-            <Button onClick={() => openPage('stats')}>Chỉ số</Button>
+            <Button onClick={() => openPage('skills')}>{t('field.techniques')}</Button>
+            <Button onClick={() => openPage('stats')}>{t('field.figures')}</Button>
           </div>
           {/* With the switch they stand in the row of groups. */}
           {apart ? (
@@ -832,30 +848,29 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
             </div>
           ) : !flags.hub && (
             <div className="world-row">
-              <Button onClick={() => panel('map')}>Bản đồ</Button>
-              <Button onClick={() => panel('forge')}>{v('Kiếm phổ')}</Button>
-              <Button onClick={() => panel('party')}>Đồng hành</Button>
-              <Button onClick={() => panel('journal')}>Nhân vật</Button>
+              <Button onClick={() => panel('map')}>{t('hub.map')}</Button>
+              <Button onClick={() => panel('forge')}>{t('craft.book')}</Button>
+              <Button onClick={() => panel('party')}>{t('hub.company')}</Button>
+              <Button onClick={() => panel('journal')}>{t('hub.character')}</Button>
             </div>
           )}
           <div className="world-row">
             <Button onClick={() => openPage('settings')}>{t('common.settings')}</Button>
             {!duel && !run && !apart && hero.journey?.active && hero.journey.friends && (
-              <Button onClick={() => openPage('community', 'Riêng tư')}>Riêng tư</Button>
+              <Button onClick={() => openPage('community', 'privacy')}>{t('field.privacy')}</Button>
             )}
             <Button onClick={exit}>{t('world.leave')}</Button>
           </div>
-          <ControlList touch={touch} controls={controlsIn(v, t)} />
+          <ControlList mode="world" touch={touch} controls={controlsIn(t)} />
           {!apart && (
             <>
-              <h3 className="display">Chuyến đầu</h3>
+              <h3 className="display">{t('field.firstTrip')}</h3>
               <p>
-                Theo mũi tên đến bia đá phía tây bắc. Hạ 40 quái để chọn nhánh. Mỗi 5 quái cho ít nhất 1 tro. Tích 180{' '}
-                {martial ? 'tu vi' : 'XP'} và 36 tro để nối chiêu tại lò rèn.
+                {t('field.firstWay', { unit })}
               </p>
               <p>
-                {v('Chém khi vòng đỏ khép lại để đỡ đòn.')} Về bến hoặc tử trận làm tan hồn đang mang. Bạn vẫn giữ{' '}
-                {martial ? 'tu vi' : 'XP'} và đồ đã cất.
+                {t('craft.closeRing')}{' '}
+                {t('field.whatStays', { unit })}
               </p>
             </>
           )}
@@ -887,11 +902,13 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
   }, [game, two]);
   useEffect(() => {
     if (!flags.keys || !hero || !ready || choice || touch) return;
-    const news = tidings(hero.xp > 0, v);
-    if (news) notes.current!.add(`${news.title(t)} · ${news.line(t)}`, SAVED, news.read);
+    const news = tidings(hero.xp > 0);
+    if (!news) return;
+    const says = (t: Say) => `${news.title(t)} · ${news.line(t)}`;
+    notes.current!.add(says(t), SAVED, news.read, () => says(linesNow(hero)));
   }, [ready, !!choice, touch, !!pad]);
   return (
-    <main lang="vi">
+    <main lang={languageOf('world')}>
       <div className="stage world-stage" ref={host} />
       <div
         className="ui world field"
@@ -907,18 +924,18 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
       >
         {lost ? (
           <div className="failure" role="alert">
-            <h1 className="failure__title display">Đang khôi phục hình ảnh</h1>
-            <p className="failure__message">Thế giới vẫn tiếp diễn. Bạn sẽ trở lại ngay khi hình ảnh sẵn sàng.</p>
+            <h1 className="failure__title display">{t('field.pictureLost')}</h1>
+            <p className="failure__message">{t('field.pictureBack')}</p>
             <Button primary onClick={() => location.reload()}>
               {t('carried.reload')}
             </Button>
           </div>
         ) : blocked ? (
-          <Sheet title="Bến Đèn" touch={touch}>
+          <Sheet title={t('things.shore')} touch={touch}>
             <p>{v(blocked)}</p>
             {!elsewhere && (
               <Button primary onClick={() => location.assign(location.pathname + '?world')}>
-                Vào lại
+                {t('field.enterAgain')}
               </Button>
             )}
             {elsewhere && (
@@ -929,7 +946,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                   game?.join(true);
                 }}
               >
-                Tiếp quản phiên
+                {t('field.takeOver')}
               </Button>
             )}
           </Sheet>
@@ -965,7 +982,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                 {...fields}
                 touch={touch}
                 trying={trying}
-                invite={hero.journey?.wallet?.deal ? 'Trao tay' : team?.invite || friends?.from ? 'Có lời mời' : undefined}
+                invite={hero.journey?.wallet?.deal ? t('field.handOver') : team?.invite || friends?.from ? t('field.invited') : undefined}
                 mute={game.mute}
                 refused={refused}
                 actors={actors}
@@ -979,30 +996,32 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                 <Companions {...fields} actors={actors} team={team} ping={ping} open={(id) => openPage('party', id)} />
               )}
               {trying ? (
-                <div className="hub-lesson">{craftsmen[choice!.calling!].name} · Đỡ khi vòng đỏ khép lại</div>
+                <div className="hub-lesson">{t(`glossary.${choice!.calling!}`)} · {t('field.trialHint')}</div>
               ) : apart && duel ? (
                 fights?.match && <Plate match={fights.match} duel={duel} self={self} foe={actors.find((a) => a.id === duel.opponents[0])} />
               ) : (
                 <>
                   <Dial
-                    label="Định hướng"
-                    opens={apart ? t('glossary.arena') : 'Bản đồ'}
+                    label={t('field.bearings')}
+                    opens={t(apart ? 'glossary.arena' : 'hub.map')}
                     open={() => panel('map')}
                     hint={flags.keys && !touch && !apart && <ActionHint action="map" />}
                     place={
                       practice
-                        ? practice.scene?.title ?? v(lessons[practice.step])
+                        ? practice.scene?.title ?? v(sign('form' + practice.step))
                         : apart
                           ? t('glossary.arena')
                           : duel
                             ? duel.war
-                              ? 'Giữ đèn'
-                              : 'Tỉ thí'
+                              ? t('things.war')
+                              : t('field.duel')
                             : run
                               ? run.kind === 'hunt'
                                 ? t('hunts.title')
-                                : expeditions[run.kind].name
-                              : (placeName ?? (frame.area === 'shore' ? 'Bến Đèn' : 'Băng Hồ'))
+                                : v(sign(run.kind))
+                              : by
+                                ? signIn(v, frame.area, by)
+                                : t(`things.${frame.area}`)
                     }
                   >
                     {!folded && !apart && <Compass {...fields} actors={actors} dest={dest} ping={ping} team={team} />}
@@ -1010,21 +1029,21 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                   <div className="hud__status hub-goal">
                     {practice ? (
                       <button className="wave__detail world-track" onClick={() => send('study:stop')}>
-                        <span>{practice.left} giây</span>
-                        <span>{practice.demo ? 'Thôi xem' : v('Trả kiếm')}</span>
+                        <span>{t('field.seconds', { n: practice.left })}</span>
+                        <span>{practice.demo ? t('field.stopWatching') : t('craft.handBack')}</span>
                       </button>
                     ) : duel ? (
                       <button className="wave__detail world-track" onClick={() => openPage('versus')}>
                         <span>
                           {duel.count
-                            ? (duel.rest ? 'Nghỉ · ' : 'Chuẩn bị · ') + duel.count
+                            ? (duel.rest ? t('field.rest') : t('field.getReady')) + ' · ' + duel.count
                             : Math.floor(duel.left / 60) + '′' + String(duel.left % 60).padStart(2, '0')}
                         </span>
-                        <span>{duel.count && !duel.rest ? 'Hủy' : 'Rút'}</span>
+                        <span>{duel.count && !duel.rest ? t('field.cancel') : t('field.withdraw')}</span>
                       </button>
                     ) : hunt && dest ? (
                       <button className="wave__detail world-track" onClick={() => openPage('hunts')}>
-                        <span className="wave__season display-italic">{dest.label}</span>
+                        <span className="wave__season display-italic">{dest.title}</span>
                         <span>
                           {hunt.phase === 'walk' ? (
                             <>
@@ -1041,9 +1060,9 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                     ) : run && run.kind !== 'hunt' ? (
                       <button className="wave__detail world-track" onClick={() => openPage('runs')}>
                         <span className="wave__season display-italic">
-                          Ải {run.step + 1} · {Math.floor(run.seconds / 60)}′{String(run.seconds % 60).padStart(2, '0')}
+                          {t('field.stage', { n: run.step + 1 })} · {Math.floor(run.seconds / 60)}′{String(run.seconds % 60).padStart(2, '0')}
                         </span>
-                        <span>Rời ải</span>
+                        <span>{t('field.leaveStage')}</span>
                       </button>
                     ) : (
                       dest && (
@@ -1053,22 +1072,25 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                         >
                           <span className="wave__season display-italic">
                             {trip
-                              ? 'Tự săn · ' +
+                              ? t('receipts.trip') +
+                                ' · ' +
                                 (trip.state === 'về bến'
-                                  ? 'Về bến'
-                                  : (trip.camp < 6 ? 'Trúc ' : 'Chuông ') + ((trip.camp % 6) + 1)) +
+                                  ? t('things.callBack')
+                                  : trip.camp < 6
+                                    ? t('field.bamboo', { n: trip.camp + 1 })
+                                    : t('field.bell', { n: (trip.camp % 6) + 1 })) +
                                 ' · ' +
                                 Math.ceil(trip.seconds / 60) +
                                 '′'
-                              : dest.label}
+                              : dest.title}
                           </span>
                           <span>
                             {frame.walking || trip ? (
-                              'Dừng'
+                              t('field.halt')
                             ) : errand ? (
-                              <>{errand === 'map' ? 'Xem đường' : 'Đi tới'} {!touch && <ActionHint action="interact" />}</>
+                              <>{errand === 'map' ? t('field.seeWay') : t('field.goThere')} {!touch && <ActionHint action="interact" />}</>
                             ) : atDestination ? (
-                              'Đã đến'
+                              t('field.arrived')
                             ) : (
                               <>
                                 <i style={{ transform: 'rotate(' + (-toward(self, dest) + Math.PI) + 'rad)' }}>
@@ -1085,21 +1107,21 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                       {practice?.demo || practice?.scene
                         ? practice.scene
                           ? practice.scene.hint
-                          : (practice.by ?? 'Thầy Giang') + ' đang diễn'
+                          : t('field.shows', { name: practice.by ?? t('things.giang') })
                         : practice
                           ? practice.response
                             ? practice.step === 1
-                              ? v('Phóng kiếm ngay')
-                              : v('Chém') + ' · ' + practice.progress + '/3'
+                              ? t('craft.throwNow')
+                              : t('craft.cut') + ' · ' + practice.progress + '/3'
                             : practice.step === 1
-                              ? 'Lướt sát nhịp cuối'
-                              : 'Đỡ sát nhịp cuối'
+                              ? t('field.dashLate')
+                              : t('field.parryLate')
                           : duel
                             ? duel.respawn
-                              ? 'Hồi sinh sau ' + duel.respawn + ' giây'
+                              ? t('field.riseIn', { n: duel.respawn })
                               : duel.protection
-                                ? 'Bảo hộ · ' + duel.protection + ' giây'
-                                : 'Bên ' + (duel.side + 1) + ' · ' + duel.score.join(' – ')
+                                ? t('field.guarded', { n: duel.protection })
+                                : t('field.side', { side: duel.side + 1 }) + ' · ' + duel.score.join(' – ')
                             : apart
                               ? search
                                 ? search.wide
@@ -1111,29 +1133,31 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                             : friends?.from && !run && !frame.lobby
                               ? t(friends.from.even ? 'arena.asksEven' : 'arena.asks', { name: friends.from.name })
                             : frame.challenge?.from
-                              ? 'Có lời mời tỉ thí'
+                              ? t('field.challenged')
                               : hunt
                                 ? huntTask(t, hunt, self.hp > 0)
                               : run && run.kind !== 'hunt'
                                 ? self.hp
                                   ? run.shield
-                                    ? (run.lord ? t('lords.wait') : 'Phá thế') + ' · ' + run.alive + ' người'
-                                    : 'Tấn công · ' + run.alive + ' người'
-                                  : 'Đã gục · Chờ đồng đội'
+                                    ? run.lord
+                                      ? t('lords.wait', { n: run.alive })
+                                      : t('field.breakGuard', { n: run.alive })
+                                    : t('field.strikeNow', { n: run.alive })
+                                  : t('field.downWaiting')
                                 : waiting && !frame.combat
-                                  ? 'Thạch Vệ · ' + wardenStatus(frame.warden)
+                                  ? v([thing('warden'), wardenStatus(frame.warden)])
                                   : campWait && !frame.combat && !gate
-                                    ? 'Bãi hồi sau khoảng ' + campWait + ' giây'
+                                    ? t('field.campBack', { n: campWait })
                                     : frame.ward
-                                      ? 'Trấn Lộ · ' +
-                                        Math.ceil(frame.ward.left / HZ) +
-                                        ' giây · ' +
-                                        Math.ceil(distance(self, frame.ward)) +
-                                        ' m'
+                                      ? t('field.wardStands', {
+                                          art: t('field.wardArt'),
+                                          seconds: Math.ceil(frame.ward.left / HZ),
+                                          metres: Math.ceil(distance(self, frame.ward)),
+                                        })
                                       : contributing
-                                        ? gateContribution(frame.gate)
+                                        ? v(gateContribution(frame.gate))
                                         : manual && !trip
-                                        ? 'Đã ghim'
+                                        ? t('field.pinned')
                                         : (frame.petHint ?? v(task))}
                     </p>
                   </div>
@@ -1152,17 +1176,17 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                   line={
                     duel
                       ? duel.count
-                        ? 'Bắt đầu sau ' + duel.count + ' giây'
+                        ? t('field.beginsIn', { n: duel.count })
                         : duel.war
-                          ? 'Giữ đèn · ' + duel.score.join(' – ')
-                          : v('Đỡ khi đường kiếm khép lại')
+                          ? t('things.war') + ' · ' + duel.score.join(' – ')
+                          : t('craft.parryClose')
                       : hunt
                         ? lordTip(t, hunt)
                       : run && run.kind !== 'hunt'
                         ? run.hint
                         : guardian.kind !== 'warden'
                           ? null
-                          : fieldHint(challenge)
+                          : v(fieldHint(challenge))
                   }
                 >
                   {byWarden && announcement}
@@ -1170,15 +1194,15 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
               )}
               {rift && <RiftStrip rift={rift} hero={hero} />}
               {frame.areaPreview && !rift && frame.area === 'shore' && (!guardian || gate) && !run && !duel && !practice && !trying && (
-                <WorldGate gate={frame.gate} self={self} v={v} unit={martial ? 'tu vi' : 'XP'} breaker={current(hero).pair.includes('crush')} />
+                <WorldGate gate={frame.gate} self={self} read={v} cultivates={!!martial} breaker={current(hero).pair.includes('crush')} />
               )}
               {gate && !rift && !frame.areaPreview && (
                 <section className="boss hub-gate">
-                  <h2 className="boss__name display">Quỷ Môn</h2>
+                  <h2 className="boss__name display">{t('things.gate')}</h2>
                   {frame.gate.phase === 'fight' && (
                     <div className="boss__health">
                       <Meter
-                        label="Quỷ Môn"
+                        label={t('things.gate')}
                         className="meter--boss"
                         value={frame.gate.hp / frame.gate.max}
                         text={String(frame.gate.hp)}
@@ -1187,16 +1211,19 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                     </div>
                   )}
                   <p className="boss__line">
-                    {gateText(frame)}
+                    {v(gateText(frame))}
                     {frame.gate.phase === 'fight' && (
                       <>
-                        {` · Ấn ${frame.gate.layer}/3 · `}
-                        {frame.gate.open ? 'Mở' : 'Phá khóa ' + frame.gate.cracks + '/4'}
+                        {' · '}
+                        {t('field.sealOf', { layer: frame.gate.layer })}
+                        {' · '}
+                        {frame.gate.open ? t('field.gateOpen') : t('field.lockBreaks', { n: frame.gate.cracks })}
                         {' · '}
                         {frame.gate.creditLeft === 0
-                          ? 'Hết hạn'
-                          : frame.gate.recorded && <Mark of="done" says="Đã ghi" />}
-                        {frame.gate.creditLeft === 0 ? ' ' : frame.gate.recorded ? ' Công ' : 'Công '}
+                          ? t('field.shareOver')
+                          : frame.gate.recorded && <Mark of="done" says={t('field.shareNoted')} />}
+                        {frame.gate.recorded || frame.gate.creditLeft === 0 ? ' ' : ''}
+                        {frame.gate.creditLeft !== 0 && t('field.share') + ' '}
                         {Math.min(3, frame.gate.credit)}/3
                       </>
                     )}
@@ -1210,7 +1237,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
               {trying && (
                 <div className="world-actions">
                   <button className="button display" onClick={stage}>
-                    Thôi thử
+                    {t('field.stopTrying')}
                     {!touch && <KeyHint pad="start">Esc</KeyHint>}
                   </button>
                 </div>
@@ -1219,7 +1246,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                 <div className="world-actions">
                   {actions.map(([id, name], i) => (
                     <button className="button display" key={id} onClick={() => interact(id)}>
-                      {id === 'travel' && gathering ? 'Tập hợp nhóm' : v(name)}
+                      {id === 'travel' && gathering ? t('field.gather') : opening(v(name))}
                       {i === 0 && !touch && !errand && <ActionHint action="interact" />}
                       {i === 1 && second && !touch && <SecondHint />}
                     </button>
@@ -1256,11 +1283,11 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
             {!modal && touch && (
               <div className="touch" key={String(portrait)}>
                 <Stick input={game.input} />
-                <div className="touch__buttons" data-slots={flags.keys || undefined} data-named={!!craft || undefined} role="group" aria-label="Tác chiến">
+                <div className="touch__buttons" data-slots={flags.keys || undefined} data-named={!!craft || undefined} role="group" aria-label={t('field.fighting')}>
                   <Refusal frame={frame} self={self} touch refused={refused} />
                   {!trying && !flags.keys && (
                     <TouchButton icon={apart ? 'party' : 'map'} className="thumb--formation" onPress={() => panel('map')}>
-                      {apart ? t('glossary.arena') : 'Bản đồ'}
+                      {t(apart ? 'glossary.arena' : 'hub.map')}
                     </TouchButton>
                   )}
                   <TouchButton
@@ -1269,10 +1296,10 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                     className="thumb--slash"
                     onPress={() => game.input.press('slash')}
                   >
-                    {v('Chém')}
+                    {t('craft.cut')}
                   </TouchButton>
                   {skillsShown(frame, self, true, actors).map(({ slot, id, rest, lacks, ready, lit }) => {
-                    const { icon, label } = face(id, calling, craft, t, v, 'short', lacks && slot),
+                    const { icon, label } = face(id, calling, craft, t, 'short', lacks && slot),
                       Rings = craft && looks[calling].gauges?.[slot];
                     return (
                       <SkillButton
@@ -1303,7 +1330,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                     crest={<Countdown ticks={dashIn(frame, self)} />}
                     onPress={() => game.input.press('dash')}
                   >
-                    Lướt
+                    {t('glossary.dash')}
                   </TouchButton>
                 </div>
               </div>
@@ -1318,12 +1345,12 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                   busy={busy}
                   notice={
                     frame.dead
-                      ? { text: frame.fallen ?? 'Đã gục · Đóng để hồi sinh' }
+                      ? { text: frame.fallen ?? t('field.downClose') }
                       : menu === 'map' && notice?.text === ping?.text
                         ? undefined
                         : notice
                   }
-                  title={v({ ...titles, help: t(apart ? 'glossary.arena' : 'glossary.world'), arena: t('glossary.arena'), settings: t('common.settings'), relics: t('relics.title'), hunts: t('hunts.title'), boards: t('glossary.leaderboard'), map: frame.area === 'shore' ? 'Bến Đèn' : 'Băng Hồ' }[pages.at(-1)!.page])}
+                  title={t(({ ...titles, help: apart ? 'glossary.arena' : 'glossary.world', map: `things.${frame.area}` } as const)[pages.at(-1)!.page])}
                   at={pages.at(-1)}
                   groups={flags.hub ? { all: groupsIn(chapter), at: groupAt(chapter, pages), enter: (group) => go(() => way.enter(group)) } : undefined}
                   className={pages.at(-1)!.page === 'market' ? 'hub-market' : undefined}
@@ -1352,18 +1379,18 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
               </div>
             ) : (
               frame.dead > 0 && (
-                <Sheet title="Hồn về bến" touch={touch} notice={notice} waiting={!!status || stale}>
+                <Sheet title={t('field.soulHome')} touch={touch} notice={notice} waiting={!!status || stale}>
                   {frame.fallen && <p className="world-alert" role="status">{frame.fallen}</p>}
-                  <p>Vẫn giữ {martial ? 'tu vi' : 'XP'} và vật phẩm.</p>
+                  <p>{t('field.keptGoods', { unit })}</p>
                   {frame.dead > 1 ? (
-                    <p>Hồi sinh sau {Math.ceil(frame.dead / HZ)} giây</p>
+                    <p>{t('field.riseIn', { n: Math.ceil(frame.dead / HZ) })}</p>
                   ) : (
                     <>
                       <Button primary onClick={() => send('revive')}>
-                        Hồi sinh ở bến
+                        {t('field.riseAtDock')}
                       </Button>
                       {hero.quests.includes('shrine') && frame.area === 'shore' && (
-                        <Button onClick={() => send('stone')}>Về bia</Button>
+                        <Button onClick={() => send('stone')}>{t('plan.toStone')}</Button>
                       )}
                     </>
                   )}
@@ -1374,8 +1401,8 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
         )}
         {status && (
           <aside className="world-message" role="status">
-            {status}
-            <Button onClick={exit}>Thoát</Button>
+            {v(status)}
+            <Button onClick={exit}>{t('field.exit')}</Button>
           </aside>
         )}
       </div>

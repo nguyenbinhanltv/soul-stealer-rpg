@@ -3,20 +3,19 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import { familyName, freshHero, type Hero } from '../../src/world/build';
 import { features, unlock, journeyCommand, applyField, wantsField, type FieldEvent } from '../../src/world/journey';
-import { agenda } from '../../src/world/agenda';
+import { agenda, work } from '../../src/world/agenda';
 import { quest } from '../../src/world/route';
 import { HZ, type Frame } from '../../src/world/protocol';
 import {
   carveAt,
   carved,
-  carvings,
   chapterOf,
   journal,
   ending,
   newStory,
   nextCarving,
   reading,
-  repeat,
+  repeats,
   storyGoal,
   storyPin,
   storyLoot,
@@ -30,8 +29,11 @@ import { WorldAdventure, type Page } from '../../src/ui/WorldAdventure';
 import { nodesAt } from '../../src/world/workshop';
 import { initial } from '../../server/world/store';
 import { Region, type RegionEvent } from '../../server/world/region';
-import { say, textOf } from '../../src/world/say';
-import { spoken } from './spoken';
+import { say, textOf, type Saying } from '../../src/world/say';
+import { readOut, shown, spoken } from './spoken';
+/** A line of the pages by its name. */
+const line = (code: string) => shown({ code } as Saying);
+const jobs = Array.from({ length: repeats });
 const hero = () => {
   const h = freshHero('Như');
   unlock(h, [...features], 0);
@@ -73,7 +75,7 @@ it('keeps personal choices in all twelve combinations and never pays for replay'
         expect(s.pinned).toBe('');
         expect(s.marks).toBe(6);
         expect(s.lamp).toBe(1 + a * 2 + b);
-        outcomes.add(ending(s));
+        outcomes.add(spoken(ending(s))!);
         expect(h.xp).toBe(0);
       }
   expect(outcomes.size).toBe(12);
@@ -83,7 +85,13 @@ it('keeps the order of chapters, side jobs and repeat jobs that saves point into
   // step that rewrites older saves, never only a new expectation.
   expect(storyVersion).toBe(1);
   expect(newStory().v).toBe(storyVersion);
-  expect(journal.map((p) => [p.title, p.visitor, p.side.text, ...p.choices])).toEqual([
+  expect(journal.map((p, i) => [
+    line(`plan.chapter${i}`),
+    line(`chronicle.visitor${i}`),
+    shown(p.side.said),
+    line(`chronicle.choice${i}x0`),
+    line(`chronicle.choice${i}x1`),
+  ])).toEqual([
     ['I · Bấc đèn không tắt', 'Bà Tầm', 'Nhặt mẩu than cũ', 'Để đèn cho bến', 'Trao thợ Lâm'],
     ['II · Người gác cầu', 'Thợ Lâm', 'Nhặt vỏ kiếm gỗ', 'Vững chân đỡ đòn', 'Nương thế lướt qua'],
     ['III · Bờ gọi đò', 'Cô Vân', 'Tìm sợi dây bị đứt', 'Chiếc lục lạc', 'Mảnh vải đỏ'],
@@ -91,7 +99,7 @@ it('keeps the order of chapters, side jobs and repeat jobs that saves point into
     ['V · Lời thề của đá', 'Người tạc tượng', 'Tìm vết nứt bên rừng', 'Giữ khuôn đúc', 'Giữ búa đá'],
     ['VI · Đèn trở về', 'Bà Tầm', 'Sửa đèn còn thiếu ở lò', 'Cứu thuyền', 'Giữ chuông'],
   ]);
-  expect(repeat.map(([name]) => name)).toEqual(['Trúc cháy', 'Bình tâm', 'Qua mùa', 'Thử kiếm']);
+  expect(jobs.map((_, i) => shown(work(i)))).toEqual(['Trúc cháy', 'Bình tâm', 'Qua mùa', 'Thử kiếm']);
   // A save from before the number exists follows version 1 and is read as it is.
   const old = hero();
   delete old.journey!.story.v;
@@ -121,7 +129,8 @@ it('ends the second chapter with two blows read well, without holding up the roa
     const h = start(),
       s = h.journey!.story;
     expect(chapterOf(s)).toBe(1);
-    expect(storyPin(h)).toEqual({ area: 'shore', id: 'camp0', text: 'Đỡ chuẩn hoặc né đúng · 0/2' });
+    expect(storyPin(h)).toMatchObject({ area: 'shore', id: 'camp0' });
+    expect(shown(storyPin(h)?.said)).toBe('Đỡ chuẩn hoặc né đúng · 0/2');
     const page = () =>
       renderToStaticMarkup(
         createElement(WorldStory, {
@@ -135,7 +144,7 @@ it('ends the second chapter with two blows read well, without holding up the roa
       );
     expect(page()).toContain('II · Người gác cầu</h3><p>Đỡ chuẩn hoặc né đúng · 0/2 · Bãi trúc 1</p>');
     expect(page()).toContain('Ghim Bãi trúc 1');
-    expect(agenda(h, 0).find((step) => step.kind === 'story')).toMatchObject({
+    expect(readOut(agenda(h, 0)).find((step) => step.kind === 'story')).toMatchObject({
       title: 'II · Người gác cầu',
       detail: 'Đỡ chuẩn hoặc né đúng · 0/2',
       pin: 'camp0',
@@ -143,7 +152,7 @@ it('ends the second chapter with two blows read well, without holding up the roa
     // Something else done in a fight is no reading.
     expect(wantsField(h, deed('reply', 0))).toBe(false);
     expect(spoken(applyField(h, deed(first, 1)))).toBe('Người gác cầu · 1/2');
-    expect(storyPin(h)?.text).toBe('Đỡ chuẩn hoặc né đúng · 1/2');
+    expect(shown(storyPin(h)?.said)).toBe('Đỡ chuẩn hoặc né đúng · 1/2');
     expect(reading(s)).toBe(true);
     // The next stops can be done meanwhile. Only the talk that ends the third chapter waits.
     h.quests.push('gate', 'ferry');
@@ -195,7 +204,8 @@ it('opens a carving exactly at its count, once, and pays nothing for it', () => 
   const stops = [0, 1, 3, 1].map((i) => journal[i].stop);
   for (const [i, prepare] of ready.entries())
     for (const [n, at] of carveAt.entries()) {
-      const [name, line] = carvings[i][n];
+      const name = line(`story.carving${i}x${n}`),
+        tale = line(`story.carving${i}x${n}Tale`);
       for (const from of [at - 2, at - 1, at]) {
         if (from < 0) continue;
         s.records[i] = from;
@@ -203,7 +213,7 @@ it('opens a carving exactly at its count, once, and pays nothing for it', () => 
         prepare();
         const said = textOf(speak(h, stops[i], 'work:' + i + ':' + from));
         const opens = carveAt.includes(from + 1);
-        expect(said.includes(name + ' · ' + line), said).toBe(from === at - 1);
+        expect(said.includes(name + ' · ' + tale), said).toBe(from === at - 1);
         expect(carved(s, i) - had).toBe(opens ? 1 : 0);
         // The same request again opens nothing, even with the work done a second time.
         prepare();
@@ -215,21 +225,21 @@ it('opens a carving exactly at its count, once, and pays nothing for it', () => 
 });
 it('gives an old save the carvings its counts already earned', () => {
   const s = { ...hero().journey!.story, records: [0, 12, 3, 40] as [number, number, number, number] };
-  expect(repeat.map((_, i) => carved(s, i))).toEqual([0, 4, 2, 11]);
-  expect(repeat.map((_, i) => nextCarving(s, i))).toEqual([
-    { n: 0, name: 'Mắt tre', left: 1 },
-    { n: 4, name: 'Nước tôi', left: 2 },
-    { n: 2, name: 'Dấu chân', left: 3 },
-    { n: 11, name: 'Bóng lửa', left: 5 },
+  expect(jobs.map((_, i) => carved(s, i))).toEqual([0, 4, 2, 11]);
+  expect(jobs.map((_, i) => nextCarving(s, i))).toEqual([
+    { n: 0, left: 1 },
+    { n: 4, left: 2 },
+    { n: 2, left: 3 },
+    { n: 11, left: 5 },
   ]);
   // The first ten counts this shipped with. Whoever had a line then still has it, the closing one included.
   for (const [n, at] of [1, 3, 6, 10, 15, 21, 28, 36, 45].entries()) expect(carveAt[n]).toBeLessThanOrEqual(at);
   expect(carveAt.at(-1)).toBe(55);
   expect(Math.max(...carveAt.map((at, n) => at - (carveAt[n - 1] ?? 0)))).toBe(5);
   s.records = [55, 99, 54, 0];
-  expect(repeat.map((_, i) => nextCarving(s, i)?.left)).toEqual([undefined, undefined, 1, 1]);
-  const names = carvings.flat().map(([name]) => name);
-  expect(new Set(names).size).toBe(repeat.length * carveAt.length);
+  expect(jobs.map((_, i) => nextCarving(s, i)?.left)).toEqual([undefined, undefined, 1, 1]);
+  const names = jobs.flatMap((_, i) => carveAt.map((_, n) => line(`story.carving${i}x${n}`)));
+  expect(new Set(names).size).toBe(repeats * carveAt.length);
   expect(Math.max(...names.map((n) => n.length))).toBeLessThanOrEqual(12);
 });
 it('reaches every shore pin and crosses both seasonal passes with actual collision rules', () => {
@@ -334,7 +344,7 @@ it('keeps a job through a death, a fight, a lost pin and the other season, and b
   cut(1);
   for (let i = 0; i < 3; i++) storyLoot(h, { kind: 'mob', source: String(i), camp: 5 });
   const half = 'Trúc cháy · 1/2 cây · 3/3 đốt';
-  expect(storyPin(h)?.text).toBe(half);
+  expect(shown(storyPin(h)?.said)).toBe(half);
   // Fallen: nothing can be handed in or pinned, and nothing that was done is lost.
   Object.assign(shore.p, { hp: 0, dead: shore.z.t + 8 * HZ });
   expect(shore.act('path:story:work:0:0')).toBe('Hãy hồi sinh trước');
@@ -342,7 +352,7 @@ it('keeps a job through a death, a fight, a lost pin and the other season, and b
   shore.stand(8.1);
   expect(shore.act('revive')).toBe('');
   expect(shore.p.dead).toBe(0);
-  expect(storyPin(h)?.text).toBe(half);
+  expect(shown(storyPin(h)?.said)).toBe(half);
   cut(2);
   shore.at(marks('shore').dock);
   // In a fight it waits, and is refused without a trace.
@@ -404,7 +414,10 @@ it('leads to a waiting door unless the player has pinned a family or a job', () 
   Object.assign(h, { xp: 13000, rootKnown: true });
   h.quests.push('shrine', 'bridge', 'bamboo', 'gate', 'ferry', 'lake', 'warden');
   const f = { area: 'shore', camps: [], gate: { phase: 'rest' }, combat: false } as unknown as Frame,
-    ask = () => quest(h, f, { x: 40, z: 40 }, 0);
+    ask = () => {
+      const [to, said] = quest(h, f, { x: 40, z: 40 }, 0);
+      return [to, shown(said)];
+    };
   expect(ask()).toEqual(['dummy', 'Tập Mượn lực ở bến']);
   const pin = (cmd: string) => journeyCommand(h, { ...places.shrine, area: 'shore' }, cmd, 0);
   const family = familyName.pierce + ' · còn 48 thông thạo tới 48';
