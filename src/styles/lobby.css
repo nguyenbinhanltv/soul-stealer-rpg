@@ -589,6 +589,10 @@
     --between: 6px;
     --apart: 0px;
   }
+  /* Its buttons end where the arms begin. */
+  .lobby__corner {
+    margin-top: -2px;
+  }
   .lobby__mode {
     min-height: clamp(44px, 13.3vh - 4px, 48px);
   }

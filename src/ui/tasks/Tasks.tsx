@@ -74,7 +74,7 @@ export function Tasks({ mode, titled = false }: { mode: ModeId; titled?: boolean
         </>
       )}
       <p className="settings__hint">
-        {view.modes.length > 1 && t('tasks.any')} {t('tasks.missed')} {t('tasks.fresh', { h: Math.floor(minutes / 60), m: minutes % 60 })}
+        {view.modes.length > 1 && t('tasks.any')} {t('tasks.missed')} {failed !== 'ask' && t('tasks.fresh', { h: Math.floor(minutes / 60), m: minutes % 60 })}
       </p>
       {view.before.map(({ kind }) => (
         <p key={kind}>{t('tasks.yesterday', { task: t(`tasks.${kind}`) })}</p>

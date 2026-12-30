@@ -257,6 +257,8 @@ try {
 
   // --- One leaves the next one before it has begun, and has to wait ---------------------------------------------------
   await again();
+  // The page he searched from goes away by itself. Until then the key would only close it.
+  await a.page.locator('.world-panel').waitFor({ state: 'hidden' });
   await a.page.keyboard.press('Escape');
   await a.press('This match');
   await a.press(a.w.leave);

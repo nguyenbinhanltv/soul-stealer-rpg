@@ -1,6 +1,6 @@
 /** The profile, the page of the boards and the tasks of the day, as the lobby, the open world and the arena show them, on a
  * computer and on a phone, in both languages. Then the same in the lobby with everything closed, and with no server at all,
- * and the profile in the open world on a device that has never been in the lobby.
+ * the profile in the open world on a device that has never been in the lobby, and the end of a day while the server is away.
  * Pictures go into artifacts/world-play. Needs `pnpm build:world` and `pnpm build:world:web`. */
 import assert from 'node:assert/strict';
 import { launch } from './world-browser.mjs';
@@ -12,8 +12,8 @@ const sizes = [
   ['phone', { width: 844, height: 390, touch: true }],
 ];
 const words = {
-  vi: { records: 'Ghi chép', character: 'Nhân vật', boards: 'Bảng xếp hạng', profile: 'Hồ sơ', tower: 'Tháp Vô Hạn', realm: 'Võ cảnh', dungeons: 'Phụ bản', arena: 'Võ Đài', enter: 'Vào Võ Đài', tasks: 'Việc trong ngày', training: 'Rèn luyện', waits: /^\d+ tro chờ nhận$/, take: /^Nhận \d+ tro$/, taken: 'Đã nhận', noFighter: 'Cần có nhân vật ở Thế Giới Mở.', floor: 'Tầng 14', away: /Chưa nối được máy chủ/ },
-  en: { records: 'Records', character: 'Character', boards: 'Leaderboard', profile: 'Profile', tower: 'Infinite Tower', realm: 'Realm', dungeons: 'Dungeons', arena: 'Arena', enter: 'Enter the Arena', tasks: 'Tasks of the day', training: 'Training', waits: /^\d+ ash to collect$/, take: /^Collect \d+ ash$/, taken: 'Collected', noFighter: 'This needs a character in the Open World.', floor: 'Floor 14', away: /Cannot reach the server/ },
+  vi: { records: 'Ghi chép', character: 'Nhân vật', boards: 'Bảng xếp hạng', profile: 'Hồ sơ', tower: 'Tháp Vô Hạn', realm: 'Võ cảnh', dungeons: 'Phụ bản', arena: 'Võ Đài', enter: 'Vào Võ Đài', tasks: 'Việc trong ngày', training: 'Rèn luyện', waits: /^\d+ tro chờ nhận$/, take: /^Nhận \d+ tro$/, taken: 'Đã nhận', noFighter: 'Cần có nhân vật ở Thế Giới Mở.', floor: 'Tầng 14', unreached: 'Chưa nối được máy chủ', away: /Chưa nối được máy chủ/ },
+  en: { records: 'Records', character: 'Character', boards: 'Leaderboard', profile: 'Profile', tower: 'Infinite Tower', realm: 'Realm', dungeons: 'Dungeons', arena: 'Arena', enter: 'Enter the Arena', tasks: 'Tasks of the day', training: 'Training', waits: /^\d+ ash to collect$/, take: /^Collect \d+ ash$/, taken: 'Collected', noFighter: 'This needs a character in the Open World.', floor: 'Floor 14', unreached: 'Server out of reach', away: /Cannot reach the server/ },
 };
 const only = process.argv.includes('--language') ? [process.argv[process.argv.indexOf('--language') + 1]] : ['vi', 'en'];
 
@@ -195,6 +195,23 @@ try {
     await p.sees(p.w.floor);
     await p.picture('world-fresh-profile');
     await p.context.close();
+    // The day is over and nobody answers. The page says so, and has the new tasks as soon as somebody does.
+    const late = await visit(language, sizes[1]);
+    let asked = 0;
+    await late.page.route('**/world/tasks', async (route) => {
+      if (++asked > 1 && asked < 4) return route.abort();
+      const answer = await route.fetch(),
+        view = await answer.json();
+      await route.fulfill({ response: answer, json: asked === 1 ? { ...view, ends: 1 } : { ...view, tasks: view.tasks.map((task) => ({ ...task, done: 0, paid: undefined })) } });
+    });
+    await late.press(late.w.records, '.lobby');
+    await late.press(late.w.training);
+    await late.sees(late.w.unreached);
+    assert.equal(await late.page.locator('.tasks__one').count(), 3);
+    await late.picture('lobby-late-tasks');
+    await late.page.locator('.tasks__one[data-done]').first().waitFor({ state: 'detached', timeout: 45000 });
+    assert.equal(asked, 4);
+    await late.context.close();
     // Nobody is signed in, the server has none of it, and there is no server.
     for (const [name, how] of [
       ['nobody', { signedIn: false }],

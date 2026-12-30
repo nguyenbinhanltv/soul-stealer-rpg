@@ -120,6 +120,7 @@ it('goes on asking when nobody answers at the end of the day, and says so meanwh
   await wait(61);
   expect(asked).toHaveLength(2);
   expect(page.text()).toContain('Server out of reach');
+  expect(page.text()).not.toContain('New ones in');
   // What he had done stays there.
   expect(page.each('LI')).toHaveLength(3);
   await wait(10);
@@ -130,6 +131,7 @@ it('goes on asking when nobody answers at the end of the day, and says so meanwh
   await wait(40);
   expect(asked).toHaveLength(5);
   expect(page.text()).not.toContain('Server out of reach');
+  expect(page.text()).toContain('New ones in 24 h 0 min');
   expect(page.text(page.each('LI')[0])).toContain('0/10');
   await wait(600);
   expect(asked).toHaveLength(5);
