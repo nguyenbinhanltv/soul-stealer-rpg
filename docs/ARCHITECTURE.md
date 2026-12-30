@@ -43,7 +43,7 @@ Whatever the player reads belongs in `src/i18n/en/<area>.ts` and `src/i18n/vi/<a
 - **Loading:** each language is a file of its own, fetched when it is first needed. What only the open world says is a second one (`openWorld.ts`), which nobody loads for the tower. A new area goes into `index.ts`, or there if the open world alone names it. `main.tsx` asks for the first one, and for the other if it cannot be had. What is on the page is drawn again when a dictionary arrives. `worldPage` waits for the one of the open world.
 - **Without a dictionary:** the lines of `carried.ts` are in the page itself, in both languages. What is said while the game loads belongs there, and what is said about a failure, because the dictionary may be what could not be fetched.
 
-While the switch `languages` is off nobody can choose: the tower speaks English and the open world Vietnamese, which is why every call names its mode. With it on, `Settings.language` holds everywhere, for texts that are in the dictionaries.
+`Settings.language` holds in every mode. Whoever has chosen none reads in that of the browser (`browserLanguage`): Vietnamese if it asks for that before English, else English. With the switch `languages` closed nobody can choose: the tower speaks English and the open world Vietnamese, which is why every call names its mode.
 
 On screen a wave of the tower is a floor (`Tầng`, `Floor`), and every fifth one a lord's floor (`Tầng trùm`). In the code, and in the texts that have not been moved yet, it is still a wave.
 
@@ -64,7 +64,7 @@ What the rules call things is English, and stays in `src/game/config.ts`, becaus
 
 ## Switches
 
-`src/flags.ts` lists what is built but not open yet, with its default. `?try=languages` in the address turns one on for this tab, `?try=languages,pseudo` two, and an empty `?try=` none. `pseudo` only works under `pnpm dev`: it makes every line of the dictionaries a third longer, with more accents and in brackets, so that what does not fit or is still in the code shows.
+`src/flags.ts` lists what is built, and whether it is open to everybody. `?try=clips` in the address turns one on for this tab, `?try=clips,pseudo` two, and an empty `?try=` none. The name of one that has opened since does no harm there. `pseudo` only works under `pnpm dev`: it makes every line of the dictionaries a third longer, with more accents and in brackets, so that what does not fit or is still in the code shows.
 
 ## Frame
 
@@ -502,7 +502,7 @@ Browsers send no events for a gamepad. `PadReader` (`engine/gamepad.ts`) asks fo
 - In a fight buttons become the same edges as keys. In a menu the stick sends arrow keys to the focused element and B sends Escape, so a screen that works with a keyboard works with a gamepad.
 - A button that closes a menu counts again only once it has been let go, and a menu that has just come up does not listen for a third of a second. Nobody dashes out of a pause, or into a new run.
 - `HudState.pad` says which gamepad is in hand, if any. `KeyHint` and `ControlList` then draw its buttons instead of keys, and the buttons on the glass go away. Any key or touch turns that back. While a finger or a mouse button is down, and for a third of a second after it, the page is not told, because it would be laid out anew under the finger and another button would take the tap.
-- Select asks for the page that was open last, or in the open world for the second of two things on offer. On a page the shoulder buttons change its group, and Start closes it. The page and its groups are behind the switch `hub`.
+- Select asks for the page that was open last, or in the open world for the second of two things on offer. On a page the shoulder buttons change its group, and Start closes it.
 - The camera remembers its hardest shake (`takeJolt`), and the gamepad gets the same.
 
 Which key does what is in `engine/keys.ts`: actions have a key of their own, which the player may choose, and second keys that yield to it. `rebind` swaps instead of refusing, so no action is ever without a key, and `InputController.bind` turns the choice into its map from codes to actions. Hints ask `ownKey` and `nameOfKey`, never a letter written down.
@@ -537,13 +537,13 @@ Every page that lies over a fight stands in one frame, `Frame` in `src/ui/hub`, 
 - The frame takes the focus and gives it back to whatever had it. Whoever walks along the groups stays on their row.
 - The row of groups and the way out never move. So nothing that comes and goes may stand over them: answers, refusals and the readout of the fight stand under the page (`hub-said`), and beside the title only where there are no groups.
 - Styles for the frame are in `src/styles/page.css`. What a mode adds goes by the names it hands over as `className`.
-- In the tower the frame is behind the switch `hub`, and so are the row of groups and the gamepad's ways to it in the open world. `pnpm verify:web --part hub` and the part `groups` of `world-access.mjs` walk it.
+- The switch `hub` is open but in the desktop build, whose engine has no answer to the commands of the pages yet. There the tower keeps the title, the pause and the corners from before. `pnpm verify:web --part hub`, `world-ways.mjs` and the part `groups` of `world-access.mjs` walk the pages.
 
 ### The pages of the tower
 
-With the switch `hub` the pause is a page like the others: `pause` shows `menu`, and one step back from the last page is the fight. `TowerHub` puts each page of `src/ui/tower` into the frame and tells it its `Place`: over the title, over a run that waits, or over the end of one. What would begin something else, a duel, a replay or the trial of the day, is only offered where no run waits.
+The pause is a page like the others: `pause` shows `menu`, and one step back from the last page is the fight. `TowerHub` puts each page of `src/ui/tower` into the frame and tells it its `Place`: over the title, over a run that waits, or over the end of one. What would begin something else, a duel, a replay or the trial of the day, is only offered where no run waits.
 
-| Before | With `hub` |
+| Before, and in the desktop build | Now |
 | --- | --- |
 | Title: start, first season, start blades, farthest run | Lobby; season and blades also under Map and Arts |
 | Title: list of controls | Menu |
@@ -607,7 +607,7 @@ Whatever stands over a fight has one place in every mode: his face, health and p
 
 - `src/ui/parts` has one component for each: `Vital`, `Hex`, `Dial`, `LordBar`, `Notice`. They know no mode and no store. The open world fills them in `WorldHub.tsx`, the tower in `ui/hud` (`Self`, `Keys`, `Floor`, `Lord`, `Strip`), put together by `Fight`.
 - `src/styles/field.css` is the look they share and applies under `.field`. `tower.css` and `worldHub.css` only add what one mode has for itself.
-- In the tower this layout is behind the switch `hub`. With it off `Hud` shows `Corners`, the layout from before.
+- With the switch `hub` closed, as in the desktop build, `Hud` shows `Corners`, the layout from before.
 - Fervor and sword intent are rings round the wheel. `Gauges` says both, and the edge of the sword, to whoever cannot see them.
 - News takes turns in one strip. `queue.ts` decides: a warning about this very moment and a new floor take the place at once, the rest waits its turn, and the news of his blades goes last. A hint that he had no time to read goes back to `notices.ts`, which tells it again the next time it applies. `boss`, `entrance` and `duel` are scenes over the whole picture and stay with the headline.
 - Under two thumbs the stick listens to the whole left half. The buttons of the HUD lie above it.
@@ -645,7 +645,7 @@ Who has the most cultivation, and which party was the fastest through each dunge
 
 ### One page for the boards of all modes, and one profile
 
-With `hub` the lobby, the open world and the arena open the same page, `src/ui/boards/BoardsPage.tsx`, with a tab for each board: the Tower, the realms, the dungeons, the arena. The names and their order are in `NAMES`. Whoever opens the page hands in what it can draw, and what is not handed in has no tab.
+The lobby, the open world and the arena open the same page, `src/ui/boards/BoardsPage.tsx`, with a tab for each board: the Tower, the realms, the dungeons, the arena. The names and their order are in `NAMES`. Whoever opens the page hands in what it can draw, and what is not handed in has no tab.
 
 - `LobbyBoards` draws the Tower's by itself. It fetches the code of the open world only once somebody turns to one of the others, and says why a board cannot be read: no answer, no character, or a server that keeps none (`Shut.tsx`).
 - `src/ui/profile/Ladders.tsx` shows the farthest floor, the realm and the rank side by side, in the group Character of every mode. In the lobby the floor is that of the saves in this browser, which `TowerLink` holds against the account. The open world does not touch them, so there it shows what the session says of the account (`tower`), and the saves only if they belong to the same one. The boards of a harder Tower are one more line in `NAMES`.
@@ -667,7 +667,7 @@ They are behind the feature `daily_tasks`. `src/world/tasks.ts` says what a day 
 
 ## The gate to the Tower at Bến Đèn
 
-A way from the open world into the Tower and back, behind the feature `tower_gate` and the page flag `hub`. Nobody needs it: the lobby leads into the Tower as it always did.
+A way from the open world into the Tower and back, behind the feature `tower_gate`. A page without the lobby has none, for nothing would lead back. Nobody needs it: the lobby leads into the Tower as it always did.
 
 - It is a place (`towerDoor`, `src/world/shore.ts`) beside the small pagoda west of the dock, where two lanterns burn as long as it is open. The order `tower:enter` is taken only there. It is refused in a party, which has to be left first, so that nobody loses one without having been told.
 - `climb` (`server/world/game.ts`) takes the character out of the region like a journey does, writes down the spot, answers `tower` and closes the connection. So the place in the region is free at once, and for whoever comes back the region may be full, as for everybody.

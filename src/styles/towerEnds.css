@@ -204,12 +204,6 @@
   }
   .tower .fallen > .menu__actions {
     grid-area: 4 / 1 / auto / -1;
-    position: sticky;
-    bottom: calc(-1 * var(--bottom));
-    gap: 0 var(--space-6);
-    margin-bottom: calc(-1 * var(--bottom));
-    padding: var(--space-5) 0 var(--bottom);
-    background: rgb(var(--ink));
   }
   .tower .fallen__others {
     gap: 0 var(--space-6);
@@ -219,6 +213,29 @@
     flex-basis: auto;
     order: 1;
     margin: 0 0 0 auto;
+  }
+}
+
+/* Nor has a narrow one, least of all between the bars of a browser. */
+@media (--upright) {
+  .tower .fallen {
+    --margin: 22px;
+    background: rgb(var(--ink) / 0.9);
+  }
+  .tower .fallen > dl.fallen__figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3) var(--space-6);
+  }
+}
+/* Whatever there is to tell, the way on stays in sight. */
+@media (--side), (--upright) {
+  .tower .fallen > .menu__actions {
+    position: sticky;
+    bottom: calc(-1 * var(--bottom));
+    gap: 0 var(--space-6);
+    margin-bottom: calc(-1 * var(--bottom));
+    padding: var(--space-5) 0 var(--bottom);
+    background: rgb(var(--ink));
   }
 }
 

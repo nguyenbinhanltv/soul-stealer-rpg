@@ -1,6 +1,7 @@
 import { createElement as h } from 'react';
 import { renderToStaticMarkup as html } from 'react-dom/server';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { flags } from '../../src/flags';
 import { Found, Pause } from '../../src/ui/arena/Pause';
 import { useRematch } from '../../src/ui/arena/rematch';
 import { Result } from '../../src/ui/arena/Result';
@@ -271,7 +272,9 @@ it('leads from the pages of the fighter to nothing of the region while in the ar
   const page = (change: Partial<Frame>, plain?: boolean) =>
     text(html(h(Training, { hero: hero(), frame: frame(change), self, page: 'stats', open: nothing, track: nothing, plain })));
   const inside = page({});
-  expect(inside).toContain('[Võ Đài]');
+  // Where the six groups stand over every page, they lead there, and no page has to.
+  expect(inside.includes('[Võ Đài]')).toBe(!flags.hub);
+  expect(inside).toContain('[Võ kỹ]');
   for (const name of ['Bản đồ', 'Đồng hành', 'Trang bị']) expect(inside).not.toContain('[' + name + ']');
   const outside = page({ arena: undefined });
   expect(outside).not.toContain('[Võ Đài]');

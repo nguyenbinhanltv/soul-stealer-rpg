@@ -1,5 +1,6 @@
 /** Each calling of the Tower from the choice in the lobby to the board and the replay (switch `tower_classes`), with the keyboard, a gamepad
- * and a finger, in both languages. Needs a build (`pnpm build`).
+ * and a finger, in both languages. Needs a build (`pnpm build`), and for the title in `title` and `room` another one in which nobody has
+ * the lobby: `VITE_DESKTOP=1 pnpm exec vite build --outDir artifacts/title-web`, or the folder that `--title` names.
  *   node scripts/verify/tower-choice.mjs [--callings sword,fist,seal] [--ways keyboard,gamepad,touch] [--langs en,vi] [--parts room,walk,title,trial,first] [--port 4394]
  * `walk` is all of that, one browser of its own for each. `trial` is the trial of the day with each: the same for all three, and a board of the
  * day for each beside that of everybody. `first` measures how long it takes from the choice to the first floor on a slow
@@ -18,6 +19,7 @@ const { values } = parseArgs({
   options: {
     callings: { type: 'string', default: 'sword,fist,seal' }, ways: { type: 'string', default: 'keyboard,gamepad,touch' }, langs: { type: 'string', default: 'en,vi' },
     parts: { type: 'string', default: 'room,walk,title,trial,first' }, port: { type: 'string', default: '4394' },
+    title: { type: 'string', default: 'artifacts/title-web' },
   },
 });
 const [callings, ways, langs, parts] = [values.callings, values.ways, values.langs, values.parts].map((list) => list.split(','));
@@ -28,7 +30,7 @@ const WORDS = {
   vi: { sword: 'Kiếm Sĩ', fist: 'Võ phu', seal: 'Trận sư', enter: /^Vào Tháp/, trial: /^Nhật Luyện/, take: 'Vào thử thách', all: 'Tất cả', board: 'Bảng xếp hạng', watch: 'Xem lại lượt này' },
 };
 const SIZE = { keyboard: [1280, 720], gamepad: [1280, 720], touch: [844, 390] };
-/** Where he chooses. Without the switch `hub` the title has the choice, and there is no page of his runs. */
+/** Where he chooses. Without the lobby the title has the choice, and there is no page of his runs. */
 const PLACES = {
   lobby: { tries: 'tower_classes,hub,languages', page: '.lobby', how: '.lobby__calling' },
   title: { tries: 'tower_classes', page: '.title', how: '.title__calling' },
@@ -40,7 +42,9 @@ process.env.BOARD_FILE = ':memory:';
 let ahead = 0;
 const { now } = Date;
 Date.now = () => now() + ahead;
-const server = await preview({ logLevel: 'error', preview: { host: '127.0.0.1', port: Number(values.port) } });
+const serve = (more) => preview({ logLevel: 'error', preview: { host: '127.0.0.1', port: Number(values.port) }, ...more });
+const servers = { lobby: await serve() };
+if (parts.some((part) => ['room', 'title'].includes(part))) servers.title = await serve({ build: { outDir: values.title } });
 const troubles = [];
 let browser;
 
@@ -54,8 +58,9 @@ async function open({ way = 'keyboard', lang = 'en', kept = {}, place = 'lobby',
   await page.addInitScript((all) => {
     for (const [key, value] of Object.entries(all)) if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
   }, { 'hon-kiem.settings': JSON.stringify({ version: 1, chosen: { quality: 'low' } }), ...kept });
-  await page.goto(`${server.resolvedUrls.local[0]}?automation&try=${PLACES[place].tries}`);
+  await page.goto(`${servers[place].resolvedUrls.local[0]}?automation&try=${PLACES[place].tries}`);
   await page.waitForFunction(() => window.__HON_KIEM__?.hud.get().screen === 'title');
+  await page.locator(PLACES[place].page).waitFor();
   return page;
 }
 
@@ -514,5 +519,5 @@ try {
   assert.deepEqual([...new Set(troubles)], []);
 } finally {
   await browser?.close();
-  await server.close();
+  for (const server of Object.values(servers)) await server.close();
 }

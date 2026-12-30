@@ -325,6 +325,13 @@
     text-align: left;
     transform: none;
   }
+  .tower.field[data-touch='false'] .hud:has(.offer__label) .hud__fight > .notes {
+    top: var(--north);
+    left: var(--edge);
+    max-width: min(20vw, 200px);
+    text-align: left;
+    transform: none;
+  }
 }
 
 /* There is nobody left to strike while he chooses, so on a phone these make room for the words beside the black lotus. */
@@ -385,15 +392,29 @@
   .tower[data-touch='true'] .tower-fan .fan {
     --k: 0.46px;
   }
-  .tower[data-touch='true'] .hud:has(.offer__label) .tower-news,
-  .tower[data-touch='true'] li .offer__meaning,
+  .tower .hud:has(.offer__label) .tower-news,
+  .tower li .offer__meaning,
   .tower[data-touch='true'] [data-omen] span {
     display: none;
   }
   /* Three lotuses stand close together here, and the words over the first reach up to his health. */
-  .tower[data-touch='true'] li .offer__label {
+  .tower li .offer__label {
     width: 112px;
     margin-left: -56px;
+  }
+  /* A small window, or a page at twice its size. Between his health and the keys there is little room or none, so it stands
+     over the buttons beside his health. All of them make room for the lotuses as the hands do. */
+  .tower[data-touch='false'] .tower-fan {
+    bottom: calc(var(--south) + 82px);
+    left: var(--edge);
+    transform: none;
+  }
+  .tower[data-touch='false'] .tower-fan .fan {
+    --k: 0.6px;
+  }
+  .tower[data-touch='false']:has(.offer__label) :is(.hub-keys, .tower-fan) {
+    opacity: 0;
+    visibility: hidden;
   }
   .tower[data-touch='true'] .hud:has(.offer__label) .hub-level {
     visibility: hidden;

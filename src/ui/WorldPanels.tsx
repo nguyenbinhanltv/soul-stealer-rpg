@@ -667,13 +667,13 @@ export function Forge({
         <>
           <h3 className="display">{t('loadout.chooseWay')}</h3>
           <div role="group" className="world-row choice choice--words">
-            {button('focus', v(thing('focus')) + ' · Focus', h.rootKnown && p.root === 'focus', h.xp < 40)}
-            {button('pursuit', v(thing('pursuit')) + ' · Pursuit', h.rootKnown && p.root === 'pursuit', h.xp < 40)}
+            {button('focus', v(thing('focus')), h.rootKnown && p.root === 'focus', h.xp < 40)}
+            {button('pursuit', v(thing('pursuit')), h.rootKnown && p.root === 'pursuit', h.xp < 40)}
           </div>
           <p>
             {h.xp < 40 &&
               t('loadout.fortyFirst', { unit: t(h.journey?.active ? 'plan.cultivation' : 'plan.experience') }) + ' '}
-            {t('loadout.roots')}
+            {t('loadout.roots', { guard: v(thing('focus')), dash: v(thing('pursuit')) })}
           </p>
           <h3 className="display">
             {!h.rootKnown

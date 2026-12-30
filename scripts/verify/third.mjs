@@ -71,7 +71,7 @@ try {
     step(180);
     check(!sim.state.stance,'Stance reset');
     app.toTitle();
-    app.openSettings();
+    app.openPage('records','runs');
     return {seed,half};
   });
   await page.getByText(/Race Ghost ·/).first().click();

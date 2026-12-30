@@ -26,7 +26,7 @@ export default areaLike<typeof english>()({
   enough: 'Dừng khi nhặt đủ',
   untilEnd: 'Hết giờ',
   rule: '5 quái đủ công cho 3 tu vi. Tối đa 9 mỗi phút, 360 trong 24 giờ. Mỗi 5 phút nhặt 1 vật liệu khóa. Không tự phá cảnh.',
-  endRule: 'Nhường bãi có người săn tay. Tự về bến khi hết giờ, đầy túi hoặc bãi vắng 30 giây. Chạm Dừng, di chuyển, ra đòn, mở sổ hoặc rời game để kết thúc. Mạng chập chờn thì đứng chờ, quá 5 giây mới dừng.',
+  endRule: 'Nhường bãi có người săn tay. Tự về bến khi hết giờ, đầy túi hoặc bãi vắng 30 giây. Chạm Dừng, di chuyển, ra đòn, mở sổ hoặc rời trò chơi để kết thúc. Mạng chập chờn thì đứng chờ, quá 5 giây mới dừng.',
   chooseCamp: 'Chọn một bãi săn.',
   enoughToday: 'Đã đủ vật liệu hôm nay',
   oreCamps: 'Chọn Bờ chuông 1 hoặc 2.',

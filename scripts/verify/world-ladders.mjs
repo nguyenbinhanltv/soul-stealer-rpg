@@ -1,7 +1,8 @@
 /** The profile, the page of the boards and the tasks of the day, as the lobby, the open world and the arena show them, on a
- * computer and on a phone, in both languages. Then the same in the lobby with everything closed, and with no server at all,
- * the profile in the open world on a device that has never been in the lobby, and the end of a day while the server is away.
- * Pictures go into artifacts/world-play. Needs `pnpm build:world` and `pnpm build:world:web`. */
+ * computer and on a phone, in both languages. Then the same in the lobby without a character, with everything closed, with
+ * no more than a server says that has only realms and classes, and with no server at all: nothing may be named that is not
+ * there. Last the profile in the open world on a device that has never been in the lobby, and the end of a day while the
+ * server is away. Pictures go into artifacts/world-play. Needs `pnpm build:world` and `pnpm build:world:web`. */
 import assert from 'node:assert/strict';
 import { faults, launch } from './world-browser.mjs';
 import { serve, temporaryDatabase, until } from './world-fixture.mjs';
@@ -197,23 +198,27 @@ try {
     await late.page.locator('.tasks__one[data-done]').first().waitFor({ state: 'detached', timeout: 45000 });
     assert.equal(asked, 4);
     await late.context.close();
-    // Nobody is signed in, the server has none of it, and there is no server.
-    for (const [name, how] of [
-      ['nobody', { signedIn: false }],
-      ['closed', { features: ({ boards, ranked, tasks, ...rest }) => ({ ...rest, fighter: { ...rest.fighter, passed: undefined } }) }],
-      ['away', { off: true }],
+    // Nobody is signed in, the server has none of it, it has nothing but realms and classes, and there is no server.
+    for (const [name, how, ladders, tabs] of [
+      ['nobody', { signedIn: false }, ['floor', 'realm', 'rank'], ['tower', 'arena']],
+      ['closed', { features: ({ boards, ranked, tasks, ...rest }) => ({ ...rest, fighter: { ...rest.fighter, passed: undefined } }) }, ['floor', 'realm', 'rank'], ['tower', 'arena']],
+      ['bare', { features: ({ v, invite, name, callings }) => ({ v, invite, name, callings }) }, ['floor'], []],
+      ['away', { off: true }, ['floor', 'realm'], []],
     ]) {
       const p = await visit(language, sizes[0], how);
       await p.press(p.w.character, '.lobby');
-      await p.page.locator('.ladders__one').nth(2).waitFor();
+      await p.page.locator('.ladders__one').first().waitFor();
+      assert.equal(await p.page.locator('.ladders__one').count(), ladders.length, name + ' has the ladders ' + ladders.join(', '));
       if (name === 'nobody') await p.sees(p.w.noFighter);
       if (name === 'away') await p.sees(p.w.away);
       await p.picture('lobby-' + name + '-profile');
       await p.press(p.w.records);
       await p.press(p.w.boards);
       await p.page.locator('.hub-page .ladder__wave').first().waitFor();
-      await p.press(p.w.realm);
-      await p.picture('lobby-' + name + '-realm');
+      const row = p.page.locator('.hub-page .page-tabs').nth(1);
+      assert.deepEqual(await row.getByRole('button').allInnerTexts(), tabs.map((tab) => p.w[tab]), name + ' has these boards');
+      if (tabs.includes('arena')) await p.press(p.w.arena);
+      await p.picture('lobby-' + name + '-boards');
       await p.context.close();
     }
   }

@@ -336,8 +336,8 @@ it('draws the realm of each one, the own line below, and who else was in a party
   expect(page.text()).toContain('Chưa nối được bảng xếp hạng.');
   await page.press('Thử lại');
   expect(asked).toEqual(['realm', 'kiln-story-1', 'kiln-story-3', 'kiln-hard-3', 'kiln-hard-3']);
-  // Without the hub there is no word of the Tower.
-  expect(page.button('Tháp Vô Hạn')).toBeUndefined();
+  // With the hub the Tower has a tab of its own beside them, and without it there is no word of it.
+  expect(!!page.button('Tháp Vô Hạn')).toBe(flags.hub);
   await page.leave();
 });
 it('has no board of the dungeons while they are closed', async () => {
@@ -351,10 +351,9 @@ it('leads to no board of the open world that the server does not keep yet', asyn
   Object.assign(flags, { hub: true });
   try {
     const { page, asked } = await open({}, ['realm', 'classes']);
-    // The Tower keeps its own, and opens first.
-    expect(page.button('Tháp Vô Hạn')).toBeDefined();
-    expect(page.button('Võ cảnh')).toBeUndefined();
-    expect(page.text()).not.toContain('Máy chủ chưa mở bảng này');
+    // Only the Tower keeps its own, and with one board there is nothing to choose from.
+    for (const name of ['Tháp Vô Hạn', 'Võ cảnh', 'Phụ bản', 'Võ Đài']) expect(page.button(name), name).toBeUndefined();
+    expect(page.each('BUTTON')).not.toHaveLength(0);
     expect(asked.filter((name) => name === 'realm')).toEqual([]);
     await page.leave();
   } finally {

@@ -67,25 +67,28 @@ const parts = {
     const guest = await create('Khải Phím', { x: places.dummy.x, z: places.dummy.z + 1.5 });
     const p = await enter(guest, { lobby: true, width: 1100, height: 680 });
     const { page, panel, sent } = p;
-    await page.locator('.title__tools').getByRole('button', names('Settings')).click();
+    await page.locator('.lobby__groups').getByRole('button', { name: /Trình đơn|Menu/ }).click();
+    await page.locator('.page-ways').getByRole('button', { name: /^(Cài đặt|Settings)/ }).click();
     const list = page.locator('.keys__one');
     const choose = async (name, code) => {
-      await list.filter({ hasText: new RegExp('^' + name) }).click();
+      await list.filter({ hasText: new RegExp('^(' + name + ')') }).click();
       await page.keyboard.press(code);
       await page.locator('.keys__ask').waitFor({ state: 'detached' });
     };
-    await choose('Slash', 'KeyH');
-    await choose('Forward', 'KeyT');
-    await choose('Dash', 'KeyG');
-    await choose('Blade wheel', 'KeyZ');
+    await choose('Chém|Slash', 'KeyH');
+    await choose('Đi lên|Forward', 'KeyT');
+    await choose('Lướt|Dash', 'KeyG');
+    await choose('Kiếm Luân|Blade wheel', 'KeyZ');
     // This one is taken, so the two change places.
-    await choose('Volley', 'KeyF');
-    await page.getByText('Auto attack on, off is on E now.').waitFor();
-    await page.keyboard.press('Escape');
-    await page.getByRole('button', names('Open World')).click();
-    await page.locator('form .button--primary').click();
+    await choose('Phi kiếm|Volley', 'KeyF');
+    await page.getByText(/^(Bật, tắt tự đánh giờ ở phím E|Auto attack on, off is on E now)/).waitFor();
+    for (let i = 0; i < 2; i++) await page.keyboard.press('Escape');
+    await page.locator('.lobby:not([inert]) .lobby__modes').getByRole('button', { name: /^(Thế Giới Mở|Open World)/ }).click();
+    await page.locator('.lobby .button--primary').click();
     const arrived = async () => {
-      await page.locator('.world .vitals').waitFor();
+      // From the lobby he brings the Tower along, which takes its time beside three other pages.
+      await page.locator('.world .vitals').waitFor({ timeout: 30000 });
+      await page.locator('.lobby').waitFor({ state: 'detached' });
       await until(() => p.self && p.frame, 'No controlled actor');
     };
     await arrived();
@@ -95,11 +98,12 @@ const parts = {
       for (const [word, letter] of [['Lướt', 'G'], ['Phi kiếm', 'F'], ['Chém / Đỡ', 'H']])
         assert(said.includes(letter + ' ' + word) || said.includes(word + ' ' + letter), word + ' in ' + said);
     };
-    /** What this key asks the server for within half a second. */
+    /** What this key asks the server for. Beside three other pages the answer can take longer than half a second. */
     const press = async (code) => {
       sent.length = 0;
       await page.keyboard.press(code, { delay: 60 });
       await wait(500);
+      for (let i = 0; i < 15 && !sent.some(({ keys }) => keys); i++) await wait(100);
       return sent.reduce((all, { keys }) => all | keys, 0);
     };
     /** How far north holding it leads. */
@@ -273,7 +277,7 @@ const parts = {
     };
     await press('start');
     await titled(p, 'Thế Giới Mở');
-    await walkTo('down', ['Cài đặt', 'Riêng tư', 'Về Tháp Vô Hạn']);
+    await walkTo('down', ['Cài đặt', 'Riêng tư', 'Về sảnh']);
     await walkTo('left', ['Cài đặt'], 4);
     await press('south');
     await titled(p, 'Cài đặt');
@@ -377,7 +381,7 @@ const parts = {
     // What stands in the row is not on the page as well.
     assert.equal(await panel.getByRole('button', names('Bản đồ')).count(), 1);
     await keepTheirPlaces(p);
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width: 320, height: 568 });
     for (const [name, sides] of [['Nhân vật', 'right'], ['Trình đơn', 'left']]) {
       await row.getByText(name, { exact: true }).click();
       await panel.locator(`.hub-groups[data-beyond="${sides}"]`).waitFor();

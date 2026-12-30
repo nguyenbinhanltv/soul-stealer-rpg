@@ -121,16 +121,17 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 0 var(--space-2);
   white-space: nowrap;
   background: rgb(var(--ink) / 0.67);
-  margin-right: 4%;
-}
-/* A long realm reaches past the bar above it. What then does not fit beside it stands in a second line. */
-.world .hub-level {
-  flex-wrap: wrap;
-  gap: 0 var(--space-2);
+  /* A long rank or realm reaches past the bar above it. */
   width: max-content;
   min-width: 96%;
+  margin-right: 4%;
+}
+/* What then does not fit beside the realm stands in a second line. */
+.world .hub-level {
+  flex-wrap: wrap;
   max-width: calc(1.55 * var(--read));
 }
 .field .hub-level .rank__meaning {

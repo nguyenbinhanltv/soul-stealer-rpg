@@ -43,7 +43,7 @@ function Page({ at, game, touch, place }: { at: Stop<TowerPage>; game: GameComma
     case 'menu':
       return <MenuPage game={game} touch={touch} place={place} />;
     case 'settings':
-      return <TowerSettings game={game} touch={touch} reset={() => game.resetSettings()} />;
+      return <TowerSettings game={game} touch={touch} place={place} reset={() => game.resetSettings()} />;
     case 'practice':
       return <PracticePage game={game} place={place} />;
     case 'saves':

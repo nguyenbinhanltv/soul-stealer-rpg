@@ -1,6 +1,7 @@
 /** The boards as they are opened in the open world and in the arena. */
 import { useEffect, useState } from 'react';
 import { flags } from '../flags';
+import { useT } from '../i18n/useT';
 import { Ladder } from '../net/ladder';
 import { chosen } from '../world/callings';
 import { enabled } from '../world/journey';
@@ -19,6 +20,7 @@ import type { AdventureProps } from './WorldAdventure';
 
 /** What the server of the leaderboard keeps. Nothing of the open world counts there. */
 function Tower() {
+  const t = useT('world');
   const [shelf, fetch] = useState<Shelf>();
   const { session } = useSession(true).known;
   useEffect(() => {
@@ -27,12 +29,17 @@ function Tower() {
     void ladder.load('all');
     return () => ladder.dispose();
   }, []);
-  if (!shelf) return null;
   return (
     <>
-      <SpanChoice onChange={(span) => shelf.openLadder(span)} />
-      <Turns game={shelf} note={<GuestNote mode="tower" session={session} />} />
-      <Contents game={shelf} />
+      <SpanChoice onChange={(span) => shelf?.openLadder(span)} />
+      {shelf ? (
+        <>
+          <Turns game={shelf} note={<GuestNote mode="tower" session={session} />} />
+          <Contents game={shelf} />
+        </>
+      ) : (
+        <p className="ladder__note">{t('carried.loading')}</p>
+      )}
     </>
   );
 }
@@ -45,13 +52,11 @@ export function WorldBoards({ hero, tab, frame }: AdventureProps) {
   const doors = doorsOf(hero),
     last = doors.findLast((d) => hero.journey?.runs?.clears[d]);
   const boards: Boards = {
-    // What the server does not keep yet has no tab here, for the realm and the dungeons alike.
+    // What the server does not keep yet has no tab here.
     ...(kept && { realm: () => <WorldBoard {...reading} /> }),
     ...(kept && enabled(hero, 'runs') && { dungeons: () => <WorldBoard {...reading} doors={doors} first={last} /> }),
-    ...(flags.hub && {
-      tower: () => <Tower />,
-      arena: () => (enabled(hero, 'ranked') ? <ArenaBoard mode="world" /> : <Shut mode="world" why="noRanks" />),
-    }),
+    ...(flags.hub && { tower: () => <Tower /> }),
+    ...(flags.hub && enabled(hero, 'arena') && { arena: () => (enabled(hero, 'ranked') ? <ArenaBoard mode="world" /> : <Shut mode="world" why="noRanks" />) }),
   };
   const first: BoardId = frame.arena ? 'arena' : kept ? 'realm' : 'tower';
   return <BoardsPage mode="world" at={at} boards={boards} first={first} />;

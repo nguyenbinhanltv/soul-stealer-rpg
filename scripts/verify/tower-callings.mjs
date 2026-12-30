@@ -7,7 +7,7 @@
  * each to server/trial.js. `long`, only if it is asked for, is a fight of `--minutes 30` in which nothing may grow, for her with a circle
  * that always burns. */
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { Worker } from 'node:worker_threads';
@@ -33,6 +33,16 @@ const PAYLOAD = 13750000;
 /** The models that only one calling is drawn with, see src/render/late.ts. */
 const OWN = { sword: ['ronin', 'onesword'], fist: ['vophu'], seal: ['transu'] };
 /** What the buttons on the title call them. */
+/** The file with the code of each. The swordsman is in what everybody has. What they all share can be named after one of them
+ * too, but only what is his alone is asked for by itself. */
+const CODE = Object.fromEntries(
+  ['fist', 'seal'].map((id) => {
+    const asked = new RegExp('import\\([`\'"]\\./(' + id + '-[\\w-]+\\.js)');
+    const [name] = readdirSync('dist/static').flatMap((file) => (file.endsWith('.js') && asked.exec(readFileSync('dist/static/' + file, 'utf8'))?.[1]) || []);
+    assert.ok(name, 'Nothing asks for the code of ' + id);
+    return [id, name];
+  }),
+);
 const NAMED = { sword: /^(Swordsman|Kiếm Sĩ)$/i, fist: /^(Brawler|Võ phu)$/i, seal: /^(Seal Master|Trận sư)$/i };
 mkdirSync(out, { recursive: true });
 
@@ -124,7 +134,7 @@ async function opens() {
     const others = Object.keys(OWN).filter((other) => other !== id);
     for (const model of OWN[id]) assert.ok(names.includes(model + '.glb'), `${id} opens without ${model}`);
     for (const other of others) for (const model of OWN[other]) assert.ok(!names.includes(model + '.glb'), `${id} opens with ${model}`);
-    for (const other of others) assert.ok(!names.some((name) => name.startsWith(other + '-') && name.endsWith('.js')), `${id} opens with the code of ${other}`);
+    for (const other of others) assert.ok(!names.includes(CODE[other]), `${id} opens with the code of ${other}`);
     assert.ok(bytes < PAYLOAD, `${id} opens with ${bytes} bytes`);
     await complete(page);
     // The rest is for everybody as well, once it has come.
@@ -142,7 +152,7 @@ async function opens() {
 async function lost() {
   const told = troubles.length,
     chosen = { 'hon-kiem.calling': calling },
-    code = new RegExp(`/static/${calling}-[^/]*\\.js`),
+    code = '**/static/' + CODE[calling],
     model = new RegExp(`/${OWN[calling][0]}\\.glb`);
   for (const [name, kept, missing, says] of [['chosen', {}, code, /reload the page|tải lại trang/i], ['code', chosen, code, /reload the page|tải lại trang/i], ['model', chosen, model, /retrying|thử lại/]]) {
     const page = await open(kept, missing);

@@ -151,15 +151,20 @@
 .ui .hub-page :is(.hub-head, .hub-said) {
   gap: var(--space-3) var(--space-6);
 }
-/* One line on every page, so that the groups under it stay where they are. */
+/* One line on every page, so that the groups under it stay where they are. What is said beside the name gives way first,
+   and only a name that is too long even then takes a second line, before it runs under the way out. */
 .ui .hub-page--groups .hub-head {
   flex-wrap: nowrap;
 }
-.ui .hub-page--groups .menu__title {
-  white-space: nowrap;
+@media (--upright) {
+  .ui .hub-page--groups .menu__title {
+    line-height: 1.1;
+  }
 }
 .ui .hub-page--groups .hub-head > .hub-stopped {
-  flex: initial;
+  flex: 0 99 auto;
+  min-width: min-content;
+  overflow-wrap: normal;
 }
 .ui .hub-page .menu__title {
   font-size: var(--letter-sheet);
@@ -410,6 +415,7 @@
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
+    white-space: nowrap;
   }
   .ui .hub-wide .settings__sheet {
     padding-top: calc(var(--north) + 73px);

@@ -65,7 +65,7 @@ export default areaLike<typeof english>()({
   toForge: 'Về lò rèn ở Bến Đèn để đổi trang bị.',
   chooseWay: 'Chọn đường tu luyện',
   fortyFirst: 'Hạ 40 quái để đạt 40 {unit}.',
-  roots: 'Focus mở rộng nhịp đỡ chuẩn kế tiếp. Pursuit kéo dài thời gian nối đòn thứ ba sau lướt. Đổi nhánh miễn phí.',
+  roots: '{guard} nới thời gian đỡ chuẩn lần kế tiếp. {dash} cho thêm thời gian nối đòn thứ ba sau cú lướt. Đổi nhánh miễn phí.',
   noRoot: 'Chưa nhập môn',
   then: 'rồi',
   toAnchor: 'Ô III · Đổi sang Neo trụ',

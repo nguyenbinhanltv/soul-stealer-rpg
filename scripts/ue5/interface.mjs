@@ -26,7 +26,7 @@ const bundle = await build({
     },
     load(id) { if (id === '\0desktop:rules') return 'export const RULES=' + JSON.stringify(ref.rules); },
   }],
-  define: { 'process.env.NODE_ENV': '"production"' },
+  define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env.VITE_DESKTOP': '"1"' },
   build: {
     lib: { entry: 'scripts/ue5/interface/desktop.tsx', name: 'HonKiemScreen', formats: ['iife'] },
     write: false, target: ['safari16', 'chrome110'], minify: 'oxc',

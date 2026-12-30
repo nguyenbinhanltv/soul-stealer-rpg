@@ -16,11 +16,11 @@ import vietnameseCarried from '../src/i18n/vi/carried';
 import vietnameseOpenWorld from '../src/i18n/vi/openWorld';
 import { MODES } from '../src/modes';
 import { Title } from '../src/ui/screens/Title';
-import type { GameCommands } from '../src/ui/store';
+import { hud, INITIAL_HUD, type GameCommands } from '../src/ui/store';
 import { craftsmen } from '../src/world/callings';
 import { realms } from '../src/world/progression';
 import { voice } from '../src/world/voice';
-import { foreign } from './names';
+import { foreign, strange } from './names';
 import { stage } from './world/stage';
 
 const en = { ...fetchedEnglish, ...englishOpenWorld, carried: englishCarried };
@@ -64,10 +64,14 @@ describe('the dictionaries', () => {
           }
     expect(Object.keys(vietnamese.glossary)).toEqual(Object.keys(en.glossary));
   });
-  it('leave nothing but names in Vietnamese on an English page', () => {
-    const left = Object.entries(books.en).flatMap(([area, lines]) =>
-      Object.entries(lines).flatMap(([key, phrase]) =>
-        (typeof phrase === 'string' ? [phrase] : Object.values(phrase as object)).flatMap((line) => foreign(line).map((word) => `${area}.${key}: ${word}`)),
+  it('leave nothing but names of the other language on a page', () => {
+    const left = (['en', 'vi'] as const).flatMap((language) =>
+      Object.entries(books[language]).flatMap(([area, lines]) =>
+        Object.entries(lines).flatMap(([key, phrase]) =>
+          (typeof phrase === 'string' ? [phrase] : Object.values(phrase as object)).flatMap((line: string) =>
+            (language === 'en' ? foreign(line) : strange(line.replace(/\{\w+\}/g, ' '))).map((word) => `${language} ${area}.${key}: ${word}`),
+          ),
+        ),
       ),
     );
     expect(left).toEqual([]);
@@ -175,6 +179,7 @@ describe('the language', () => {
     expect(browserLanguage([])).toBe('en');
   });
   it('belongs to the mode as long as nobody may choose', async () => {
+    allow(false);
     await speak('vi');
     expect(MODES.map(languageOf)).toEqual(['en', 'vi', 'vi']);
     expect(page.documentElement.lang).toBe('en');
@@ -221,7 +226,12 @@ describe('the language', () => {
   });
 });
 
-it('puts no word of the other language on the title', async () => {
+it.each([
+  ['title', false, ['Hồn', ...Object.values(BIOME_NAMES).map(({ name }) => name)], ['Kiếm', 'Enter', 'Space', 'Giữ Space', 'Esc']],
+  ['lobby', true, [], ['Enter', 'Esc', 'Ngôn ngữ: Tiếng Việt']],
+])('puts no word of the other language on the %s', async (_, hub, names, keys) => {
+  Object.assign(flags, { hub });
+  hud.set(INITIAL_HUD);
   const there = await stage(() => h(Title, { game: {} as GameCommands, open: true, touch: false }));
   /** Every text and every name that is read out, without those that both languages have in common. */
   const drawn = () => {
@@ -232,12 +242,13 @@ it('puts no word of the other language on the title', async () => {
   const [theirs, ours] = [said(en), said(vietnamese)];
   const english = drawn();
   expect(english).toContain('Infinite Tower');
-  expect(english.filter((text) => ours.has(text) && !theirs.has(text))).toEqual(['Hồn', ...Object.values(BIOME_NAMES).map(({ name }) => name)]);
+  expect(english.filter((text) => ours.has(text) && !theirs.has(text))).toEqual(names);
   allow(true);
+  hud.set({ settings: { ...hud.get().settings, language: 'vi' } });
   await act(() => speak('vi'));
   const vietnameseTitle = drawn();
   expect(vietnameseTitle).toContain('Tháp Vô Hạn');
-  expect(vietnameseTitle.filter((text) => !ours.has(text))).toEqual(['Kiếm', 'Enter', 'Space', 'Giữ Space', 'Esc']);
+  expect(vietnameseTitle.filter((text) => !ours.has(text))).toEqual(keys);
   await there.leave();
 });
 

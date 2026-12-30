@@ -130,6 +130,8 @@ describe('the page', () => {
     localActions({ hero: fighter('a', on), frame: { area }, self: { id: 'a', hp: 1, ...place } } as unknown as Parameters<typeof localActions>[0]).map(([id]) => id);
 
   it('names the gate first to whoever stands before it, and only where there is a way back', () => {
+    // Without the lobby there is nothing that would lead back.
+    Object.assign(flags, { hub: false });
     expect(listed(at)).not.toContain('tower:enter');
     Object.assign(flags, { hub: true });
     expect(listed(at)[0]).toBe('tower:enter');

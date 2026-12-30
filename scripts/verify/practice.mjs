@@ -22,8 +22,13 @@ try {
   });
   const before = await scores();
   const tap = name => page.getByRole('button', { name, exact: true }).tap();
+  /** The sign beside his likeness. The page it opens has a button of the same name. */
+  const pause = () => page.locator('.hub-tools').getByRole('button', { name: 'Menu', exact: true }).tap();
+  /** One of the ways out of the menu, which say in a second line where they lead. */
+  const way = name => page.locator('.page-ways button', { hasText: name }).tap();
   mkdirSync('artifacts/touch', { recursive: true });
-  await tap('Sandbox');
+  await tap('Menu');
+  await way('Sandbox');
   await page.waitForFunction(() => window.__HON_KIEM__.app.sound.mixer?.context.state === 'running');
   await page.evaluate(() => window.__HON_KIEM__.app.set({ accents: true, output: 'phone' }));
   await page.waitForFunction(() => window.__HON_KIEM__.app.sound.mixer.eq[0].gain.value < -4.9);
@@ -45,7 +50,7 @@ try {
   });
   await page.locator('.thumb--dash').tap();
   await page.waitForFunction(() => window.__HON_KIEM__.sim.state.player.action === 'dash' || window.__HON_KIEM__.sim.state.player.dashCooldownLeft > 0);
-  await tap('Pause');
+  await pause();
   await page.locator('.practice-result').waitFor();
   const inspect = () => page.evaluate(() => {
     const { sim, hud } = window.__HON_KIEM__;
@@ -57,12 +62,12 @@ try {
   assert.equal(result.config.blade, 'crush');
   assert.equal(result.tape, null);
   assert.ok(result.sample.frames > 0);
-  await tap('Restart');
+  await way('Restart');
   await page.waitForFunction(() => window.__HON_KIEM__.sim.state.time > 0.1);
   assert.deepEqual((await inspect()).config, result.config);
-  await tap('Pause');
-  await tap('Back to title');
-  await page.locator('.title:not([inert])').waitFor();
+  await pause();
+  await way('Back to the lobby');
+  await page.locator('.lobby:not([inert])').waitFor();
   assert.deepEqual(await scores(), before);
   assert.equal((await inspect()).config, null);
   const remaining = await page.evaluate(() => {

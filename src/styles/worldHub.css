@@ -500,6 +500,14 @@
   align-content: center;
   min-height: 44px;
 }
+@media (--upright) {
+  .world .hub-orb button {
+    white-space: normal;
+  }
+  .world .hub-orb button span {
+    max-width: 46vw;
+  }
+}
 .world .hub-orb button span {
   background: var(--shade);
   padding: var(--space-2) var(--space-5);

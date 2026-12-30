@@ -20,7 +20,6 @@ export default areaLike<typeof english>()({
   rated: { other: '{points} điểm sau {n} trận' },
 
   noFighter: `Cần có nhân vật ở ${names.world}.`,
-  noBoards: 'Máy chủ chưa mở bảng này.',
   noRealms: 'Máy chủ chưa mở võ cảnh.',
   noRanks: 'Chưa có trận đấu hạng nào.',
 });

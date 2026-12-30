@@ -136,6 +136,7 @@ try {
   const device = async (mobile) => {
     const context = await browser.newContext({
       viewport: mobile ? { width: 390, height: 844 } : { width: 1100, height: 680 },
+      locale: 'vi-VN',
       hasTouch: mobile,
       deviceScaleFactor: process.env.HK_SOFTWARE ? 0.6 : 1,
     });

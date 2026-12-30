@@ -56,7 +56,7 @@ export default area({
   signIn: 'Sign in with {provider}',
   code: 'Use a recovery code',
   asGuest: 'Play without an account',
-  company: `Your party, friends and guild are in the ${names.world}.`,
+  company: `You team up and play with others in the ${names.world}.`,
 
   // The arena
   arenaText: `You fight as your ${names.world} character, with the gear they wear.`,

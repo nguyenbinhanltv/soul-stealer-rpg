@@ -2,7 +2,7 @@
  * The words of the game, in Vietnamese and in English. Each language is a file of its own that is fetched when it is
  * first needed, and so is what only the open world says. A change of language takes hold on the page as it is.
  *
- * Until the switch `languages` opens, nobody has a choice: the tower speaks English and the rest Vietnamese, which is how
+ * With the switch `languages` closed nobody has a choice: the tower speaks English and the rest Vietnamese, which is how
  * they came to be. That is why everything here asks which mode a text belongs to.
  */
 import { flags } from '../flags';

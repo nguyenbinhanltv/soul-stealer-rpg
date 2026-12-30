@@ -124,8 +124,10 @@ it('ends the reason why the forms cannot be joined yet with one stop, in either 
     await page.leave();
     return text;
   };
-  expect(await why()).toBe('Đi lại đường trúc trong ba hoàn cảnh trước.');
+  vi.stubGlobal('document', { documentElement: {} });
   Object.assign(flags, { languages: true });
+  await speak('vi');
+  expect(await why()).toBe('Đi lại đường trúc trong ba hoàn cảnh trước.');
   await speak('en');
   expect(await why()).toBe('Walk the bamboo road in all three ways first.');
 });
@@ -140,8 +142,10 @@ it('looks for a party with signals when the page is read in English, and with Vi
     await page.press(label);
     await page.leave();
   };
-  await seek('Tìm người cùng ải');
+  vi.stubGlobal('document', { documentElement: {} });
   Object.assign(flags, { languages: true });
+  await speak('vi');
+  await seek('Tìm người cùng ải');
   await speak('en');
   await seek('Look for others on this stage');
   expect(asked.map((s) => s.split(':').at(-1))).toEqual(['vi', 'sign']);

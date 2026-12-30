@@ -15,10 +15,12 @@ document.fonts.forEach((face) => {
 
 const root = document.getElementById('root');
 if (!root) throw new Error('index.html has no #root element');
-// The loading screen needs no dictionary, so nothing waits for this one. Should it not arrive, the other will do.
+// The loading screen needs no dictionary, so nothing waits for this one. Should it not arrive, the other will do. With
+// neither he is still told in his own language that something went wrong.
 const language = readChosen().language ?? browserLanguage();
+const other = language === 'en' ? 'vi' : 'en';
 speak(language)
-  .catch(() => speak(language === 'en' ? 'vi' : 'en'))
+  .catch(() => load(other).then(() => speak(other)))
   // While nobody may choose, both of these asked for the English one.
   .catch(() => load('vi'))
   .catch(() => undefined);

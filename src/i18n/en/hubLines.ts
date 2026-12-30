@@ -1,7 +1,7 @@
 /**
  * What English says otherwise with the pages of the hub: names and plain words where the title and the screens around it
  * show the words of the rules, and the lobby where they speak of the title. Vietnamese has only ever had these. When the
- * switch `hub` opens for everybody, each line takes the place of the one it stands for, and this file goes.
+ * desktop build has the pages too, each line takes the place of the one it stands for, and this file goes.
  */
 import { linesLike } from '../phrase';
 import foes from './foes';
@@ -13,6 +13,7 @@ import type run from './run';
 import type school from './school';
 import type short from './short';
 import tales from './tales';
+import type world from './world';
 
 export default {
   short: linesLike<typeof short>()({
@@ -86,5 +87,8 @@ export default {
   }),
   school: linesLike<typeof school>()({
     earning: 'Earn 1 XP per kill, 2 per perfect defense and 5 extra per boss. Up to 100 XP per run, saved on defeat, retry or return to the lobby.',
+  }),
+  world: linesLike<typeof world>()({
+    leave: 'Back to the lobby',
   }),
 } as const;
