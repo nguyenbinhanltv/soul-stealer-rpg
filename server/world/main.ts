@@ -4,12 +4,12 @@ import { WorldGame } from './game';
 import { WorldStore } from './store';
 import { forkRegion, runRegion } from './host';
 import { answer } from './http';
-import { operate } from './handover';
+import { operate, orders } from './handover';
 import { Reader } from '../receipt';
 
 const order = process.argv.slice(2);
 if (order[0] === '--region' && process.send) runRegion();
-else if (order[0] === '--account' || order[0] === '--hand-over')
+else if (orders.includes(order[0]))
   await operate(order).then(
     (said) => console.log(said.join('\n')),
     (e) => {

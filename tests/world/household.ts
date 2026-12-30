@@ -10,7 +10,7 @@ export const fighter = { name: 'Miên', invite: 'lantern' };
 export type Town = Awaited<ReturnType<typeof town>>;
 export const lodge = (
   test: (t: Town, pg: pg.Client, store: () => WorldStore, reopen: (f?: string) => Promise<void>) => Promise<void>,
-  { features = 'all,account', receipts }: { features?: string; receipts?: Reader } = {},
+  { features = 'all,account', receipts, clocked }: { features?: string; receipts?: Reader; clocked?: boolean } = {},
 ) =>
   isolated(async (current, reopen, pg) => {
     const t = await town(current(), { invite: 'lantern', receipts });
@@ -19,7 +19,7 @@ export const lodge = (
     } finally {
       await t.close();
     }
-  }, features);
+  }, features, clocked);
 /** As if the account had changed hands that much earlier. Only the database knows. */
 export const earlier = async (pg: pg.Client, time: string) => {
   await pg.query('UPDATE world_account SET moved=moved-$1::interval', [time]);

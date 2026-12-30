@@ -24,6 +24,27 @@ export const watched = (page) =>
     history.replaceState = (data, title, url) => replace(data, title, url === '?world' ? '?world&automation' : url);
   });
 
+/** For `page.evaluate`: what of a page of the hub is cut off to the side or lies outside the screen. */
+export const faults = (selector) => {
+  const page = document.querySelector(selector),
+    out = [];
+  for (const e of page.querySelectorAll('*')) {
+    const r = e.getBoundingClientRect(),
+      { overflowX, textOverflow } = getComputedStyle(e);
+    if (!r.width || !r.height || e.matches('.menu__title')) continue;
+    if (e.scrollWidth > e.clientWidth + 1 && overflowX !== 'visible' && textOverflow !== 'ellipsis' && !e.matches('.hub-groups, .meter, .sr-only')) out.push('cut: ' + (e.className.baseVal ?? e.className) + ' ' + e.textContent.slice(0, 40));
+    if (e.matches('button, h3, p, td, th, li') && !e.closest('.hub-groups') && (r.left < -2 || r.right > innerWidth + 2)) out.push('outside: ' + e.textContent.slice(0, 40));
+  }
+  // A realm is read at a glance: its name takes two lines at most.
+  for (const cell of page.querySelectorAll('.boards tbody .ladder__time')) {
+    const words = document.createRange();
+    words.selectNodeContents(cell);
+    const lines = new Set([...words.getClientRects()].map((r) => Math.round(r.top))).size;
+    if (lines > 2) out.push(lines + ' lines: ' + cell.textContent);
+  }
+  return out;
+};
+
 /** HK_PORT, and for a second world beside the first the two ports after its own. */
 let worlds = 0;
 const named = () => (process.env.HK_PORT ? Number(process.env.HK_PORT) + 2 * worlds++ : 0);

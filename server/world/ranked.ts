@@ -24,11 +24,12 @@ import {
   type Why,
 } from '../../src/world/ranks';
 import type { Match, Side } from '../../src/world/versus';
+import type { TermName } from '../terms';
 import { leftToday } from './rewards';
 
 /** Version 9 of the tables, only added to what is there. They know a fighter by the number and never by the name.
- * `world_rank_term` is written by an operator (docs/mmorpg/ranked.md): the server starts no term and ends none. Two of them
- * cannot overlap. Term 0 is the trial before the first one. */
+ * `world_rank_term` is the calendar of the Tower too (terms.ts), and an operator writes it: the server starts no term and
+ * ends none. Two of them cannot overlap. Term 0 is the trial before the first one. */
 export const rankSchema = `
 CREATE TABLE IF NOT EXISTS world_rank_term(
   number integer PRIMARY KEY CHECK (number>0), begins timestamptz NOT NULL, ends timestamptz NOT NULL,
@@ -55,15 +56,15 @@ CREATE INDEX IF NOT EXISTS world_rank_accounts ON world_rank_match(account,at) W
 const recent = `now()-interval '${remembered} hours'`;
 const ms = (at: string) => `floor(extract(epoch FROM ${at})*1000)::float8`;
 
-type Term = { number: number; ends?: number };
+type Term = { number: number; ends?: number; name?: TermName | null };
 /** The term that runs, or the trial while there has never been one. Nothing between two of them. */
 async function running(db: Client): Promise<Term | undefined> {
-  const { rows } = await db.query<{ number: number; ends: number; on: boolean }>(
-    `SELECT number,${ms('ends')} AS ends,ends>now() AS on FROM world_rank_term WHERE begins<=now() ORDER BY begins DESC LIMIT 1`,
+  const { rows } = await db.query<{ number: number; ends: number; name: TermName | null; on: boolean }>(
+    `SELECT number,name,${ms('ends')} AS ends,ends>now() AS on FROM world_rank_term WHERE begins<=now() ORDER BY begins DESC LIMIT 1`,
   );
   const [last] = rows;
   if (!last) return { number: 0 };
-  return last.on ? { number: last.number, ends: last.ends } : undefined;
+  return last.on ? last : undefined;
 }
 /** The one before it that somebody can have brought a title from. */
 const former = async (db: Client, now?: Term) =>
@@ -102,6 +103,7 @@ export async function standingOf(db: Client, id: string): Promise<Standing> {
   return {
     term: term?.number ?? null,
     ...(term?.ends && { ends: term.ends }),
+    ...(term?.name && { called: term.name }),
     ...{ rating: points, played },
     ...(callings.length && { own: Object.fromEntries(callings.map((r) => [r.board, { rating: r.rating, played: r.played }])) }),
     ...(until > Date.now() && { until }),
@@ -232,10 +234,12 @@ const columns = `r.fighter,r.rating,r.played,r.won,r.drawn,c.hero->>'name' AS na
   (SELECT jsonb_build_object('rating',a.rating,'played',a.played) FROM world_rank a
    WHERE a.fighter=r.fighter AND a.term=r.term AND a.board='all') AS overall`;
 /** One page of a board, and the own line wherever that is. After a term its board stays until the next one begins. `page`
- * counts from 0, and `mine` is the one that the own line is on. */
-export async function boardOf(db: Client, board: BoardId, page: number | 'mine', me?: string): Promise<RankBoard> {
+ * counts from 0, and `mine` is the one that the own line is on. `of` is an earlier term, whose board is kept for ever. */
+export async function boardOf(db: Client, board: BoardId, page: number | 'mine', me?: string, of?: number): Promise<RankBoard> {
   const term = await running(db),
-    number = term?.number ?? (await former(db)) ?? 0;
+    latest = term?.number ?? (await former(db)) ?? 0,
+    // One that has not begun has no board, and one that nobody knows neither.
+    number = of && (await db.query('SELECT 1 FROM world_rank_term WHERE number=$1 AND begins<=now()', [of])).rowCount ? of : latest;
   const {
     rows: [own],
   } = await db.query<Line>(
@@ -257,7 +261,7 @@ export async function boardOf(db: Client, board: BoardId, page: number | 'mine',
   );
   return {
     ...{ board, term: number, total },
-    ...(term?.ends && { ends: term.ends }),
+    ...(term?.ends && number === term.number && { ends: term.ends }),
     rows: rows.map((r) => line(r, board, me)),
     ...(own && { you: line(own, board, me) }),
   };

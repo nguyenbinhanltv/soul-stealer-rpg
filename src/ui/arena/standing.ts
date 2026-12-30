@@ -1,6 +1,12 @@
 /** Where somebody stands in the arena in words, for its own page and for the profile. */
 import type { Say } from '../../i18n';
-import { ahead, early, honour, placed, rating, titleAt, titles, type Standing } from '../../world/ranks';
+import type { ModeId } from '../../modes';
+import { ahead, early, honour, placed, rating, titleAt, titles, type Standing, type Title } from '../../world/ranks';
+import { isWatch, type Watch } from '../../world/terms';
+import { seasonName } from '../parts/Season';
+
+/** A title of the arena or of the Tower. */
+export const titled = (t: Say, title: Title | Watch): string => (isWatch(title) ? t(`seasons.${title}`) : t(`ranked.${title}`));
 
 /** What he is called and how far the next title is. `ratio`: how much of that way is behind him. */
 export function standingIn(t: Say, standing: Standing) {
@@ -26,8 +32,9 @@ export function standingIn(t: Say, standing: Standing) {
 }
 
 /** What the points belong to, and how long they last. Nothing between two terms. */
-export function termIn(t: Say, { term, ends }: Pick<Standing, 'term' | 'ends'>, now: number): string | undefined {
+export function termIn(t: Say, mode: ModeId, { term, ends, called }: Pick<Standing, 'term' | 'ends' | 'called'>, now: number): string | undefined {
   if (term === 0) return t('ranked.trial', { first: rating.first });
   if (!term || !ends) return;
-  return ends > now ? t('ranked.season', { n: term, date: new Date(ends) }) : t('ranked.over', { n: term });
+  const season = seasonName(t, mode, { number: term, name: called });
+  return ends > now ? t('ranked.season', { season, date: new Date(ends) }) : t('ranked.over', { season });
 }

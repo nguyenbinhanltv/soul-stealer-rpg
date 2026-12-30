@@ -315,7 +315,7 @@ export default area({
   rankedOff: 'Ranked matches are not open.',
   rankedNeeds: 'Ranked matches need {xp} cultivation.',
   rankedReading: 'Your rating is being looked up. Try again in a few seconds.',
-  rankedClosed: 'No arena season is running, so there are no ranked matches.',
+  rankedClosed: 'No season is running, so there are no ranked matches.',
   rankedRests: { one: 'You left a ranked match. You can search for one again in {n} minute.', other: 'You left a ranked match. You can search for one again in {n} minutes.' },
   rankedSearch: 'Ranked opponents are only found by searching.',
   // Whose fault it is, where two are told the same

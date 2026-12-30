@@ -574,7 +574,9 @@ describe('whoever is not the swordsman', () => {
       here?.close();
       const shelf = new Shelf(place);
       shelf.own = shelf.put(`${rulesOf()}\n// ${version}`);
-      return (here = await open(new Store(file), { shelf, now }));
+      const store = new Store(file);
+      here = await open(store, { shelf, now });
+      return { ...here, store };
     };
     const hand = async (player: number, run: string, calling: Calling, wave = 9) => {
       const { call, heard } = here!;
@@ -613,6 +615,18 @@ describe('whoever is not the swordsman', () => {
     // By the rules of today he is welcome, and the swordsman is by those of any day.
     expect(await hand(4, asked[2], 'sword', 12)).toBe('placed');
     expect(await names('&calling=sword')).toEqual(['Player 4']);
+  }, 30_000);
+
+  it('comes into the boards of a season by the same door', async () => {
+    const { release, hand } = house();
+    const first = await release(1);
+    first.store.learn([{ number: 1, begins: WEDNESDAY - HOUR, ends: WEDNESDAY + 100 * HOUR }], WEDNESDAY);
+    const across = await first.ticket();
+    first.clock.now += HOUR;
+    const second = await release(2);
+    expect(await hand(1, await second.ticket(first.shelf.own), 'seal')).toBe('rules');
+    expect(await hand(2, across, 'seal')).toBe('placed');
+    for (const calling of ['', '&calling=seal']) expect(((await second.call(`scores?span=term${calling}`)).answer as Board).rows.map(({ name }) => name)).toEqual(['Player 2']);
   }, 30_000);
 
   it('is told with the ticket by which rules the server plays, and counts by them', async () => {

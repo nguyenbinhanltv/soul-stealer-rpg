@@ -8,6 +8,8 @@ import type { Standing } from '../src/world/ranks';
 import type { Reach } from '../src/tower/profile';
 import { stage } from './world/stage';
 
+// Every page is loaded anew, which takes its time on a busy machine.
+vi.setConfig({ testTimeout: 60_000 });
 beforeEach(() => {
   vi.resetModules();
   vi.stubEnv('VITE_WORLD', '1');

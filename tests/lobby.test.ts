@@ -531,6 +531,58 @@ describe('the arena', () => {
   });
 });
 
+it('asks for every page over it with one question, and goes on when the page is closed', async () => {
+  vi.stubGlobal('window', { addEventListener() {}, removeEventListener() {} });
+  let up = true,
+    asked = 0;
+  vi.stubGlobal('fetch', async () => {
+    asked++;
+    if (!up) throw new TypeError('Failed to fetch');
+    return { ok: true, json: async () => owner };
+  });
+  const { useSession } = await import('../src/ui/lobby/useSession');
+  const seen: Record<string, string> = {};
+  const Shows = ({ name }: { name: string }) => {
+    const { known, left } = useSession(true);
+    seen[name] = `${known.reach} ${left ?? ''}`.trim();
+    return null;
+  };
+  let opened = false;
+  const page = await stage(() => h('div', {}, h(Shows, { name: 'lobby' }), opened && h(Shows, { name: 'page' })));
+  const turn = (to: boolean) => ((opened = to), page.again());
+  const seconds = async (n: number) => {
+    for (let i = 0; i < n; i++) await page.pass(1000);
+  };
+  expect(seen).toEqual({ lobby: 'here' });
+
+  // The server restarts while a page is open: both know it, and both wait for the same next question.
+  up = false;
+  await turn(true);
+  expect(seen).toEqual({ lobby: 'away 10', page: 'away 10' });
+  await seconds(3);
+  expect(seen).toEqual({ lobby: 'away 7', page: 'away 7' });
+  expect(asked).toBe(2);
+  // The page is closed, and the lobby has not forgotten to ask.
+  await turn(false);
+  up = true;
+  await seconds(6);
+  expect(seen.lobby).toBe('away 1');
+  await seconds(1);
+  expect(seen.lobby).toBe('here');
+  expect(asked).toBe(3);
+  await seconds(120);
+  expect(asked).toBe(3);
+
+  // It waits longer each time, and nobody is asked once there is nobody to show it.
+  up = false;
+  await turn(true);
+  await seconds(10);
+  expect(seen).toEqual({ lobby: 'away 20', page: 'away 20' });
+  await page.leave();
+  await seconds(60);
+  expect(asked).toBe(5);
+});
+
 it('offers the arena in the pause only where the server has it open', async () => {
   vi.stubEnv('VITE_WORLD', '1');
   const pause = async (arena: boolean) => {

@@ -20,7 +20,7 @@ import { accountMark } from './tower';
 import { answerTower, longestOrder } from './towerRoute';
 import { type PlainCode, say, textOf } from '../../src/world/say';
 
-const boardRoute = new RegExp(`^/world/ranks\\?board=(${boards.join('|')})&page=(mine|\\d{1,5})$`);
+const boardRoute = new RegExp(`^/world/ranks\\?board=(${boards.join('|')})&page=(mine|\\d{1,5})(?:&term=([1-9]\\d{0,5}))?$`);
 /** The body of an order, or null if it is longer than `most` bytes. */
 async function bodyOf(req: IncomingMessage, most: number) {
   const parts: Buffer[] = [];
@@ -123,9 +123,10 @@ export function answer({
       });
     }
     // Who is there can be told while a region comes back. The title of the game asks, and it needs no region. Nor does
-    // the Tower.
-    const tower = store.tower && req.url === '/world/tower';
-    const asking = store.accounts && !ending() && (tower || (req.method === 'GET' && req.url === '/world/session'));
+    // the Tower, nor the calendar.
+    const tower = store.tower && req.url === '/world/tower',
+      season = store.season && (req.url === '/world/season' || req.url === '/world/terms') && req.url;
+    const asking = store.accounts && !ending() && (tower || season || (req.method === 'GET' && req.url === '/world/session'));
     if (!ready && !asking) return reply(refusal('gate.saving'), 503);
     const setCookie = (token: string) =>
       res.setHeader(
@@ -180,6 +181,8 @@ export function answer({
       }
       const from = addressOf(req, header);
       if (req.method === 'GET' && !visits.take(from)) return reply({}, 429);
+      // Nothing in it is about anybody, so it takes no session: the board server asks, too.
+      if (season === '/world/terms') return req.method === 'GET' ? reply(await store.calendar()) : reply({}, 405);
       const book = req.method === 'GET' && /^\/world\/journal(?:\?before=(\d{1,15}))?$/.exec(req.url ?? '');
       if (book) {
         const journal = cookie(req) && (await reads.run(() => store.journal(cookie(req), book[1] ? Number(book[1]) : undefined)));
@@ -197,9 +200,9 @@ export function answer({
       if (ranks) {
         const a = cookie(req) && (await reads.run(() => store.lookup(cookie(req))));
         if (!a || a.leaving) return reply({}, 401);
-        if (!store.ranked(a.id)) return reply({}, 404);
+        if (!store.ranked(a.id) || (ranks[3] && !store.season)) return reply({}, 404);
         const page = ranks[2] === 'mine' ? 'mine' : Number(ranks[2]);
-        return reply(await reads.run(() => store.ranking(ranks[1] as BoardId, page, a.id)));
+        return reply(await reads.run(() => store.ranking(ranks[1] as BoardId, page, a.id, Number(ranks[3]) || undefined)));
       }
       const board = store.boards && req.method === 'GET' && lookOf(/^\/world\/boards\?of=([a-z0-9-]{1,20})$/.exec(req.url ?? '')?.[1] ?? '');
       if (board) {
@@ -221,7 +224,8 @@ export function answer({
       };
       if (tasks && req.method === 'GET') return answerTasks(false);
       if (tower && req.method === 'GET') return reply(...(await reads.run(() => answerTower({ store, game, receipts }, cookie(req)))));
-      if (!tower && !tasks && req.url !== '/world/session') return reply({}, 404);
+      if (!tower && !tasks && !season && req.url !== '/world/session') return reply({}, 404);
+      if (season && req.method === 'GET') return reply({}, 404);
       if (req.method === 'GET') {
         const token = cookie(req);
         const a = token && (await reads.run(() => store.lookup(token)));
@@ -276,6 +280,7 @@ export function answer({
           ranked: a && !a.leaving && store.ranked(a.id) ? await store.standing(a.id) : undefined,
           boards: store.accounts && a && enabled(a.hero, 'boards') ? (enabled(a.hero, 'runs') ? doorsOf(a.hero) : []) : undefined,
           tower: store.tower && me ? { account: accountMark(me.id), record: await reads.run(() => store.farthest(me)) } : undefined,
+          season: store.season ? await reads.run(() => store.seasons(me)) : undefined,
           tasks: (store.accounts && a && !a.leaving && enabled(a.hero, 'daily_tasks')) || undefined,
           v: a ? spokenTo(a.hero) : store.version,
           calling: a && callingOf(a.hero) !== 'sword' ? callingOf(a.hero) : undefined,
@@ -301,6 +306,11 @@ export function answer({
       if (raw === null) return reply({}, 413);
       if (tower) return reply(...(await reads.run(() => answerTower({ store, game, receipts }, cookie(req), JSON.parse(raw)))));
       if (tasks) return answerTasks(true);
+      if (season) {
+        const { wear } = JSON.parse(raw) ?? {};
+        if (wear !== null && (typeof wear !== 'string' || !/^(tower|arena)-[1-9]\d{0,5}$/.test(wear))) return reply({}, 400);
+        return (await reads.run(() => store.wear(cookie(req), wear))) ? reply({ worn: wear }) : reply({}, 401);
+      }
       const { name, invite, action, code, set, device, attempt, calling } = JSON.parse(raw) ?? {};
       const again = typeof attempt === 'string' && /^[a-f0-9-]{36}$/.test(attempt) ? attempt : undefined;
       const current = cookie(req);

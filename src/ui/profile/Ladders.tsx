@@ -21,14 +21,16 @@ import { nextOf, realmName } from '../lobby/realm';
 import { useSession } from '../lobby/useSession';
 import { Crest } from '../parts/Crest';
 import { Meter } from '../parts/Meter';
+import { seasonName } from '../parts/Season';
 import { useHud } from '../store';
+import { Season, useSeason } from './Season';
 
 const outside = import.meta.env.VITE_WORLD === '1';
 /** Who climbs, as far as the ladder of the realms goes. */
 export type Climber = Pick<Traveler, 'xp' | 'passed' | 'calling'>;
 
-/** One ladder: where he is, how far the next rung is, and a line about it. */
-type Rung = { at: ReactNode; about?: string; way: string; ratio: number; next: string; then?: string };
+/** One ladder: where he is, a line about that, and how far the next rung is. `beside`: where he is in the season. */
+type Rung = { at: ReactNode; beside?: string; about?: string; way: string; ratio: number; next: string; then?: string };
 
 function Rungs({ name, rung }: { name: string; rung: Rung | ReactNode }) {
   const one = rung && typeof rung === 'object' && 'ratio' in rung ? (rung as Rung) : undefined;
@@ -39,6 +41,7 @@ function Rungs({ name, rung }: { name: string; rung: Rung | ReactNode }) {
         <>
           <p className="ladders__at display">{one.at}</p>
           <p className="ladders__about">{one.about}</p>
+          {one.beside && <p className="ladders__beside">{one.beside}</p>}
           <Meter label={one.way} value={one.ratio} text={one.next} className="meter--thin" />
           <p className="ladders__next">{one.next}</p>
           {one.then && <p className="ladders__about">{one.then}</p>}
@@ -80,7 +83,13 @@ export function Ladders({ mode, who }: { mode: ModeId; who?: Climber }) {
   // He may have come farther as somebody else.
   const here = useMemo(() => farthestOf({ ...readRecords(), ...(last && { [calling]: last }) }), [calling, last]);
   const { known, left, ask } = useSession(outside);
-  const floors = floorsOf(t, farthest(mode, here, known.session?.tower));
+  const floors = floorsOf(t, farthest(mode, here, known.session?.tower)),
+    season = useSeason(mode, known);
+  if (season?.term && season.floor !== undefined) {
+    const { term, floor } = season,
+      called = seasonName(t, mode, term);
+    floors.beside = floor ? t('seasons.floor', { season: called, floor }) : t('seasons.noFloor', { season: called });
+  }
   if (!outside) return <Rungs name={t('glossary.floor')} rung={floors} />;
   const { session } = known,
     shut = (why: Why) => <Shut mode={mode} why={why} left={left} ask={ask} />;
@@ -120,14 +129,15 @@ export function Ladders({ mode, who }: { mode: ModeId; who?: Climber }) {
   };
   // Until the account has answered, the open world cannot say whose floor it is.
   const unknown = accountTower && mode !== 'tower' && !session && known.reach !== 'here' ? known.reach : undefined;
-  // The season of all three will have its name and its end here. So far only the arena counts in terms.
-  const season = known.reach === 'here' && standing && termIn(t, standing, Date.now());
+  // Where the seasons are not shown, only the arena says what its points belong to.
+  const runs = known.reach === 'here' && !season && standing && termIn(t, mode, standing, Date.now());
   return (
     <div className="ladders">
       <Rungs name={t('glossary.floor')} rung={unknown ? shut(unknown) : floors} />
       <Rungs name={t('glossary.realm')} rung={realms()} />
       <Rungs name={t('ladders.rank')} rung={ranks()} />
-      {season && <p className="settings__hint ladders__season">{season}</p>}
+      {runs && <p className="settings__hint ladders__season">{runs}</p>}
+      {season && <Season mode={mode} season={season} session={session} ask={ask} />}
     </div>
   );
 }

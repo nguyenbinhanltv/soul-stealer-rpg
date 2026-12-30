@@ -1,10 +1,15 @@
 /** What the game and the board server say to each other. Both sides import this file, so it depends on neither. */
+import type { Calendar } from './terms.ts';
 
-/** All time, this week, or an earlier one by its Monday, UTC: 2026-12-21. Then the trial of today, or that of an earlier day: day-2026-12-24. */
-export type Span = 'all' | 'week' | 'day' | DayOfYear | `day-${DayOfYear}`;
+/**
+ * All time, this week, or an earlier one by its Monday, UTC: 2026-12-21. Then the trial of today, or that of an earlier day:
+ * day-2026-12-24. And the season that runs, or the last one that did, or one by its number: term-2.
+ */
+export type Span = 'all' | 'week' | 'day' | 'term' | DayOfYear | `day-${DayOfYear}` | `term-${number}`;
 type DayOfYear = `${number}-${number}-${number}`;
-export const isSpan = (value: unknown): value is Span => typeof value === 'string' && /^(all|week|day|(day-)?\d{4}-\d\d-\d\d)$/.test(value);
+export const isSpan = (value: unknown): value is Span => typeof value === 'string' && /^(all|week|day|term(-[1-9]\d{0,5})?|(day-)?\d{4}-\d\d-\d\d)$/.test(value);
 export const isOfTrials = (span: Span): boolean => span.startsWith('day');
+export const isOfTerms = (span: Span): boolean => span.startsWith('term');
 
 /** What somebody can fight as, by the names that the rules give them (CALLING_ORDER in src/game/config.ts). */
 export const CALLINGS = ['sword', 'fist', 'seal'] as const;
@@ -83,10 +88,13 @@ export interface Signed {
 /** Milliseconds for which a run can be turned into one, and for which it is good. */
 export const RECEIPT_LASTS = 7 * 24 * 3600_000;
 
-/** Every eight weeks a season begins, on a Monday, for the Tower and the arena alike. The first is number 1. */
-const SEASON = 8 * 7 * 24 * 3600_000;
-const FIRST_SEASON = Date.UTC(2026, 11, 28);
-export const seasonOf = (at: number): number => Math.max(0, Math.floor((at - FIRST_SEASON) / SEASON) + 1);
+/**
+ * Every receipt carries this number, and every world that is out there turns one down without it. It was to be the season,
+ * before there was a calendar, and nothing goes by it: the seasons are in terms.ts.
+ */
+const STAMP = 8 * 7 * 24 * 3600_000;
+const FIRST_STAMP = Date.UTC(2026, 11, 28);
+export const stampOf = (at: number): number => Math.max(0, Math.floor((at - FIRST_STAMP) / STAMP) + 1);
 
 /** Whoever sends more than this has not played. The proxies in front of the server draw the line at 1 MB. */
 export const LONGEST_REQUEST = 1_000_000;
@@ -142,7 +150,11 @@ export interface Board {
   week: string | null;
   /** The day of the trial. Null for all others, and left out by a board from before there were any. */
   day?: string | null;
-  /** The weeks, or the trials, before and after it that have anybody on them. */
+  /** The number of the season. Null for all others, and for the season while there has never been one. */
+  term?: number | null;
+  /** When the seasons are. Left out where there are none, and then nobody asks for their boards. */
+  calendar?: Calendar;
+  /** The weeks, or the trials, before and after it that have anybody on them, and the seasons before and after it that have begun. */
   earlier: string | null;
   later: string | null;
   /** Those that have a board of their own. Left out by a server from before it said so. */

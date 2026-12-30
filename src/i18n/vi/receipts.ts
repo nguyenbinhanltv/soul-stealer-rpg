@@ -218,6 +218,6 @@ export default areaLike<typeof english>()({
   unratedOften: 'Không tính hạng · Hai người đã đấu hạng đủ {most} trận trong 24 giờ',
   unratedSame: 'Không tính hạng · Hai nhân vật do cùng một người chơi',
   unratedUnlinked: 'Không tính hạng · Một trong hai người không còn tài khoản',
-  unratedClosed: 'Không tính hạng · Chưa có kỳ đấu nào đang mở',
+  unratedClosed: 'Không tính hạng · Chưa có mùa nào đang mở',
   arena: 'Võ Đài · +{ash} tro',
 });

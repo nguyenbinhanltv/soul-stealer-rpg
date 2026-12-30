@@ -29,10 +29,10 @@ export default area({
   },
   ahead: { one: '{n} point to {title}', other: '{n} points to {title}' },
   top: 'You hold the highest title.',
-  trial: 'This is a trial. Everybody starts again at {first} when the first arena season begins.',
-  season: 'Arena season {n}, until {date}',
-  over: 'Arena season {n} has ended',
-  closed: 'No arena season is running, so there are no ranked matches.',
+  trial: 'This is a trial. Everybody starts again at {first} when the first season begins.',
+  season: '{season}, until {date}',
+  over: '{season} has ended',
+  closed: 'No season is running, so there are no ranked matches.',
   needs: 'Ranked matches need {xp} cultivation. You have {n}.',
   reading: 'Looking up your rating',
   rests: 'You left a ranked match. You can search again in {time}.',
@@ -67,7 +67,7 @@ export default area({
   whyOften: 'You two have already played {n} ranked matches within 24 hours.',
   whySame: 'Both fighters are played by one person.',
   whyUnlinked: 'One of you no longer has an account.',
-  whyClosed: 'The arena season had ended.',
+  whyClosed: 'The season had ended.',
 
   // The boards
   all: 'All classes',

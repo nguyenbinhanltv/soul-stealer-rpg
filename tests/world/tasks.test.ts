@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { expect, it } from 'vitest';
 import { checkWallets } from '../../server/world/books';
-import { seasonOf } from '../../server/protocol';
+import { stampOf } from '../../server/protocol';
 import { playerMark, Reader, Signer } from '../../server/receipt';
 import type { WorldStore } from '../../server/world/store';
 import { deedsOf, drawn, tasksOf, type Line } from '../../server/world/tasks';
@@ -116,7 +116,7 @@ async function climb(store: WorldStore, pg: pg.Client, me: Someone, wave: number
     at = Date.now();
   const run = signer.write({
     ...{ run: runId(), player: playerMark('one'), account: accountMark(rows[0].id), wave, points: wave * 100, time: 900 },
-    ...{ kills: 90, season: seasonOf(at), at },
+    ...{ kills: 90, season: stampOf(at), at },
   });
   return store.redeemRun(me.token, new Reader(known).open(run));
 }
