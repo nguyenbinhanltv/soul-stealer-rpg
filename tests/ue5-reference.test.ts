@@ -34,7 +34,7 @@ function record() {
 
 /** What the state has got since: a skill that this run does not use, and the name of what he fights as. All the rest has to be the same
  * to the last digit. */
-const SINCE = new Set(['thrust', 'thrustLeft', 'thrustBuffer', 'calling']);
+const SINCE = new Set(['thrust', 'thrustLeft', 'thrustBuffer', 'calling', 'vows']);
 function serialize(key: string, value: unknown) {
   if (SINCE.has(key)) return undefined;
   if (value instanceof Map || value instanceof Set) return [...value];
