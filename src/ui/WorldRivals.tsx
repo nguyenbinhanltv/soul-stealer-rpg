@@ -34,6 +34,8 @@ export const useDevice = () => (useMediaQuery('(pointer: coarse)') ? ':touch' : 
 export interface Arms {
   blade: Family;
   even: boolean;
+  /** Whether the search is for a match that counts for the place. */
+  ranked?: boolean;
   /** How well a shadow is to play. */
   level: Level;
 }
@@ -54,7 +56,7 @@ export function Searching({ search, others = 0, hero, tick, send }: { search: Se
     <section ref={part} className="hub-search">
       {search.wide && <Wide {...{ search, tick, send }} wide={search.wide} />}
       <h3 className="display">
-        {t('arena.searching')} <time>{clock(waited)}</time>
+        {t(search.ranked ? 'ranked.searching' : 'arena.searching')} <time>{clock(waited)}</time>
       </h3>
       <p>{search.even ? t('arena.anybody') : range}</p>
       {!search.even && !search.wide && search.might > strength(hero).total && <p className="hub-soft">{t('arena.strongest')}</p>}

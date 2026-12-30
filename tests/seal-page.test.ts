@@ -17,6 +17,7 @@ import english from '../src/i18n/en';
 import vietnamese from '../src/i18n/vi';
 import { OWN_MODELS } from '../src/render/late';
 import { looks } from '../src/ui/crafts';
+import { halvesOf } from '../src/ui/format';
 import { Hints, inWords } from '../src/ui/notices';
 import { voiced } from '../src/ui/voice';
 import { heard, isWork, skills } from '../src/world/crafts/seal';
@@ -88,6 +89,17 @@ describe('her words', () => {
   it('take the place of a line that is there, in both languages', () => {
     for (const { notices, fight, controls, gifts } of [english, vietnamese])
       for (const lines of [notices, fight, controls, gifts] as Record<string, unknown>[]) for (const key of Object.keys(lines)) if (key.endsWith('_seal')) expect(lines, key).toHaveProperty(key.slice(0, -5));
+  });
+
+  it('name every skill she has asked for when her run is gone through again, and what it means beside it', () => {
+    const asked = ['thrust', 'volley', 'wheel', 'chain', 'slash'] as const;
+    const words = (locale: 'en' | 'vi') => asked.map((act) => voiced(speakers[locale], 'seal')(`run.${act}`));
+    expect(words('en')).toEqual(['Di Trận', 'Bày Trận', 'Đại Trận', 'Khai Trận', 'stroke']);
+    expect(words('vi')).toEqual(['Di Trận', 'Bày Trận', 'Đại Trận', 'Khai Trận', 'vẽ']);
+    for (const face of Object.values(looks.seal.skills)) {
+      expect(halvesOf(speakers.en(face!.name)).every(Boolean), face!.name).toBe(true);
+      expect(halvesOf(speakers.vi(face!.name))[1], face!.name).toBe('');
+    }
   });
 
   it('never speak of a blade or of fists', () => {

@@ -54,6 +54,12 @@ export function rankAt(index: number): { name: string; meaning: string } {
 /** What a Vietnamese name means, for whoever does not read it. In Vietnamese that is often the name once more, and then nothing. */
 export const glossOf = (name: string, meaning: string): string => (meaning === name ? '' : meaning);
 
+/** `Song Kình (twin strike)` in its two halves. Where the name is enough by itself, as in Vietnamese, the second is empty. */
+export function halvesOf(name: string): [name: string, meaning: string] {
+  const [, own = name, meaning = ''] = /^(.+) \((.+)\)$/.exec(name) ?? [];
+  return [own, meaning];
+}
+
 /** What the name of a rank means. */
 export function rankIn(t: Say, index: number): string {
   const last = Math.min(index, RANKS.length - 1);

@@ -78,11 +78,13 @@
 .awaits {
   position: absolute;
   top: 24%;
-  left: 0;
-  width: 100%;
+  /* A whole sentence takes two lines, clear of the name on the title. */
+  right: max(16px, 50% - 13em);
+  left: max(16px, 50% - 13em);
   color: var(--text-soft);
   font-size: 16px;
   text-align: center;
+  text-wrap: balance;
   text-shadow: 0 0 8px rgb(var(--ink) / 0.8);
   animation: appear 300ms 400ms both;
 }

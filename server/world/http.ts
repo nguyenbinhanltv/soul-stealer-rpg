@@ -4,6 +4,7 @@ import { callingOf } from '../../src/world/callings';
 import { lookOf } from '../../src/world/boards';
 import { enabled, spokenTo } from '../../src/world/journey';
 import { known } from '../../src/world/protocol';
+import { boards, type BoardId } from '../../src/world/ranks';
 import { accountName, carried, readCode, same, settling, summary, taken, type Holder } from './accounts';
 import type { Purpose, SignIn } from './identity';
 import { refusal, RuleError } from '../../src/world/rules';
@@ -15,6 +16,7 @@ import { Reader } from '../receipt';
 import { answerTower, longestOrder } from './towerRoute';
 import { type PlainCode, say, textOf } from '../../src/world/say';
 
+const boardRoute = new RegExp(`^/world/ranks\\?board=(${boards.join('|')})&page=(mine|\\d{1,5})$`);
 /** The body of an order, or null if it is longer than `most` bytes. */
 async function bodyOf(req: IncomingMessage, most: number) {
   const parts: Buffer[] = [];
@@ -186,6 +188,15 @@ export function answer({
         if (!a || a.leaving) return reply({}, 401);
         return reply(game.known(a));
       }
+      // The board of the arena, a page at a time, with the own line for whoever has one.
+      const ranks = req.method === 'GET' && boardRoute.exec(req.url ?? '');
+      if (ranks) {
+        const a = cookie(req) && (await reads.run(() => store.lookup(cookie(req))));
+        if (!a || a.leaving) return reply({}, 401);
+        if (!store.ranked(a.id)) return reply({}, 404);
+        const page = ranks[2] === 'mine' ? 'mine' : Number(ranks[2]);
+        return reply(await reads.run(() => store.ranking(ranks[1] as BoardId, page, a.id)));
+      }
       const board = store.boards && req.method === 'GET' && lookOf(/^\/world\/boards\?of=([a-z0-9-]{1,20})$/.exec(req.url ?? '')?.[1] ?? '');
       if (board) {
         const a = cookie(req) && (await reads.run(() => store.lookup(cookie(req))));
@@ -245,6 +256,7 @@ export function answer({
           invite: !!invited,
           callings: store.callings,
           arena: store.arena(a ? a.id : undefined) || undefined,
+          ranked: a && !a.leaving && store.ranked(a.id) ? await store.standing(a.id) : undefined,
           v: a ? spokenTo(a.hero) : store.version,
           calling: a && callingOf(a.hero) !== 'sword' ? callingOf(a.hero) : undefined,
           provider: signIn.label,

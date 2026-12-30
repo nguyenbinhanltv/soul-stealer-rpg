@@ -3,7 +3,7 @@
  * desktop interface both take it from here. Names of things are those of the rules, in every language; the rest is looked
  * up when it is drawn, so it changes with the language while it is still on the screen.
  */
-import { AEGIS, ARMY, BLADES, BLESSINGS, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FERRY, FORMATIONS, FOX, GATE, GROVE, GUARD, IAIDO, ICE, INTENT, ISSEN, LAST, LEVIN, MADA, MYRIAD, OATH, OATHS, OMENS, ORDEAL, PARRY, POINT, RELICS, RIDE, RUSH, SHADE, SPIDER, STILL, TAM_THUC, TEMPER, TOAD, TOLL, TRUNG_LANG, VOLATILE, WHEEL, WIND } from '../game/config';
+import { AEGIS, ARMY, BLADES, BLESSINGS, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FERRY, FORMATIONS, FOX, GATE, GROVE, GUARD, IAIDO, ICE, INTENT, ISSEN, LAST, MADA, MYRIAD, OATH, OATHS, OMENS, ORDEAL, PARRY, POINT, RELICS, RIDE, RUSH, SHADE, SPIDER, STILL, TAM_THUC, TEMPER, TOAD, TOLL, TRUNG_LANG, VOLATILE, WHEEL, WIND } from '../game/config';
 import type { BiomeId, BladeArchetype, BlessingId, BondId, CallingId, FormationId, LordKind, OathId, OmenId } from '../game/types';
 import type { PlainKey, Say } from '../i18n';
 import { rankAt, rankIn, roman } from './format';
@@ -87,7 +87,7 @@ const HINTS = {
   found: ['counter', line('notices.foundName'), 'now'],
   offer: ['offer', line('notices.offers')],
   oath: ['oath', OATH.name, 'now'],
-  bolt: ['counter', LEVIN.name, 'soon'],
+  bolt: ['counter', line('notices.levinName'), 'soon'],
   follows: ['counter', line('world.chain'), 'now'],
   blows: ['counter', line('world.quake')],
   burns: ['counter', line('world.unseal')],

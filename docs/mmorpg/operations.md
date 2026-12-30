@@ -89,6 +89,7 @@ Bài kiểm tra trình duyệt cần Chromium cho Playwright. Lệnh `pnpm verif
 | `pnpm verify:world:balance` | Mô phỏng 60 chuyến, mỗi chuyến 20 phút, cho 1, 2 và 4 kiếm sĩ ở từng tuyến. Thêm `--sizes=1,2,4,8` để thử tám người cùng bãi, `--rifts` để có khe nứt mười phút một lần. Báo cáo so thu nhập của các cặp xuất phát cùng cấp. Phần `projection` ước tính riêng tác động của tốc độ, mức đông và lượt cổng trượt lên tiền thưởng. |
 | `node scripts/verify/world-arena.mjs` | Hai trình duyệt thật đấu với nhau trong Võ Đài, mỗi bên trễ 150 ms cả đi lẫn về: vào từ màn vào game và từ Thế Giới Mở, mời, xem Lực chiến, đấu, mất mạng 4 giây rồi nối lại, kết quả, trở về chỗ cũ. Cần hai bản dựng ở hàng dưới. |
 | `node scripts/verify/world-arena-rounds.mjs` | Hai trình duyệt thật đi từ trang Võ Đài tới kết quả theo mọi cách: tìm trận, mời bạn từ Thế Giới Mở và từ sảnh, đấu bóng, người lệch quá 10%, mất mạng ở hiệp hai, bỏ cuộc, hết giờ và hòa. Bài tự dựng một bản máy chủ có hiệp 8 giây để chạy xong trong khoảng bốn phút. Thêm tên để chạy vài cách, ví dụ `lost,shadow`. Cần bản dựng web ở hàng dưới. |
+| `node scripts/verify/world-ranked.mjs` | [Đấu hạng](ranked.md) bằng hai trình duyệt thật, một máy tính bằng tiếng Anh và một điện thoại bằng tiếng Việt: khung danh hiệu ở sảnh, tìm trận, kết quả, không làm gì suốt hiệp một, rời trận, bảng hạng, rồi đối soát sổ. Tự dựng máy chủ có hiệp ngắn, chạy khoảng hai phút rưỡi. Cần bản dựng web ở hàng dưới. |
 | `node scripts/verify/world-arena-load.mjs` | Sức chứa của tiến trình Võ Đài và của hàng chờ. Xem [Võ Đài](#võ-đài). |
 | `node scripts/verify/world-duels.mjs` | Máy đấu giả lập đo ba lớp trong Võ Đài: tỉ lệ thắng khi ngang sức ở ba mức tay nghề, độ dài trận, và bên yếu hơn thắng bao nhiêu khi kém 5, 10 và 20% Lực chiến. Chia việc cho nhiều tiến trình, khoảng một phút, lâu hơn khi máy bận. In ra các ô ngang sức ngoài 45–55%, và báo lỗi vì chúng nếu có `--strict`. Thêm `--edge` để so người dựa mép sàn với chính người đó ở giữa sàn, khoảng năm phút với `--games=400`. Thêm `--falls` để đo khi cờ `falls` bật. |
 | `node scripts/verify/world-hunts.mjs` | Máy đấu giả lập đi trọn ải săn ở ba cấp, ba lớp, tổ 1, 2 và 4. Báo lỗi khi một cấp cho tu vi mỗi giờ hơn cấp dưới quá 15%, khi vượt mức của phụ bản, khi quay đầu sớm lại lợi hơn, hoặc khi một mình không đi hết được. `--worn=ember,twin` mặc cặp áo và ngọc mạnh nhất, nên chạy cả hai lần. Khoảng một phút, lâu hơn khi máy bận. |
@@ -240,6 +241,7 @@ Cờ `arena` trong `WORLD_FEATURES` mở Võ Đài. Cờ đang tắt trên bản
 
   Phần CPU ở bảng dưới tính trên mọi tick, kể cả tick báo danh sách người chờ. Trên máy đã kín CPU, các số này gấp khoảng hai lần. Mỗi lần ghép trận với 200 người chờ mất dưới 1 ms, với 800 người mất 6–12 ms. Mỗi người tải xuống khoảng 12 KB mỗi giây.
 - **Rút lại.** Bỏ `arena` khỏi `WORLD_FEATURES` rồi khởi động lại. Bãi ở Băng Hồ trở về luật cũ với 300 HP. Kết quả đã ghi vẫn xem được. Không có thay đổi cấu trúc dữ liệu.
+- **Đấu hạng.** Cờ `ranked` cần thêm `account`, đang tắt trên bản công khai. Luật, kỳ đấu, cách mở và cách rút lại ở [trang riêng](ranked.md). Ba bảng của nó là phiên bản 9 của CSDL. Bảng được thêm ở lần khởi động đầu tiên sau khi phát hành, dù cờ tắt.
 
 ### Ải săn
 
@@ -556,6 +558,7 @@ Hết hạn, máy chủ tự xóa mỗi phút tối đa một kiếm sĩ. Nhật
 | Xóa hẳn | Còn lại |
 | --- | --- |
 | Liên kết Google, tài khoản, danh tính trước khi đổi chủ, phiên, thiết bị, mã khôi phục, nhật ký truy cập | UUID và ngày xóa |
+| Dòng trên các bảng hạng, các trận đấu hạng của người đó | Điểm và trận đấu hạng của đối thủ |
 | Hồ sơ Tháp trên tài khoản, ảnh chụp các lần nhập, liên kết với bảng điểm, cài đặt theo tài khoản | Điểm trên bảng điểm và dữ liệu Tháp trên máy của người chơi |
 | Tu vi, kho, trang bị, truyện, thú, biên nhận riêng | Sổ chợ, sổ bang và kết quả trận, với tên thay bằng *Nhân vật đã rời* |
 | Phiếu báo cáo nhắm vào người đó | Đồng còn trong ví ghi vào sổ như phí, để tổng ví vẫn khớp |

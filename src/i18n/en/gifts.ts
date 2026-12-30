@@ -37,7 +37,7 @@ export default area({
   bonesAgain: 'More health, and every blow hurts less',
   aftershock: 'Aftershock',
   aftershockFirst: 'The ground answers Địa Chấn once more',
-  aftershockAgain: 'The ground answers once more again',
+  aftershockAgain: 'The ground answers yet another time',
   twinforce: 'Returning force',
   twinforceFirst: 'Song Kình is ready again at once when it fells a foe',
   twinforceAgain: 'Song Kình comes sooner as well',

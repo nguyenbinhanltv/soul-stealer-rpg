@@ -742,7 +742,7 @@ export const BLESSINGS: Record<BlessingId, BlessingSpec> = {
   lotus: { name: 'Huyết Liên', meaning: 'Blood lotus', first: 'Souls heal you almost twice as much', again: 'Souls heal you even more' },
   swords: { name: 'Ngự Kiếm', meaning: 'Sword command', first: 'Flying blades cut deeper and are ready sooner', again: 'Flying blades cut deeper and are ready sooner' },
   bones: { name: 'Thiết Cốt', meaning: 'Iron bones', first: 'More health, and every blow hurts less', again: 'More health, and every blow hurts less' },
-  aftershock: { name: 'Dư Chấn', meaning: 'Aftershock', first: 'The ground answers Địa Chấn once more', again: 'The ground answers once more again' },
+  aftershock: { name: 'Dư Chấn', meaning: 'Aftershock', first: 'The ground answers Địa Chấn once more', again: 'The ground answers yet another time' },
   twinforce: { name: 'Hồi Kình', meaning: 'Returning force', first: 'Song Kình is ready again at once when it fells a foe', again: 'Song Kình comes sooner as well' },
   gather: { name: 'Tụ Linh', meaning: 'Drawn to the middle', first: 'Every beat of your circle draws enemies to its middle', again: 'Your circle draws them in harder' },
   eye: { name: 'Trận Nhãn', meaning: 'Eye of the circle', first: 'Inside your circle you are faster, and blows hurt less', again: 'Inside your circle you are faster still, and harder to hurt' },

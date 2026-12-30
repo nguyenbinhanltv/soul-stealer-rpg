@@ -1,9 +1,10 @@
 /** Võ phu in the Tower: what opens for him, his keys, a fight with each of the five lords, and runs that the server plays again.
  * Needs a build (`pnpm build`).
- *   node scripts/verify/tower-fist.mjs [--parts open,keys,lords,tapes] [--lords rival,fox] [--size 1280x720] [--season spring] [--lang en] [--quality high]
+ *   node scripts/verify/tower-fist.mjs [--parts open,lost,keys,lords,tapes] [--lords rival,fox] [--size 1280x720] [--season spring] [--lang en] [--quality high]
  *     [--try hub,keys] [--runs 12] [--seconds 60] [--calling fist] [--port 4396]
- * `open` compares what the page fetches for each calling, `lords` leaves pictures in artifacts/tower-fist. `tapes` plays so many runs
- * in the page, half of them in a browser that has everything a player can have, and gives each to server/trial.js. */
+ * `open` compares what the page fetches for each calling, `lost` holds back a file of his, `lords` leaves pictures in artifacts/tower-fist.
+ * `tapes` sets out on so many runs from the title, in an empty browser and again in one that has everything a player can have, and gives
+ * each to server/trial.js. */
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -17,7 +18,7 @@ import { graphics } from './memory.mjs';
 const LORDS = ['warden', 'rival', 'dragon', 'giant', 'fox'];
 const { values } = parseArgs({
   options: {
-    parts: { type: 'string', default: 'open,keys,lords,tapes' }, lords: { type: 'string', default: LORDS.join() }, size: { type: 'string', default: '1280x720' }, season: { type: 'string', default: 'spring' }, lang: { type: 'string', default: 'en' },
+    parts: { type: 'string', default: 'open,lost,keys,lords,tapes' }, lords: { type: 'string', default: LORDS.join() }, size: { type: 'string', default: '1280x720' }, season: { type: 'string', default: 'spring' }, lang: { type: 'string', default: 'en' },
     quality: { type: 'string', default: 'high' }, try: { type: 'string', default: '' }, runs: { type: 'string', default: '12' }, seconds: { type: 'string', default: '60' }, calling: { type: 'string', default: 'fist' }, port: { type: 'string', default: '4396' },
   },
 });
@@ -58,8 +59,9 @@ const server = await preview({ logLevel: 'error', preview: { host: '127.0.0.1', 
 const troubles = [];
 let browser;
 
-/** A page of its own with nothing in it but what is given. */
-async function open(kept = {}, tried = ['tower_classes', ...(values.lang === 'en' ? [] : ['languages']), ...values.try.split(',').filter(Boolean)]) {
+const tried = ['tower_classes', ...(values.lang === 'en' ? [] : ['languages']), ...values.try.split(',').filter(Boolean)];
+/** A page of its own with nothing in it but what is given. `missing`: files that the server does not have. */
+async function open(kept = {}, missing) {
   const context = await browser.newContext({ viewport: { width, height }, locale: values.lang, ...(touch && { hasTouch: true, isMobile: true, deviceScaleFactor: 1 }) });
   const page = await context.newPage();
   page.setDefaultTimeout(60000);
@@ -68,6 +70,7 @@ async function open(kept = {}, tried = ['tower_classes', ...(values.lang === 'en
   await page.addInitScript((all) => {
     for (const [key, value] of Object.entries(all)) if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
   }, { 'hon-kiem.settings': JSON.stringify({ version: 1, chosen: { quality: values.quality } }), ...kept });
+  if (missing) await page.route(missing, (route) => route.fulfill({ status: 404 }));
   await page.addInitScript(players);
   await page.addInitScript(() => {
     /** All that has been fetched by now. */
@@ -122,6 +125,39 @@ async function opens() {
     await page.context().close();
   }
   console.table(rows);
+}
+
+/** His code or his model cannot be had: right after he was chosen, and when he was chosen another day. The Tower opens all the same,
+ * says what is wrong, lets him go back to the swordsman, and has the fist fighter as soon as the file is there. */
+async function lost() {
+  const told = troubles.length,
+    chosen = { 'hon-kiem.calling': calling },
+    code = new RegExp(`/static/${calling}-[^/]*\\.js`),
+    model = new RegExp(`/${OWN[calling][0]}\\.glb`);
+  for (const [name, kept, missing, says] of [['chosen', {}, code, /reload the page|tải lại trang/i], ['code', chosen, code, /reload the page|tải lại trang/i], ['model', chosen, model, /retrying|thử lại/]]) {
+    const page = await open(kept, missing);
+    const choose = async (id) => {
+      const button = page.getByRole('button', { name: id === 'sword' ? /^(Swordsman|Kiếm Sĩ)$/i : /^(Brawler|Võ phu)$/i }).first();
+      await (touch ? button.tap() : button.click());
+      await page.waitForFunction((id) => window.__HON_KIEM__.sim.state.calling === id, id);
+    };
+    const here = (awaits) => page.waitForFunction((awaits) => window.__HON_KIEM__.hud.get().awaits === awaits, awaits);
+    if (!kept['hon-kiem.calling']) await choose(calling);
+    await page.locator('.awaits').filter({ hasText: says }).waitFor();
+    // Until the page that was there while it loaded has gone.
+    await page.waitForTimeout(700);
+    await shot(page, 'lost-' + name);
+    assert.equal(await page.evaluate(() => window.__HON_KIEM__.hud.get().screen), 'title');
+    await choose('sword');
+    await here(false);
+    await choose(calling);
+    await here(true);
+    await page.unroute(missing);
+    await here(false);
+    await shot(page, 'found-' + name);
+    await page.context().close();
+  }
+  for (const line of troubles.splice(told)) assert.match(line, /^Failed to load resource: .*404/);
 }
 
 /** From the choice on the title into a run, with the real keys. */
@@ -282,12 +318,12 @@ async function lords() {
   await page.context().close();
 }
 
-/** Everything a browser can remember of a player. None of it may reach the rules of a run. */
+/** Everything a browser can remember of a player. None of it may reach the rules of a run, but for the arms of whoever has blades. */
 const EVERYTHING = {
   'hon-kiem.record': JSON.stringify({ wave: 87, points: 912345, time: 5400 }),
   'hon-kiem.souls': JSON.stringify({ foes: Object.fromEntries(['husk', 'wisp', 'kasa', 'brute', 'toad', 'spider', 'mada', 'gate', ...LORDS].map((id) => [id, 400])), blades: { slash: 5, pierce: 5, crush: 5 } }),
   'hon-kiem.duels': JSON.stringify(Object.fromEntries(['husk', 'wisp', 'kasa', 'brute', 'toad', 'spider', 'mada', ...LORDS].map((id) => [id, { time: 9.5, unscathed: true }]))),
-  'hon-kiem.arms': 'broad',
+  ...(calling !== 'sword' && { 'hon-kiem.arms': 'moon' }),
 };
 const judged = (file, tape, seed) =>
   new Promise((done, failed) => {
@@ -310,11 +346,16 @@ async function tapes() {
           app.tick = () => {};
           const { Bot, FistBot, outcomeOf } = window.Players;
           const seasons = ['spring', 'summer', 'autumn', 'winter'];
+          const { arms, best, duels, souls } = app.hud.get();
+          const kept = { arms, floor: best?.wave ?? 0, duels: Object.keys(duels).length, foes: Object.keys(souls.foes).length };
           const all = [];
           let spent = 0;
           for (let i = 0; i < runs; i++) {
             const seed = 4000 + i * 7919;
-            sim.startRun({ seed, biome: seasons[i % 4], calling });
+            // The way a player sets out, with whatever the page hands to the rules on it. Only the seed is not left to chance.
+            app.ladder.begin = () => seed;
+            sim.setBiome(seasons[i % 4]);
+            app.start();
             const bot = new (calling === 'sword' ? Bot : FistBot)(seed, undefined);
             const from = performance.now();
             let ticks = 0;
@@ -327,7 +368,7 @@ async function tapes() {
             all.push({ seed, tape: btoa(Array.from(tape, (b) => String.fromCharCode(b)).join('')), outcome: JSON.stringify(outcomeOf(sim.state)), calling: sim.state.calling });
             await new Promise((go) => setTimeout(go));
           }
-          return { all, ms: spent / runs };
+          return { all, kept, ms: spent / runs };
         },
         { calling, runs, seconds: Number(values.seconds) },
       ),
@@ -335,6 +376,7 @@ async function tapes() {
     await page.context().close();
   }
   const [fresh, full] = played;
+  assert.deepEqual([fresh.kept, full.kept], [{ arms: 'pair', floor: 0, duels: 0, foes: 0 }, { arms: calling === 'sword' ? 'pair' : 'moon', floor: 87, duels: 12, foes: 13 }]);
   const file = resolve('dist/rules.js');
   let floors = 0;
   for (const [i, run] of fresh.all.entries()) {
@@ -350,7 +392,7 @@ async function tapes() {
 
 try {
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM, args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
-  const all = { open: opens, keys, lords, tapes };
+  const all = { open: opens, lost, keys, lords, tapes };
   for (const part of parts) {
     const from = Date.now();
     await all[part]();

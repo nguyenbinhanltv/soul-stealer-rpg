@@ -53,12 +53,23 @@
   top: 28%;
   left: 50%;
   font: 500 var(--type-4) / 1 var(--body);
+  font-variant-numeric: lining-nums tabular-nums;
   color: rgb(var(--bright));
   text-shadow: 0 1px 3px rgb(var(--ink));
   transform: translate(-50%, -50%);
 }
 .ui:not(.field) .thumb--lit .thumb__disc {
   background: rgb(var(--paper) / 0.34);
+}
+/* The seconds stand on the sign, so it steps back until they are gone. */
+.ui:not(.field) .thumb:has(.hub-cool) .icon {
+  opacity: 0.26;
+}
+/* A word to a line: `Toàn Phong` in one is as wide as the button. */
+.ui:not(.field) .thumb--skill .thumb__label {
+  width: min-content;
+  line-height: 1.05;
+  text-align: center;
 }
 
 /* Whom he sets out as. */

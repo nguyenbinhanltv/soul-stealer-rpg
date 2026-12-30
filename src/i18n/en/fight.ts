@@ -77,6 +77,8 @@ export default area({
   soulsFor_seal: 'Souls towards your next Pháp Lực',
   lordNext_seal: ', comes with the next Khai Trận',
   kneels_seal: 'Beaten down. Khai Trận ends it',
+  // His bare fists do not let the lightning go.
+  laden_fist: { one: '1 skill hit left', other: '{n} skill hits left' },
 
   // The floor
   floor: 'Floor {floor}',

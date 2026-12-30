@@ -8,6 +8,7 @@ import { leaveBoards } from './boards';
 import { keepTold, toldOf } from './guilds';
 import { dayOf as dayIn, type Guild } from '../../src/world/community';
 import type { HallData } from './hall';
+import { forgetRank } from './ranked';
 import { initial } from './store';
 
 /** What stands in a kept book in place of a name. */
@@ -346,6 +347,7 @@ export async function erase(db: Client, id: string, guilds: boolean): Promise<'e
 
   // What was only theirs. The rest of the journal follows in `clearJournals`.
   await emptyReceipts(db, id);
+  await forgetRank(db, id);
   await db.query(
     'DELETE FROM world_account WHERE fighter=$1 OR (issuer,subject) IN (SELECT issuer,subject FROM world_identity WHERE owner=$1)',
     [id],

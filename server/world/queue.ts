@@ -8,7 +8,9 @@ export type Wait = {
   arms: Arms;
   /** Both fight with the plain numbers of their calling, so it does not matter how strong they are. */
   even: boolean;
-  /** Who is in the same party, and so never the stranger that is looked for. */
+  /** For a place in the ranking, and so only against somebody who wants that too. */
+  ranked?: true;
+  /** Who is in the same party at this moment, and so never the stranger that is looked for. */
   party: string[];
   /** Whom this one did not want, or who did not want them. Until the end of this search they are not brought together again. */
   refused: Set<string>;
@@ -50,13 +52,19 @@ export class Queue {
     private readonly look: (id: string) => Seeker | undefined,
     private readonly fits: (a: string, b: string) => boolean,
   ) {}
-  seek(id: string, wait: Pick<Wait, 'arms' | 'even' | 'party'>, t: number) {
+  seek(id: string, wait: Pick<Wait, 'arms' | 'even' | 'ranked' | 'party'>, t: number) {
     this.stop(id);
     this.waits.set(id, { ...wait, since: t, refused: new Set(), missed: new Map() });
   }
   /** Goes on with a search whose match came to nothing, as if it had never been interrupted. */
   resume(id: string, wait: Wait) {
     this.waits.set(id, wait);
+  }
+  /** Their party has changed while they were looking. Two friends who join it now have not found each other by chance, so a
+   * question that waits for their answer is taken back at the next look. */
+  joined(id: string, party: string[]) {
+    const wait = this.waits.get(id);
+    if (wait) wait.party = party;
   }
   stop(id: string) {
     this.waits.delete(id);
@@ -92,6 +100,7 @@ export class Queue {
       y = this.waits.get(b)!;
     return (
       x.even === y.even &&
+      x.ranked === y.ranked &&
       !x.refused.has(b) &&
       !y.refused.has(a) &&
       !x.party.includes(b) &&

@@ -10,7 +10,7 @@ import { Judge } from '../../server/judge.ts';
 import { PLAYER_HEADER, seedOf, type Fate } from '../../server/protocol.ts';
 import { Reader, Signer } from '../../server/receipt.ts';
 import { Shelf } from '../../server/shelf.ts';
-import { Store } from '../../server/store.ts';
+import { dayOf, Store } from '../../server/store.ts';
 import { checkWallets } from '../../server/world/books';
 import { FORMATIONS } from '../../src/game/config';
 import { replay } from '../../src/game/replay';
@@ -201,10 +201,13 @@ it.skipIf(!process.env.WORLD_TEST_DB)('pays for a run, and nobody for the trial 
     const ashOf = async (who: Browser) => (await store().lookup(who.token))!.hero.ash;
     const had = [await ashOf(one), await ashOf(two)];
 
+    // All of it on one day, also when midnight would fall into the half hour that they play.
+    const half = 1800_000;
+    if (dayOf(board.clock.now) !== dayOf(board.clock.now + half)) board.clock.now += half;
     const [mine, hers, cut, other, usual] = [await ticket(true), await ticket(true), await ticket(true), await ticket(true), await ticket(false)];
     const { tape } = playUntil(3, seedOf(mine)),
       { result, tape: further } = playUntil(2, seedOf(usual));
-    board.clock.now += 1800_000;
+    board.clock.now += half;
     const heard = [await bring(one, 1, mine, tape), await bring(two, 2, hers, tape), await bring(two, 3, cut, cutShort(tape)), await bring(two, 4, other, otherwise(tape).split)];
     expect(heard).toEqual(['not signed', 'not signed', 'not signed', 'not signed']);
     expect([await ashOf(one), await ashOf(two)]).toEqual(had);

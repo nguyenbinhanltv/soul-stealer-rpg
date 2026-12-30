@@ -299,6 +299,7 @@ Nằm sau cờ `arena`, đang tắt trên bản công khai. Cách bật, giới 
   - Võ phu dựa mép trước Trận sư vẫn hơn 5 đến 6 điểm ở cả ba mức tay nghề. Các cặp còn lại từ kém 11 đến hơn 8 điểm.
   - Bật cờ `falls` thì gần như vậy: Kiếm Sĩ hơn tối đa 4 điểm, Võ phu trước Trận sư hơn 5 đến 7 điểm, lướt vào mép còn thắng 4 đến 30%.
 - **Cân bằng:** lời mời hoặc lượt tìm trận có lựa chọn này thì cả hai dùng số của nhân vật mới.
+- **Đấu hạng:** nằm sau cờ `ranked`, đang tắt. Điểm, danh hiệu, tro và kỳ đấu ở [trang riêng](ranked.md).
 - **Đấu bóng:** máy điều khiển đồ của một người chơi khác, ở ba mức Mới, Quen, Giỏi. Không ghi kết quả. Khi tìm trận quá 60 giây mà chưa gặp ai, trang mời đấu bóng trong lúc chờ. Tìm được người thật thì trận với bóng dừng lại.
 
 Số của nhân vật mới, 200 HP:

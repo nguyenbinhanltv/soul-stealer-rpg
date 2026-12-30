@@ -186,8 +186,9 @@ export class Versus {
       this.free(id, war),
       war ? 'refusals.gatherAtDock' : 'refusals.ringNeeds',
     );
-    const { what, who, even, arms } = parseOrder(arg),
+    const { what, who, even, ranked, arms } = parseOrder(arg),
       p = this.seats.get(id)!.p;
+    requireRule(!ranked, 'refusals.rankedSearch');
     if (waits) {
       const [match, side] = this.reserve(id) ?? [];
       requireRule(match && match.z.t < match.pause!.until, 'refusals.subTooLate');
@@ -372,7 +373,7 @@ export class Versus {
         this.offers.delete(id);
     for (const [id, b] of this.bench) if (!this.onBench(id, b)) this.clear(id);
     for (const r of [...this.fights]) {
-      const { lost, unfit } = referee(
+      const { lost, blocker, unfit } = referee(
         r,
         (id) => {
           const c = this.seats.get(id);
@@ -381,6 +382,7 @@ export class Versus {
         this.disconnects,
         (h) => readyToFight(h, Date.now()),
       );
+      if (blocker) r.retire(blocker);
       if (lost) this.lose(r, lost);
       r.step();
       for (const id of r.z.urgent) this.world.urgent.add(id);

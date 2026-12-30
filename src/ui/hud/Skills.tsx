@@ -131,7 +131,7 @@ export function SkillThumbs({ input, brushed }: { input: TouchInput; brushed: bo
               placed
               icon={icon}
               glyph={brushed && <Icon name={icon} brushed />}
-              className={lit(skill) ? 'thumb--volley thumb--lit' : 'thumb--volley'}
+              className={'thumb--volley thumb--skill' + (lit(skill) ? ' thumb--lit' : '')}
               ready={ready}
               lacks={!!lacks}
               crest={

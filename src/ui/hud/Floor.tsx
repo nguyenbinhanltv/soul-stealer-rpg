@@ -1,7 +1,7 @@
 /** Upper right, in the circle that is a map elsewhere: how far he has come towards the next lord, and what is left of this floor. */
 import { useRef } from 'react';
 import { flags } from '../../flags';
-import { DUEL, LEVIN, OMENS, stepOf, WAVES_PER_ZONE } from '../../game/config';
+import { DUEL, OMENS, stepOf, WAVES_PER_ZONE } from '../../game/config';
 import type { EnemyKind } from '../../game/types';
 import type { Say } from '../../i18n';
 import { useT } from '../../i18n/useT';
@@ -11,6 +11,7 @@ import { Dial } from '../parts/Dial';
 import { Icon } from '../parts/icons';
 import { PAGES } from '../screens/pages';
 import { useHud, type GameCommands, type HudState } from '../store';
+import { useVoice } from '../voice';
 import { goalOf } from './WavePanel';
 
 /** One of five parts of the ring, from just right of the top, in the units of `.tower-ring`. */
@@ -111,7 +112,7 @@ function Match({ kind }: { kind: EnemyKind }) {
 
 /** What is said of a floor only where it is not like the others: the omen over it, and what he has to do before he can fight. */
 function News() {
-  const t = useT('tower');
+  const t = useVoice();
   const practice = useHud((s) => s.practice);
   const omen = useHud((s) => s.omen);
   const gloss = omen && glossOf(OMENS[omen].name, t(`fight.${omen}`));
@@ -130,7 +131,7 @@ function News() {
       )}
       {laden > 0 && (
         <p data-omen="levin">
-          <b lang="vi">{LEVIN.name}</b>
+          <b lang="vi">{t('notices.levinName')}</b>
           {'\u00a0· ' + t('fight.laden', { n: laden })}
         </p>
       )}
