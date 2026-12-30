@@ -930,9 +930,16 @@
     --coin: 52px;
     --read: 116px;
   }
-  /* No room beside the page. */
+  /* As far as the page. */
   .world .hub-page:is(.hub-market, :has(.world-confirm)) .hub-level {
-    max-width: 122px;
+    max-width: 126px;
+  }
+  .world .hub-page:is(.hub-market, :has(.world-confirm)) .hub-level:lang(en) {
+    font-size: var(--type-1);
+  }
+  /* Under the second line of the readout. */
+  .world .hub-page:is(.hub-market, :has(.world-confirm)) .hub-safety .hub-alert:lang(en) {
+    top: calc(var(--north) + 90px);
   }
   /* The way back lies in the lower corner, so the readout keeps to the upper one with a mouse too. */
   .world .hub-page:is(.hub-market, :has(.world-confirm)) .hub-safety .hub-vital {
