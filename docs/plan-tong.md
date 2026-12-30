@@ -517,7 +517,7 @@ Rollback: tắt cờ `tower` thì Tháp quay lại đọc save trên máy. Bản
 | 3b | **Mọi nhân vật dùng cùng hệ blend.** Tách phần lõi của `RoninMotion` để người chơi khác cũng có lớp thân trên và thân dưới riêng, chu kỳ chạy khớp quãng đường. Hiện họ bị trượt chân vì chạy một lớp toàn thân theo đồng hồ | `src/render/actors/{motion,roninMotion}.ts`, `src/render/worldActor.ts` | L |
 | 3c | **18 clip riêng cho Võ phu và Trận sư** thay clip mượn. `cast` làm đầu tiên, `title` làm cuối cùng | `scripts/{vophu,transu}/clips.mjs`, `scripts/assets/contract.json` | L |
 | 3d | **24 clip nền mới** (mục 5.7), kèm luật ngã và choáng nặng ở server cho Thế Giới Mở và Võ Đài | `scripts/{ronin,vophu,transu}/clips.mjs`, `src/world/zone.ts` | L |
-| 3e | **Cảm giác đòn trong Thế Giới Mở** (mục 5.9): giữ tư thế, đẩy camera nhẹ, vệt đậm hơn. Rung tôn trọng cài đặt giảm chuyển động | `src/engine/feel.ts`, `src/render/worldActor.ts` | S |
+| 3e | **Cảm giác đòn trong Thế Giới Mở** (mục 5.9): giữ tư thế, đẩy camera nhẹ, vệt đậm hơn. Rung tôn trọng cài đặt giảm chuyển động. **Đã làm sau cờ `feel` của trang, đang tắt,** xem [classes.md](mmorpg/classes.md#cảm-giác-đòn) | `src/world/feel.ts`, `src/render/worldFeel.ts` | S |
 
 - **Giữ dịch chuyển bằng code, không dùng root motion.** Server và mô phỏng tất định cần biết vị trí chính xác. Clip lướt được dựng khớp đường cong dịch chuyển, chân bám đất bằng bộ hiệu chỉnh đã có.
 - **Trong Tháp chỉ thêm phần nhìn**, không đổi `src/game`, để ván lưu dở và bảng điểm cũ còn hiệu lực.
