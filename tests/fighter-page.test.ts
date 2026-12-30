@@ -201,8 +201,8 @@ describe('his words', () => {
     const marks = index.marks.filter(({ category }) => category === 'Input').map((mark) => ('act' in mark ? mark.act : ''));
     expect(marks).toEqual(asked);
     const words = (locale: 'en' | 'vi') => asked.map((act) => voiced(speakers[locale], fighting(core.state.calling))(`run.${act}`));
-    expect(words('en')).toEqual(['Song Kình', 'Hộ Thể', 'Địa Chấn', 'Liên Hoàn', 'strike']);
-    expect(words('vi')).toEqual(['Song Kình', 'Hộ Thể', 'Địa Chấn', 'Liên Hoàn', 'đánh']);
+    expect(words('en')).toEqual(['Song Kình', 'Hộ Thể', 'Địa Chấn', 'Liên Hoàn', 'punch']);
+    expect(words('vi')).toEqual(['Song Kình', 'Hộ Thể', 'Địa Chấn', 'Liên Hoàn', 'đấm']);
     expect(speakers.vi('run.thrust')).toBe('Xuyên Vân');
   });
 

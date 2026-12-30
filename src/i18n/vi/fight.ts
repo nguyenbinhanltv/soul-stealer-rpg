@@ -62,7 +62,7 @@ export default areaLike<typeof english>()({
 
   force: 'Nội Lực',
   ronin_fist: names.fist,
-  slash_fist: 'Đánh',
+  slash_fist: 'Đấm',
   soulsFor_fist: 'Hồn tới Nội Lực kế tiếp',
   lordNext_fist: ', ra tay cùng Liên Hoàn kế tiếp',
   laden_fist: { other: 'Còn {n} lần chiêu trúng' },

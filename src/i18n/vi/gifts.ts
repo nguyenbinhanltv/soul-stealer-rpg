@@ -13,7 +13,7 @@ export default areaLike<typeof english>()({
   galeAgain_fist: 'Cú lướt đánh mạnh hơn và hồi nhanh hơn',
   thunder: 'Dấu ấn sấm sét',
   thunderFirst: 'Đòn chí mạng phóng sét sang một địch khác',
-  thunderFirst_fist: 'Đòn chí mạng phóng sét sang một địch khác',
+  thunderFirst_fist: 'Đòn chí mạng truyền sét sang một địch khác',
   thunderAgain: 'Sét lan thêm một địch nữa',
   moons: 'Ba vầng trăng',
   moonsFirst: 'Hai vầng khuyết nhỏ bay cạnh vầng lớn',

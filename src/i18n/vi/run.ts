@@ -89,7 +89,7 @@ export default areaLike<typeof english>()({
   thrust: 'Xuyên Vân',
   still: 'né sát nút',
   parry: 'đỡ đòn',
-  slash_fist: 'đánh',
+  slash_fist: 'đấm',
   thrust_fist: 'Song Kình',
   volley_fist: 'Hộ Thể',
   wheel_fist: 'Địa Chấn',

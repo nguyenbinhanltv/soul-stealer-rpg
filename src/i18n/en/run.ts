@@ -93,7 +93,7 @@ export default area({
   still: 'still',
   parry: 'parry',
   // The keys of a brawler, who has other skills on them, and one more
-  slash_fist: 'strike',
+  slash_fist: 'punch',
   thrust_fist: 'Song Kình',
   volley_fist: 'Hộ Thể',
   wheel_fist: 'Địa Chấn',
