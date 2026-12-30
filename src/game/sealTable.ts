@@ -6,9 +6,9 @@
 import { force } from './force';
 
 export const SEAL = {
-  health: 105,
+  health: 140,
   speed: 6.4,
-  strength: 9,
+  strength: 20,
   crit: { chance: 0.12, harm: 2 },
   /** The three strokes: frames, metres to an edge at which she begins by herself, and how far they go. The first one in the way feels
    * them, `half` metres to either side. The third one goes on through the whole line, or bursts so many metres round that one. */
@@ -32,8 +32,8 @@ export const SEAL = {
     most: 6,
     /** A gate that is shut cracks under every fourth one. */
     cracks: 4,
-    first: force('circle', 8, 0, 0.4, 8),
-    each: force('circle', 4, 0, 0.2, 3),
+    first: force('circle', 10, 0, 0.4, 8),
+    each: force('circle', 5.5, 0, 0.2, 3),
   },
   /** From how far off she still has a hold on it. */
   reach: 12,
@@ -41,7 +41,7 @@ export const SEAL = {
   shift: { lasts: 28, leaves: 8, arrives: 16, frees: 18, rests: 360 },
   /** Đại Trận: it costs a full charge. The four beats of the drum, and then the wide circle strikes. However late it comes, `least` beats
    * are still to come, and they are worth `beats` times the others. */
-  grand: { lasts: 60, drums: [12, 17, 21, 24], strikes: 32, frees: 46, radius: 5, least: 2, beats: 1.25, blow: force('grand', 30, 2, 0.9, 24) },
+  grand: { lasts: 60, drums: [12, 17, 21, 24], strikes: 32, frees: 46, radius: 5, least: 2, beats: 1.25, blow: force('grand', 23, 2, 0.9, 24) },
   /** Khai Trận: what is left of the circle at once, and so many times that. `poise` is for each beat. */
   unseal: { lasts: 34, gathers: 6, bursts: 14, frees: 22, strokes: 8, power: 1.3, poise: 3, blow: force('unseal', 0, 4, 0.6, 6) },
   /** What the first one that a beat meets is worth of the hundred that Đại Trận takes, and each of the others. `bow`: of the general, for
@@ -49,7 +49,7 @@ export const SEAL = {
   full: 100,
   gains: { beat: 5, more: 0.35, bow: 40 },
   /** Pháp Lực: by this share every full gauge of souls makes her stronger than she was, and so much health it adds. */
-  force: { gains: 0.13, health: 8 },
+  force: { gains: 0.08, health: 7 },
 } as const;
 
 /** How far a skill has come, as an `act` tells it. The numbers are those of the open world. */
