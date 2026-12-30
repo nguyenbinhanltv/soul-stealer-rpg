@@ -273,6 +273,15 @@ export default areaLike<typeof english>()({
   'sign-body': 'Tá Lực',
   'sign-breath': 'Truy Ảnh',
   'sign-ward': 'Trấn Lộ',
+  'sign-slash': 'Nguyệt Đao',
+  'sign-slash_fist': 'Liên Kình',
+  'sign-slash_seal': 'Phong Trận',
+  'sign-pierce': 'Kinh Lôi',
+  'sign-pierce_fist': 'Điểm Kình',
+  'sign-pierce_seal': 'Lôi Trận',
+  'sign-crush': 'Phá Sơn',
+  'sign-crush_fist': 'Băng Kình',
+  'sign-crush_seal': 'Thạch Trận',
 
   // Contests
   duel: 'Tranh đèn',

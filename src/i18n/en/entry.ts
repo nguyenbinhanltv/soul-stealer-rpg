@@ -41,7 +41,7 @@ export default area({
   chooseAgain: 'Choose again',
   chosen: 'The class you chose',
   rehearse: 'Try it out',
-  become: 'Become {calling}',
+  become: 'Play as {calling}',
   notChosen: 'No class chosen',
 
   // Taking up another class

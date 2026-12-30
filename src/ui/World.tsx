@@ -526,12 +526,14 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
         ? 'dock'
         : 'camp' + trip.camp
       : (!following && frame?.walking) || (manual ? goal : target);
+  // The arena has no roads, so nothing leads anywhere there.
+  const road = frame && self && direction(frame, pinId, self);
   const dest = hunt
     ? { ...hunt.goal, label: huntProgress(t, hunt) }
     : friend && within(friend, area) && friend.online !== false
       ? { x: friend.x, z: friend.z, label: friend.name }
-      : frame && self
-        ? { ...direction(frame, pinId, self), label: placeOf(frame.area, firstOnWay(frame, pinId, self)) }
+      : road
+        ? { ...road, label: placeOf(frame.area, firstOnWay(frame, pinId, self)) }
         : null;
   const by = frame && self && Object.entries(marks(frame.area)).find(([, place]) => distance(self, place) < 6)?.[0];
   const atDestination = !!(self && dest && distance(self, dest) < 2);

@@ -30,7 +30,7 @@ export default area({
   enoughToday: 'You have enough materials for today',
   oreCamps: 'Choose Bell bank 1 or 2.',
   reedCamp: 'Choose Bamboo camp 1.',
-  start: 'Start to hunt by itself',
+  start: 'Start the automatic hunt',
   latest: 'Latest trips',
   broken: 'Broken off',
   kills: { one: '{n} enemy', other: '{n} enemies' },

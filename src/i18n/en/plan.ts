@@ -200,7 +200,7 @@ export default area({
   waitDoor: 'Wait for the door to open, then strike three times',
   gatherAtGate: 'Gather · keep off the bright strip',
   tabletHere: 'Light the tablet to come back to life here',
-  toTablet: 'To the stone tablet · defeat enemies on the way',
+  toTablet: 'To the tablet · fight on the way',
   toStone: 'Back to the tablet',
   doorAtDock: 'Practise {door} at the dock',
   campSoon: 'The camp comes back · about {wait} s',

@@ -59,7 +59,7 @@ export function Choosing({
   return (
     <Menu className="world-callings" labelledBy="calling-name" open>
       <header className="world-callings__head">
-        <h1 id="calling-name" className="display" lang="vi">
+        <h1 id="calling-name" className="display">
           {naming && calling ? named(calling) : t('entry.choose')}
         </h1>
         <Button

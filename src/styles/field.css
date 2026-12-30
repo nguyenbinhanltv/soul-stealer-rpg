@@ -537,7 +537,8 @@
 }
 /* A name that is much wider than its key goes on in a second line. */
 .world .touch .thumb__label {
-  max-width: calc(1.2 * var(--thumb));
+  width: max-content;
+  max-width: calc(1.45 * var(--thumb));
   white-space: normal;
   text-align: center;
 }
@@ -605,6 +606,11 @@
   .field[data-touch='true'] .hub-goal:has([data-scene='true']) {
     max-width: 40vw;
   }
+  /* The two of a match stand right beside it. Here the realm gives way to the blade he fights with. */
+  .world .hud:has(.bout) .hub-level {
+    flex-wrap: nowrap;
+    max-width: calc(1.3 * var(--read));
+  }
 }
 @media (--side-tight) {
   .ui.field[data-touch='true'] {
@@ -619,6 +625,9 @@
   }
   .field[data-touch='true'] .boss__name {
     font-size: var(--type-3);
+  }
+  .world .hud:has(.bout) .hub-level {
+    max-width: calc(1.15 * var(--read));
   }
   .field[data-touch='true'] .boss__line {
     font-size: var(--type-1);
@@ -672,6 +681,10 @@
   }
   .field[data-touch='true'] .hub-map .wave__title {
     max-width: calc(100vw - 2 * var(--rim) - var(--coin) - var(--read) - 16px);
+  }
+  .field[data-touch='true'] .hub-map .wave__title:lang(en) {
+    font-size: var(--type-1);
+    padding-inline: var(--space-2);
   }
 }
 /* Too narrow for the readout beside the hexagons, so it stands above them, and the warning above it as ever. */

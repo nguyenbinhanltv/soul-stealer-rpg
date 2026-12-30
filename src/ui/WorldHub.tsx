@@ -14,7 +14,7 @@ import { dashIn } from '../world/moves';
 import type { Slot } from '../slots';
 import { distance, marks, trails, type Point } from '../world/shore';
 import { restOf, type Reason } from '../world/skills';
-import { numbered, say, spot, thing } from '../world/say';
+import { numbered, say, sign, spot, thing } from '../world/say';
 import { LOW_HEALTH } from './hud/Vitals';
 import { ActionHint, KeyHint } from './parts/Button';
 import { Icon, type IconName } from './parts/icons';
@@ -130,7 +130,7 @@ export function Readout({
       rank={<span className="rank__meaning">{rank}</span>}
       purse={
         <span aria-label={f.duel ? info : t('field.souls', { souls })}>
-          {f.duel ? info : nextBlade ? (
+          {f.duel ? read(sign(f.duel.blade)) : nextBlade ? (
             <>{f.souls} <Mark of="next" says={t('field.next')} /> {nextBlade}</>
           ) : souls}
         </span>

@@ -336,7 +336,7 @@ export default function WorldEntry({
     return (
       <Menu className="title world-entry world-entry--own" labelledBy="title-name" open>
         <div className="title__start world-entry__codes">
-          <h1 id="title-name" className="display" lang="vi">
+          <h1 id="title-name" className="display">
             {t('account.listTitle')}
           </h1>
           <p>{t('account.listWhy', { provider })}</p>
