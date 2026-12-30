@@ -8,6 +8,8 @@ import { graphics } from './memory.mjs';
 const [build = 'dist', folder = 'artifacts/profile', mode = 'timing'] = process.argv.slice(2);
 if (!['timing', 'visual'].includes(mode)) throw new Error('Expected timing or visual');
 const visual = mode === 'visual';
+/** Whom the Tower is measured with. Anybody but the swordsman needs HK_TRY=tower_classes as well. */
+const calling = process.env.HK_CALLING ?? 'sword';
 const output = (name, data) => writeFileSync(join(folder, name), data);
 mkdirSync(folder, { recursive: true });
 process.env.BOARD_FILE = ':memory:';
@@ -48,10 +50,11 @@ try {
       };
     } });
   }, visual ? 'high' : 'low');
+  await page.addInitScript((id) => localStorage.setItem('hon-kiem.calling', id), calling);
   const asked = [process.env.HK_COMPACT && 'meshopt', process.env.HK_TRY && `try=${process.env.HK_TRY}`].filter(Boolean);
   await page.goto(server.resolvedUrls.local[0] + ['?automation', ...asked].join('&'));
   await page.waitForFunction(() => window.__HON_KIEM__?.app.complete || window.__HON_KIEM__?.hud.get().error, null, { timeout: 180000 });
-  const load = await page.evaluate(({ visual, school }) => {
+  const load = await page.evaluate(({ calling, visual, school }) => {
     const { app, sim, hud } = window.__HON_KIEM__;
     if (hud.get().error) throw new Error(hud.get().error);
     window.loadSample.ready = performance.now();
@@ -59,7 +62,7 @@ try {
     let seed = 77;
     if (visual) Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
     app.start();
-    sim.startRun({ seed: 321, biome: 'spring' });
+    sim.startRun({ seed: 321, biome: 'spring', calling });
     if (school) sim.debug.school({skills:['pursuit','flow'], augment:'cyclone', weapon:'sun', charm:'coal'}, true);
     sim.debug.setInvulnerable(true);
     for (let i = 0; i < 10; i++) {
@@ -68,7 +71,7 @@ try {
     }
     sim.state.player.autoSlash = true;
     return window.loadSample;
-  }, { visual, school: !visual && process.env.HK_SCHOOL === '1' });
+  }, { calling, visual, school: !visual && process.env.HK_SCHOOL === '1' });
   const gc = [];
   cdp.on('Tracing.dataCollected', ({ value }) => {
     for (const e of value) if (e.ph === 'X' && ['MinorGC', 'MajorGC'].includes(e.name)) gc.push([e.name, e.dur]);

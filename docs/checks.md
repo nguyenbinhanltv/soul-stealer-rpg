@@ -32,8 +32,9 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | `rush.mjs` | The rush through its ten gates: times, a clear, a restart, a defeat | 37 s |
 | `school.mjs` | The sword school, its drills and its inspector | 73 s |
 | `third.mjs` | Build codes, stances, variants of the rush, an expedition and the ghost of an earlier run | 42 s |
+| `tower-fist.mjs` | Võ phu in the Tower (switch `tower_classes`): what each calling fetches, his keys, each of the five lords, and runs that `server/trial.js` plays again. `--parts tapes --runs 200 --seconds 300` takes 3 min, `--size 844x390 --season winter --lang vi --quality low` is a phone, `--try hub,keys` the new layout | 63 s |
 | `profile.mjs visual` | Pictures of fixed moments against `signatures.json`, and memory after 6 rounds (`HK_REGRESSION=check HK_SOAK=6`) | 63 s |
-| `profile.mjs timing` | Loading and frame times, for `budgets.mjs` and `compare-profiles.mjs`. See [web-perf-report](web-perf-report.md) | 39 s |
+| `profile.mjs timing` | Loading and frame times, for `budgets.mjs` and `compare-profiles.mjs`. `HK_CALLING=fist HK_TRY=tower_classes` measures the fist fighter. See [web-perf-report](web-perf-report.md) | 39 s |
 
 ## Open world: the way in and the screens
 
