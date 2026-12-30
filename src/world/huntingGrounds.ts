@@ -1,6 +1,7 @@
 import { AEGIS } from '../game/config';
 import type { Fighter } from './hits';
 import { HZ } from './protocol';
+import { say, type Saying } from './say';
 import { camps, distance, offset, pt } from './shore';
 import type { Mob } from './zone';
 
@@ -9,9 +10,9 @@ export const leaders = [2, 6];
 export const ambushes = [3, 7];
 export const boons = [pt(-60, 16), pt(63, -57)];
 export const trigger = 7;
-export const trailHint = (i: number) => leaders.includes(i) ? 'Hạ Hộ Hồn trước' :
-  ambushes.includes(i) ? 'Ổ phục kích · Vòng ngoài 7 m' :
-    i === 1 || i === 8 ? 'Bia phước ở gần' : '';
+export const trailHint = (i: number): Saying | undefined => leaders.includes(i) ? say('field.leaderFirst') :
+  ambushes.includes(i) ? say('field.ambushThere') :
+    i === 1 || i === 8 ? say('field.boonNear') : undefined;
 
 /** Identify the original spawn slots by position, including on an older checkpoint. */
 export function packRole(m: Mob) {

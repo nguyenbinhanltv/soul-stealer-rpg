@@ -5,7 +5,8 @@
 import { CanvasTexture, Color, DoubleSide, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, PlaneGeometry, ShaderMaterial, Vector3, type IUniform } from 'three';
 import { EMBLEMS, type GiftId } from '../../emblems';
 import { twinOf, wakenedBy } from '../../game/bonds';
-import { BLESSING_ORDER, OATH_ORDER, OFFER } from '../../game/config';
+import { CALLINGS } from '../../game/callings';
+import { CALLING_ORDER, OATH_ORDER, OFFER } from '../../game/config';
 import type { BlessingId, GameEvent, OathId, SimState } from '../../game/types';
 import type { SceneSystem } from '../contracts';
 import { BLESSING_COLORS } from '../palette';
@@ -105,7 +106,8 @@ const CLOSED = 0.1;
 // --- Signs ------------------------------------------------------------------------------
 
 const CELL = 128;
-const SIGNS: readonly GiftId[] = [...BLESSING_ORDER, ...OATH_ORDER];
+/** What any calling can be offered, those of the swordsman first. */
+const SIGNS: readonly GiftId[] = [...new Set<GiftId>([...CALLING_ORDER.flatMap((id) => CALLINGS[id].gifts), ...OATH_ORDER])];
 const CELLS = SIGNS.length;
 
 const isOath = (sign: GiftId): sign is OathId => OATH_ORDER.some((id) => id === sign);

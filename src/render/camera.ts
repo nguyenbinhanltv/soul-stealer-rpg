@@ -6,6 +6,7 @@ import type { EnemyKind, EnemyState, SimState } from '../game/types';
 import type { FrameInfo, PlayerAnchors } from './contracts';
 import { Entrance, hasEntrance, stage, towards } from './entrance';
 import { Finale } from './finale';
+import { stepBack } from './recoil';
 import type { Shot } from './shot';
 
 const PLAY: Shot = { distance: 18.5, pitch: 0.82, yaw: 0, lift: 0.9, aside: 0, fov: 30 };
@@ -131,6 +132,8 @@ export class CameraRig {
   private readonly focus = new Vector3(0, TITLE.lift, 0);
   private readonly target = new Vector3();
   private readonly punch = new Vector3();
+  /** A share of its distance that it goes back for so many seconds after a blow, and how long ago that was. */
+  private readonly recoil = { back: 0, seconds: 1, age: 1 };
   /** Eased offset from the ronin towards what he is running to or fighting. */
   private readonly lean = new Vector3();
   private readonly fit = { share: 0.35, distance: 0 };
@@ -178,6 +181,11 @@ export class CameraRig {
   kick(dirX: number, dirZ: number, amount: number): void {
     this.punch.x += dirX * amount;
     this.punch.z += dirZ * amount;
+  }
+
+  /** Goes back by a share of its distance, quickly, and comes forward again. */
+  recede(back: number, seconds: number): void {
+    Object.assign(this.recoil, { back, seconds, age: 0 });
   }
 
   /** Steps back for a while, unless motion is to be kept low. */
@@ -388,9 +396,11 @@ export class CameraRig {
     const shake = this.trauma * this.trauma * this.shakeScale * this.enter(frame, sim);
     const wobble = (seed: number) => Math.sin(time * 41 + seed * 17) * 0.6 + Math.sin(time * 67 + seed * 31) * 0.4;
 
-    const { camera, eye: focus, punch, view } = this;
-    const flat = Math.cos(view.pitch) * view.distance;
-    camera.position.set(focus.x + Math.sin(view.yaw) * flat, focus.y + Math.sin(view.pitch) * view.distance, focus.z + Math.cos(view.yaw) * flat);
+    const { camera, eye: focus, punch, recoil, view } = this;
+    recoil.age += dt;
+    const far = view.distance * (1 + stepBack(recoil.age, this.looks ? this.shakeScale : 0, recoil));
+    const flat = Math.cos(view.pitch) * far;
+    camera.position.set(focus.x + Math.sin(view.yaw) * flat, focus.y + Math.sin(view.pitch) * far, focus.z + Math.cos(view.yaw) * flat);
     camera.position.x += wobble(1) * shake * 0.45 + punch.x * this.shakeScale;
     camera.position.y += wobble(2) * shake * 0.35;
     camera.position.z += punch.z * this.shakeScale;

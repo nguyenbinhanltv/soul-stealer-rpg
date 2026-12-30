@@ -17,8 +17,8 @@ import { emit, findEnemy, type Enemy, type World } from './world';
 
 export type Fate = 'caught' | 'missed' | 'struck';
 
-/** Blows of a flying blade, on its way out and on its way home. */
-const STEEL: ReadonlySet<DamageSource> = new Set<DamageSource>(['slash', 'pierce', 'crush', 'recall']);
+/** Blows of a flying blade, on its way out and on its way home, and those of the skills of whoever has none. */
+const STEEL: ReadonlySet<DamageSource> = new Set<DamageSource>(['slash', 'pierce', 'crush', 'recall', 'rush', 'burst', 'quake', 'chain', 'circle', 'grand', 'unseal']);
 
 // --- Coming down ------------------------------------------------------------------
 
@@ -38,6 +38,8 @@ export function boltIn(w: World): number {
 /** His sword is up: against whatever comes, or because it has just taken a bolt and can take the next. */
 function isRaised(w: World): boolean {
   const { player } = w.state;
+  const { shield } = callingOf(w);
+  if (shield) return shield.isUp(w);
   return player.action === 'guard' || player.action === 'bear' || (player.action === 'parry' && player.actionTime < PARRY.holds);
 }
 
@@ -70,7 +72,9 @@ function bear(w: World, great: boolean): void {
   const { state } = w;
   const { player } = state;
   state.laden = Math.min(LEVIN.most, state.laden + (great ? LEVIN.great : LEVIN.bolt));
-  setAction(player, 'bear', LEVIN.bears);
+  const { shield } = callingOf(w);
+  if (shield) shield.takes(w);
+  else setAction(player, 'bear', LEVIN.bears);
   player.invulnLeft = Math.max(player.invulnLeft, LEVIN.bears);
   // The next press is as deliberate as this one was.
   player.restless = 0;

@@ -2,6 +2,7 @@ import type { Area, Hero } from './build';
 import { enabled } from './journey';
 import type { Frame, Member, Pose } from './protocol';
 import { distance, marks, origin, type Point } from './shore';
+import { joined, say, thing, type Said, type Saying } from './say';
 
 /** Whether somebody of the group is on this side of the water. Whoever is in the arena stands in no region. */
 export const within = (m: Member, area?: Area) => m.area === area && !m.arena;
@@ -15,17 +16,17 @@ export function present(m: Member, f: Pick<Frame, 'area' | 'run'>, seen?: Pose):
   return { ...m, x, z, hp, max, area: f.area, here: true };
 }
 /** `area` is where the player stands, or nothing if the companion cannot be reached from there. */
-export function memberState(m: Member, area: Area | undefined, self: Point) {
-  if (m.online === false) return { sign: '…', detail: 'Mất mạng', danger: false, ratio: 0 };
+export function memberState(m: Member, area: Area | undefined, self: Point): { sign: string; detail: Said; danger: boolean; ratio: number } {
+  if (m.online === false) return { sign: '…', detail: say('field.offline'), danger: false, ratio: 0 };
   // Their health in there is the business of the match.
-  if (m.arena) return { sign: '', detail: 'Võ Đài', danger: false, ratio: 0 };
-  if (m.hp <= 0) return { sign: '×', detail: 'Gục', danger: true, ratio: 0 };
+  if (m.arena) return { sign: '', detail: thing('arena'), danger: false, ratio: 0 };
+  if (m.hp <= 0) return { sign: '×', detail: say('field.fallen'), danger: true, ratio: 0 };
   const ratio = Math.min(1, m.hp / Math.max(1, m.max));
   const danger = ratio < 0.3;
-  const place = m.area !== area ? (m.area === 'lake' ? 'Hồ' : 'Bến') : distance(m, self) > 23 ? 'Xa' : '';
+  const place = m.area !== area ? (m.area === 'lake' ? say('field.atLake') : say('field.atDock')) : distance(m, self) > 23 && say('field.far');
   return {
     sign: danger ? '!' : '', danger, ratio,
-    detail: (place ? place + ' · ' : '') + Math.ceil(100 * ratio) + '%',
+    detail: joined(place, say('field.percent', { share: Math.ceil(100 * ratio) })),
   };
 }
 
@@ -38,13 +39,22 @@ export function nextAtDock(hero: Hero, f: Frame, self: Point, id: string, pinned
   return enabled(hero,'routes') ? 'walk:' + id : 'map';
 }
 
-const compass = ['Phải', 'Dưới phải', 'Dưới', 'Dưới trái', 'Trái', 'Trên trái', 'Trên', 'Trên phải'];
+const compass = [
+  say('field.right'),
+  say('field.downRight'),
+  say('field.down'),
+  say('field.downLeft'),
+  say('field.left'),
+  say('field.upLeft'),
+  say('field.up'),
+  say('field.upRight'),
+];
 
 /** Screen coordinates, in clockwise eighths from the right. Null means no direction. */
-export function aimedFrom(dx: number, dy: number) {
-  if (!dx && !dy) return { name: 'Tại chỗ', turn: null };
+export function aimedFrom(dx: number, dy: number): { name: Saying; turn: number | null } {
+  if (!dx && !dy) return { name: say('field.here'), turn: null };
   const turn = (8 + Math.round(Math.atan2(dy, dx) * 4 / Math.PI)) % 8;
   return { name: compass[turn], turn };
 }
 
-export type Threat = { direction: ReturnType<typeof aimedFrom>; text: string };
+export type Threat = { direction: ReturnType<typeof aimedFrom>; said: Said };

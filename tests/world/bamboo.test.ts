@@ -2,7 +2,8 @@ import { expect, it } from 'vitest';
 import { Interest } from '../../server/world/interest';
 import { ENEMIES } from '../../src/game/config';
 import { freshHero } from '../../src/world/build';
-import { HZ, key, label } from '../../src/world/protocol';
+import { HZ, key } from '../../src/world/protocol';
+import { textOf, thing } from '../../src/world/say';
 import { bruteCamp, camps, distance, offset, toward, trees, underBamboo } from '../../src/world/shore';
 import { decodeFrame, encodeFrame } from '../../src/world/wire';
 import { Zone } from '../../src/world/zone';
@@ -16,7 +17,7 @@ it('preserves a hunt or respawn timer from before the shore Brute was added', ()
   expect([...lake.mobs.values()].find((m) => m.kind === 'brute')?.max).toBe(330);
   const older = new Zone('shore', 'upgrade');
   const saved = older.mobs.get(id)!;
-  Object.assign(saved, { kind: 'husk', name: label.husk, hp: 9, max: ENEMIES.husk.hp, born: 5 });
+  Object.assign(saved, { kind: 'husk', name: textOf(thing('husk')), hp: 9, max: ENEMIES.husk.hp, born: 5 });
   const resumed = Zone.resume(older.snapshot(), 100);
   const alive = resumed.mobs.get(id)!;
   expect(alive).toMatchObject({ kind: 'husk', hp: 9, born: 5 });
@@ -26,7 +27,7 @@ it('preserves a hunt or respawn timer from before the shore Brute was added', ()
   roundTrip.step();
   expect(roundTrip.mobs.get(id)).toMatchObject({ hp: 0, born: 5 });
   roundTrip.step();
-  expect(roundTrip.mobs.get(id)).toMatchObject({ kind: 'brute', name: label.brute, hp: max, born: 120 });
+  expect(roundTrip.mobs.get(id)).toMatchObject({ kind: 'brute', name: textOf(thing('brute')), hp: max, born: 120 });
   expect(roundTrip.settlements).toHaveLength(0);
   expect([...roundTrip.mobs.values()].filter((m) => m.kind === 'brute')).toHaveLength(1);
   saved.hp = saved.max;

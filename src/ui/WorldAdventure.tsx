@@ -20,6 +20,7 @@ import { WorldChange } from './WorldChange';
 import { WorldMerits } from './WorldMerits';
 import { WorldPlan } from './WorldPlan';
 import { WorldRelics } from './WorldRelics';
+import type { PlainKey } from '../i18n';
 import { WorldBoards } from './WorldBoards';
 import { flags } from '../flags';
 import { chosen } from '../world/callings';
@@ -28,26 +29,29 @@ import { Tasks } from './tasks/Tasks';
 import { useT } from '../i18n/useT';
 import { Button } from './parts/Button';
 export const chapters = {
-  plan: 'Việc kế',
-  merits: 'Dấu ghi công',
-  memories: 'Hồi tưởng',
-  teaching: 'Truyền dạy',
-  versus: 'Tranh đèn',
-  market: 'Chợ bến',
-  community: 'Nhà đèn',
-  runs: 'Tìm nhóm',
-  hunt: 'Tự săn',
-  stable: 'Thú',
-  arts: 'Sở trường',
-  realm: 'Võ cảnh',
-  calling: 'Lớp',
-  story: 'Theo đuổi',
-  workshop: 'Cường hóa',
-  professions: 'Sổ nghề',
-};
-/** The newer pages take their names from the dictionaries. */
-const newer = { relics: 'relics.title', hunts: 'hunts.title', boards: 'glossary.leaderboard', profile: 'ladders.title', tasks: 'tasks.title' } as const;
-export type Page = keyof typeof chapters | keyof typeof newer;
+  plan: 'field.plan',
+  merits: 'field.merits',
+  memories: 'chronicle.memories',
+  teaching: 'field.teaching',
+  versus: 'things.duel',
+  market: 'field.market',
+  community: 'things.project0',
+  runs: 'field.findParty',
+  hunt: 'receipts.trip',
+  stable: 'field.stable',
+  arts: 'relics.art',
+  realm: 'glossary.realm',
+  calling: 'glossary.calling',
+  story: 'field.story',
+  workshop: 'field.workshop',
+  professions: 'field.professions',
+  relics: 'relics.title',
+  hunts: 'hunts.title',
+  boards: 'glossary.leaderboard',
+  profile: 'ladders.title',
+  tasks: 'tasks.title',
+} as const satisfies Record<string, PlainKey>;
+export type Page = keyof typeof chapters;
 /** Pages that read what is only there while a feature is on. It can go off while the page is open. */
 const needs: Partial<Record<Page, Feature>> = {
   plan: 'realm',
@@ -82,8 +86,8 @@ function Closed({ page, open }: { page: Page } & Pick<AdventureProps, 'open'>) {
   const t = useT('world');
   return (
     <>
-      <p className="world-unmet">{page in newer ? t(newer[page as keyof typeof newer]) : chapters[page as keyof typeof chapters]} đang tạm nghỉ. Những gì đã có vẫn được giữ.</p>
-      <Button onClick={() => open('map')}>Mở bản đồ</Button>
+      <p className="world-unmet">{t('field.pageRests', { page: t(chapters[page]) })}</p>
+      <Button onClick={() => open('map')}>{t('field.openMap')}</Button>
     </>
   );
 }
@@ -94,9 +98,9 @@ export function Boards({ hero, open }: Pick<AdventureProps, 'hero' | 'open'>) {
   const t = useT('world');
   return (
     <>
-      {flags.hub && <Button onClick={() => open('profile')}>{t(newer.profile)}</Button>}
-      {boardsOpen(hero) && <Button onClick={() => open('boards')}>{t(newer.boards)}</Button>}
-      {enabled(hero, 'daily_tasks') && <Button onClick={() => open('tasks')}>{t(newer.tasks)}</Button>}
+      {flags.hub && <Button onClick={() => open('profile')}>{t(chapters.profile)}</Button>}
+      {boardsOpen(hero) && <Button onClick={() => open('boards')}>{t(chapters.boards)}</Button>}
+      {enabled(hero, 'daily_tasks') && <Button onClick={() => open('tasks')}>{t(chapters.tasks)}</Button>}
     </>
   );
 }

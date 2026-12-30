@@ -583,6 +583,21 @@
   }
 }
 @media (--side) {
+  /* At 360 px of height all of it still stands there at once. */
+  .lobby {
+    --above: clamp(4px, 8vh - 25px, 8px);
+    --between: 6px;
+    --apart: 0px;
+  }
+  .lobby__mode {
+    min-height: clamp(44px, 13.3vh - 4px, 48px);
+  }
+  .lobby__standing {
+    margin-bottom: 0;
+  }
+  .tower .button--primary {
+    min-height: 44px;
+  }
   /* Whoever came by the gate has a third way. It stands under the others and not on the ronin, unless there are arms to choose:
      then the row is lower down, with no room under it, and passes only his feet. */
   .lobby__box--tower:not(:has(.lobby__arms)) > .lobby__acts:has(> :nth-child(3)) {

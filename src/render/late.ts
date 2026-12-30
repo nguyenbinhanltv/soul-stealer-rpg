@@ -3,7 +3,7 @@
  * that asks for one of them earlier has to wait: the simulation knows nothing of downloads.
  */
 import { Group, type Scene } from 'three';
-import type { EnemyKind, GameEvent, SimState } from '../game/types';
+import type { CallingId, EnemyKind, GameEvent, SimState } from '../game/types';
 import type { AssetName, FrameInfo, QualitySettings, RenderContext, SceneSystem } from './contracts';
 
 /** They stand for over a third of the download, and nobody meets any of them in the first minutes. */
@@ -11,6 +11,13 @@ export const LATE_MODELS: readonly AssetName[] = ['kasa', 'brute', 'toad', 'spid
 
 /** Only those who need them pay for them: the two other fighters of the open world, and what the ronin does between fights. */
 export const ON_CALL: readonly AssetName[] = ['vophu', 'transu', 'bearing'];
+
+/**
+ * What only one calling of the Tower is drawn with. Whoever begins as somebody else does without it until it is asked for. The flying
+ * swords are nobody's own: they stand around a duel, and the faces of the drum come in their file.
+ */
+export const OWN_MODELS: Readonly<Record<CallingId, readonly AssetName[]>> = { sword: ['ronin', 'onesword'], fist: ['vophu'], seal: ['transu'] };
+export const isCalling = (name: string): name is CallingId => name in OWN_MODELS;
 
 const LATE_KINDS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['kasa', 'brute', 'toad', 'spider', 'mada', 'gate', 'warden', 'dragon', 'giant', 'fox']);
 
@@ -28,6 +35,7 @@ export class Latecomer implements SceneSystem {
   private inner: SceneSystem | null = null;
   /** All that belongs to it, hidden until its shaders are compiled. */
   private readonly stage = new Group();
+  private ready = false;
   /** What happened to those who could not be shown yet. */
   private readonly missed: GameEvent[] = [];
 
@@ -35,6 +43,8 @@ export class Latecomer implements SceneSystem {
     private readonly ctx: RenderContext,
     readonly name: string,
     private readonly build: (ctx: RenderContext) => SceneSystem,
+    /** Whoever has to be playing for it to be seen, if it is not for everybody. */
+    private readonly calling?: CallingId,
   ) {
     this.stage.name = name;
     this.stage.visible = false;
@@ -49,16 +59,31 @@ export class Latecomer implements SceneSystem {
   }
 
   show(sim: Readonly<SimState>): void {
-    this.stage.visible = true;
+    this.ready = true;
+    this.stage.visible = this.belongs(sim);
     for (const event of this.missed.splice(0)) this.inner?.onEvent?.(event, sim);
   }
 
+  /** For a system whose models are there from the start: nothing has happened yet, and nobody waits. */
+  open(): this {
+    this.prepare();
+    this.ready = this.stage.visible = true;
+    return this;
+  }
+
+  private belongs({ calling }: Readonly<SimState>): boolean {
+    return !this.calling || this.calling === calling;
+  }
+
   onEvent(event: GameEvent, sim: Readonly<SimState>): void {
-    if (this.stage.visible) this.inner?.onEvent?.(event, sim);
+    if (!this.belongs(sim)) return;
+    if (this.ready) this.inner?.onEvent?.(event, sim);
     else if (this.ctx.waitingFor?.(this.name) ?? asksForLate(sim)) this.missed.push(event);
   }
 
   update(frame: FrameInfo, sim: Readonly<SimState>): void {
+    if (!this.ready) return;
+    this.stage.visible = this.belongs(sim);
     if (this.stage.visible) this.inner?.update(frame, sim);
   }
 

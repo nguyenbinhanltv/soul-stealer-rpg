@@ -265,15 +265,3 @@ export type Reply =
   /** They have gone through the gate of the Tower, which the page runs by itself. Nothing follows. */
   | { op: 'tower' }
   | ({ op: 'blocked' } & Spoken);
-export const label: Record<Kind, string> = {
-  husk: 'Xác đuối',
-  brute: 'Thạch quỷ',
-  wisp: 'Ma đèn',
-  gate: 'Quỷ Môn',
-  warden: 'Thạch Vệ',
-  dummy: 'Hình nhân',
-  dragon: 'Giao Long',
-  giant: 'Vạn Cốt',
-  fox: 'Cửu Vĩ Hồ',
-  ronin: 'Kiếm sĩ',
-};

@@ -32,8 +32,9 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | `rush.mjs` | The rush through its ten gates: times, a clear, a restart, a defeat | 37 s |
 | `school.mjs` | The sword school, its drills and its inspector | 73 s |
 | `third.mjs` | Build codes, stances, variants of the rush, an expedition and the ghost of an earlier run | 42 s |
+| `tower-callings.mjs` | Võ phu in the Tower, and Trận sư with `--calling seal` (switch `tower_classes`): what each calling fetches, what happens while a file of theirs is missing, their keys, each of the five lords, and runs that set out from the title of an empty browser and of one that has everything, and that `server/trial.js` plays again. `--parts tapes --runs 200 --seconds 300` takes 3 min, `--parts long` is half an hour of fighting in which neither memory nor the time for a tick may grow, for her with a circle that always burns, and takes 3 min, `--size 844x390 --season winter --lang vi --quality low` is a phone, `--try hub,keys` the new layout | 108 s |
 | `profile.mjs visual` | Pictures of fixed moments against `signatures.json`, and memory after 6 rounds (`HK_REGRESSION=check HK_SOAK=6`) | 63 s |
-| `profile.mjs timing` | Loading and frame times, for `budgets.mjs` and `compare-profiles.mjs`. See [web-perf-report](web-perf-report.md) | 39 s |
+| `profile.mjs timing` | Loading and frame times, for `budgets.mjs` and `compare-profiles.mjs`. `HK_CALLING=fist HK_TRY=tower_classes` measures the fist fighter. See [web-perf-report](web-perf-report.md) | 39 s |
 
 ## Open world: the way in and the screens
 
@@ -43,6 +44,7 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | `world-lobby.mjs` | The lobby (switch `hub`): guest, character, account, a server that is gone, every size in both languages | 3 min |
 | `world-layout.mjs` | Everything on the screen at the narrowest sizes, in play and with a page open | 2 min |
 | `world-pages.mjs` | Every page of the menu at every size: nothing clipped, covered or out of reach. Then going back, locks, refusals and long prices (`foot`) | 6 min |
+| `world-words.mjs` | The open world in English (switch `languages`): a fight, every page and tab with each calling, a match of two in the arena, a change of language in the middle of the fight and of the round. No Vietnamese word but names, nothing cut (`HK_CALLINGS`, `HK_SIZE`) | 8 min |
 | `world-hub.mjs` | The frame of the pages with live data, and what a late answer does to it | 2 min |
 | `world-area-hub.mjs` | The area page on one thumb, with a party of three | 65 s |
 | `world-compare.mjs` | `styles`: the pages next to those of the Tower. `released`: the screens next to the version in `origin/deploy`, which it builds. `fight`: the picture of a fight. What was changed on purpose since that release is listed too, so look at the pairs of pictures. `HK_RELEASED` names another commit | 7 min |

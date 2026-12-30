@@ -8,8 +8,9 @@ import { families, freshHero, type Hero } from '../../src/world/build';
 import { callings, type Calling } from '../../src/world/callings';
 import { features, unlock, type Feature } from '../../src/world/journey';
 import type { Frame, Pose } from '../../src/world/protocol';
+import { say } from '../../src/world/say';
 import { places } from '../../src/world/shore';
-import { voice } from '../../src/world/voice';
+import { shown } from './spoken';
 
 const nothing = () => {};
 /** While no calling can be taken, one hero may learn all three arts. */
@@ -60,10 +61,10 @@ it('offers every lesson with a borrowed set first, and the questions as the slow
     expect(blows[a]).toHaveLength(drills[a].length);
     for (const [step, drill] of drills[a].entries()) {
       const { text, names } = page(wearing(a, (h) => (h.journey!.arts!.lessons[a] = step)));
-      expect(text).toContain('Bài ' + (step + 1) + ' · ' + master(a).name);
-      expect(text).toContain(blows[a][step]);
+      expect(text).toContain('Bài ' + (step + 1) + ' · ' + shown(say(master(a).name)));
+      expect(text).toContain(shown(say(blows[a][step])));
       expect(names).toContain('Mượn bộ và tập');
-      expect(names).toEqual(expect.arrayContaining([drill[1], drill[2]]));
+      expect(names).toEqual(expect.arrayContaining([drill[1], drill[2]].map((x) => shown(say(x)))));
       expect(text).toContain('Bài tập từng bước có cùng hiệu lực học.');
       expect(text.includes('Tập lại bài đã học')).toBe(step > 0);
     }
@@ -73,7 +74,7 @@ it('teaches the ward at the forge in the words of thợ Lâm, and the others onl
   const at = places.forge;
   for (const step of [0, 1, 2, 3]) {
     const { text, names } = page(wearing('ward', (h) => (h.journey!.arts!.lessons.ward = step)), { at });
-    expect(text).toContain('Thợ Lâm · ' + master('ward').words![step]);
+    expect(text).toContain('Thợ Lâm · ' + shown(say(master('ward').words![step])));
     expect(names.includes('Mượn bộ và tập')).toBe(step < 3);
     expect(names).toContain('Đi cùng Trấn Lộ');
   }
@@ -86,9 +87,9 @@ it('teaches the ward at the forge in the words of thợ Lâm, and the others onl
 });
 it('shows the way to thợ Lâm at the forge until the ward is learnt, and opens there on it', () => {
   const look = (hero: Hero, at = places.forge) =>
-    localActions({ hero, frame: { area: 'shore' } as Frame, self: { ...at, id: 'a' } as unknown as Pose }).filter(
-      ([id]) => id === 'arts',
-    );
+    localActions({ hero, frame: { area: 'shore' } as Frame, self: { ...at, id: 'a' } as unknown as Pose })
+      .filter(([id]) => id === 'arts')
+      .map(([id, said]) => [id, shown(said)]);
   expect(look(pupil())).toEqual([['arts', 'Học Trấn Lộ']]);
   expect(look(pupil(), places.dummy)).toEqual([['arts', 'Luyện sở trường']]);
   expect(look(pupil((h) => learn(h, 'ward')))).toEqual([]);
@@ -150,10 +151,10 @@ it('teaches each calling its own art only, and in its own words', () => {
         );
         expect(ownPaths(hero)).toEqual([art[c]]);
         for (const at of [places.dummy, places.forge]) {
-          const { text, names: shown } = page(hero, { at });
-          expect(text).toContain(voice(c)(blows[art[c]][step]));
-          for (const a of paths) expect(shown.includes('Mang ' + names[a] + ' đi thử')).toBe(false);
-          expect(shown.filter((n) => Object.values(names).includes(n))).toEqual([names[art[c]]]);
+          const { text, names: buttons } = page(hero, { at });
+          expect(text).toContain(shown(say(blows[art[c]][step]), hero));
+          for (const a of paths) expect(buttons.includes('Mang ' + names[a] + ' đi thử')).toBe(false);
+          expect(buttons.filter((n) => Object.values(names).includes(n))).toEqual([names[art[c]]]);
           if (c !== 'sword') expect(text).not.toMatch(sword);
         }
         const near = localActions({
@@ -206,12 +207,12 @@ it('locks what is saved while an earlier command is on its way, and nothing else
     // Looking around, pinning a place and a lesson that writes nothing at its start stay open.
     const open = locked.names.filter((n) => !locked.locked.includes(n));
     expect(open.filter((n) => !/^(Tá Lực|Truy Ảnh|Trấn Lộ|Ghim .*|Đi (cùng|không) .*)$/.test(n))).toEqual(
-      at === places.dummy ? ['Mượn bộ và lên cầu', ...blows.breath, 'Tập theo cách ông nhờ'] : [],
+      at === places.dummy ? ['Mượn bộ và lên cầu', ...blows.breath.map((b) => shown(say(b))), 'Tập theo cách ông nhờ'] : [],
     );
     expect(locked.locked.length).toBeGreaterThan(1);
   }
   const lesson = page(wearing('body'), { busy: true });
-  expect(lesson.locked).toEqual([drills.body[0][1], drills.body[0][2], 'Đỡ giúp', 'Mở lối']);
+  expect(lesson.locked).toEqual([...[drills.body[0][1], drills.body[0][2]].map((x) => shown(say(x))), 'Đỡ giúp', 'Mở lối']);
 });
 it('keeps the walks with the lantern side by side', () => {
   const hero = wearing('ward', (h) => {

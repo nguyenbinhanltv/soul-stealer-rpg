@@ -8,7 +8,7 @@
  */
 import type { Slot } from '../../slots';
 import type { AttackId, BlessingId, CallingId, CutForm, PlayerInput, ProjectileState } from '../types';
-import type { World } from '../world';
+import type { Enemy, World } from '../world';
 
 /** Metres it reaches and how wide it opens to both sides, in radians, or half the width of a straight strip. */
 export interface Arc {
@@ -38,6 +38,8 @@ export interface Blow extends Arc {
   readonly stride: number;
   /** Fire that comes this close to it flies back. */
   readonly turns: Pick<Arc, 'range' | 'halfAngle'>;
+  /** Only the first one in its way feels it, and everybody else so many metres round that one. Left out, it goes through all of them. */
+  readonly bursts?: number;
 }
 
 /** What he does with those in his way while a skill carries him: cut them if he has the gift of the wind, as with a dash, pass
@@ -65,6 +67,16 @@ export interface Skill {
   readonly goOn?: (w: World) => void;
 }
 
+/** What he holds up against blows instead of answering them with his weapon. */
+export interface Shield {
+  /** It is up, for the fire of the sky as well, and has just taken a bolt of that. */
+  readonly isUp: (w: World) => boolean;
+  readonly takes: (w: World) => void;
+  /** The blow of this one is about to land, or something else comes along this unit vector. True if it goes no further. */
+  readonly stopsFoe: (w: World, enemy: Enemy) => boolean;
+  readonly stops: (w: World, dirX: number, dirZ: number) => boolean;
+}
+
 export interface Calling {
   readonly id: CallingId;
   /** At the start of a run, before his arms. */
@@ -81,7 +93,34 @@ export interface Calling {
   readonly drawn?: Blow;
   /** A third blow has landed. */
   readonly ends?: (w: World, facing: number) => void;
+  /** So many have felt one of the three; and the first of them was there, if it is one that only the first one feels. */
+  readonly meets?: (w: World, count: number, first?: Readonly<{ x: number; z: number }>) => void;
+  /** All else on this tick is over, and what has happened begins at this index of `w.events`. */
+  readonly hears?: (w: World, from: number) => void;
+  /** His weapon goes far, and he does not step up to whoever he strikes. */
+  readonly far?: true;
   readonly keys: Readonly<Record<Slot, Skill>>;
+  /** Blades fly for him. Only then are there formations, a wheel, a blade to ride, an edge and an intent that fill up, and arms to choose from. */
+  readonly blades: boolean;
+  /** Left out, he turns blows aside with his weapon if he strikes at the right moment. */
+  readonly shield?: Shield;
+  /** What only he has is laid out, before a run and on the title. */
+  readonly begins?: (w: World) => void;
+  /** No dash cuts short what he is doing. */
+  readonly isRooted: (w: World) => boolean;
+  /** A blow has thrown him out of what he was doing; and one that he does not survive. */
+  readonly breaks?: (w: World) => void;
+  /** Times the speed of his blows. */
+  readonly haste?: (w: World) => number;
+  /** How much of a blow he feels, from 0 to 1. Left out, all of it. */
+  readonly bears?: (w: World) => number;
+  readonly falls?: (w: World) => void;
+  readonly souls: {
+    /** They have filled his gauge. Returns false while that has to wait. */
+    readonly spend: (w: World) => boolean;
+    /** Times the strength of his own blows for all they have become so far. */
+    readonly power: (w: World) => number;
+  };
   /** What the lotuses may offer him. A gift that others have as well stands at the same place in each list, and all lists are of the
    * same length: then the same draws bring everybody the same ones. */
   readonly gifts: readonly BlessingId[];

@@ -7,6 +7,7 @@ import { Floor } from './Floor';
 import { Call, Keys } from './Keys';
 import { Lord } from './Lord';
 import { Self } from './Self';
+import { useLook } from './Skills';
 import { Strip, useNews } from './Strip';
 
 interface FightProps {
@@ -19,17 +20,20 @@ interface FightProps {
 export function Fight({ game, active, touch }: FightProps) {
   const t = useT('tower');
   const news = useNews(active);
+  const look = useLook();
   return (
     <div className="hud__fight">
       <Lord>{news && <Strip key={news.id} banner={news} />}</Lord>
       <Floor game={game} />
       <Self game={game} touch={touch} />
-      <section className="tower-fan" aria-label={t('fight.blades')}>
-        {/* Whoever has a mouse presses it as well. */}
-        <Fan game={game} touch />
-      </section>
+      {!look && (
+        <section className="tower-fan" aria-label={t('fight.blades')}>
+          {/* Whoever has a mouse presses it as well. */}
+          <Fan game={game} touch />
+        </section>
+      )}
       {!touch && <Keys input={game.input} />}
-      <Call game={game} />
+      {!look && <Call game={game} />}
     </div>
   );
 }

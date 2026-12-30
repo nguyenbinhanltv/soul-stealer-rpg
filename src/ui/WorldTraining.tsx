@@ -1,19 +1,18 @@
 import { useState } from 'react';
 import { flags } from '../flags';
-import { useT } from '../i18n/useT';
-import { current, familyName, level, resolveHero, thresholds, type Hero } from '../world/build';
+import { current, level, resolveHero, thresholds, type Hero } from '../world/build';
 import { terms } from '../world/bouts';
-import { craftsmen, moves } from '../world/callings';
+import { moves } from '../world/callings';
 import { frameData, secondsOf } from '../world/moves';
 import { homeOf, skillIn, skillsOf } from '../world/skills';
-import { gift, hasStature, profile, realms, weights, xpText } from '../world/progression';
+import { gift, hasStature, meterSaid, periodSaid, profile, rankSaid, realms, weights } from '../world/progression';
 import type { Frame, Pose } from '../world/protocol';
-import { voiceOf } from '../world/voice';
-import { looks } from './crafts';
+import { numbered, say, thing } from '../world/say';
+import { number as figure, useLines, useWords } from './words';
+import { BLOWS, looks } from './crafts';
 import { ActionHint, Button } from './parts/Button';
 import { Icon } from './parts/icons';
 import { Mark } from './parts/Mark';
-import { BLOWS } from './WorldHub';
 import { craftOf } from './worldHud';
 import { Might } from './WorldMight';
 
@@ -41,16 +40,17 @@ const stars = [
   [91, 71],
   [94, 9],
 ];
-const number = (value: number) => value.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
+const number = (value: number) => figure(value, 2);
 export function Training({ hero, frame, self, page, tab, open, track, plain }: Props) {
-  const t = useT('world');
+  const t = useLines(hero),
+    v = useWords(hero);
   const calling = self.calling ?? 'sword',
-    v = voiceOf(hero),
     move = moves[calling],
     [blow, cast] = BLOWS[calling];
   const rank = profile(hero),
-    unit = rank ? 'tu vi' : 'XP';
-  const summary = hero.name + ' · ' + craftsmen[calling].name + ' · ' + v(rank?.title ?? 'Cấp ' + level(hero.xp));
+    craftName = t(`glossary.${calling}`),
+    worth = (xp: number) => t(rank ? 'plan.cultivated' : 'loadout.xp', { xp });
+  const summary = hero.name + ' · ' + craftName + ' · ' + v(rankSaid(hero));
   const stats = resolveHero(hero);
   const rest = number(frame.duel ? secondsOf(terms.rest) : move.rest),
     dash = number(secondsOf((frame.duel ? terms : frameData[calling]).dash.cooldown));
@@ -60,28 +60,28 @@ export function Training({ hero, frame, self, page, tab, open, track, plain }: P
   /** The one that everybody of a calling has from the start. */
   const first = {
     id: 'cast',
-    name: v('Phi kiếm'),
+    name: t('craft.blades'),
     icon: <Icon name={cast} brushed />,
     hint: <ActionHint action="second" />,
-    time: rest + ' giây',
-    text: t(look[home]!.says) + ' ' + (frame.duel ? [frame.duel.blade] : current(hero).pair).map((id) => v(familyName[id])).join(' · '),
+    time: t('chronicle.seconds', { seconds: rest }),
+    text: t(look[home]!.says) + ' ' + v((frame.duel ? [frame.duel.blade] : current(hero).pair).map(thing)),
   };
   const skills = [
     {
       id: 'slash',
-      name: v('Chém'),
+      name: t('craft.cut'),
       icon: <Icon name={blow} brushed />,
       hint: <ActionHint action="slash" />,
-      time: 'Đánh thường',
-      text: craftsmen[calling].line + ' Tầm đánh ' + number(move.reach) + ' m.',
+      time: t('arena.basic'),
+      text: t(`way.${calling}Line`) + ' ' + t('way.reach', { metres: number(move.reach) }),
     },
     {
       id: 'guard',
-      name: 'Đỡ đòn',
+      name: t('way.guard'),
       icon: <Icon name="guard" />,
       hint: <ActionHint action="slash" />,
-      time: 'Đúng thời điểm',
-      text: v('Chém khi vòng đỏ khép lại để đỡ đòn.'),
+      time: t('way.inTime'),
+      text: t('craft.closeRing'),
     },
     ...(craft
       ? skillsOf(calling, craft).map(({ id, slot, move: { cooldown } }) => {
@@ -94,44 +94,44 @@ export function Training({ hero, frame, self, page, tab, open, track, plain }: P
       : [first]),
     {
       id: 'dash',
-      name: 'Lướt',
+      name: t('glossary.dash'),
       icon: <Icon name="dash" brushed />,
       hint: <ActionHint action="dash" />,
-      time: dash + ' giây',
-      text: 'Chọn hướng và lướt khỏi vùng đánh. Né đúng nhịp để vào Tĩnh Thủy.',
+      time: t('chronicle.seconds', { seconds: dash }),
+      text: t('way.dash'),
     },
   ];
   const [chosen, choose] = useState(tab ?? 'cast');
   const skill: { whole?: string } & (typeof skills)[number] = skills.find((s) => s.id === chosen) ?? first;
   const nodes = rank
-    ? realms.map(([name, xp]) => ({ name: v(name), xp }))
-    : thresholds.map((xp, i) => ({ name: 'Cấp ' + (i + 1), xp }));
+    ? realms.map(([, xp], i) => ({ name: v(numbered('realm', i + 1)), xp }))
+    : thresholds.map((xp, i) => ({ name: v(say('plan.level', { n: i + 1 })), xp }));
   const active = rank?.rank ?? level(hero.xp) - 1;
   const [selection, pick] = useState(active);
   const index = Math.min(selection, nodes.length - 1);
   const mark = nodes[index];
   // Nobody changes their gear in the arena. What it is worth stands on the page of the match.
-  const gear = () => (frame.arena ? open('arena') : open('forge', 'Trang bị'));
+  const gear = () => (frame.arena ? open('arena') : open('forge', 'gear'));
   const orbs = [
-    { label: rank ? 'Tu vi' : 'XP', value: xpText(hero.xp), go: () => open('traits') },
-    { label: 'HP tối đa', value: stats.max, go: gear },
-    { label: v('Phi kiếm'), value: rest + ' s', go: () => open('skills', 'cast') },
-    { label: 'Lực', value: number(stats.power), go: gear },
-    { label: 'Tốc', value: number(stats.tempo), go: gear },
-    { label: 'Lướt', value: dash + ' s', go: () => open('skills', 'dash') },
+    { label: rank ? t('glossary.cultivation') : 'XP', value: number(hero.xp), go: () => open('traits') },
+    { label: t('loadout.max'), value: stats.max, go: gear },
+    { label: t('craft.blades'), value: rest + ' s', go: () => open('skills', 'cast') },
+    { label: t('loadout.power'), value: number(stats.power), go: gear },
+    { label: t('loadout.tempo'), value: number(stats.tempo), go: gear },
+    { label: t('glossary.dash'), value: dash + ' s', go: () => open('skills', 'dash') },
   ];
   const region = ['forge', 'map', 'party'];
   const nav = (
     [
-      ['journal', 'Nhân vật', 'group'],
-      ['forge', 'Trang bị'],
-      ['skills', 'Võ kỹ'],
-      ['traits', 'Tu luyện'],
-      ['stats', 'Chỉ số'],
-      ['map', 'Bản đồ', 'group'],
-      ['party', 'Đồng hành', 'group'],
-      ['arena', t('glossary.arena'), 'group'],
-      ['help', 'Trình đơn', 'group'],
+      ['journal', 'hub.character', 'group'],
+      ['forge', 'loadout.gear'],
+      ['skills', 'field.techniques'],
+      ['traits', 'way.training'],
+      ['stats', 'field.figures'],
+      ['map', 'hub.map', 'group'],
+      ['party', 'hub.company', 'group'],
+      ['arena', 'glossary.arena', 'group'],
+      ['help', 'hub.menu', 'group'],
     ] as const
   ).filter(([id, , group]) => (!flags.hub || !group) && (frame.arena ? !region.includes(id) : id !== 'arena'));
   return (
@@ -142,16 +142,16 @@ export function Training({ hero, frame, self, page, tab, open, track, plain }: P
             key={id}
             aria-pressed={page === id}
             onClick={() => {
-              if (page !== id) open(id, id === 'forge' ? 'Trang bị' : undefined);
+              if (page !== id) open(id, id === 'forge' ? 'gear' : undefined);
             }}
           >
-            {name}
+            {t(name)}
           </button>
         ))}
       </nav>
       {page === 'skills' ? (
         <>
-          <div className="hub-skills" data-many={skills.length > 4 || undefined} role="group" aria-label={craftsmen[calling].name}>
+          <div className="hub-skills" data-many={skills.length > 4 || undefined} role="group" aria-label={craftName}>
             {skills.map((s) => (
               <button key={s.id} aria-pressed={s === skill} onClick={() => choose(s.id)}>
                 {s.hint}
@@ -165,13 +165,13 @@ export function Training({ hero, frame, self, page, tab, open, track, plain }: P
             <h3 className="display">{skill.whole ?? skill.name}</h3>
             <p>{skill.text}</p>
             <Button primary onClick={() => open('traits')}>
-              Mạch tu luyện <Mark of="next" />
+              {t('way.toWay')} <Mark of="next" />
             </Button>
           </section>
         </>
       ) : page === 'traits' ? (
         <div className="hub-traits">
-          <div className="hub-stars" role="group" aria-label="Các mốc tu luyện">
+          <div className="hub-stars" role="group" aria-label={t('way.marks')}>
             <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
               {nodes.slice(1).map(({ xp }, i) => (
                 <line
@@ -191,7 +191,7 @@ export function Training({ hero, frame, self, page, tab, open, track, plain }: P
               <button
                 key={xp}
                 title={name}
-                aria-label={name + ' · ' + (i <= active ? 'Đã đạt' : xpText(xp) + ' ' + unit)}
+                aria-label={name + ' · ' + (i <= active ? t('way.reached') : worth(xp))}
                 aria-pressed={index === i}
                 data-done={i <= active}
                 style={{ left: stars[i][0] + '%', top: stars[i][1] + '%' }}
@@ -203,30 +203,29 @@ export function Training({ hero, frame, self, page, tab, open, track, plain }: P
           </div>
           <section aria-live="polite">
             <p>
-              {craftsmen[calling].name} · {xpText(hero.xp)} {unit}
+              {craftName} · {worth(hero.xp)}
             </p>
             <h3 className="display">{mark.name}</h3>
             {index === active && rank && (
               <p>
-                {rank.period} · {rank.meter}
+                {v(periodSaid(rank))} · {v(meterSaid(rank))}
               </p>
             )}
             <p>
               {index <= active
-                ? 'Đã đạt mốc '
+                ? t('way.markReached', { xp: worth(mark.xp) })
                 : hero.xp < mark.xp
-                  ? 'Cần thêm ' + xpText(mark.xp - hero.xp) + ' ' + unit + '. Mốc '
-                  : 'Cần phá cảnh để qua mốc '}
-              {xpText(mark.xp)} {unit}.
+                  ? t('way.markAhead', { more: worth(mark.xp - hero.xp), xp: worth(mark.xp) })
+                  : t('way.markDoor', { xp: worth(mark.xp) })}
             </p>
-            {hasStature(hero) && index > 0 && <p>{gift(weights[index])}</p>}
+            {hasStature(hero) && index > 0 && <p>{v(gift(weights[index]))}</p>}
             <Button primary onClick={() => open('stats')}>
-              Xem chỉ số <Mark of="next" />
+              {t('way.toFigures')} <Mark of="next" />
             </Button>
-            {rank && !frame.arena && <Button onClick={() => open('realm')}>Võ cảnh</Button>}
+            {rank && !frame.arena && <Button onClick={() => open('realm')}>{t('glossary.realm')}</Button>}
             {!frame.run && !frame.duel && !frame.practice && !frame.arena && (
               <Button onClick={() => track(frame.area === 'shore' ? 'shrine' : 'ferry')}>
-                {frame.area === 'shore' ? 'Ghim Bia đá' : 'Ghim đường về bến'}
+                {frame.area === 'shore' ? t('way.pinTablet') : t('way.pinHome')}
               </Button>
             )}
           </section>
@@ -248,8 +247,8 @@ export function Training({ hero, frame, self, page, tab, open, track, plain }: P
           </div>
           <p>{summary}</p>
           <p>
-            Tư thế {number(stats.poise)} · Bộ {hero.active + 1}
-            {plain ? ' · Trang bị ngoài tỉ thí' : ''}
+            {t('field.poise')} {number(stats.poise)} · {t('arena.set', { n: hero.active + 1 })}
+            {plain && ' · ' + t('way.plain')}
           </p>
         </>
       )}

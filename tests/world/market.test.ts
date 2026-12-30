@@ -17,7 +17,7 @@ import { initial, type WorldStore } from '../../server/world/store';
 import { Hall, newHall, type Person, type HallRequest } from '../../server/world/hall';
 import { balance, verifyMarket, emptyMarket, auditMarket, Books } from '../../server/world/exchange';
 import { isolated } from './isolated';
-import { spoken } from './spoken';
+import { shown, spoken } from './spoken';
 function fixture(values = [20, 160, 0]) {
   const ids = ['a', 'b', 'c'],
     data = newHall(),
@@ -407,11 +407,14 @@ it('keeps a first tap only while its lot is unchanged and names the time left in
     expect(stands(order, v), order).toBe(true);
   for (const order of ['buy:x:1', 'bid:y:1:30', 'buy:gone:2', 'cancel:w', 'cancel:x'])
     expect(stands(order, v), order).toBe(false);
-  expect(remaining(day)).toBe('24 giờ');
-  expect(remaining(1333 * 60000)).toBe('22 giờ 13 phút');
-  expect(remaining(59.2 * 60000)).toBe('1 giờ');
-  expect(remaining(30000)).toBe('1 phút');
-  expect(remaining(-5)).toBe('0 phút');
+  for (const [ms, left] of [
+    [day, '24 giờ'],
+    [1333 * 60000, '22 giờ 13 phút'],
+    [59.2 * 60000, '1 giờ'],
+    [30000, '1 phút'],
+    [-5, '0 phút'],
+  ] as const)
+    expect(shown(remaining(ms))).toBe(left);
 });
 /** Linked players at the dock with one free blank each, and the coins they hold already issued. */
 async function traders(current: () => WorldStore, db: pg.Client, amounts: number[]) {

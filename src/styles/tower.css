@@ -390,6 +390,14 @@
   .tower[data-touch='true'] [data-omen] span {
     display: none;
   }
+  /* Three lotuses stand close together here, and the words over the first reach up to his health. */
+  .tower[data-touch='true'] li .offer__label {
+    width: 112px;
+    margin-left: -56px;
+  }
+  .tower[data-touch='true'] .hud:has(.offer__label) .hub-level {
+    visibility: hidden;
+  }
   .tower[data-touch='true'] .hub-level {
     gap: var(--space-2);
     font-size: var(--type-1);

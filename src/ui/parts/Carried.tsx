@@ -42,7 +42,7 @@ export function Character({ t, who }: { t: Say; who: Traveler }) {
           <bdi className="page-who__name display">{who.name}</bdi>
           <p className="page-soft">
             {t(`glossary.${who.calling ?? 'sword'}`)}
-            {at && `, ${realmName(t, at, who.calling)}`}
+            {at && `, ${realmName(t, at)}`}
           </p>
         </div>
       </div>

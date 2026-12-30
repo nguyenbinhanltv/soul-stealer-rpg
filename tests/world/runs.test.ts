@@ -36,7 +36,7 @@ import { Parties } from '../../server/world/party';
 import { mutation, Region, type RegionEvent } from '../../server/world/region';
 import { initial } from '../../server/world/store';
 import { isolated } from './isolated';
-import { spoken } from './spoken';
+import { shown, spoken } from './spoken';
 
 // A first try gets a seed of its own. Here it is always the one of `spec`, so the same hands need the same ticks.
 vi.mock('node:crypto', async (load) => ({ ...(await load<typeof import('node:crypto')>()), randomInt: () => 4 }));
@@ -662,11 +662,11 @@ it('gives the companion on the way one trip for each stage won, and remembers th
   passage(h, 'a', { ticket: spec(4), won: false, earned: [] });
   passage(h, 'a', { ticket: spec(4), won: true, earned: ['b'] });
   expect(barn.trips).toEqual({ bird: 0, fox: 1 });
-  expect(vowed(h)).toBe('');
+  expect(vowed(h)).toBeUndefined();
   win(2, { ending: 'boat' });
-  expect(vowed(h)).toBe('Trong Điện Vọng Chuông, con đã giữ thuyền.');
+  expect(shown(vowed(h))).toBe('Trong Điện Vọng Chuông, con đã giữ thuyền.');
   win(2, { ending: 'bell' });
-  expect(vowed(h)).toContain('cũng từng phá chuông');
+  expect(shown(vowed(h))).toContain('cũng từng phá chuông');
 });
 it('never shortens a companion’s checkpoint to the one of the leader', () => {
   const { region, events, doAt } = room();
@@ -1658,20 +1658,20 @@ it('tells on the page what the floor does, what is missing, and locks the doors 
       text = omens[fightAt(kind, step)],
       run = new Encounter(spec(stage), 0).view(),
       html = page({ run });
-    if (text) expect(html).toContain(text);
+    if (text) expect(html).toContain(shown(say(text)));
     expect(html).toContain('Rời ải');
     expect(new Set(buttons(page({ run }, true)))).toEqual(new Set([true]));
   }
   const queue = { kind: 'palace', step: 0, hard: false, language: 'vi', names: ['An'], roles: ['lead'], left: 9 };
   for (const search of [true, false]) {
     const lobby = { ...queue, ready: [false], mine: 0, search };
-    expect(page({ lobby })).toContain(omens.ferryman);
+    expect(page({ lobby })).toContain(shown(say(omens.ferryman!)));
     expect(buttons(page({ lobby }))).toEqual([false, false]);
     expect(buttons(page({ lobby }, true))).toEqual([true, true]);
   }
   h.journey!.runs!.tickets = { palace: spec(4) };
   // Three doors and the checkpoint. A fight shuts them as the server would, and says why.
-  expect(page({})).toContain(omens.bell);
+  expect(page({})).toContain(shown(say(omens.bell!)));
   expect(buttons(page({}))).toEqual([false, false, false, false]);
   expect(buttons(page({}, true))).toEqual([true, true, true, true]);
   expect(buttons(page({ combat: true }))).toEqual([true, true, true, true]);

@@ -336,6 +336,17 @@
   text-decoration-thickness: 1px;
   text-underline-offset: 6px;
 }
+/* Five tiers as wide as a fingertip leave the name of the blade two short lines on the narrowest phone. */
+@media (--upright-tight) {
+  .page-family {
+    gap: 0;
+  }
+  .page-family .page-entry__name {
+    padding-inline-start: var(--space-3);
+    font-size: var(--type-4);
+    line-height: 1.1;
+  }
+}
 .page-told {
   padding: 0 0 var(--space-7) var(--space-6);
   margin-block: var(--space-3) var(--space-5);

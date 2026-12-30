@@ -1,6 +1,7 @@
 /** What belongs to the mode that is chosen: what he sets out with, where he stands, or why there is no way in. */
 import type { ReactNode, Ref } from 'react';
 import { marksIn, openWith } from '../../engine/arms';
+import { carriesBlades } from '../../engine/calling';
 import { accountTower } from '../../flags';
 import { ARMS } from '../../game/config';
 import type { Say } from '../../i18n';
@@ -8,6 +9,7 @@ import { useT } from '../../i18n/useT';
 import type { Session, Traveler } from '../../net/account';
 import { Button } from '../parts/Button';
 import { Belongings } from '../parts/Carried';
+import { CallingChoice } from '../parts/CallingChoice';
 import { SeasonSwitch } from '../parts/Choice';
 import { Meter } from '../parts/Meter';
 import { tap } from '../parts/tap';
@@ -54,9 +56,11 @@ interface TowerProps {
 
 export function TowerDetails({ game, primary, hint, start, daily, back, busy }: TowerProps) {
   const t = useT('tower');
+  const armed = useHud((s) => carriesBlades(s.calling));
   return (
     <div className="lobby__box lobby__box--tower">
-      <Arms onChange={(arms) => game.setArms(arms)} />
+      <CallingChoice game={game} className="lobby__calling" />
+      {armed && <Arms onChange={(arms) => game.setArms(arms)} />}
       <div className="lobby__seasons">
         <span className="lobby__label">{t('lobby.firstSeason')}</span>
         <SeasonSwitch onChange={(biome) => game.setBiome(biome)} />
@@ -82,8 +86,8 @@ export function TowerDetails({ game, primary, hint, start, daily, back, busy }: 
   );
 }
 
-function Next({ t, at, who }: { t: Say; at: Stage; who: Traveler }) {
-  const [name, takes] = nextOf(t, at, who.calling);
+function Next({ t, at }: { t: Say; at: Stage }) {
+  const [name, takes] = nextOf(t, at);
   return (
     <div>
       <p className="lobby__label">{t('lobby.next')}</p>
@@ -104,12 +108,12 @@ function Standing({ t, who }: { t: Say; who: Traveler }) {
         </p>
         {at && (
           <>
-            <p className="lobby__realm">{realmName(t, at, who.calling)}</p>
-            <Meter label={t('glossary.cultivation')} value={at.ratio} text={realmName(t, at, who.calling)} />
+            <p className="lobby__realm">{realmName(t, at)}</p>
+            <Meter label={t('glossary.cultivation')} value={at.ratio} text={realmName(t, at)} />
           </>
         )}
       </div>
-      {at && <Next t={t} at={at} who={who} />}
+      {at && <Next t={t} at={at} />}
     </div>
   );
 }

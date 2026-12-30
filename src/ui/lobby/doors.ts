@@ -41,5 +41,5 @@ export const newcomerOf = ({ callings, invite, name, pending }: Session): Newcom
   callings?.length && !name && !pending ? { callings, invite, confirm: false } : undefined;
 
 /** How far a character has come, or nothing where the server keeps no realms. */
-export const stageOf = ({ xp, passed }: Pick<Traveler, 'xp' | 'passed'>) => (passed === undefined ? undefined : progression(xp, passed));
+export const stageOf = ({ xp, passed, calling }: Pick<Traveler, 'xp' | 'passed' | 'calling'>) => (passed === undefined ? undefined : { ...progression(xp, passed), calling });
 export type Stage = NonNullable<ReturnType<typeof stageOf>>;

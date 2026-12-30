@@ -58,7 +58,7 @@ export function Tasks({ mode, titled = false }: { mode: ModeId; titled?: boolean
     return (
       <section className="settings__part tasks">
         {title}
-        <p role="status">{t(failed ? 'lobby.unreached' : 'carried.loading')}</p>
+        <p role="status">{t(failed ? 'lobby.unreached' : 'tasks.reading')}</p>
         {failed && <Button onClick={ask}>{t('lobby.retry')}</Button>}
       </section>
     );

@@ -28,6 +28,8 @@ export type Entry =
   | { state: 'none' }
   /** The board was out of reach when the run began, so it has no ticket. */
   | { state: 'apart' }
+  /** The board does not count whoever he fought as. */
+  | { state: 'untaken' }
   | { state: 'unsigned' }
   | { state: 'sending' }
   /** The board is playing the run again. */
@@ -148,6 +150,8 @@ export interface Receipts {
 interface Attempt {
   /** Null if the board was out of reach when it began. */
   ticket: string | null;
+  /** The board would have nothing to do with it, ticket or not. */
+  untaken?: true;
   result: RunResult | null;
   evidence: Promise<Evidence> | null;
 }
@@ -238,18 +242,25 @@ export class Ladder {
   }
 
   /** A run begins. Returns its seed. Without a ticket any will do, because the board will never hear of it. */
-  begin(): number {
-    const ticket = this.take('usual');
+  begin(taken = true): number {
+    const ticket = taken ? this.take('usual') : this.passBy();
     // The upper half of all seeds is out of the question: some of them are trials.
     return ticket ? seedOf(ticket) : crypto.getRandomValues(new Uint32Array(1))[0] >>> 1;
   }
 
   /** The same for the trial of the day, or null as long as the board has not told which it is. */
-  beginDaily(): number | null {
+  beginDaily(taken = true): number | null {
     const { daily } = this.hud.get();
     if (!daily) return null;
-    const ticket = this.take('daily');
+    const ticket = taken ? this.take('daily') : this.passBy();
     return ticket ? seedOf(ticket) : daily.seed;
+  }
+
+  /** The ticket stays for a run that the board counts. */
+  private passBy(): null {
+    this.attempt = { ticket: null, untaken: true, result: null, evidence: null };
+    this.hud.set({ entry: { state: 'none' } });
+    return null;
   }
 
   private take(kind: Kind): string | null {
@@ -267,7 +278,11 @@ export class Ladder {
     const { attempt } = this;
     if (!attempt || attempt.result) return;
     attempt.result = result;
-    const { ticket } = attempt;
+    const { ticket, untaken } = attempt;
+    if (untaken) {
+      this.hud.set({ entry: { state: 'untaken' } });
+      return;
+    }
     // Nobody is asked for a name that would lead nowhere.
     if (!ticket || !tape) {
       const reason = tape ? 'rules' : 'result';

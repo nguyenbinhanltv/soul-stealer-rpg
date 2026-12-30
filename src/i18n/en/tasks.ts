@@ -31,6 +31,7 @@ export default {
   rift: 'each rift that gives you all its rewards',
   matches: 'In the arena only matches found by searching count, and at most {n} against the same opponent within {hours} hours.',
 
+  reading: 'Counting what you have done today…',
   count: '{done}/{goal}',
   worth: '{ash} ash',
   taken: 'Collected',

@@ -165,7 +165,7 @@ export class Shore {
       wick: names(keepsakes?.wicks.children),
       works: works ? names([works.lanterns, works.flag, works.stele, works.shelf]) : [],
       decor: finery ? names([finery.frame, finery.chime]) : [],
-      people: this.people.bodies.filter(({ body }) => shown(body)).map(({ who }) => who.name),
+      people: this.people.bodies.filter(({ body }) => shown(body)).map(({ who }) => who.figure),
     };
   }
   /** Lays out what this frame needs of the scenery. Comes after everything has moved, and before `reflect`. */

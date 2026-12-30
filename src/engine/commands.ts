@@ -6,6 +6,7 @@
  * the rest of the game knows only the commands of this table.
  */
 import { flags } from '../flags';
+import type { CallingId } from '../game/types';
 import type { ModeId } from '../modes';
 import type { Calling } from '../world/callings';
 import { SLOTS, type Slot } from '../slots';
@@ -51,10 +52,16 @@ const usual = (command: Command): Usual => TABLE[command];
 export const commandsIn = (ground: Ground): Command[] => COMMANDS.filter((command) => (usual(command).only ?? ground) === ground);
 
 /** Where he fights, which of the four slots have a skill there, and as what he fights and where the skill stands that he has had from
- * the start, once that is known. */
-export type Hand = { ground: Ground; slots: readonly Slot[]; calling?: Calling; home?: Slot };
+ * the start, once that is known. `none`: what else is of no use to him, though others have it there. */
+export type Hand = { ground: Ground; slots: readonly Slot[]; calling?: Calling; home?: Slot; none?: readonly Command[] };
 /** The tower has Xuyên Vân on Q, the blades on E and their wheel on R. */
 export const TOWER: Hand = { ground: 'tower', slots: ['q', 'e', 'r'] };
+/** Whoever may fight in the tower. All but the swordsman, who was there first, have the four slots and the names that they have in the open world. */
+export const HANDS: Readonly<Record<CallingId, Hand>> = {
+  sword: TOWER,
+  fist: { ground: 'tower', slots: ['q', 'e', 'r', 'f'], calling: 'fist', home: 'q', none: ['myriad', 'formation'] },
+  seal: { ground: 'tower', slots: ['q', 'e', 'r', 'f'], calling: 'seal', home: 'e', none: ['myriad', 'formation'] },
+};
 /** Before anybody has a calling. */
 export const WORLD: Hand = { ground: 'world', slots: ['e'] };
 /** The slot of the one skill every calling has had so far, on the second button. */
@@ -78,7 +85,8 @@ type Layouts = Readonly<Record<Ground, Layout>>;
 
 const each = (step: (ground: Ground) => Layout): Layouts => ({ tower: step('tower'), world: step('world') });
 const USUAL = each((ground) => Object.fromEntries(commandsIn(ground).map((command) => [command, usual(command).keys[0]])));
-const empty = (command: Command, { slots }: Hand) => (SLOTS as readonly Command[]).includes(command) && !slots.includes(command as Slot);
+const isSlot = (command: Command): command is Slot => (SLOTS as readonly Command[]).includes(command);
+const empty = (command: Command, { slots, none = [] }: Hand) => none.includes(command) || (isSlot(command) && !slots.includes(command));
 /** Only those he has chosen for this mode. */
 function own(binds: Binds, ground: Ground): Layout {
   const layout: Partial<Record<Command, string>> = {};
@@ -109,7 +117,7 @@ const layoutOf = ({ keys, binds = {} }: Chosen, hand: Hand): Layout =>
 const HOMES: readonly Command[] = ['q', 'e'];
 /** The keys that a command has without a choice, one for each kind of calling. Of those two slots only the one with the skill counts. */
 function without(old: KeyChoice, ground: Ground, command: Command) {
-  const hands = ground === 'tower' ? [TOWER] : [{ ...WORLD, slots: ['q'] as const }, WORLD];
+  const hands = ground === 'tower' ? (flags.tower_classes ? Object.values(HANDS) : [TOWER]) : [{ ...WORLD, slots: ['q'] as const }, WORLD];
   return hands.filter((hand) => ground === 'tower' || !HOMES.includes(command) || secondOf(hand) === command).map((hand) => carried(old, hand)[command]);
 }
 
@@ -180,12 +188,15 @@ function make(chosen: Chosen, hand: Hand, fresh: boolean): Keymap {
   };
 }
 
+/** Whoever came into the tower later has four skills there, for which the old keys have no room. */
+const latest = (hand: Hand, fresh: boolean) => fresh || (hand.ground === 'tower' && hand.calling !== undefined);
+
 const made = new WeakMap<Hand, { chosen: Chosen; fresh: boolean; map: Keymap }>();
 /** The keys as he has them, where he fights now. Asked for at every hint, so the last answer is kept. */
 export function keymapOf(chosen: Chosen, hand: Hand, fresh = flags.keys): Keymap {
   const last = made.get(hand);
   if (last?.chosen.keys === chosen.keys && last.chosen.binds === chosen.binds && last.fresh === fresh) return last.map;
-  const map = make(chosen, hand, fresh);
+  const map = make(chosen, hand, latest(hand, fresh));
   made.set(hand, { chosen, fresh, map });
   return map;
 }
@@ -201,7 +212,7 @@ export const buttonsOf = (map: Keymap, asked: Asked): PadButton[] =>
 /** Gives a command another key, in every mode that has it. `swapped` is what it changed places with here. */
 export function choose(chosen: Chosen, hand: Hand, command: Command, code: string, fresh = flags.keys): { change: Partial<Chosen>; swapped?: Command } | null {
   if (!canBind(code)) return null;
-  if (!fresh) {
+  if (!latest(hand, fresh)) {
     const bound = rebind(chosen.keys, ACTIONS.find((action) => heir(action, hand) === command)!, code)!;
     return { change: { keys: bound.choice }, swapped: bound.swapped ? heir(bound.swapped, hand) : undefined };
   }

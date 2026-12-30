@@ -1,7 +1,7 @@
 /** Damage numbers. Quick blows on one target add up in a single number, so the screen never fills with digits. */
 import { Color, PlaneGeometry } from 'three';
 import { isBoss } from '../../game/config';
-import type { GameEvent } from '../../game/types';
+import type { DamageSource, GameEvent } from '../../game/types';
 import type { SceneSystem } from '../contracts';
 import { TRAIT_COLORS } from '../palette';
 import { LiveBatch } from './batch';
@@ -70,6 +70,8 @@ interface Floater extends Timed {
 }
 
 const FACE = new Color(1.12, 1.12, 1.12);
+/** What he strikes himself, unlike what flies for him. */
+const HANDS: ReadonlySet<DamageSource> = new Set<DamageSource>(['katana', 'thrust', 'turned', 'parry', 'issen', 'crescent', 'rush', 'burst', 'quake', 'chain', 'grand', 'unseal']);
 const BLADE_FACE = COLORS.soul.clone().lerp(new Color(1, 1, 1), 0.42).multiplyScalar(1.12);
 /** Most of the blow went into a shield. */
 const WARD_FACE = TRAIT_COLORS.aegis.clone().multiplyScalar(0.72);
@@ -121,7 +123,7 @@ export function createNumbers(kit: Kit): SceneSystem {
   };
 
   const hit = (e: Extract<GameEvent, { type: 'hit' }>) => {
-    show(e.enemyId, e.damage, e.crit, e.strong, e.x, e.y + 0.45, e.z, e.dirX < 0 ? -1 : 1, e.warded ? WARD_FACE : e.source === 'katana' || e.source === 'thrust' || e.source === 'turned' || e.source === 'parry' || e.source === 'issen' || e.source === 'crescent' ? FACE : BLADE_FACE);
+    show(e.enemyId, e.damage, e.crit, e.strong, e.x, e.y + 0.45, e.z, e.dirX < 0 ? -1 : 1, e.warded ? WARD_FACE : HANDS.has(e.source) ? FACE : BLADE_FACE);
   };
 
   return {

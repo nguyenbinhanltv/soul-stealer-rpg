@@ -11,6 +11,7 @@ import { initial } from '../../server/world/store';
 import { speakers } from '../../src/i18n';
 import english from '../../src/i18n/en/lords';
 import vietnamese from '../../src/i18n/vi/lords';
+import vietnameseRelics from '../../src/i18n/vi/relics';
 import { freshHero, strength } from '../../src/world/build';
 import { callings, type Calling } from '../../src/world/callings';
 import { allowed, court, rooted, doorsOf, duties, expeditions, fights, omens, passage, perils, type Dungeon, type Ground, type Passage, type Ticket } from '../../src/world/runs';
@@ -31,7 +32,7 @@ import {
   type Stroke,
 } from '../../src/world/lords';
 import { HZ, key, slotKeys, type Frame } from '../../src/world/protocol';
-import { applyRelic, lordNumber, lordsOf, relics, treasureOf } from '../../src/world/relics';
+import { applyRelic, lordNumber, lordsOf, treasureOf } from '../../src/world/relics';
 import { readSaid, textOf } from '../../src/world/say';
 import { distance, offset, origin, toward, type Point } from '../../src/world/shore';
 import { loud, Warnings } from '../../src/world/warnings';
@@ -1074,7 +1075,7 @@ it('gives its treasure and its soul for the first win, and nothing but tu vi and
     const before = h.xp,
       might = strength(h).total,
       told = textOf(passage(h, 'a', win()));
-    expect(told).toContain('Nhận ' + relics[piece].name + ' và Hồn ' + fights[kind]);
+    expect(told).toContain('Nhận ' + vietnameseRelics[piece] + ' và Hồn ' + fights[kind]);
     const book = h.journey!.relics!;
     expect(book.won).toEqual([number]);
     applyRelic(h, 'soul:' + number);
@@ -1211,9 +1212,9 @@ it('leaves nobody inside when the worker stops in the middle of a fight', () => 
 it('says on the page what the rules say of each', () => {
   const words = vietnamese as Record<string, unknown>;
   for (const kind of lordKinds) {
-    const said = ['', 'Place', '_lead', '_blade', '_cover', 'Peril', 'Omen'].map((what) => words[kind + what]);
+    expect(['', 'Place'].map((what) => words[kind + what])).toEqual([fights[kind], expeditions[kind].name]);
     const { lead, blade, cover } = duties[kind];
-    expect(said).toEqual([fights[kind], expeditions[kind].name, lead, blade, cover, perils[kind], omens[kind]]);
+    expect([lead, blade, cover, perils[kind], omens[kind]]).toEqual(['_lead', '_blade', '_cover', 'Peril', 'Omen'].map((what) => `lords.${kind}${what}`));
   }
 });
 it('tells everybody in his own language what to do, and calls the shadows what it calls the lord', () => {

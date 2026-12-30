@@ -4,58 +4,28 @@ import { isLord } from './lords';
 import { HZ, type Frame } from './protocol';
 import { requireRule } from './rules';
 import { numbered, say, type Saying } from './say';
-import { doorsOf, expeditions, fightAt, fights, type Dungeon, type Fight } from './runs';
+import { doorsOf, expeditions, fightAt, type Dungeon, type Fight } from './runs';
 import { distance, places } from './shore';
 
 /** What lies in the two places beside the weapon and the charm. None of these gives a number: each changes one rule of a
- * fight, and `rule` says all of it. `takes` is the part of the usual rule that goes with it, for the card. `lord` is whose
- * treasure it is. The others are the first set, which everybody picks from. */
-type Piece = { place: 'robe' | 'jade'; name: string; rule: string; takes?: string; lord?: Fight };
+ * fight, and its line in the dictionary says all of it. `takes` is set where a part of the usual rule goes with it, which
+ * the card then says. `lord` is whose treasure it is. The others are the first set, which everybody picks from. */
+type Piece = { place: 'robe' | 'jade'; takes?: true; lord?: Fight };
 export const robes = {
-  leaf: { place: 'robe', name: 'Áo Lá Trúc', rule: 'Quái ngoài bãi chỉ để ý tới bạn sau khi bạn ra tay.' },
-  cloud: { place: 'robe', name: 'Áo Mây Trôi', rule: 'Đỡ chuẩn xong là lướt lại được ngay.' },
-  ember: { place: 'robe', name: 'Áo Giữ Than', rule: 'Còn tư thế thì không đòn nào của bạn bị ngắt.', lord: 'keeper' },
-  shade: { place: 'robe', name: 'Áo Bóng Lò', rule: 'Lướt được hai lần liền, lần thứ hai chỉ để né.', lord: 'shade' },
-  ferry: { place: 'robe', name: 'Áo Đưa Đò', rule: 'Ngoài bãi, mỗi lúc chỉ một con quái ra đòn vào bạn.', lord: 'ferryman' },
-  bone: {
-    place: 'robe',
-    name: 'Áo Vạn Cốt',
-    rule: 'Đòn của quái đáng lẽ hạ bạn chỉ để bạn còn 1 HP, hồi đầy rồi mới được thêm lần nữa.',
-    lord: 'giant',
-  },
+  leaf: { place: 'robe' },
+  cloud: { place: 'robe' },
+  ember: { place: 'robe', lord: 'keeper' },
+  shade: { place: 'robe', lord: 'shade' },
+  ferry: { place: 'robe', lord: 'ferryman' },
+  bone: { place: 'robe', lord: 'giant' },
 } as const satisfies Record<string, Piece>;
 export const jades = {
-  drop: { place: 'jade', name: 'Ngọc Giọt Sương', rule: 'Nhặt hồn là lướt lại được ngay.' },
-  calm: {
-    place: 'jade',
-    name: 'Ngọc Lặng',
-    rule: 'Tĩnh Thủy không tự tắt, nhưng chỉ dùng được cho một đòn.',
-    takes: 'Tĩnh Thủy tăng mọi đòn trong 1,7 giây.',
-  },
-  twin: {
-    place: 'jade',
-    name: 'Ngọc Song Đăng',
-    rule: 'Trong một giây rưỡi sau khi đỡ chuẩn, không đòn nào khác chạm được bạn.',
-    lord: 'twins',
-  },
-  bell: {
-    place: 'jade',
-    name: 'Ngọc Vọng Chuông',
-    rule: 'Trong hai giây sau khi mất máu, đánh trúng kẻ gây ra là lấy lại một phần ba.',
-    lord: 'bell',
-  },
-  tide: {
-    place: 'jade',
-    name: 'Ngọc Giao Long',
-    rule: 'Nước không cuốn được bạn và băng không làm bạn trượt chân.',
-    lord: 'dragon',
-  },
-  veil: {
-    place: 'jade',
-    name: 'Ngọc Hồ Ly',
-    rule: 'Ngoài bãi, bốn giây không đánh trúng ai thì bạn lướt là quái đang đuổi mất dấu bạn.',
-    lord: 'fox',
-  },
+  drop: { place: 'jade' },
+  calm: { place: 'jade', takes: true },
+  twin: { place: 'jade', lord: 'twins' },
+  bell: { place: 'jade', lord: 'bell' },
+  tide: { place: 'jade', lord: 'dragon' },
+  veil: { place: 'jade', lord: 'fox' },
 } as const satisfies Record<string, Piece>;
 export type Robe = keyof typeof robes;
 export type Jade = keyof typeof jades;
@@ -82,8 +52,6 @@ export function treasureOf(lord: number) {
   return relicIds.find((id) => fight && relics[id].lord === fight)!;
 }
 export const lordSaid = (fight: Fight): Saying => (isLord(fight) ? say(`lords.${fight}`) : numbered('lord', lordNumber[fight]));
-export const lordName = (lord: number) => fights[lordOf(lord)!];
-export const soulName = (lord: number) => 'Hồn ' + lordName(lord);
 const soulSaid = (lord: number) => say('relics.soul', { lord: lordSaid(lordOf(lord)!) });
 const relicSaid = (id: Relic) => say(`relics.${id}`);
 /** Share of the health that the soul of one lord adds for good, in percent. */

@@ -7,9 +7,10 @@ import { pages, paths } from '../../engine/manual';
 import { favourite, weekly } from '../../engine/weekly';
 import { useT } from '../../i18n/useT';
 import { compatible } from '../../storage/compat';
-import { countIn, dayIn } from '../format';
+import { countIn, dayIn, roman } from '../format';
 import type { BlessingId } from '../../game/types';
 import { useHud, type GameCommands } from '../store';
+import { fighting, voiced } from '../voice';
 import { Button } from './Button';
 
 interface Commands {
@@ -178,6 +179,7 @@ export function Runs({ game, free = true }: Commands & { free?: boolean }) {
           <p>{t('journal.figures', { seconds: run.time, kills: run.kills, taken: Math.round(run.taken) })}</p>
           <p>{run.downfall ? t('journal.fell', { by: t(`short.${run.downfall.by}`), worst: t(`short.${run.downfall.worst}`) }) : t('journal.retired')}</p>
           <p>{run.details.blades.map(([family, tier]) => `${t(`short.${family}`)} ${tier}`).join(' · ')}</p>
+          {!!run.details.force && <p>{`${voiced(t, fighting(run.details.calling))('fight.force')} ${roman(run.details.force)}`}</p>}
           <p>
             {Object.entries(run.details.blessings ?? {})
               .map(([blessing, level]) => `${t(`short.${blessing as BlessingId}`)} ×${level}`)

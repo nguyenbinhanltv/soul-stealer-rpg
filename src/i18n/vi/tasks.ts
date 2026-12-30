@@ -31,6 +31,7 @@ export default areaLike<typeof english>()({
   rift: 'mỗi khe nứt nhận đủ phần thưởng',
   matches: 'Ở Võ Đài chỉ tính trận gặp qua Tìm trận, và với cùng một người tối đa {n} trận trong {hours} giờ.',
 
+  reading: 'Đang đếm những gì bạn làm hôm nay…',
   count: '{done}/{goal}',
   worth: '{ash} tro',
   taken: 'Đã nhận',

@@ -86,9 +86,9 @@ export function Ladders({ mode, who }: { mode: ModeId; who?: Climber }) {
   const realms = (): Rung | ReactNode => {
     const why = who ? (stage ? undefined : 'noRealms') : whyNot(known, 'noRealms', () => !!stage);
     if (why || !stage) return shut(why ?? 'noRealms');
-    const [name, takes] = nextOf(t, stage, climber.calling);
+    const [name, takes] = nextOf(t, stage);
     return {
-      at: realmName(t, stage, climber.calling),
+      at: realmName(t, stage),
       about: t('ladders.cultivated', { n: climber.xp }),
       way: t('glossary.cultivation'),
       ratio: stage.ratio,

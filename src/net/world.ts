@@ -4,7 +4,7 @@ import { type Hero } from '../world/build';
 import { single } from '../world/skills';
 import { versionSpoken } from './account';
 import { decodeFrame } from '../world/wire';
-import { say, spoken } from '../world/say';
+import { say, spoken, type Word } from '../world/say';
 
 let ahead = 0;
 /** Waits are kept in the server's time, and the clock of a phone can be minutes off. */
@@ -40,7 +40,8 @@ export class WorldLink {
   arena = false;
   constructor(
     private receive: (msg: Reply) => void,
-    private state: (s: string) => void,
+    /** How the connection is, for as long as there is something to say about it. */
+    private state: (s: Word) => void,
   ) {
     // Waiting for a TCP close can use up the entire 30 second return window.
     window.addEventListener(
@@ -102,7 +103,7 @@ export class WorldLink {
         return;
       }
       if (e.code === 4003) {
-        this.state('Phiên đã chuyển sang tab khác.');
+        this.state(say('field.movedTab'));
         return;
       }
       this.reconnect(ws);
@@ -130,7 +131,7 @@ export class WorldLink {
     if (msg.op === 'hero') this.hero = msg.hero;
     if (msg.op === 'saving') {
       this.saving = msg.active;
-      this.state(this.saving ? 'Đang lưu thế giới…' : '');
+      this.state(this.saving ? say('field.saving') : '');
     }
     // What the server closes now stays closed.
     if (msg.op === 'tower') this.dispose();
@@ -176,7 +177,7 @@ export class WorldLink {
     clearTimeout(this.timer);
     this.ready = false;
     this.reconnecting = true;
-    this.state('Đang nối lại…');
+    this.state(say('field.reconnecting'));
     ws.close();
     this.timer = window.setTimeout(() => void this.resume(ws), Math.min(5000, 500 * 2 ** this.retry++));
   }

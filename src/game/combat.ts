@@ -28,8 +28,10 @@ interface Blow {
   poise: number;
   crit: boolean;
   source: DamageSource;
-  /** The family of the flying blade that strikes, if it is one. */
+  /** The family of the flying blade that strikes, if it is one, or the one whose way a skill has. */
   family?: BladeArchetype;
+  /** Nothing could follow it, as with One Flash. */
+  last?: true;
 }
 
 /** Longer staggers knock a target down instead of merely making it flinch. */
@@ -57,7 +59,7 @@ export function partOf(enemy: Enemy, share: { readonly boss: number; readonly ga
 
 /** Lands a blow. Returns false if the enemy cannot be touched right now. */
 export function strikeEnemy(w: World, enemy: Enemy, blow: Blow): boolean {
-  const last = blow.source === 'issen' && isBoss(enemy);
+  const last = (blow.source === 'issen' || !!blow.last) && isBoss(enemy);
   if (!isHittable(enemy) && !(last && enemy.kneels > 0)) return false;
   const size = length(blow.dirX, blow.dirZ);
   const dirX = size > 0 ? blow.dirX / size : 0;
@@ -94,7 +96,7 @@ export function strikeEnemy(w: World, enemy: Enemy, blow: Blow): boolean {
   if (strong) undo(w, enemy, family, dirX, dirZ);
   hurl(enemy);
   if (enemy.hp > 0) unbalance(w, enemy, blow, damage);
-  else if (!kneel(w, enemy, blow.source)) {
+  else if (last || !kneel(w, enemy, blow.source)) {
     if (last) {
       enemy.souls += LAST.souls;
       emit(w, { type: 'lastStroke', enemyId: enemy.id, kind: enemy.kind, x: enemy.x, y: enemy.y + enemy.height * 0.5, z: enemy.z, dirX, dirZ });
