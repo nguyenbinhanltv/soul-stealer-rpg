@@ -9,6 +9,7 @@ import { ControlList } from '../parts/ControlList';
 import { remember } from '../remember';
 import { PracticeResult } from '../screens/Sandbox';
 import { useHud, type GameCommands, type HudState } from '../store';
+import { cameByGate, leaveByGate } from '../towerGate';
 import type { Place } from './place';
 import { RunLine } from './RunLine';
 import { wants } from './saves/sides';
@@ -44,6 +45,7 @@ function Acts({ game, place }: { game: GameCommands; place: Place }) {
   const rush = useHud((s) => s.rush);
   const again = useAgain(game);
   const saves = useHud((s) => savesOf(s.tower));
+  const byGate = cameByGate();
   /** The lobby opens on the mode that he has asked for. */
   const change = (mode: ModeId) => () => {
     remember('mode', mode);
@@ -59,7 +61,8 @@ function Acts({ game, place }: { game: GameCommands; place: Place }) {
         { name: t('title.sandbox'), text: t('lobby.sandboxText'), go: () => game.openPage('practice') },
         ran && duel !== null && !rush && { name: t('run.toBook'), text: t('pages.bookText'), go: () => game.leaveDuel() },
         ran && { name: t('pages.toLobby'), text: t('pages.titleText'), go: () => game.toTitle() },
-        ...others().map((mode) => ran && { name: t(`glossary.${mode}`), text: t('pages.modeText', { line: t(LINES[mode]) }), go: change(mode) }),
+        ran && byGate && { name: t('towerGate.back'), text: t('pages.modeText', { line: t('towerGate.backText') }), go: () => leaveByGate(game) },
+        ...others().map((mode) => ran && !(byGate && mode === 'world') && { name: t(`glossary.${mode}`), text: t('pages.modeText', { line: t(LINES[mode]) }), go: change(mode) }),
       ]}
     />
   );

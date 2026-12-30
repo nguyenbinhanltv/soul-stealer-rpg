@@ -23,7 +23,6 @@ export default area({
   lords: 'Lords who serve you',
   fresh: 'Every run begins anew. Rank, blades and blessings are won on the way up.',
   bestRun: 'Farthest run',
-  noRun: 'No run yet',
   souls: 'Foes met',
   forged: 'Blades forged',
   marks: 'Marks from duels',

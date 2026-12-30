@@ -1,4 +1,5 @@
 import { SOLID } from '../ui/panels';
+import { gateIsOpen } from '../ui/worldTower';
 import { linesNow, nameOf, opening, placeIn, wordsNow } from '../ui/words';
 import * as T from 'three';
 import { heritage } from '../world/heritage';
@@ -71,6 +72,7 @@ import {
   places,
   safe,
   toward,
+  towerDoor,
   trees,
   underBamboo,
   type Point,
@@ -1314,7 +1316,9 @@ export class WorldView {
         }
       }
     }
-    for (const [id, b] of arena ? [] : Object.entries(marks(area))) {
+    const named: [string, Point][] = arena ? [] : Object.entries(marks(area));
+    if (!arena && area === 'shore' && !frame.run && !frame.duel && link.hero && gateIsOpen(link.hero)) named.push(['tower', towerDoor]);
+    for (const [id, b] of named) {
       const d = distance(self, b);
       if (
         d > 16 ||
@@ -1328,7 +1332,7 @@ export class WorldView {
       )
         continue;
       const [x, y] = this.project(b, 2.6);
-      const label = opening(placeIn(read, area, id)) + ' · ' + Math.ceil(d) + ' m';
+      const label = (id === 'tower' ? t('glossary.tower') : opening(placeIn(read, area, id))) + ' · ' + Math.ceil(d) + ' m';
       if (this.placeLabel(x, y, label.length * 8 + (id === goal ? 24 : 8), 21))
         this.text(label, x, y, ink, 14, id === goal ? 'full' : undefined);
     }

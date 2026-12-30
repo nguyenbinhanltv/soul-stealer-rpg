@@ -76,6 +76,8 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | `world-lords.mjs` | One of the three lords from the door to the reward, a picture of every blow, and what is drawn meanwhile. `--lord=dragon`, `giant` or `fox`, `--hard`, `--party`, `--small`, `--level=low` | 3 to 4 min |
 | `world-rift.mjs` | A rift from its first second to its last with a computer and a phone, on the shore and on the ice lake: the bar against the ledger, and pictures. `--area=shore`, `--lang=en` | 3 min |
 | `world-boards.mjs` | The page of the boards on a computer and on a phone, in both languages, with 70 people on it: everybody by cultivation, the times of a dungeon, the tab of the Tower. Fails when a line runs out to the side. Pictures | 1 min |
+| `world-ladders.mjs` | The profile, the page of all boards and the tasks of the day, from the lobby, the open world and the arena, on a computer and on a phone. Also a lobby without a character, without the features and without a server. `--language vi` takes one. Pictures | 2 min for each language |
+| `world-tower-gate.mjs` | The gate to the Tower at Bến Đèn: there, and back to the same spot from the lobby, from a run and from a fall, with nobody left in the region meanwhile, then with the gate closed. `--language vi` takes one. Pictures | up to 6 min for each language |
 | `world-fights.mjs` | All five guardians of the dungeons by keyboard, nothing skipped. `HK_FIGHT=kiln:1` takes one, and needs 2 to 4 min for it | 3 min |
 | `world-fist.mjs` | The fist fighter: figure, moves, what others see | 68 s |
 | `world-seal.mjs` | The array master, the same way | 35 s |

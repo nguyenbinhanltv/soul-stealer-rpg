@@ -15,6 +15,7 @@ import { Outdated } from '../parts/Outdated';
 import { remember } from '../remember';
 import { carriesBlades } from '../../engine/calling';
 import { useHud, type GameCommands } from '../store';
+import { comeByGate } from '../towerGate';
 import { worldPage } from '../worldPage';
 import { Sandbox } from './Sandbox';
 import { Menu, type MenuScreenProps } from './Menu';
@@ -60,6 +61,7 @@ export function Title({ game, open, touch, direct, joinWorld }: MenuScreenProps<
       ? (who, arena, call) => {
           // The lobby opens on it the next time.
           if (flags.hub) remember('mode', arena ? 'arena' : 'world');
+          comeByGate(false);
           joinWorld(who, arena, call);
         }
       : undefined;

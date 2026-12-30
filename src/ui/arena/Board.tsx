@@ -4,11 +4,12 @@ import { useEffect, useRef, useState } from 'react';
 import { useT } from '../../i18n/useT';
 import type { ModeId } from '../../modes';
 import { readRanks } from '../../net/account';
-import { boardPage, boards, rating, type BoardId, type BoardLine, type RankBoard } from '../../world/ranks';
+import { boardPage, boards, type BoardId, type BoardLine, type RankBoard } from '../../world/ranks';
 import { countIn } from '../format';
 import { Button } from '../parts/Button';
 import { Choice } from '../parts/Choice';
 import { Crest } from '../parts/Crest';
+import { termIn } from './standing';
 
 type Page = number | 'mine';
 
@@ -85,12 +86,7 @@ export function Lines({ board, mode, busy, to }: { board: RankBoard; mode: ModeI
 /** What the points on it belong to, and how long they last. */
 function Term({ board: { term, ends }, mode }: { board: RankBoard; mode: ModeId }) {
   const t = useT(mode);
-  const text = !term
-    ? t('ranked.trial', { first: rating.first })
-    : ends && ends > Date.now()
-      ? t('ranked.season', { n: term, date: new Date(ends) })
-      : t('ranked.over', { n: term });
-  return <p className="ranks__note">{text}</p>;
+  return <p className="ranks__note">{termIn(t, { term, ends }, Date.now()) ?? t('ranked.over', { n: term })}</p>;
 }
 
 export function ArenaBoard({ mode }: { mode: ModeId }) {

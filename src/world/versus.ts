@@ -68,6 +68,9 @@ export type Match = {
   even?: true;
   /** Both have found each other in the search for a match that counts for their place. */
   ranked?: true;
+  /** The search has brought these two together. Missing in older records, and between two of whom one has invited the
+   * other. */
+  paired?: true;
   might?: [number, number];
 };
 export type RecordBook = {

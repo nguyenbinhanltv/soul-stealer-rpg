@@ -95,7 +95,8 @@
   }
   .lobby__box--tower > .lobby__calling {
     display: flex;
-    grid-column: span 2;
+    /* Over the whole box, which has one column on the smallest phones. */
+    grid-column: 1 / -1;
     align-items: center;
     gap: var(--space-6);
   }

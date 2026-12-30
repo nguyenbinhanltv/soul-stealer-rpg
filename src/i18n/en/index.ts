@@ -18,6 +18,8 @@ import hubLines from './hubLines';
 import hunts from './hunts';
 import journal from './journal';
 import keys from './keys';
+import ladders from './ladders';
+import tasks from './tasks';
 import lobby from './lobby';
 import notices from './notices';
 import pages from './pages';
@@ -33,6 +35,7 @@ import settings from './settings';
 import short from './short';
 import tales from './tales';
 import title from './title';
+import towerGate from './towerGate';
 import world from './world';
 import worldSettings from './worldSettings';
 
@@ -54,6 +57,8 @@ const english = {
   hunts,
   journal,
   keys,
+  ladders,
+  tasks,
   lobby,
   notices,
   pages,
@@ -69,6 +74,7 @@ const english = {
   short,
   tales,
   title,
+  towerGate,
   world,
   worldSettings,
 };

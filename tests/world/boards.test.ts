@@ -305,7 +305,7 @@ async function open(boards: Record<string, BoardView>, on: Feature[] = [...featu
     return boards[name] ? { ok: true, json: async () => boards[name] } : { ok: false, status: 503 };
   });
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
-  const props = { hero: reader(on) } as unknown as AdventureProps;
+  const props = { hero: reader(on), frame: {} } as unknown as AdventureProps;
   const page = await stage(() => h(WorldBoards, props));
   return { page, asked, rows: () => page.each('TR').map((tr) => tr.childNodes.map((cell) => cell.textContent)) };
 }

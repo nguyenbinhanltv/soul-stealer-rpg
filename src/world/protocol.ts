@@ -266,4 +266,6 @@ export type Reply =
   | { op: 'saving'; active: boolean }
   | { op: 'team'; members: Member[]; invite?: { name: string; id: string }; ping?: Signal }
   | { op: 'ping'; nonce: number }
+  /** They have gone through the gate of the Tower, which the page runs by itself. Nothing follows. */
+  | { op: 'tower' }
   | ({ op: 'blocked' } & Spoken);

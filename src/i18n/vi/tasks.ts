@@ -1,0 +1,47 @@
+import type english from '../en/tasks';
+import { areaLike } from '../phrase.ts';
+
+export default areaLike<typeof english>()({
+  title: 'Việc trong ngày',
+  any: 'Việc nào cũng làm được ở mọi chế độ.',
+  missed: 'Bỏ một ngày không mất gì.',
+  fresh: 'Việc mới sau {h} giờ {m} phút',
+
+  wins: 'Thắng trận',
+  winsTower: 'mỗi tầng vượt qua',
+  winsArena: 'mỗi hiệp thắng',
+  endings: 'Đánh đến cùng',
+  endingsTower: 'một lượt qua tầng 5',
+  endingsArena: 'một trận đấu đến hết',
+  lords: 'Hạ kẻ mạnh',
+  lordsTower: 'mỗi trùm tầng',
+  lordsArena: 'mỗi trận thắng',
+  far: 'Một mạch',
+  farTower: 'một lượt qua tầng 10',
+  farArena: 'một trận thắng không thua hiệp nào',
+  felled: 'mỗi {pack} địch tự tay hạ',
+  gate: 'mỗi lần phá Quỷ Môn đủ công',
+  warden: 'mỗi lần hạ Thạch Vệ',
+  stage: 'mỗi chặng phụ bản',
+  lord: 'mỗi thủ lĩnh phụ bản',
+  dungeon: 'trọn một phụ bản',
+  part: 'mỗi chặng ải săn',
+  huntLord: 'mỗi thủ lĩnh ải săn',
+  hunt: 'trọn một ải săn',
+  rift: 'mỗi khe nứt nhận đủ phần thưởng',
+  matches: 'Ở Võ Đài chỉ tính trận gặp qua Tìm trận, và với cùng một người tối đa {n} trận trong {hours} giờ.',
+
+  reading: 'Đang đếm những gì bạn làm hôm nay…',
+  count: '{done}/{goal}',
+  worth: '{ash} tro',
+  taken: 'Đã nhận',
+  take: 'Nhận {ash} tro',
+  taking: 'Đang nhận',
+  waits: '{ash} tro chờ nhận',
+  yesterday: 'Từ hôm qua: {task}',
+  room: 'Hôm nay Tháp, Võ Đài và các việc này còn cho bạn {left}/{most} tro.',
+  full: 'Hôm nay không nhận thêm tro được nữa. Việc đã xong sẽ chờ đến ngày mai.',
+  refused: 'Chưa nhận được. Hãy thử lại.',
+
+  paid: 'Việc trong ngày: {task} · +{ash} tro',
+});
