@@ -25,6 +25,7 @@ import { moves } from '../world/callings';
 import { HZ } from '../world/protocol';
 import { arenaShots, colossus, frameBoth, MAZE_SHARE } from './camera';
 import type { Shot } from './shot';
+import { stepBack } from './recoil';
 import { Haze } from './haze';
 import { WorldRift } from './worldRift';
 import type { KeptShadow } from './keptShadow';
@@ -38,7 +39,7 @@ import { signs } from '../world/signs';
 import { Warnings, bearing } from '../world/warnings';
 import { setWarning, SOUL_COLOR, HOSTILE_COLOR } from './palette';
 import { fallen } from '../world/reactions';
-import { kick, SkillLead, stepBack, SwingLead, tremble } from '../world/hand';
+import { kick, shareOf, SkillLead, SwingLead, tremble } from '../world/hand';
 import { tables } from '../world/crafts/craft';
 import { skills as fists } from '../world/crafts/fist';
 import { isWay } from '../world/crafts/sword';
@@ -947,7 +948,7 @@ export class WorldView {
     // Both stand eight metres apart when a round begins, and on an upright phone both have to be seen.
     const zoom =
       (link.staged ? 1 : this.w < this.h ? (arena && frame.duel ? 2.25 : 1.45) : frame.duel ? 1.23 : hall && hall.kind !== 'giant' ? 1.14 : 1) *
-      (1 + this.room + stepBack(age, this.settings.shake, !still, this.shake));
+      (1 + this.room + stepBack(age, shareOf(this.settings.shake, !still), this.shake));
     this.camera.position.set(
       this.eye.x,
       shot.lift + Math.sin(shot.pitch) * shot.distance * zoom,

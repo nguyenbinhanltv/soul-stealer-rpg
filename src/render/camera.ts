@@ -3,10 +3,10 @@ import { MathUtils, Vector3, type PerspectiveCamera } from 'three';
 import { placeOf } from '../game/army';
 import { ARMY, GIANT } from '../game/config';
 import type { EnemyKind, EnemyState, SimState } from '../game/types';
-import { stepBack } from '../world/hand';
 import type { FrameInfo, PlayerAnchors } from './contracts';
 import { Entrance, hasEntrance, stage, towards } from './entrance';
 import { Finale } from './finale';
+import { stepBack } from './recoil';
 import type { Shot } from './shot';
 
 const PLAY: Shot = { distance: 18.5, pitch: 0.82, yaw: 0, lift: 0.9, aside: 0, fov: 30 };
@@ -398,7 +398,7 @@ export class CameraRig {
 
     const { camera, eye: focus, punch, recoil, view } = this;
     recoil.age += dt;
-    const far = view.distance * (1 + stepBack(recoil.age, 'full', this.looks, recoil) * this.shakeScale);
+    const far = view.distance * (1 + stepBack(recoil.age, this.looks ? this.shakeScale : 0, recoil));
     const flat = Math.cos(view.pitch) * far;
     camera.position.set(focus.x + Math.sin(view.yaw) * flat, focus.y + Math.sin(view.pitch) * far, focus.z + Math.cos(view.yaw) * flat);
     camera.position.x += wobble(1) * shake * 0.45 + punch.x * this.shakeScale;
