@@ -96,8 +96,15 @@ export function nextWork(h: Hero) {
 const repeatStop = [0, 1, 3, 1];
 /** Everything the job asked for is done and only the visit is left. */
 export const workReady = (h: Hero, i: number) => repeatGoal(h, i) === journal[repeatStop[i]].stop;
+/** Mrs Tầm waits on the side of the dock that the road comes to, nearly five metres before its middle. */
+export const tam = { x: -1.3, z: 73.45 };
+/** Metres to a stop. Within three of Mrs Tầm he is as good as at the dock. */
+export function toStop({ area, id }: PointOfInterest, point: Site) {
+  const far = distance(point, marks(area)[id]);
+  return area === 'shore' && id === 'dock' ? Math.min(far, distance(point, tam) + 3) : far;
+}
 export const meet = (target: PointOfInterest, point: Site) =>
-  point.area === target.area && distance(point, marks(point.area)[target.id]) <= (target.id === 'dummy' ? 3 : 6);
+  point.area === target.area && toStop(target, point) <= (target.id === 'dummy' ? 3 : 6);
 
 const blows = 2;
 /** The bridge keeper has chosen what to teach and still has to show it. Nothing on the road waits for this. */

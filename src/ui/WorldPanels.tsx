@@ -55,7 +55,7 @@ import { GAP, Within } from './parts/Within';
 import { number, opening, placeIn, standingOf, useLines, useWords, whyNot } from './words';
 import { gateIsOpen } from './worldTower';
 import { within } from '../world/hub';
-import { journal, meet, storyGoal, storyPin } from '../world/story';
+import { journal, meet, storyGoal, storyPin, toStop } from '../world/story';
 /** What is done at a landmark, for whoever has pinned it. */
 const purpose: Record<string, string[]> = {
   forge: ['open', 'workshop', 'professions'],
@@ -114,9 +114,13 @@ export function localActions({ hero: h, frame: f, self: p }: Omit<Props, 'send'>
   if (enabled(h, 'story')) {
     const site = { ...p, area: f.area };
     const goal = storyGoal(h);
-    const npc = journal.findIndex((a) => meet(a.stop, site));
+    const told = h.journey!.story.choices.length;
+    const met = journal.flatMap((a, i) => (meet(a.stop, site) ? [i] : []));
+    met.sort((a, b) => toStop(journal[a].stop, site) - toStop(journal[b].stop, site));
+    // Whoever the tale waits for answers before a neighbour who stands nearer.
+    const npc = goal && goal === journal[told].stop && met.includes(told) ? told : (met[0] ?? -1);
     // Somebody new stands before Mrs Tầm. The button bears her name until he follows her tale, and not that of the forge behind.
-    if (!npc && !h.journey!.story.choices.length && !h.journey!.story.pinned) list.unshift(['story', visitor(npc)]);
+    if (!npc && !told && !h.journey!.story.pinned) list.unshift(['story', visitor(npc)]);
     else if (npc >= 0) list.push(['story', visitor(npc)]);
     else if (goal && meet(goal, site)) list.push(['story', say('field.story')]);
   }
