@@ -39,7 +39,7 @@ export function response(hero: Hero, f: Frame, p: Point): PlainCode | undefined 
 /** What he has of all his skills. The keys of the old layout have no place for more than the first one. */
 export const craftOf = (f: Frame) => (flags.keys ? f.craft : undefined);
 /** The skills on screen in the order of their keys, with the ticks until each is ready, how far it is, and what it lacks besides.
- * Thumbs have no room for the last one before it can be used. */
+ * Thumbs have no room for the last one before it can be used, and before a round the sets for it lie there. */
 export function skillsShown(f: Frame, self: Pose, touch: boolean, actors: readonly Pose[] = []) {
   const { calling = 'sword' } = self,
     craft = craftOf(f),
@@ -53,7 +53,7 @@ export function skillsShown(f: Frame, self: Pose, touch: boolean, actors: readon
       lacks = craft && lackOf(calling, id, has),
       usable = !rest && !lacks,
       lit = !!craft && !!look.lit?.(id, craft, usable);
-    return touch && slot === 'f' && !usable ? [] : [{ slot, id, rest, lacks, lit, ready: lacks ? 0 : rest ? Math.max(0, 1 - rest / whole) : 1 }];
+    return touch && slot === 'f' && (!usable || f.duel?.count) ? [] : [{ slot, id, rest, lacks, lit, ready: lacks ? 0 : rest ? Math.max(0, 1 - rest / whole) : 1 }];
   });
 }
 

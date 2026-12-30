@@ -176,3 +176,15 @@ it('has a button for each of the four, which fills up in the time that its own r
   expect(buttons()[0][2]).toBeCloseTo(0.5, 1);
   Object.assign(flags, DEFAULTS);
 });
+
+it('leaves the place of the last one to the sets for the next round, where thumbs press', () => {
+  Object.assign(flags, { keys: true });
+  const b = bout('fist', 'sword', 3);
+  b.craft.link = { by: 'rush', until: b.s.z.t + 200, family: 'slash' };
+  const f = seen(b),
+    slots = (count: number, touch: boolean) => skillsShown({ ...f, duel: { ...f.duel!, count } }, b.p, touch, [b.foe]).map(({ slot }) => slot);
+  expect(slots(0, true)).toEqual(['q', 'e', 'r', 'f']);
+  expect(slots(3, true)).toEqual(['q', 'e', 'r']);
+  expect(slots(3, false)).toEqual(['q', 'e', 'r', 'f']);
+  Object.assign(flags, DEFAULTS);
+});

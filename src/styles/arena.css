@@ -130,7 +130,11 @@
   font-size: var(--type-4);
 }
 
-/* The sets for the next round, and what both fight with. The sets stand on the page of the match too. */
+/* The sets for the next round, and what both fight with. The sets stand on the page of the match too. With more than one skill
+   the row of hexagons reaches so far to the left that they stand above it: `--seat` is where they end. */
+.world .hud:has(.bout):has(.hub-keys[data-many]) {
+  --seat: calc(var(--south) + 1.4 * var(--hex) + 30px);
+}
 .world :is(.bout-sets, .bout-gear, .bout-sets__alike) {
   margin: 0;
   font: 500 var(--type-2)/1.4 var(--body);
@@ -138,7 +142,7 @@
 }
 .world .hud :is(.bout-sets, .bout-gear, .bout-sets__alike) {
   position: absolute;
-  bottom: var(--south);
+  bottom: var(--seat, var(--south));
   left: 50%;
   width: 530px;
   transform: translateX(-50%);
@@ -239,10 +243,10 @@
 /* What is said in passing keeps clear of all this. */
 .world .hud:has(.bout) > .notes {
   top: auto;
-  bottom: var(--south);
+  bottom: var(--seat, var(--south));
 }
 .world .hud:has(.bout):has(.bout-sets, .bout-gear, .bout-sets__alike) > .notes {
-  bottom: calc(var(--south) + 132px);
+  bottom: calc(var(--seat, var(--south)) + 132px);
 }
 
 @media (--small) {
@@ -318,6 +322,10 @@
   }
   .world .bout {
     top: calc(var(--north) + 80px);
+  }
+  /* The readout stands above the hexagons here. */
+  .world .hud:has(.bout):has(.hub-keys[data-many]) {
+    --seat: 190px;
   }
   /* The readout above it has room for one line and the whole width for that. */
   .world .hud:has(.bout) .hub-level {

@@ -1,5 +1,6 @@
 /** Friend against friend in the arena, from asking to the result, with a round trip of 150 ms for both. One comes straight
- * from the entry and the other out of the world, and both go home afterwards. At last they meet at the ring by the lake. */
+ * from the entry and the other out of the world, and both go home afterwards. At last they meet at the ring by the lake.
+ * The one at a computer has the keys of the flag `keys`, and with them the whole row of his skills. */
 import assert from 'node:assert/strict';
 import { createServer } from 'vite';
 import { launch } from './world-browser.mjs';
@@ -17,7 +18,8 @@ const grown = (name, calling, level) => {
   unlock(h, [...features], 0);
   h.journey.book.passed = 3;
   Object.assign(h.journey.relics, { won: [0, 1, 2, 3, 4], taken: [0, 1, 2, 3, 4] });
-  for (const p of h.presets) Object.assign(p, { weapon: 'sun', charm: 'pearl' });
+  // The third set is another one, or there is nothing to choose from between two rounds.
+  for (const p of h.presets.slice(0, 2)) Object.assign(p, { weapon: 'sun', charm: 'pearl' });
   syncBench(h);
   for (const item of h.journey.bench.items) Object.assign(item, { level, lines: [item.id === 'sun' ? 'wide' : 'light', 'plain'] });
   return h;
@@ -37,16 +39,19 @@ const far = (page) =>
       }
     };
   }, RTT / 2);
-/** What both fight with ends on the screen and lies under nothing that has to be read or pressed. */
+const keyed = (page) => page.addInitScript(() => location.protocol === 'http:' && sessionStorage.setItem('hon-kiem.try', 'keys'));
+/** What both fight with, and the sets for the next round, end on the screen and lie under nothing that has to be read or pressed. */
 const clear = async (p) => {
   const lies = await p.page.evaluate(() => {
     const boxes = (names) => [...document.querySelectorAll(names)].map((e) => [e.className, e.getBoundingClientRect()]).filter(([, r]) => r.width);
-    const [box, table] = ['.bout-banner', '.bout-gear'].map((name) => boxes(name)[0][1]);
-    const over = boxes('.notes, .world-actions, .hub-alert, .touch__buttons > *, .touch__stick, .hub-vital').filter(
-      ([, r]) => [box, table].some((b) => r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top),
+    const shown = boxes('.bout-banner, .bout-gear, .bout-sets > *').map(([, r]) => r);
+    const over = boxes('.notes, .world-actions, .hub-alert, .touch__buttons > *, .touch__stick, .hub-vital, .arsenal').filter(
+      ([, r]) => shown.some((b) => r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top),
     );
-    return { box: { top: box.top, bottom: table.bottom }, high: innerHeight, over: over.map(([name, r]) => [name, r.toJSON()]) };
+    const box = { top: Math.min(...shown.map((r) => r.top)), bottom: Math.max(...shown.map((r) => r.bottom)) };
+    return { box, parts: shown.length, high: innerHeight, over: over.map(([name, r]) => [name, r.toJSON()]) };
   });
+  assert.ok(lies.parts > 1, 'Only ' + lies.parts + ' of it is there');
   assert.ok(lies.box.top >= 0 && lies.box.bottom <= lies.high && !lies.over.length, JSON.stringify(lies));
 };
 /** Who is counted where. The processes report it now and then. */
@@ -62,7 +67,7 @@ try {
       acc.id,
       JSON.stringify(grown(name, calling, level)),
     ]);
-    const p = await f.play(acc, { prepare: far, ...how });
+    const p = await f.play(acc, { prepare: (page) => Promise.all([far(page), !how.touch && keyed(page)]), ...how });
     p.page.setDefaultTimeout(8000);
     p.press = (label) => {
       const button = p.page.getByRole('button', { name: label, exact: true });
@@ -100,6 +105,7 @@ try {
   await a.page.locator('.bout-gear').waitFor();
   await a.shot('arena-count');
   await b.shot('arena-count-small');
+  assert.equal(await a.page.locator('.arsenal button').count(), 7, 'Not the whole row');
   for (const p of players) await clear(p);
   // The server fights with the numbers that both have been shown.
   const { sides } = a.arena.match;
@@ -111,6 +117,7 @@ try {
   const gap = () => Math.hypot(rival(a).x - a.self.x, rival(a).z - a.self.z);
   const begun = a.frame.tick;
   let shown = false,
+    chose = false,
     answered = begun;
   while (a.frame.duel) {
     const foe = rival(a);
@@ -118,6 +125,14 @@ try {
     if (b.frame.duel && b.frame.tick - answered > 4 * 60) {
       answered = b.frame.tick;
       await b.page.keyboard.press('k');
+    }
+    if (!chose && a.frame.duel?.round > 1 && a.frame.duel.count) {
+      chose = true;
+      for (const p of players) {
+        await p.page.locator('.bout-sets').waitFor();
+        await p.shot('arena-sets' + (p === b ? '-small' : ''));
+        await clear(p);
+      }
     }
     if (!foe?.hp) {
       await a.page.waitForTimeout(100);
@@ -136,6 +151,7 @@ try {
     }
     assert.ok(a.frame.tick - begun < 300 * 60, 'No end to it');
   }
+  assert.ok(chose, 'No choice between two rounds');
   const seconds = Math.round((a.frame.tick - begun) / 60);
   await until(() => players.every((p) => p.hero.journey.record.last.length), 'record');
   await a.shot('arena-won');

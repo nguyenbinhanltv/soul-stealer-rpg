@@ -14,6 +14,7 @@ export const scenes = {
   thrust: { calling: 'sword', slot: 'q', apart: 3.2, frames: [10, 24, 36, 46, 52, 64] },
   flyblade: { calling: 'sword', slot: 'e', apart: 5.5, frames: [10, 24, 36, 46, 56, 68] },
   wheel: { calling: 'sword', slot: 'r', apart: 2.6, needs: (p) => (p.craft.heat = 100), frames: [10, 24, 38, 54, 70, 100, 130, 160, 200] },
+  wheel_out: { calling: 'sword', slot: 'r', apart: 5.5, needs: (p) => (p.craft.heat = 100), more: [[90, 'r']], frames: [84, 100, 115, 128, 136, 145] },
   issen: { calling: 'sword', slot: 'f', apart: 4, needs: (p, t, foe, zone) => zone.openUntil.set(foe.id, t + 90), frames: [6, 18, 30, 42, 50, 62] },
   punch: { calling: 'fist', slot: 'slash', apart: 1.5, frames: [10, 24, 36, 44, 52, 64] },
   rush: { calling: 'fist', slot: 'q', apart: 4.6, frames: [10, 24, 36, 46, 52, 64] },
@@ -36,7 +37,7 @@ export class Match {
   /** `page` draws, as in world-motion-stage.mjs. `mine` and `theirs` are callings, `press` says for a tick and a fighter which
    * keys he holds and where he goes, and `delay` counts in milliseconds, one way. */
   constructor(M, page, { mine, theirs, press, delay, setup }) {
-    Object.assign(this, { M, page, press, delay, ack: 0, seq: 0, owed: 0, sent: 0, held: 0, up: [], down: [] });
+    Object.assign(this, { M, page, press, delay, ack: 0, seq: 0, owed: 0, sent: 0, held: 0, holds: 0, up: [], down: [] });
     this.spar = new M.Spar('m', [mine, theirs].map((calling, i) => ({
       id: ['me', 'p1'][i], name: ['Lam', 'Vân'][i], blade: 'slash', calling, auto: false, session: true, falls: true, arts: true,
       numbers: M.withArts(M.numbers(calling), calling),
@@ -96,7 +97,10 @@ export class Match {
       this.ack = seq;
     }
     me.lastInput = foe.lastInput = zone.t;
-    foe.input = { x: 0, z: 0, keys: 0, ...this.press(this.tick, 1) };
+    // The page of the other one, too, sends a key once, or what lets go of a ward would begin it and let go of it at once.
+    const { keys = 0, x = 0, z = 0 } = this.press(this.tick, 1);
+    foe.input = { x, z, keys: keys & ~this.holds };
+    this.holds = keys;
     spar.step();
     const early = zone.t % 4 !== 0;
     if (early && !zone.urgent.size) return;
