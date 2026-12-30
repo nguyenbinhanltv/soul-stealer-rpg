@@ -12,7 +12,7 @@ import { unlock } from '../../src/world/journey';
 import { setupSaid } from '../../src/world/merits';
 import { profile, realms } from '../../src/world/progression';
 import { ownLines } from '../../src/world/say';
-import { standing, voice, voiceOf } from '../../src/world/voice';
+import { standing, voice } from '../../src/world/voice';
 
 const english = { ...sharedEnglish, ...englishOpenWorld };
 const vietnamese = { ...sharedVietnamese, ...vietnameseOpenWorld };
@@ -134,10 +134,10 @@ test('Luyện khí climbs under its own names, and Võ đạo keeps the ten it h
 test('without the choice every line stays as it was written', () => {
   const h = freshHero('An', 'fist');
   unlock(h, ['realm'], 0);
-  for (const line of ownLines().keys()) expect(voiceOf(h)(line)).toBe(line);
+  for (const line of ownLines().keys()) expect(reader(speakers.vi, h)(line)).toBe(line);
   expect(standing(h)).toBeUndefined();
   unlock(h, ['realm', 'classes'], 0);
-  expect(voiceOf(h)('Kiếm phổ')).toBe('Quyền phổ');
+  expect(reader(speakers.vi, h)('Kiếm phổ')).toBe('Quyền phổ');
   expect(reader(speakers.vi, h)(setupSaid({ preset: current(h) }))).toMatch(/^(Phản|Lướt) Quyền · Quấn vải · (Liên|Điểm|Băng) Kình và /);
 });
 test('calls the swordsman by the name of his class today, also where a receipt still has the first one', () => {
@@ -152,7 +152,7 @@ test('two ways of climbing compare by the number of the step', () => {
     const h = freshHero('An', c);
     unlock(h, ['realm', 'classes'], 0);
     h.xp = 6000;
-    return [voiceOf(h)(profile(h)!.name), standing(h)];
+    return [reader(speakers.vi, h)(profile(h)!.name), standing(h)];
   });
   expect(told).toEqual([
     ['Khai Khiếu', 'Kiếm Sĩ · Cảnh III'],

@@ -212,7 +212,7 @@ export default area({
   branchAtStone: 'Choose a branch at the stone tablet',
   secondSlot: 'Forge the second skill slot',
   openShortcut: 'Open the shortcut to the dock',
-  lampInGrove: 'Pick up the lantern in the bamboo forest',
+  lampInGrove: 'Pick up the lantern in the bamboo grove',
   holdLamps: 'Hold the two lanterns · {done}/8 enemies',
   gateOrLamps: 'Break the gate or hold the two lanterns',
   lampOnBoat: 'Cut down the lantern on Vong Thuyền (Lost Boat)',
