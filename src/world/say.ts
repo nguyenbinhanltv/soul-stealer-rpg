@@ -111,8 +111,10 @@ export const textOf = (said: Said): string =>
 
 export const wordsOf = (said: Word): string => (typeof said === 'string' ? said : textOf(said));
 
-/** What a receipt keeps beside its sentence: what was said, what came and went by it, and whom else it is about. */
-export type Detail = { said: Saying[]; came?: Goods; went?: Goods; whom?: string[] };
+/** What a receipt keeps beside its sentence: what was said, what came and went by it, and whom else it is about. `paired`
+ * is only there for a match that counts for the tasks of the day (`credited`): the rounds that this one and the other one
+ * have won. */
+export type Detail = { said: Saying[]; came?: Goods; went?: Goods; whom?: string[]; paired?: [number, number] };
 export function detailOf(note: Said): Detail {
   const said = listed(note);
   const total = (which: 'came' | 'went') => {

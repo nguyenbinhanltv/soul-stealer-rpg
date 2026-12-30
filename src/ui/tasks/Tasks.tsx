@@ -3,6 +3,7 @@
 import { useT } from '../../i18n/useT';
 import type { ModeId } from '../../modes';
 import { DAILY_ASH } from '../../tower/rewards';
+import { perOpponent, remembered } from '../../world/ranks';
 import { isDone, pack, taskAsh, waiting, type Task, type TaskKind } from '../../world/tasks';
 import { Button } from '../parts/Button';
 import { Meter } from '../parts/Meter';
@@ -75,6 +76,7 @@ export function Tasks({ mode, titled = false }: { mode: ModeId; titled?: boolean
           <One key={task.kind} mode={mode} task={task} modes={view.modes} />
         ))}
       </ul>
+      {view.modes.includes('arena') && <p className="settings__hint">{t('tasks.matches', { n: perOpponent, hours: remembered })}</p>}
       <p className="settings__hint">{due.length > now.length ? t('tasks.full') : t('tasks.room', { left: view.left, most: DAILY_ASH })}</p>
     </section>
   );

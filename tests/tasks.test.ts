@@ -52,6 +52,7 @@ it('shows how each task is done in every mode, what is left from yesterday and w
   const { page } = await open('page', day);
   const [wins, lords, far] = page.each('LI').map((one) => page.text(one));
   expect(wins).toBe('Win fights20 ash10/10Infinite Towereach floor you clearOpen Worldevery 5 enemies you fell yourself, or a stage of a dungeon or a huntArenaeach round you win');
+  expect(page.text()).toContain('only matches found by searching count, and at most 3 against the same opponent within 24 hours');
   expect(lords).toContain('1/2');
   expect(far).toContain('Collected');
   expect(page.text()).toContain('New ones in 5 h 2 min');
@@ -63,6 +64,7 @@ it('shows how each task is done in every mode, what is left from yesterday and w
 it('names only the modes that are open', async () => {
   const { page } = await open('page', { ...day, modes: ['world'] });
   expect(page.text(page.each('LI')[0])).not.toMatch(/Tower|Arena/);
+  expect(page.text()).not.toContain('only matches');
   await page.leave();
 });
 

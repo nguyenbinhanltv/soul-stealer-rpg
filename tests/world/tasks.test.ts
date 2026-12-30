@@ -13,6 +13,8 @@ import { MODES, type ModeId } from '../../src/modes';
 import { DAILY_ASH } from '../../src/tower/rewards';
 import type { Hero } from '../../src/world/build';
 import { detailOf } from '../../src/world/say';
+import { perOpponent } from '../../src/world/ranks';
+import { prizes } from '../../src/world/rift';
 import { asks, taskAsh, taskKinds, waiting, type Task, type TaskKind } from '../../src/world/tasks';
 import { battleReceipt, newRecord, type Match, type Round } from '../../src/world/versus';
 import type { Grants } from '../../src/world/zone';
@@ -34,29 +36,38 @@ it('draws three different tasks for a day, the same ones each time, and every ki
 });
 
 const round = (winner: 0 | 1 | null): Round => ({ winner, might: [1000, 1000], blades: ['slash', 'crush'], score: [0.5, 1], duration: 40, sets: [0, 0] });
-/** Won by the first in two rounds unless `over` says otherwise. */
+/** Two whom the search has brought together. Won by the first in two rounds unless `over` says otherwise. */
 const match = (a: string, b: string, over: Partial<Match> = {}): Match => ({
   ...{ id: randomUUID(), war: false, members: [{ id: a, name: 'An' }, { id: b, name: 'Bình' }], blades: ['slash', 'crush'], score: [2, 0], winner: 0 },
-  ...{ duration: 80, objectives: [0, 0], arena: true, might: [1000, 1000], rounds: [round(0), round(0)] },
+  ...{ duration: 80, objectives: [0, 0], arena: true, paired: true, might: [1000, 1000], rounds: [round(0), round(0)] },
   ...over,
 });
 /** What a match counts for whoever is `id` in it, by the line that it really writes. */
-const matched = (over: Partial<Match> = {}, id = 'a') => {
+const matched = (paired: Line['paired'], over: Partial<Match> = {}, id = 'a') => {
   const said = battleReceipt({ journey: { record: newRecord() } } as Hero, id, match('a', 'b', over), 0);
-  return deedsOf({ source: 'battle/x', command: 'duel', said: detailOf(said).said, n: 1 });
+  return deedsOf({ source: 'battle/x', command: 'duel', said: detailOf(said).said, paired, n: 1 });
 };
 const line = (source: string, command = 'won', more: Partial<Line> = {}): Line => ({ source, command, said: null, n: 1, ...more });
 
-it('counts the rounds and matches of the arena, but none that somebody gave up or fought with a friend outside', () => {
-  expect(matched()).toEqual({ wins: 2, endings: 1, lords: 1, far: 1 });
-  expect(matched({}, 'b')).toEqual({ wins: 0, endings: 1, lords: 0, far: 0 });
-  expect(matched({ score: [2, 1] })).toEqual({ wins: 2, endings: 1, lords: 1, far: 0 });
-  expect(matched({ winner: null, score: [1, 1] })).toEqual({ wins: 1, endings: 1, lords: 0, far: 0 });
-  // The other one has left: that is a win, though nobody knows of how many rounds.
-  expect(matched({ forfeited: 'b' })).toEqual({ wins: 1, endings: 1, lords: 1, far: 1 });
-  expect(matched({ forfeited: 'a', winner: 1 })).toEqual({});
-  expect(matched({ arena: undefined })).toEqual({});
-  expect(matched({ even: true })).toEqual({ wins: 2, endings: 1, lords: 1, far: 1 });
+it('counts the rounds and matches of the arena, and of one that somebody has left only what was fought', () => {
+  expect(matched([2, 0])).toEqual({ wins: 2, endings: 1, lords: 1, far: 1 });
+  expect(matched([0, 2], {}, 'b')).toEqual({ wins: 0, endings: 1, lords: 0, far: 0 });
+  expect(matched([2, 1], { score: [2, 1] })).toEqual({ wins: 2, endings: 1, lords: 1, far: 0 });
+  expect(matched([1, 1], { winner: null, score: [1, 1] })).toEqual({ wins: 1, endings: 1, lords: 0, far: 0 });
+  expect(matched([2, 0], { even: true })).toEqual({ wins: 2, endings: 1, lords: 1, far: 1 });
+  // The other one has left after the first round.
+  expect(matched([1, 0], { score: [1, 0], forfeited: 'b' })).toEqual({ wins: 1, endings: 1, lords: 1, far: 0 });
+  expect(matched([1, 0], { score: [1, 0], forfeited: 'a', winner: 1 })).toEqual({ wins: 1, endings: 0, lords: 0, far: 0 });
+  // Nothing is written beside a line that does not count, nor beside any of an older release.
+  expect(matched(undefined)).toEqual({});
+});
+
+it('takes a hunt and a rift for one fight each, however many parts they have', () => {
+  const stages = [0, 1, 2, 3, 4].map((n) => deedsOf(line(`trail/x/${n}`)));
+  expect(stages.slice(0, 4)).toEqual(Array(4).fill({ wins: 1, endings: 0, lords: 0, far: 0 }));
+  expect(stages[4]).toEqual({ wins: 1, endings: 1, lords: 1, far: 1 });
+  const parts = prizes.map((_, n) => deedsOf(line(`drop/x/shore/rift/9/${n}`, 'rift')));
+  expect(parts).toEqual([{}, {}, {}, {}, { wins: 1, endings: 1 }]);
 });
 
 it('counts the floors that a run has left behind, and the lords among them', () => {
@@ -125,6 +136,16 @@ const enough: Record<ModeId, (store: WorldStore, pg: pg.Client, me: Someone) => 
   },
 };
 
+/** What everything in the journal of somebody counts for, whatever this day asks for. Without the enemies felled by hand. */
+async function deedsIn(pg: pg.Client, { id }: Someone) {
+  const { rows } = await pg.query<Line>(
+    "SELECT source,command,detail->'said' AS said,detail->'paired' AS paired,1 AS n FROM world_receipt WHERE character_id=$1 AND command<>'mob'",
+    [id],
+  );
+  const deeds = rows.filter((r) => !/^(cmd|arena|trail\/.*entry)/.test(r.source)).map(deedsOf);
+  return Object.fromEntries(taskKinds.map((kind) => [kind, deeds.reduce((n, deed) => n + (deed[kind] ?? 0), 0)])) as Record<TaskKind, number>;
+}
+
 db.each(MODES.map((mode) => [mode] as const))('can all be done in one mode: %s', (mode) =>
   isolated(async (store, _, pg) => {
     const me = await linked(store(), 'Miên');
@@ -133,12 +154,68 @@ db.each(MODES.map((mode) => [mode] as const))('can all be done in one mode: %s',
     const { day, tasks } = await store().tasks(me.id);
     expect(tasks).toEqual(drawn(day).map((task) => ({ ...task, done: task.goal })));
     // Whatever the day asks for, there is enough of it.
-    const { rows } = await pg.query<Line>("SELECT source,command,detail->'said' AS said,1 AS n FROM world_receipt WHERE character_id=$1 AND command<>'mob'", [me.id]);
-    const deeds = rows.filter((r) => !/^(cmd|arena|trail\/.*entry)/.test(r.source)).map(deedsOf);
-    for (const kind of taskKinds) {
-      const sum = deeds.reduce((n, deed) => n + (deed[kind] ?? 0), mode === 'world' && kind === 'wins' ? 5 : 0);
-      expect(sum, kind).toBeGreaterThanOrEqual(Math.max(...asks[kind]));
-    }
+    const sum = await deedsIn(pg, me);
+    if (mode === 'world') sum.wins += 5;
+    for (const kind of taskKinds) expect(sum[kind], kind).toBeGreaterThanOrEqual(Math.max(...asks[kind]));
+  }, everything),
+);
+
+db('counts a match only when the search has made it, a round was fought to its end, and he has fought in it', () =>
+  isolated(async (store, _, pg) => {
+    const me = await linked(store(), 'Miên');
+    let n = 0;
+    /** What one match counts for him and for the other one, whom he has never met before. */
+    const worth = async (over: Partial<Match>) => {
+      const other = await linked(store(), 'Bạn ' + 'abcdefghij'[n++]),
+        before = await deedsIn(pg, me);
+      await store().persist([{ grants: {}, match: match(me.id, other.id, typeof over.forfeited === 'string' ? { ...over, forfeited: over.forfeited === 'me' ? me.id : other.id } : over) }], 0, []);
+      const after = await deedsIn(pg, me);
+      return [taskKinds.map((kind) => after[kind] - before[kind]), Object.values(await deedsIn(pg, other))];
+    };
+    const nothing = [0, 0, 0, 0];
+    expect(taskKinds).toEqual(['wins', 'endings', 'lords', 'far']);
+    expect(await worth({})).toEqual([[2, 1, 1, 1], [0, 1, 0, 0]]);
+    expect(await worth({ ranked: true })).toEqual([[2, 1, 1, 1], [0, 1, 0, 0]]);
+    // A friend was invited, or it was fought in the open world.
+    expect(await worth({ paired: undefined })).toEqual([nothing, nothing]);
+    expect(await worth({ paired: undefined, arena: undefined, rounds: undefined })).toEqual([nothing, nothing]);
+    // Left in the first round, by either of them.
+    expect(await worth({ forfeited: 'other', score: [0, 0], rounds: [] })).toEqual([nothing, nothing]);
+    expect(await worth({ forfeited: 'me', winner: 1, score: [0, 0], rounds: [] })).toEqual([nothing, nothing]);
+    // Left after a round.
+    expect(await worth({ forfeited: 'other', score: [1, 0], rounds: [round(0)] })).toEqual([[1, 1, 1, 0], [0, 0, 0, 0]]);
+    expect(await worth({ forfeited: 'me', winner: 1, score: [1, 0], rounds: [round(0)] })).toEqual([[1, 0, 0, 0], [0, 1, 1, 0]]);
+    // The other one has only stood there.
+    const still = { ...round(0), score: [1, 0] as [number, number] };
+    expect(await worth({ rounds: [still, still] })).toEqual([[2, 1, 1, 1], nothing]);
+    // A line from before says nothing about who has brought them together.
+    await pg.query("UPDATE world_receipt SET detail=detail-'paired'");
+    expect(Object.values(await deedsIn(pg, me))).toEqual(nothing);
+    expect(await books(pg)).toEqual(balanced);
+  }, everything),
+);
+
+db('counts three matches a day between the same two, and none between two who play on one device', () =>
+  isolated(async (store, _, pg) => {
+    const [me, other, twin] = [await linked(store(), 'Miên'), await linked(store(), 'Sương'), await linked(store(), 'Hai')];
+    const against = async ({ id }: Someone, over: Partial<Match> = {}) => {
+      await store().persist([{ grants: {}, match: match(me.id, id, over) }], 0, []);
+      return (await deedsIn(pg, me)).lords;
+    };
+    const won = [];
+    // One that does not count takes no place.
+    for (const over of [{ paired: undefined }, {}, { ranked: true as const }, {}, {}, { ranked: true as const }]) won.push(await against(other, over));
+    expect(won).toEqual([0, 1, 2, 3, 3, 3]);
+    expect(perOpponent).toBe(3);
+    expect((await deedsIn(pg, other)).endings).toBe(3);
+    // Somebody else still counts, and a day later so do these two.
+    expect(await against(await linked(store(), 'Liên'))).toBe(4);
+    await pg.query("UPDATE world_receipt SET at=at-interval '23 hours'");
+    expect(await against(other)).toBe(4);
+    await pg.query("UPDATE world_receipt SET at=at-interval '61 minutes'");
+    expect(await against(other)).toBe(5);
+    await pg.query("INSERT INTO world_access(owner,device,kind) SELECT $1,device,'switch' FROM world_access WHERE owner=$2 AND device IS NOT NULL LIMIT 1", [twin.id, me.id]);
+    expect(await against(twin)).toBe(5);
   }, everything),
 );
 

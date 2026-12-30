@@ -11,7 +11,7 @@ export default {
   winsArena: 'each round you win',
   endings: 'See it through',
   endingsTower: 'a run past floor 5',
-  endingsWorld: 'a stage of a dungeon or a hunt, or Quỷ Môn (Demon Gate) held',
+  endingsWorld: 'a stage of a dungeon, a whole hunt, or Quỷ Môn (Demon Gate) held',
   endingsArena: 'a match fought to its end',
   lords: 'Beat the strong',
   lordsTower: 'each lord of a floor',
@@ -21,6 +21,7 @@ export default {
   farTower: 'a run past floor 10',
   farWorld: 'a whole dungeon, or a whole hunt',
   farArena: 'a match won without losing a round',
+  matches: 'In the arena only matches found by searching count, and at most {n} against the same opponent within {hours} hours.',
 
   count: '{done}/{goal}',
   worth: '{ash} ash',

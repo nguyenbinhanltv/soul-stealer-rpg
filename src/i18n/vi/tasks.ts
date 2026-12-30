@@ -12,7 +12,7 @@ export default areaLike<typeof english>()({
   winsArena: 'mỗi hiệp thắng',
   endings: 'Đánh đến cùng',
   endingsTower: 'một lượt qua tầng 5',
-  endingsWorld: 'một chặng phụ bản, săn trùm, hoặc một lần giữ Quỷ Môn',
+  endingsWorld: 'một chặng phụ bản, trọn một chuyến săn trùm, hoặc một lần giữ Quỷ Môn',
   endingsArena: 'một trận đấu đến hết',
   lords: 'Hạ kẻ mạnh',
   lordsTower: 'mỗi trùm tầng',
@@ -22,6 +22,7 @@ export default areaLike<typeof english>()({
   farTower: 'một lượt qua tầng 10',
   farWorld: 'trọn một phụ bản, hoặc trọn một chuyến săn trùm',
   farArena: 'một trận thắng không thua hiệp nào',
+  matches: 'Ở Võ Đài chỉ tính trận gặp qua Tìm trận, và với cùng một người tối đa {n} trận trong {hours} giờ.',
 
   count: '{done}/{goal}',
   worth: '{ash} tro',

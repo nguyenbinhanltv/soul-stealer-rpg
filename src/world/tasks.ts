@@ -6,11 +6,12 @@ import type { ModeId } from '../modes';
  *
  * |           | Tower                       | Open world                                 | Arena                  |
  * | `wins`    | a floor left behind         | five enemies felled by hand, or a won fight | a round won            |
- * | `endings` | a run past the first lord   | a won fight                                | a match fought out     |
+ * | `endings` | a run past the first lord   | a won fight, but only the last of a hunt   | a match fought out     |
  * | `lords`   | a lord of a floor           | a lord                                     | a match won            |
  * | `far`     | a run past the second lord  | a dungeon or a hunt, to the last fight     | a match with no round lost |
  *
- * A won fight is one in a dungeon or a hunt, a rift, the gate or the Warden. Automatic hunting counts for nothing. */
+ * A won fight is one in a dungeon or a hunt, a rift that was filled to its end, the gate or the Warden. Automatic hunting
+ * counts for nothing, and of the matches only those of the search (`credited` in server/world/tasks.ts). */
 export const asks = { wins: [8, 10, 12], endings: [2, 3], lords: [2, 3], far: [1] } as const;
 export type TaskKind = keyof typeof asks;
 export const taskKinds = Object.keys(asks) as TaskKind[];

@@ -186,7 +186,7 @@ export class Room {
     const { rounds: done, bout } = this,
       last = bout.result;
     if (bout.aborted || !last) return;
-    const { even, ranked } = this.terms;
+    const { even, ranked, waits } = this.terms;
     return {
       ...last,
       ...this.ending,
@@ -194,6 +194,7 @@ export class Room {
       rounds: done,
       ...(even && { even }),
       ...(ranked && { ranked }),
+      ...(waits && { paired: true as const }),
       might: this.might,
       duration: done.reduce((sum, r) => sum + r.duration, last.forfeited ? last.duration : 0),
     };

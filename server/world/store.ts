@@ -4,7 +4,7 @@ import { closeMatch } from './lanternWars';
 import { canLead, lead } from './guilds';
 import { battleReceipt } from '../../src/world/versus';
 import { Boards, boardsSchema, boardsVersion, cleared, look } from './boards';
-import { payments, tasksOf, tasksSchema, tasksVersion } from './tasks';
+import { credited, payments, tasksOf, tasksSchema, tasksVersion } from './tasks';
 import { Books, Reader, booksSchema, type Keep } from './books';
 import { askErase, clearJournals, erase, eraseSchema, forgetRest, keepHero, nextErasure } from './erase';
 import { hallSchema, transact, type HallRequest } from './hall';
@@ -124,6 +124,8 @@ type Mutation = {
   when?: (h: Hero) => boolean;
   /** A mere sentence leaves a receipt without data, like one of an older release. Nothing in the game does that. */
   apply: (h: Hero) => Word;
+  /** What the receipt keeps beside what was said. */
+  also?: Partial<Detail>;
 };
 /** `said` is missing for an order that an older release has carried out. */
 export type Receipt = { id: string; hero: Hero; message: string; said?: Saying[] };
@@ -790,7 +792,7 @@ export class WorldStore {
     const receipts: Receipt[] = [];
     const ledger = [],
       risen = new Map<string, number>();
-    for (const { id, source, command, version, apply, when } of actions) {
+    for (const { id, source, command, version, apply, when, also } of actions) {
       const hero = accounts.get(id)!;
       if (when && !when(hero)) continue;
       const key = id + '/' + source;
@@ -806,7 +808,7 @@ export class WorldStore {
       const had = hero.xp;
       const note = apply(hero),
         message = wordsOf(note),
-        detail = message && typeof note !== 'string' ? detailOf(note) : undefined;
+        detail = message && typeof note !== 'string' ? { ...detailOf(note), ...also } : undefined;
       syncBench(hero);
       const { bench, relics } = hero.journey ?? {};
       const holding = holdings(hero),
@@ -1110,9 +1112,11 @@ export class WorldStore {
       for (const e of events)
         if (e.match && (await closeMatch(this.db, e.match))) {
           const b = e.match,
-            verdicts = this.ranks && b.ranked ? await judge(this.db, b) : undefined;
+            verdicts = this.ranks && b.ranked ? await judge(this.db, b) : undefined,
+            counts = this.flags.includes('daily_tasks') ? await credited(this.db, b) : undefined;
           for (const { id } of [...b.members, ...(b.subs ?? [])]) {
             const verdict = verdicts?.get(id),
+              paired = counts?.get(id),
               ash = verdict?.ash;
             actions.push({
               id,
@@ -1120,6 +1124,7 @@ export class WorldStore {
               command: b.war ? 'war' : 'duel',
               version: null,
               apply: (h) => battleReceipt(h, id, b, Date.now(), verdict),
+              ...(paired && { also: { paired } }),
             });
             // A line of its own, because the limit of the day goes by where the ash is from.
             if (ash) actions.push({ id, source: 'arena/' + b.id, command: 'ranked', version: null, apply: (h) => prize(h, ash) });
