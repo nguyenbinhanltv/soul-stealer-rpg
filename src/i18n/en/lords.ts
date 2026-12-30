@@ -36,7 +36,7 @@ export default area({
   wait: { one: 'Wait for an opening · {n} fighter', other: 'Wait for an opening · {n} fighters' },
   /** What a fight pays, and what for. */
   earn: 'Strike at every opening or parry, all through the fight, to earn {xp} cultivation · {ash} ash.',
-  leave: 'You give up the fight with {boss} and what you earned in it.',
+  leave: 'You give up this fight ({boss}) and what you earned in it.',
   leaveKept: 'Your last checkpoint stays, and your companions can fight on.',
   leaveOn: 'Your companions can fight on.',
 

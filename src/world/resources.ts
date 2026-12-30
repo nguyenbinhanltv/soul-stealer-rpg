@@ -21,5 +21,5 @@ export function actionTip(frame: Frame, art?: Art | 'none'): Saying | undefined 
   if (art === 'breath' && frame.chase && frame.cast < frame.chase)
     return say('field.breathLeft', { seconds: Math.ceil(frame.chase / HZ) });
   if (frame.still) return say('field.stillWater');
-  if (frame.refund) return say('field.sooner', { seconds: (frame.refund / HZ).toFixed(1).replace('.', ',') });
+  if (frame.refund) return say('field.sooner', { seconds: Math.round((frame.refund / HZ) * 10) / 10 });
 }

@@ -7,6 +7,8 @@ import { camps, offset } from '../../src/world/shore';
 import { fighter } from './arena';
 import { actionTip, nextSoul, rebate, rebateCap } from '../../src/world/resources';
 import { shown } from './spoken';
+import { speakers } from '../../src/i18n';
+import { reader } from '../../src/ui/words';
 
 function ground(calling: Calling, preview = true, count = 0) {
   const z = new Zone('shore','resources',preview);
@@ -100,6 +102,9 @@ describe('the second button in area previews', () => {
     expect(shown(actionTip({...f,noTarget:true},'body'))).toBe('Cần mục tiêu');
     expect(shown(actionTip(f,undefined))).toBe('Tĩnh Thủy');
     expect(shown(actionTip({...f,areaPreview:undefined},'body'))).toBe('');
+    const sooner = {...ground('fist').frame(), refund:18};
+    expect(shown(actionTip(sooner))).toBe('Bớt 0,3s');
+    expect(reader(speakers.en, undefined)(actionTip(sooner)!)).toBe('0.3s sooner');
   });
 });
 

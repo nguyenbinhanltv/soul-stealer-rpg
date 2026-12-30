@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { PlainKey } from '../i18n';
+import { languageOf, type PlainKey } from '../i18n';
 import { serverNow } from '../net/world';
 import { isLord } from '../world/lords';
 import { lordSaid } from '../world/relics';
@@ -67,7 +67,7 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open, near, bu
   const [kind, select] = useState<Dungeon>(q?.kind ?? nextDoor(h) ?? 'kiln');
   const [difficulty, choose] = useState('0'),
     [role, prefer] = useState<Role>('blade'),
-    [lang, speak] = useState<keyof typeof signals>('vi');
+    [lang, speak] = useState<keyof typeof signals>(languageOf('world') === 'vi' ? 'vi' : 'sign');
   useEffect(() => {
     near?.(kind);
     return () => near?.();

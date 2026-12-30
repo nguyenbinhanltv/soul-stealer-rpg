@@ -513,7 +513,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
   const called = (a: Pose) => {
     const match = apart && duel ? fights?.match : undefined;
     if (match?.shade && a.id !== self?.id) return nameIn(t, match, match.sides[1]);
-    return v(nameOf(a));
+    return nameOf(a, v);
   };
   /** Between two rounds in the arena, when another set can be chosen. */
   const pausing = apart && !!duel?.count && (duel.round ?? 1) > 1;
@@ -529,12 +529,14 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
       : (!following && frame?.walking) || (manual ? goal : target);
   // The arena has no roads, so nothing leads anywhere there.
   const road = frame && self && direction(frame, pinId, self);
+  const ahead = road && placeOf(frame.area, firstOnWay(frame, pinId, self));
+  // `title` stands alone, and only the name of a place needs a capital for that.
   const dest = hunt
-    ? { ...hunt.goal, label: huntProgress(t, hunt) }
+    ? { ...hunt.goal, label: huntProgress(t, hunt), title: huntProgress(t, hunt) }
     : friend && within(friend, area) && friend.online !== false
-      ? { x: friend.x, z: friend.z, label: friend.name }
-      : road
-        ? { ...road, label: placeOf(frame.area, firstOnWay(frame, pinId, self)) }
+      ? { x: friend.x, z: friend.z, label: friend.name, title: friend.name }
+      : road && ahead
+        ? { ...road, label: ahead, title: opening(ahead) }
         : null;
   const by = frame && self && Object.entries(marks(frame.area)).find(([, place]) => distance(self, place) < 6)?.[0];
   const atDestination = !!(self && dest && distance(self, dest) < 2);
@@ -728,7 +730,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
               {dest && !run && !duel && !practice && !apart && (
                 <div className="world-row">
                   <span>
-                    {manual ? t('field.pinned') : v(task)} · {opening(dest.label)}
+                    {manual ? t('field.pinned') : v(task)} · {dest.title}
                   </span>
                   <Button onClick={() => openPage('map')}>{t('field.seeMap')}</Button>
                   {!manual && Object.hasOwn(marks(frame.area), pinId) && (
@@ -1041,7 +1043,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                       </button>
                     ) : hunt && dest ? (
                       <button className="wave__detail world-track" onClick={() => openPage('hunts')}>
-                        <span className="wave__season display-italic">{dest.label}</span>
+                        <span className="wave__season display-italic">{dest.title}</span>
                         <span>
                           {hunt.phase === 'walk' ? (
                             <>
@@ -1080,7 +1082,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                                 ' · ' +
                                 Math.ceil(trip.seconds / 60) +
                                 '′'
-                              : opening(dest.label)}
+                              : dest.title}
                           </span>
                           <span>
                             {frame.walking || trip ? (

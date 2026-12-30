@@ -17,7 +17,7 @@ export default area({
   teamLoses: 'The whole team loses at once.',
   youLose: 'This match counts as lost.',
   callOff: 'Call off the match',
-  title: 'Contest for the lamps',
+  title: 'Lantern duel',
   matches: { one: '{n} match', other: '{n} matches' },
   medals: { one: '{n} medal', other: '{n} medals' },
   rule: 'West bank of Băng Hồ · Only the two who accepted can be hit. A count of 5 seconds, then it begins. Leaving the ring is giving up.',

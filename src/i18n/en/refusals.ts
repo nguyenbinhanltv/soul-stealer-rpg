@@ -69,8 +69,8 @@ export default area({
   bridgeUp: 'The bamboo bridge is not down yet.',
   feastRealm: 'Greeting takes 12,000 cultivation.',
   feastLevel: 'Greeting opens at level 8.',
-  boatAll: 'Everybody in the party needs all three lamps and has to be at the boat, out of any fight.',
-  boatNear: 'Everybody in the party needs all three lamps and has to be at the boat.',
+  boatAll: 'Everybody in the party needs all three lanterns and has to be at the boat, out of any fight.',
+  boatNear: 'Everybody in the party needs all three lanterns and has to be at the boat.',
   noRoom: 'There is not enough room for the party.',
 
   // The path of cultivation

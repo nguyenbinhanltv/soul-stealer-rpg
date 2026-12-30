@@ -7,7 +7,8 @@ import { looks } from '../../src/world/looks';
 import { Interest } from '../../server/world/interest';
 import { WorldCompare } from '../../src/ui/WorldCompare';
 import { craft, freshHero, resolveHero } from '../../src/world/build';
-import { compareGear, previewCraft } from '../../src/world/compare';
+import { changeCalling } from '../../src/world/callings';
+import { compareGear, previewCraft, previewOf } from '../../src/world/compare';
 import { features, unlock } from '../../src/world/journey';
 import { HZ, key, unpack } from '../../src/world/protocol';
 import { Spar } from '../../server/world/spar';
@@ -45,6 +46,17 @@ it('previews actual forge prices and resonance without changing either set or pa
   craft(h, 'pearl');
   expect(after).toEqual(h);
   expect(compareGear(h, previewCraft(h, 'pearl').after).cost).toEqual([]);
+});
+it('names the gear of another class in the words of that class before somebody changes to it', () => {
+  const h = freshHero('Minh', 'fist');
+  unlock(h, [...features], 0);
+  const card = (to: 'sword' | 'seal') => {
+    const shown = previewOf(h, (copy) => changeCalling(copy, to, 0));
+    expect(shown.after.calling).toBe(to);
+    return renderToStaticMarkup(createElement(WorldCompare, shown));
+  };
+  expect(card('sword')).toMatch(/Quấn vải.*Kiếm trúc/);
+  expect(card('seal')).toMatch(/Quấn vải.*Bút trúc/);
 });
 it('keeps all losses, broken set and gains visible together and labels an appearance-only change', () => {
   const h = ready();
