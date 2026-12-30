@@ -1,5 +1,5 @@
 /** What belongs to the mode that is chosen: what he sets out with, where he stands, or why there is no way in. */
-import type { ReactNode, Ref } from 'react';
+import { useEffect, useRef, type ReactNode, type Ref } from 'react';
 import { marksIn, openWith } from '../../engine/arms';
 import { carriesBlades } from '../../engine/calling';
 import { accountTower } from '../../flags';
@@ -27,6 +27,9 @@ function Arms({ onChange }: { onChange: GameCommands['setArms'] }) {
   const marks = useHud((s) => marksIn(s.duels));
   const arms = useHud((s) => s.arms);
   const open = openWith(marks);
+  const chosen = useRef<HTMLButtonElement>(null);
+  // On a small phone they stand in a row that slides.
+  useEffect(() => void chosen.current?.scrollIntoView({ block: 'nearest', inline: 'center' }), [arms]);
   // Before the first marks from duels there is nothing to choose.
   if (open.length < 2) return null;
   return (
@@ -34,7 +37,15 @@ function Arms({ onChange }: { onChange: GameCommands['setArms'] }) {
       <p className="lobby__label">{t('lobby.startWith')}</p>
       <div role="group" aria-label={t('title.arms')} className="choice">
         {open.map((id) => (
-          <button key={id} type="button" className="choice__option display" aria-label={`${ARMS[id].name}, ${t(`arms.${id}Meaning`)}`} aria-pressed={id === arms} {...tap(() => onChange(id))}>
+          <button
+            key={id}
+            ref={id === arms ? chosen : undefined}
+            type="button"
+            className="choice__option display"
+            aria-label={`${ARMS[id].name}, ${t(`arms.${id}Meaning`)}`}
+            aria-pressed={id === arms}
+            {...tap(() => onChange(id))}
+          >
             <span lang="vi">{ARMS[id].name}</span>
           </button>
         ))}
@@ -67,6 +78,13 @@ export function TowerDetails({ game, primary, hint, start, daily, back, busy, ow
       <div className="lobby__seasons">
         <span className="lobby__label">{t('lobby.firstSeason')}</span>
         <SeasonSwitch onChange={(biome) => game.setBiome(biome)} />
+        {back && (
+          <Button sending={busy} onClick={back}>
+            <span>
+              {t('towerGate.back')} <small>{t('towerGate.backNote')}</small>
+            </span>
+          </Button>
+        )}
       </div>
       <div className="lobby__acts" role="group">
         <Button ref={primary} primary hint={hint} onClick={start}>
@@ -77,13 +95,6 @@ export function TowerDetails({ game, primary, hint, start, daily, back, busy, ow
             {t('glossary.daily')} <small>{t('lobby.dailyNote')}</small>
           </span>
         </Button>
-        {back && (
-          <Button sending={busy} onClick={back}>
-            <span>
-              {t('towerGate.back')} <small>{t('towerGate.backNote')}</small>
-            </span>
-          </Button>
-        )}
       </div>
     </div>
   );

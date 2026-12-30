@@ -44,7 +44,6 @@ export default area({
   checking: 'The leaderboard is playing your run again to check it',
   // A server from before there was a choice knows the swordsman alone. Said before a run begins, and when it is over
   untaken: 'The leaderboard does not count runs as a {name} yet.',
-  renewed: 'The game has a new version. Runs as a {name} reach the leaderboard only with that one.',
   apart: 'The leaderboard was out of reach when this run began, so it does not count there.',
   placed: '{place} of {among}, {week} this week',
   placedDay: '{place} of {among} in the trial of the day',

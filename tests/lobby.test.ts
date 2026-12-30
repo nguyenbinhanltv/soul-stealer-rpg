@@ -158,6 +158,21 @@ describe('the tower', () => {
     expect(seasons).toHaveLength(4);
   });
 
+  it('brings the arms he chooses into sight, in a row that slides', async () => {
+    const kept = { time: 1, unscathed: true };
+    const page = await lobby('off', { duels: { husk: kept, wisp: kept, kasa: kept } as never });
+    const seen: string[] = [];
+    // Newer browsers answer with a promise, which React would take for the way to clean up.
+    const scrolls = vi.spyOn(Object.getPrototypeOf(page.find('lobby__arms')), 'scrollIntoView').mockImplementation(function (this: unknown) {
+      seen.push((this as { textContent: string }).textContent);
+      return Promise.resolve();
+    });
+    const store = (await import('../src/ui/store')).hud;
+    for (const arms of ['stone', 'moon', 'pair'] as const) await act(async () => store.set({ arms }));
+    scrolls.mockRestore();
+    expect(seen).toEqual(['Cô Sơn', 'Độc Nguyệt', 'Song Kiếm']);
+  });
+
   it('shows no choice of arms before there is one', async () => {
     const page = await lobby('off');
     expect(page.find('lobby__arms')).toBeUndefined();

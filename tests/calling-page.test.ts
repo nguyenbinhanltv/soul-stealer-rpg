@@ -15,6 +15,7 @@ import { importProfile, portable } from '../src/storage/portable';
 import { CallingChoice } from '../src/ui/parts/CallingChoice';
 import { DailyTrial } from '../src/ui/parts/DailyTrial';
 import { Runs } from '../src/ui/parts/Journal';
+import { Outdated } from '../src/ui/parts/Outdated';
 import { Signature } from '../src/ui/parts/Signature';
 import { SwordOnly } from '../src/ui/parts/SwordOnly';
 import { Contents } from '../src/ui/screens/Ladder';
@@ -100,12 +101,11 @@ describe('the choice', () => {
   });
 
   it('says before a run that whoever is not the swordsman needs the new version for the board', async () => {
-    const { game } = told();
-    const page = await stage(() => h(CallingChoice, { game, className: 'x' }));
-    const asks = async (patch: Partial<HudState>) => (await show(patch), page.text().includes('has a new version'));
-    expect([await asks({ calling: 'seal' }), await asks({ renewed: true }), await asks({ calling: 'sword' })]).toEqual([false, true, false]);
-    await show({ calling: 'fist' });
-    expect(page.text()).toContain('Runs as a Brawler reach the leaderboard only with that one. Load the new version');
+    const page = await stage(() => h(Outdated, { className: 'x' }));
+    const says = async (patch: Partial<HudState>) => (await show(patch), page.text());
+    expect([await says({ calling: 'seal' }), await says({ calling: 'sword', renewed: true })]).toEqual(['', '']);
+    expect(await says({ calling: 'fist' })).toBe('The game has a new version. Runs as a Brawler reach the leaderboard only with that one. Load the new version');
+    expect(await says({ outdated: true })).toContain('Runs no longer reach the leaderboard.');
     await page.leave();
   });
 
