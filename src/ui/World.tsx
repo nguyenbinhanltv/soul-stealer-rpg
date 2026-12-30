@@ -17,8 +17,8 @@ import { useFocusWhen, useKeyboardInset, useLinger, useMediaQuery } from './hook
 import { Dial } from './parts/Dial';
 import { Icon } from './parts/icons';
 import { LordBar } from './parts/LordBar';
-import { BLOWS, Commands, Companions, Compass, Countdown, face, Readout, Refusal, Watch } from './WorldHub';
-import { looks } from './crafts';
+import { Commands, Companions, Compass, Countdown, face, Readout, Refusal, Watch } from './WorldHub';
+import { BLOWS, looks } from './crafts';
 import { craftOf, injury, incoming, skillsShown, targets, type Injury } from './worldHud';
 import { Training, type Study } from './WorldTraining';
 import { LOW_HEALTH } from './hud/Vitals';

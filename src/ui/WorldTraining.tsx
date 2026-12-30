@@ -9,11 +9,10 @@ import { homeOf, skillIn, skillsOf } from '../world/skills';
 import { gift, hasStature, profile, realms, weights, xpText } from '../world/progression';
 import type { Frame, Pose } from '../world/protocol';
 import { voiceOf } from '../world/voice';
-import { looks } from './crafts';
+import { BLOWS, looks } from './crafts';
 import { ActionHint, Button } from './parts/Button';
 import { Icon } from './parts/icons';
 import { Mark } from './parts/Mark';
-import { BLOWS } from './WorldHub';
 import { craftOf } from './worldHud';
 import { Might } from './WorldMight';
 

@@ -5,7 +5,7 @@
  */
 import { useT } from '../../i18n/useT';
 import type { HudSkill } from '../../engine/fighters';
-import { looks } from '../crafts';
+import { BLOWS, looks } from '../crafts';
 import { percent, pointed } from '../format';
 import { ActionHint } from '../parts/Button';
 import { Cool, Hex } from '../parts/Hex';
@@ -13,10 +13,14 @@ import { Icon } from '../parts/icons';
 import { Meter } from '../parts/Meter';
 import { hold } from '../parts/tap';
 import { useHud } from '../store';
+import { fighting } from '../voice';
 import { SkillButton, type TouchInput } from '../touch/TouchControls';
 
 /** Null for the swordsman, whose bars are older than this. */
 export const useLook = () => useHud((s) => (s.craft && s.hand.calling ? looks[s.hand.calling] : null));
+
+/** The sign of a blow of his. */
+export const useBlow = () => useHud((s) => BLOWS[fighting(s.hand.calling)][0]);
 
 /** The sign and the name of a skill. As long as one lacks something and nobody can say which it will be, it goes by the name of its slot. */
 function useFace(length: 'name' | 'short') {

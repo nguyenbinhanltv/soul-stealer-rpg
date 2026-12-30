@@ -7,7 +7,7 @@ import { useT } from '../../i18n/useT';
 import type { Slot } from '../../slots';
 import { VOLLEYS } from '../hud/Arsenal';
 import { Rings, ThrustRest, VolleyRest } from '../hud/Keys';
-import { SkillThumbs, useLook } from '../hud/Skills';
+import { SkillThumbs, useBlow, useLook } from '../hud/Skills';
 import { Icon, type IconName } from '../parts/icons';
 import { Lords } from '../parts/Lords';
 import { hold } from '../parts/tap';
@@ -161,13 +161,14 @@ function WheelButton({ input }: { input: TouchInput }) {
 function SlashButton({ input }: { input: TouchInput }) {
   const t = useVoice();
   useEffect(() => () => input.setSlash(false), [input]);
+  const blow = useBlow();
   const edge = useHud((s) => s.edge);
   const tap = () => {
     input.setSlash(true);
     setTimeout(() => input.setSlash(false), TAP_SLASH_MS);
   };
   return (
-    <TouchButton icon="slash" glyph={glyph('slash')} className="thumb--slash" fill={flags.hub ? edge : 1} onPress={() => input.setSlash(true)} onRelease={() => input.setSlash(false)} onTap={tap}>
+    <TouchButton icon={blow} glyph={glyph(blow)} className="thumb--slash" fill={flags.hub ? edge : 1} onPress={() => input.setSlash(true)} onRelease={() => input.setSlash(false)} onTap={tap}>
       {t('fight.slash')}
     </TouchButton>
   );

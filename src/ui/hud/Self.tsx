@@ -10,7 +10,7 @@ import { Coin, Vital } from '../parts/Vital';
 import { portraits } from '../portraits';
 import { useHud, type GameCommands } from '../store';
 import { fighting, useVoice } from '../voice';
-import { useLook } from './Skills';
+import { useBlow, useLook } from './Skills';
 import { Force, LOW_HEALTH } from './Vitals';
 
 interface SelfProps {
@@ -28,6 +28,7 @@ function Tool({ label, onPress, on, children }: { label: string; onPress(): void
 
 function Tools({ game, touch }: SelfProps) {
   const t = useT('tower');
+  const blow = useBlow();
   const pad = useHud((s) => s.pad);
   const auto = useHud((s) => s.autoSlash);
   const menu = (
@@ -48,7 +49,7 @@ function Tools({ game, touch }: SelfProps) {
       {touch ? [book, menu] : [menu, book]}
       {touch && (
         <Tool label={t('settings.autoSlash')} on={auto} onPress={() => game.toggleAuto()}>
-          <Icon name="slash" />
+          <Icon name={blow} />
         </Tool>
       )}
     </nav>
@@ -58,11 +59,12 @@ function Tools({ game, touch }: SelfProps) {
 /** Whether he strikes by himself. On a desk the sign is the switch; under a thumb that stands among the tools. */
 function Auto({ game, touch }: SelfProps) {
   const t = useT('tower');
+  const blow = useBlow();
   const on = useHud((s) => s.autoSlash);
   const sign = (
     <>
       <i>
-        <Icon name="slash" />
+        <Icon name={blow} />
       </i>
       <span>{t('settings.autoSlash')}</span>
     </>

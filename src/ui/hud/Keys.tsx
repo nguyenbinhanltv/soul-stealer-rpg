@@ -15,7 +15,7 @@ import { useHud, type GameCommands } from '../store';
 import type { TouchInput } from '../touch/TouchControls';
 import { useVoice } from '../voice';
 import { dashOf, VOLLEYS } from './Arsenal';
-import { SkillKeys, useLook } from './Skills';
+import { SkillKeys, useBlow, useLook } from './Skills';
 
 /** Outside runs fervor, with a notch from where on the wheel turns; inside sword intent, in the colour of souls. */
 export function Rings() {
@@ -61,6 +61,7 @@ const SWING_MS = 400;
 
 function Slash({ input }: { input: TouchInput }) {
   const t = useVoice();
+  const blow = useBlow();
   const edge = useHud((s) => s.edge);
   const swing = () => {
     input.setSlash(true);
@@ -74,7 +75,7 @@ function Slash({ input }: { input: TouchInput }) {
       icon={
         <>
           <Fill share={edge} />
-          <Icon name="slash" brushed />
+          <Icon name={blow} brushed />
         </>
       }
       hint={<ActionHint action="slash" />}
