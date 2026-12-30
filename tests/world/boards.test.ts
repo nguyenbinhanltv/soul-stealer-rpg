@@ -4,6 +4,7 @@ import type { Client } from 'pg';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { Boards } from '../../server/world/boards';
 import type { WorldStore } from '../../server/world/store';
+import { flags } from '../../src/flags';
 import { WorldBoards } from '../../src/ui/WorldBoards';
 import type { AdventureProps } from '../../src/ui/WorldAdventure';
 import { lookOf, nameOf, shown, type BoardView, type Look, type RealmLine, type TimeLine } from '../../src/world/boards';
@@ -345,4 +346,18 @@ it('has no board of the dungeons while they are closed', async () => {
   expect(page.button('Phụ bản')).toBeUndefined();
   expect(asked).toEqual(['realm']);
   await page.leave();
+});
+it('leads to no board of the open world that the server does not keep yet', async () => {
+  Object.assign(flags, { hub: true });
+  try {
+    const { page, asked } = await open({}, ['realm', 'classes']);
+    // The Tower keeps its own, and opens first.
+    expect(page.button('Tháp Vô Hạn')).toBeDefined();
+    expect(page.button('Võ cảnh')).toBeUndefined();
+    expect(page.text()).not.toContain('Máy chủ chưa mở bảng này');
+    expect(asked.filter((name) => name === 'realm')).toEqual([]);
+    await page.leave();
+  } finally {
+    Object.assign(flags, { hub: false });
+  }
 });

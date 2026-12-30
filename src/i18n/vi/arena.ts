@@ -88,6 +88,7 @@ export default areaLike<typeof english>()({
 
   friends: 'Bạn bè đang trực tuyến',
   noFriends: 'Người cùng bang hoặc cùng nhóm sẽ hiện ở đây khi họ trực tuyến.',
+  noCompany: 'Người cùng nhóm sẽ hiện ở đây khi họ trực tuyến.',
   present: `Gần sức bạn ở ${names.arena}`,
   busy: 'đang bận',
   party: 'cùng nhóm',

@@ -42,13 +42,14 @@ export function WorldBoards({ hero, tab, frame }: AdventureProps) {
   const doors = doorsOf(hero),
     last = doors.findLast((d) => hero.journey?.runs?.clears[d]);
   const boards: Boards = {
-    realm: () => (kept ? <WorldBoard {...reading} /> : <Shut mode="world" why="noBoards" />),
+    // What the server does not keep yet has no tab here, for the realm and the dungeons alike.
+    ...(kept && { realm: () => <WorldBoard {...reading} /> }),
     ...(kept && enabled(hero, 'runs') && { dungeons: () => <WorldBoard {...reading} doors={doors} first={last} /> }),
     ...(flags.hub && {
       tower: () => <Tower />,
       arena: () => (enabled(hero, 'ranked') ? <ArenaBoard mode="world" /> : <Shut mode="world" why="noRanks" />),
     }),
   };
-  const first: BoardId = frame.arena ? 'arena' : 'realm';
+  const first: BoardId = frame.arena ? 'arena' : kept ? 'realm' : 'tower';
   return <BoardsPage mode="world" at={at} boards={boards} first={first} />;
 }

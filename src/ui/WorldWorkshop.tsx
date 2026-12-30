@@ -394,7 +394,8 @@ export function WorldWorkshop({
               {usable && (enabled(h, 'relics') ? offerFor : free)('take:' + x.id, t('bench.takeIn'))}
             </div>
           ))}
-          {enabled(h, 'story') && (
+          {/* The first mould comes with chapter V, and that one waits for the dungeons. */}
+          {enabled(h, 'story') && (moulds.length > 0 || enabled(h, 'runs')) && (
             <div className="world-recipe">
               <p>
                 {sword

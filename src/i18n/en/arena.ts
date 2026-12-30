@@ -96,6 +96,8 @@ export default area({
   // Whom one knows
   friends: 'Friends online',
   noFriends: 'Guild mates and party members show up here while they are online.',
+  /** The same as long as there are no guilds. */
+  noCompany: 'Party members show up here while they are online.',
   present: `Close to your strength in the ${names.arena}`,
   busy: 'busy',
   party: 'in your party',

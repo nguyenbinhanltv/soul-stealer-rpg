@@ -207,7 +207,7 @@ export function Rivals({ hero, view, friends, arms, send }: { hero: Hero; view?:
     <>
       <section>
         <h3 className="display">{t('arena.friends')}</h3>
-        {known.length ? <ul className="hub-rivals">{known.map((p) => row(p, 'arena:ask:'))}</ul> : <p className="hub-soft">{t('arena.noFriends')}</p>}
+        {known.length ? <ul className="hub-rivals">{known.map((p) => row(p, 'arena:ask:'))}</ul> : <p className="hub-soft">{t(enabled(hero, 'guild') ? 'arena.noFriends' : 'arena.noCompany')}</p>}
       </section>
       {others.length > 0 && (
         <section>
