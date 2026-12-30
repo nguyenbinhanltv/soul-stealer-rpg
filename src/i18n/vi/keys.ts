@@ -22,6 +22,8 @@ export default areaLike<typeof english>()({
   myriad: names.myriad,
   formation: names.formation,
   slash: names.slash,
+  slash_fist: 'Đấm',
+  slash_seal: 'Vẽ phù',
   cycleTarget: 'Đổi mục tiêu',
   toggleAuto: 'Bật, tắt tự đánh',
 

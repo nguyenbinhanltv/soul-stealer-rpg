@@ -7,6 +7,7 @@ import type { Slot } from '../slots';
 import { looks } from './crafts';
 import { padName } from './parts/PadKey';
 import { hud } from './store';
+import { fighting, voiced } from './voice';
 
 const TOWER: Partial<Record<Command, PlainKey>> = { q: 'keys.thrust', e: 'keys.volley', r: 'keys.wheel', book: 'hub.arts', map: 'hub.map' };
 const WORLD: Partial<Record<Command, PlainKey>> = {
@@ -24,6 +25,8 @@ export function nameOf(command: Command, hand: Hand): PlainKey {
   if (hand.ground === 'world' && command === secondOf(hand)) return flags.keys && hand.calling ? `keys.${hand.calling}Skill` : 'keys.volleyWorld';
   return (hand.ground === 'tower' ? TOWER : WORLD)[command] ?? (`keys.${command}` as PlainKey);
 }
+/** The same in the words of whoever has a hand of his own in the Tower. */
+export const called = (t: Say, command: Command, hand: Hand): string => (hand.ground === 'tower' ? voiced(t, fighting(hand.calling)) : t)(nameOf(command, hand));
 
 const KEPT = 'hon-kiem.keys';
 const known = (): string[] => (localStorage.getItem(KEPT) ?? '').split(' ').filter(Boolean);
@@ -62,7 +65,7 @@ export function tidings(veteran: boolean, say: (text: string) => string = (text)
     line: (t) =>
       others
         .map((command) => {
-          const name = say(t(command === 'toggleAuto' ? 'glossary.auto' : nameOf(command, hand)));
+          const name = say(command === 'toggleAuto' ? t('glossary.auto') : called(t, command, hand));
           // What has no button of its own is found on the page that Select opens.
           return `${name} ${pad ? padName(pad, buttonsOf(map, command)[0] ?? 'select') : nameOfKey(ownKey(map, command))}`;
         })
