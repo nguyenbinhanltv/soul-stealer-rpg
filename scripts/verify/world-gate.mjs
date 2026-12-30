@@ -171,14 +171,14 @@ try {
   await walk(a, origin, 1);
   await until(() => !a.frame.combat);
   await a.page.keyboard.press('q');
-  await button(a, '36 tro').click();
+  await a.pay(button(a, '36 tro'));
   await until(() => a.hero.owned.includes('link'));
   assert.equal(a.hero.ash, 0);
   record('forged', a);
   await a.shot('group-riposte');
   await a.page.keyboard.press('Escape');
   await walk(a, { x: places.dummy.x - 0.5, z: places.dummy.z + 1.2 });
-  await a.page.keyboard.press('c', { delay: 80 });
+  await a.use('Luyện đỡ đòn');
   await until(() => a.frame.held && a.self.hp === 90, 'Dummy not activated', 3000);
   record('training', a);
   let lastGuard = 0;

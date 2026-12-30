@@ -16,7 +16,6 @@ try {
   guest = await f.play(b, { touch: true, width: 390, height: 844 });
   const crew = [captain, guest];
   const button = (p, name) => p.page.getByRole('button', { name, exact: true });
-  const action = (p, label) => p.page.locator('.world-actions button').filter({ hasText: label });
   for (const p of crew) p.page.setDefaultTimeout(10000);
   await captain.page.keyboard.press('x');
   await button(captain, 'Mời').click();
@@ -35,16 +34,16 @@ try {
   } finally {
     await guest.page.keyboard.up('d');
   }
-  await action(guest, 'Cắt đèn thuyền').tap();
+  await guest.use('Cắt đèn thuyền');
   await until(() => guest.hero.quests.includes('ferry'));
-  await action(guest, 'Tập hợp nhóm').tap();
+  await guest.use('Tập hợp nhóm');
   await guest.page.getByText(/Thuyền · 2\/2 sẵn sàng/).waitFor();
   await captain.page.getByText(/Thuyền · 2\/2 sẵn sàng/).waitFor();
   await guest.shot('boat-ready');
   await button(guest, 'Đóng').tap();
   await captain.page.keyboard.press('Escape');
   const cross = async (label, area, owner) => {
-    await action(captain, label).click();
+    await captain.use(label);
     await until(() => crew.every((p) => p.self && p.frame.area === area), 'Party transfer failed');
     await until(() => crew.every((p) => p.frame.online === 2 && p.team.members.length === 2));
     const { rows } = await f.db.connection.query('SELECT place FROM world_character');
@@ -85,6 +84,7 @@ try {
   assert.equal(guest.hero.xp, 180);
   assert.equal(captain.hero.xp, 180);
 } catch (e) {
+  for (const p of [captain, guest]) console.error(p?.self, p?.messages.slice(-4), p?.team?.members);
   await captain?.shot('boat-captain-failed').catch(() => {});
   await guest?.shot('boat-guest-failed').catch(() => {});
   throw e;

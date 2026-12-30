@@ -624,7 +624,11 @@ export function agenda(h: Hero, now: number): Step[] {
   const memories = heritage(h);
   if (memories && j.story.choices.length) {
     const i = [0, 1, 2, 3].find(
-      (k) => !memories.keeps.includes(k) && (k < 1 || h.quests.includes(['', 'lake', 'warden', 'kiln'][k])),
+      // The last two are earned in the dungeons.
+      (k) =>
+        !memories.keeps.includes(k) &&
+        (k < 1 || h.quests.includes(['', 'lake', 'warden', 'kiln'][k])) &&
+        (k < 2 || enabled(h, 'runs')),
     );
     if (i !== undefined)
       add({

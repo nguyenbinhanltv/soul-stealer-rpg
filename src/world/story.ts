@@ -96,15 +96,27 @@ export function nextWork(h: Hero) {
 const repeatStop = [0, 1, 3, 1];
 /** Everything the job asked for is done and only the visit is left. */
 export const workReady = (h: Hero, i: number) => repeatGoal(h, i) === journal[repeatStop[i]].stop;
+/** Mrs Tầm waits on the side of the dock that the road comes to, nearly five metres before its middle. */
+export const tam = { x: -1.3, z: 73.45 };
+/** Metres to a stop. Within three of Mrs Tầm he has reached the dock, however near the forge behind her is. */
+export const toStop = ({ area, id }: PointOfInterest, point: Site) =>
+  area === 'shore' && id === 'dock' && distance(point, tam) <= 3 ? 0 : distance(point, marks(area)[id]);
 export const meet = (target: PointOfInterest, point: Site) =>
-  point.area === target.area && distance(point, marks(point.area)[target.id]) <= (target.id === 'dummy' ? 3 : 6);
+  point.area === target.area && toStop(target, point) <= (target.id === 'dummy' ? 3 : 6);
 
 const blows = 2;
 /** The bridge keeper has chosen what to teach and still has to show it. Nothing on the road waits for this. */
 export const reading = (s: Story) => s.choices.length === 2 && (s.read ?? blows) < blows;
 /** The chapter in hand. The second one is over only once its two blows have been read. */
 export const chapterOf = (s: Story) => (reading(s) ? 1 : s.choices.length);
+/** The dungeon that the chapter in hand waits behind while dungeons are closed to everybody. The story rests there. */
+export function barred(h: Hero) {
+  const n = h.journey!.story.choices.length,
+    door = n === 4 && h.quests.includes('warden') ? 'kiln' : n === 5 ? 'palace' : undefined;
+  return door && !h.quests.includes(door) && !h.journey!.features.includes('runs') ? door : undefined;
+}
 export function storyGoal(h: Hero): PointOfInterest | undefined {
+  if (barred(h)) return;
   const s = h.journey!.story;
   const has = (q: string) => h.quests.includes(q);
   const n = s.choices.length;

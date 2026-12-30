@@ -253,6 +253,25 @@ export async function launch({
         await page.screenshot({ path: folder + '/' + name + '.jpg', quality: 92 });
         if (process.env.HK_STILL) await draw(false);
       };
+      /** What can be done where he stands. With the realms open several things share one button there, and it opens the list
+       * of them. `press` does it another way than by a click. */
+      player.use = async (name, { press = (button) => button.click(), ms = 10000 } = {}) => {
+        const actions = page.locator('.world-actions button'),
+          own = actions.filter({ hasText: name }).filter({ hasNotText: '…' }),
+          shared = actions.filter({ hasText: /…|Hình nhân|Dummy/ });
+        await own.or(shared).first().waitFor({ timeout: ms });
+        if (await own.count()) return press(own.first());
+        await press(shared.first());
+        await page.locator('.world-panel').getByRole('button', { name }).first().click({ timeout: ms });
+      };
+      /** Presses a button of the book. With the relics open a card shows the change first, and he agrees to it. */
+      player.pay = async (button) => {
+        const { version } = player.hero,
+          agree = page.locator('.world-panel').getByRole('button', { name: 'Xác nhận', exact: true });
+        await button.click();
+        await until(async () => player.hero.version > version || (await agree.count()), 'Nothing came of the button', 4000);
+        if (await agree.count()) await agree.click();
+      };
       // Switches of `src/flags.ts`, as a tab remembers them that was opened with `?try=`.
       if (process.env.HK_TRY)
         await page.addInitScript((names) => {

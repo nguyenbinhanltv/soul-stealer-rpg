@@ -83,9 +83,8 @@ try {
     b.used = [];
   });
   await a.open('Lò rèn');
-  // The book opens on what can be worn, and the arts stand with the skills of the calling.
-  await a.page.locator('.choice__option[aria-pressed=true]').getByText('Trang bị', { exact: true }).waitFor();
-  await a.tap('Phù kỹ');
+  // The book opens where the next recipe stands. She has no second slot yet, so that is with the skills of the calling, as the arts are.
+  await a.page.locator('.choice__option[aria-pressed=true]').getByText('Phù kỹ', { exact: true }).waitFor();
   await a.tap('Sở trường');
   await a.tap('Trấn Lộ');
   await a.shoot('trial-before', /^Lần đầu, mang/);

@@ -38,6 +38,17 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | `profile.mjs visual` | Pictures of fixed moments against `signatures.json`, and memory after 6 rounds (`HK_REGRESSION=check HK_SOAK=6`) | 63 s |
 | `profile.mjs timing` | Loading and frame times, for `budgets.mjs` and `compare-profiles.mjs`. `HK_CALLING=fist HK_TRY=tower_classes` measures the fist fighter. See [web-perf-report](web-perf-report.md) | 39 s |
 
+## Open world: opening it group by group
+
+The rest of the open world opens in groups: `ground`, `story`, `people`, `runs`, `arts`, `pets`, `hunts`. `world-sets.mjs` holds the switches of each, every group with all before it, and `operations.md` ("Mở nhóm") the line for the server.
+
+| Script | What it covers | Time |
+| --- | --- | --- |
+| `world-open.mjs <group…>` | Runs the checks of a group with exactly the switches it will have. `--only=visit,gate` takes some of them, `--print` shows the switches. A check that passes only with everything open has found a fault | 1 to 20 min for each group |
+| `world-back.mjs` | Opens every group, puts thirteen fighters in the middle of it, takes it back and opens it again: nothing lost from the books, nobody held, and what is closed is refused on the spot with the words that belong to it. With the ground two are in a match and two accounts have codes and a Tower. Only the ground may change the tables. A group's name takes that one | 70 s |
+| `world-reach.mjs` | Everything that can be opened from the screen, button by button, for somebody new, somebody in the middle and somebody who has been everywhere: no way to a page that rests, no word of a feature that is closed in this group (guild, market, lanterns, dungeons, arts, animals, hunts) unless it says that it waits, nothing cut, no Vietnamese in English. It names the buttons that it saw and could not press again. `--group=story`, `--language=en`, `--size=844x390`, `--who=new`. Pictures | 3 to 7 min |
+| `world-tale.mjs` | Somebody new plays the first chapter by hand, from the dock to the last camp and back, only by the line on the screen. `--language=en`, `--size=844x390`. Pictures | 1 to 6 min: where the first stalk falls on nobody he waits 70 s for the camp each time. `HK_TELL=1` tells how it goes |
+
 ## Open world: the way in and the screens
 
 | Script | What it covers | Time |
@@ -105,7 +116,7 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | `world-loadout.mjs` | A long session at the forge and a second browser with the same cookie | 84 s |
 | `world-gear.mjs` | The preview of a piece against the receipt and what a neighbour sees | 65 s |
 | `world-shelves.mjs` | A sword that a stored set uses cannot be melted | 42 s |
-| `world-wardrobe.mjs` | Robes, jades and the souls of the lords, on all figures | 2 min |
+| `world-wardrobe.mjs` | Robes, jades and the souls of the lords, on all figures. Passes with the switches of the ground too | 2 min |
 | `world-looks.mjs` | What a fighter wears, seen by himself and by others | 69 s |
 | `world-pets.mjs` | The stable, riding, both gaits, the call | 74 s |
 | `world-market.mjs` | Market, trade by hand and finery between two browsers | 54 s |
@@ -202,7 +213,7 @@ With `--gifts --runs=32 --from=50000 --callings=fist,seal` every gift of both ha
 | `world-cohort.mjs`, `world-study.mjs` | a filled sheet | Sheets for people who try the game |
 | `http.mjs` | the address of a deployment | Pages, models, headers and the leaderboard over plain HTTP |
 
-`world-browser`, `world-fixture`, `world-provider`, `world-inspect`, `world-lord-room`, `world-bots`, `world-budget`, `world-motion-blind`, `world-motion-stage`, `world-restore-fixture`, `finger`, `memory`, `determinism` and `soak` are parts of the checks and do nothing alone.
+`world-browser`, `world-fixture`, `world-sets`, `world-provider`, `world-inspect`, `world-lord-room`, `world-bots`, `world-budget`, `world-motion-blind`, `world-motion-stage`, `world-restore-fixture`, `finger`, `memory`, `determinism` and `soak` are parts of the checks and do nothing alone.
 
 ## What the switches were opened on
 

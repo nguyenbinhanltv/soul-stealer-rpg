@@ -5,7 +5,7 @@ import type { Area, Hero } from '../world/build';
 import { enabled } from '../world/journey';
 import type { Frame } from '../world/protocol';
 import { marks, origin, toward, type Point } from '../world/shore';
-import { journal } from '../world/story';
+import { journal, tam } from '../world/story';
 
 const ink = 0x241e27,
   silk = 0xf1dfbb,
@@ -18,7 +18,7 @@ type Figure = 'tam' | 'lam' | 'van' | 'keeper' | 'carver';
 type Stand = { chapter: number; figure: Figure; x: number; z: number; y?: number; eyes?: Point };
 /** Beside the stop, clear of bells, lamps and roads. Bà Tầm keeps one place for both her chapters. */
 const stands: Stand[] = [
-  { chapter: 0, figure: 'tam', x: -1.3, z: 73.45 },
+  { chapter: 0, figure: 'tam', ...tam },
   { chapter: 1, figure: 'lam', x: -7.4, z: 74.95, y: 0.15, eyes: origin },
   { chapter: 2, figure: 'van', x: 24.2, z: 76.7 },
   { chapter: 3, figure: 'keeper', x: -2.2, z: -79.2 },

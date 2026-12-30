@@ -347,3 +347,17 @@ it('has no board of the dungeons while they are closed', async () => {
   expect(asked).toEqual(['realm']);
   await page.leave();
 });
+it('leads to no board of the open world that the server does not keep yet', async () => {
+  Object.assign(flags, { hub: true });
+  try {
+    const { page, asked } = await open({}, ['realm', 'classes']);
+    // The Tower keeps its own, and opens first.
+    expect(page.button('Tháp Vô Hạn')).toBeDefined();
+    expect(page.button('Võ cảnh')).toBeUndefined();
+    expect(page.text()).not.toContain('Máy chủ chưa mở bảng này');
+    expect(asked.filter((name) => name === 'realm')).toEqual([]);
+    await page.leave();
+  } finally {
+    Object.assign(flags, { hub: false });
+  }
+});
