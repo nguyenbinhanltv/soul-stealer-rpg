@@ -150,9 +150,16 @@ const INSCRIBE = base({
   foot_R: [[0, POISED.foot_R], [0.16, [-0.22, 0.18, 0, -50, 16]], [0.46, [-0.22, 0.18, 0, -36, 38]], [0.8, [-0.2, 0.16, 0, -54, 8]], [1, [-0.2, 0.15, 0, -52, 8]]],
 });
 
+/** The long flat strides of ronin/clips.mjs under her own soles: they touch, and a foot is over its spot before it is 2 cm from the ground, where footing.ts takes hold of it. */
+const FLEET = [
+  [0, -0.44, 0.0088, -5], [0.05, -0.27, -0.0069, 0], [0.1, -0.1, -0.0032, 7], [0.15, 0.07, -0.0076, 27], [0.2, 0.24, 0, 54], [0.245, 0.375, 0.065, 74], [0.31, 0.42, 0.215, 88],
+  [0.4, 0.25, 0.335, 86], [0.5, -0.06, 0.345, 60], [0.6, -0.37, 0.325, 26], [0.71, -0.62, 0.27, -2], [0.82, -0.65, 0.146, -7.2], [0.905, -0.6126, 0.105, -5.6], [0.985, -0.4717, 0.0281, -10.6],
+];
 /** She runs like the ronin, but carries the brush at her side with the tip ahead, and nothing drags behind her. */
 const SPRINT = {
   ...RUN,
+  foot_R: steps(FLEET, -0.075, -5, 0),
+  foot_L: steps(FLEET, 0.075, 5, 0.5),
   curl: still(0.8),
   // The fist goes out and up while the knee under it does: it used to run into the thigh, and was pushed out of it.
   sword: [[0.02, [-57, -40, 0.712]], [0.27, [-52, -36, 0.65]], [0.52, [-58, -21, 0.655]], [0.77, [-61, -29, 0.76]]],
