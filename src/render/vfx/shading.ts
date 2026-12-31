@@ -28,6 +28,9 @@ export const ORDER = {
 
 /** Ink: what a stroke leaves where its light has gone. Keeps pale effects readable on snow. */
 export const INK = new Color(0.012, 0.03, 0.06);
+/** Wet ink, darker than anything it is written on, so it reads on snow and on wet stone alike. */
+export const WET = new Color('#10191a');
+export const WET_GLSL = `vec3(${WET.toArray().map((v) => v.toFixed(4)).join()})`;
 /** Depth of the soul colour, for shells and the far end of strokes. */
 export const SOUL_DEEP = new Color(0.03, 0.26, 0.62);
 export const EMBER_DEEP = new Color(0.42, 0.02, 0.008);

@@ -10,6 +10,7 @@ import {
   NoBlending,
   ShaderMaterial,
   Vector2,
+  Vector3,
   Vector4,
   WebGLRenderTarget,
   type Camera,
@@ -99,6 +100,10 @@ uniform vec4 uRing; // centre, radius in screen heights, strength
 uniform vec3 uShadowTint;
 uniform vec3 uHighlightTint;
 uniform float uExposure;
+#ifdef SLIPS
+uniform vec4 uSlip; // centre, reach in screen heights, strength
+uniform vec3 uWay;  // which way it is slit, or a dent if the last of them is 0
+#endif
 
 vec3 filmic(vec3 x) {
   x *= 0.74;
@@ -134,6 +139,18 @@ void main() {
     crest = exp(-swell * swell) * uRing.w;
     at += away / far * vec2(uTexel.x / uTexel.y, 1.0) * swell * crest * 0.03;
   }
+  #ifdef SLIPS
+  if (uSlip.w != 0.0) {
+    vec2 wide = vec2(uTexel.y / uTexel.x, 1.0);
+    vec2 away = (vUv - uSlip.xy) * wide;
+    if (uWay.z > 0.5) {
+      // Both sides of a slit slip along it, the less the farther off they are.
+      float side = dot(away, vec2(-uWay.y, uWay.x));
+      float along = dot(away, uWay.xy) / uSlip.z;
+      at += uWay.xy / wide * sign(side) * uSlip.w * exp(-abs(side) * 6.0 - along * along * 1.5);
+    } else at -= away / wide * uSlip.w * exp(-dot(away, away) / (uSlip.z * uSlip.z));
+  }
+  #endif
   vec3 c = texture2D(tScene, at).rgb;
   // Light unsharp mask on the capped range only, so glows do not ring.
   vec3 n = min(texture2D(tScene, at + vec2(uTexel.x, 0.0)).rgb, 1.0) + min(texture2D(tScene, at - vec2(uTexel.x, 0.0)).rgb, 1.0)
@@ -152,7 +169,12 @@ void main() {
   }
   if (max(uStill, uInk) > 0.0) c = mix(c, hush(c) * (1.0 - 0.5 * smoothstep(0.03, 0.42, edge)), max(uStill, uInk));
   c *= 1.0 - smoothstep(0.12, 0.62, edge) * 0.62 * uFrame;
+  #ifdef SLIPS
+  // It only bends what is there. A veil of light over the field would hide the blow it comes from.
+  c *= 1.0 + 0.22 * crest;
+  #else
   c += vec3(0.16, 0.42, 0.5) * crest * 0.35;
+  #endif
   c = mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), uDrain);
   c += vec3(0.55, 0.03, 0.01) * smoothstep(0.08, 0.5, edge) * uHurt;
 
@@ -183,8 +205,13 @@ export interface Feedback {
   readonly ring: Vector4;
 }
 
+/** Where the picture gives way: see `uSlip` and `uWay`. */
+export type Slip = { readonly place: Vector4; readonly way: Vector3 };
+
 export class PostPipeline {
   readonly feedback: Feedback = { hurt: 0, drain: 0, fade: 0, still: 0, ink: 0, yellow: false, ring: new Vector4() };
+  /** Counts only where `slips` is on. */
+  readonly slip: Slip = { place: new Vector4(), way: new Vector3() };
 
   private sceneTarget: WebGLRenderTarget;
   private readonly mips: WebGLRenderTarget[] = [];
@@ -235,11 +262,13 @@ export class PostPipeline {
       /** How dark the corners are. A painter wants them light. */
       uFrame: { value: 1 },
       uRing: { value: this.feedback.ring },
+      uSlip: { value: this.slip.place },
+      uWay: { value: this.slip.way },
       uShadowTint: { value: new Color() },
       uHighlightTint: { value: new Color(1, 1, 1) },
       uExposure: { value: 1 },
     });
-    this.applyBloomDefine();
+    this.applyDefines();
   }
 
   weather(kind:string | undefined, phase:number, dt:number, enabled:boolean) {
@@ -255,7 +284,7 @@ export class PostPipeline {
   setQuality(quality: QualitySettings): void {
     if (quality.bloom !== this.bloom) {
       this.bloom = quality.bloom;
-      this.applyBloomDefine();
+      this.applyDefines();
     }
     if (quality.samples !== this.samples) {
       this.samples = quality.samples;
@@ -469,9 +498,16 @@ export class PostPipeline {
     }
   }
 
-  private applyBloomDefine(): void {
-    this.final.defines = this.bloom ? { BLOOM: '' } : {};
+  private applyDefines(): void {
+    this.final.defines = { ...(this.bloom && { BLOOM: '' }), ...(this.slipping && { SLIPS: '' }) };
     this.final.needsUpdate = true;
+  }
+  private slipping = false;
+  /** Whether the picture can give way at all. Without it nothing of that is even compiled. */
+  set slips(on: boolean) {
+    if (on === this.slipping) return;
+    this.slipping = on;
+    this.applyDefines();
   }
 
   private blit(material: ShaderMaterial, from: WebGLRenderTarget, to: WebGLRenderTarget, clear = true): void {

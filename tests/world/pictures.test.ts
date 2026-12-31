@@ -396,7 +396,7 @@ it('goes on drawing whoever had an animal when the last one in sight is gone', a
       interest = new Interest(),
       avatars = [me, friend].map(({ id }) => {
         const model = new T.Object3D(),
-          actor = { body: { model, part: () => model }, pose() {} };
+          actor = { body: { model, part: () => model }, pose() {}, outline() {} };
         return { id, root: new T.Group(), shadow: new T.Mesh(), actor, fresh: true, companions: undefined };
       });
     z.mobs.clear();

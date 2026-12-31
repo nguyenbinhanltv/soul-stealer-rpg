@@ -316,6 +316,166 @@ LORDS = {
     ],
 }
 
+# One's own blows and skills in the open world are drawn in layers, see src/render/vfx/hands.ts, and the picture
+# gives way under the great ones, see worldLens.ts. Nothing of that is compiled where nobody asks for it, and the
+# pond does not. The desktop is given these files without it, byte for byte.
+DEPTH = {
+    'post': [
+        ('  Vector3,\n',
+         ''),
+        ('#ifdef SLIPS\n'
+         'uniform vec4 uSlip; // centre, reach in screen heights, strength\n'
+         'uniform vec3 uWay;  // which way it is slit, or a dent if the last of them is 0\n'
+         '#endif\n',
+         ''),
+        ('  #ifdef SLIPS\n'
+         '  if (uSlip.w != 0.0) {\n'
+         '    vec2 wide = vec2(uTexel.y / uTexel.x, 1.0);\n'
+         '    vec2 away = (vUv - uSlip.xy) * wide;\n'
+         '    if (uWay.z > 0.5) {\n'
+         '      // Both sides of a slit slip along it, the less the farther off they are.\n'
+         '      float side = dot(away, vec2(-uWay.y, uWay.x));\n'
+         '      float along = dot(away, uWay.xy) / uSlip.z;\n'
+         '      at += uWay.xy / wide * sign(side) * uSlip.w * exp(-abs(side) * 6.0 - along * along * 1.5);\n'
+         '    } else at -= away / wide * uSlip.w * exp(-dot(away, away) / (uSlip.z * uSlip.z));\n'
+         '  }\n'
+         '  #endif\n',
+         ''),
+        ('  #ifdef SLIPS\n'
+         '  // It only bends what is there. A veil of light over the field would hide the blow it comes from.\n'
+         '  c *= 1.0 + 0.22 * crest;\n'
+         '  #else\n',
+         ''),
+        ('  c += vec3(0.16, 0.42, 0.5) * crest * 0.35;\n'
+         '  #endif\n',
+         '  c += vec3(0.16, 0.42, 0.5) * crest * 0.35;\n'),
+        ('/** Where the picture gives way: see `uSlip` and `uWay`. */\n'
+         'export type Slip = { readonly place: Vector4; readonly way: Vector3 };\n'
+         '\n',
+         ''),
+        ('  /** Counts only where `slips` is on. */\n'
+         '  readonly slip: Slip = { place: new Vector4(), way: new Vector3() };\n',
+         ''),
+        ('      uSlip: { value: this.slip.place },\n'
+         '      uWay: { value: this.slip.way },\n',
+         ''),
+        ('    });\n'
+         '    this.applyDefines();\n',
+         '    });\n'
+         '    this.applyBloomDefine();\n'),
+        ('      this.applyDefines();\n',
+         '      this.applyBloomDefine();\n'),
+        ('  private applyDefines(): void {\n'
+         "    this.final.defines = { ...(this.bloom && { BLOOM: '' }), ...(this.slipping && { SLIPS: '' }) };\n",
+         '  private applyBloomDefine(): void {\n'
+         "    this.final.defines = this.bloom ? { BLOOM: '' } : {};\n"),
+        ('  }\n'
+         '  private slipping = false;\n'
+         '  /** Whether the picture can give way at all. Without it nothing of that is even compiled. */\n'
+         '  set slips(on: boolean) {\n'
+         '    if (on === this.slipping) return;\n'
+         '    this.slipping = on;\n'
+         '    this.applyDefines();\n',
+         ''),
+    ],
+    'vfx/arcs': [
+        ("import type { Depth } from './depth';\n"
+         "import { HAND, STROKES_GLSL, type Hand } from './hands';\n",
+         ''),
+        ('  /** What it is made of, see hands.ts. Without depth all of them are sheets. */\n'
+         '  hand: Hand;\n',
+         ''),
+        ('#ifdef DEEP\n'
+         'attribute float aHand;\n'
+         'varying float vHand;\n'
+         '#endif\n',
+         ''),
+        ('#ifdef DEEP\n'
+         '  vHand = aHand;\n'
+         '#endif\n',
+         ''),
+        ('#ifdef DEEP\n'
+         'varying float vHand;\n'
+         '${STROKES_GLSL}\n'
+         '#endif\n',
+         ''),
+        ('#ifdef DEEP\n'
+         '  if (vHand > 0.5) {\n'
+         '    if (vHand > 1.5) bristles(vLook.w, vStroke.x, across, age, vLook.z, seed, vStroke.w, vLook.y, vTint);\n'
+         '    else threads(vLook.w, vStroke.x, across, age, vLook.z, seed, vStroke.w, vLook.y, vTint);\n'
+         '    return;\n'
+         '  }\n'
+         '#endif\n',
+         ''),
+        ('const LAYOUT = { aPlace: 4, aSweep: 4, aShape: 4, aTime: 4, aTint: 3, aHand: 1 };\n',
+         'const LAYOUT = { aPlace: 4, aSweep: 4, aShape: 4, aTime: 4, aTint: 3 };\n'),
+        ('    reach: 1, gather: 0, width: 0.5, thick: 0.1, sweep: 0.1, fade: 0.2, power: 1, tint: new Color(), seed: 0, hand: HAND.sheet,\n',
+         '    reach: 1, gather: 0, width: 0.5, thick: 0.1, sweep: 0.1, fade: 0.2, power: 1, tint: new Color(), seed: 0,\n'),
+        ("  constructor(ctx: Pick<RenderContext, 'scene'>, uniforms: Record<string, IUniform>, low = false, depth?: Depth) {\n"
+         "    const material = effectMaterial('arcs', { uNoise: uniforms.uNoise }, VERTEX, FRAGMENT);\n",
+         "  constructor(ctx: Pick<RenderContext, 'scene'>, uniforms: Record<string, IUniform>, low = false) {\n"),
+        ('      material: depth?.wears(material) ?? material,\n',
+         "      material: effectMaterial('arcs', { uNoise: uniforms.uNoise }, VERTEX, FRAGMENT),\n"),
+        ('    arc.hand = HAND.sheet;\n',
+         ''),
+        ('      data[i++] = arc.hand;\n',
+         ''),
+    ],
+    'vfx/glints': [
+        ("import type { Depth } from './depth';\n"
+         "import { BUNDLES, BUNDLES_GLSL } from './hands';\n",
+         ''),
+        ("import { BRUSH_GLSL, effectMaterial, ORDER, WET_GLSL } from './shading';\n",
+         "import { BRUSH_GLSL, effectMaterial, ORDER } from './shading';\n"),
+        (' *\n'
+         ' * and what has depth, see hands.ts: sheaf, dry, burst and bloom\n',
+         ''),
+        ('const KIND = { loop: -2, drum: -1, star: 0, halo: 1, ring: 2, comet: 3, cut: 4, brushed: 5, ...BUNDLES } as const;\n',
+         'const KIND = { loop: -2, drum: -1, star: 0, halo: 1, ring: 2, comet: 3, cut: 4, brushed: 5 } as const;\n'),
+        ('\n'
+         '/** Ink takes no light from its power: it covers as much as it is told to, and is still there when the light is spent. */\n',
+         '\n'
+         '/** Wet ink, darker than anything it is written on, so it reads on snow and on wet stone alike. */\n'
+         "export const WET = new Color('#10191a');\n"
+         'export const WET_GLSL = `vec3(${WET.toArray().map((v) => v.toFixed(4)).join()})`;\n'
+         '\n'
+         '/** Ink takes no light from its power: it covers as much as it is told to, and is still there when the light is spent. */\n'),
+        ('#ifdef DEEP\n'
+         '${BUNDLES_GLSL}\n'
+         '#endif\n',
+         ''),
+        ('#ifdef DEEP\n'
+         '  if (vKind > 5.5) {\n'
+         '    if (vKind > 6.5) dragged();\n'
+         '    else sheaf();\n'
+         '    return;\n'
+         '  }\n'
+         '  if (vKind < -2.5) {\n'
+         '    if (vKind < -3.5) bloom();\n'
+         '    else burst();\n'
+         '    return;\n'
+         '  }\n'
+         '#endif\n',
+         ''),
+        ('  /** `inked`: the kinds that are drawn in ink are wanted as well. `depth`: and those that need it. */\n'
+         "  constructor(ctx: Pick<RenderContext, 'scene'>, uniforms: Record<string, IUniform>, inked = false, depth?: Depth) {\n"
+         "    const material = effectMaterial('glints', { uNoise: uniforms.uNoise }, VERTEX, inked ? INKED : FRAGMENT);\n",
+         '  /** `inked`: the kinds that are drawn in ink are wanted as well. */\n'
+         "  constructor(ctx: Pick<RenderContext, 'scene'>, uniforms: Record<string, IUniform>, inked = false) {\n"),
+        ('      material: depth?.wears(material) ?? material,\n',
+         "      material: effectMaterial('glints', { uNoise: uniforms.uNoise }, VERTEX, inked ? INKED : FRAGMENT),\n"),
+        ('      // Both of these come and go by themselves.\n'
+         '      else if (g.kind === KIND.burst || g.kind === KIND.bloom) power = g.power;\n',
+         ''),
+    ],
+    'vfx/shading': [
+        ('/** Wet ink, darker than anything it is written on, so it reads on snow and on wet stone alike. */\n'
+         "export const WET = new Color('#10191a');\n"
+         'export const WET_GLSL = `vec3(${WET.toArray().map((v) => v.toFixed(4)).join()})`;\n',
+         ''),
+    ],
+}
+
 # The world extracts two drawing layers. Pin the complete new files AND the GLSL
 # consumed by UE from 09d97f4. The moving mote shader belongs only to the web,
 # and so do the glints drawn in ink: who does not ask for them gets the old shader.
@@ -345,8 +505,8 @@ def undone(text, changes):
 
 
 def without_lords(name, text):
-    """The file as the pond has it, without the arc of the lords."""
-    return undone(text, LORDS.get(name, []))
+    """The file as the pond has it, without the layers of the open world and the arc of its lords."""
+    return undone(undone(text, DEPTH.get(name, [])), LORDS.get(name, []))
 
 
 def matches(name, text, original):

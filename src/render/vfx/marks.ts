@@ -4,8 +4,7 @@ import type { RenderContext } from '../contracts';
 import { LiveBatch } from './batch';
 import { easeOut, lerp } from './math';
 import { Pool, progress, type Timed } from './pool';
-import { WET_GLSL } from './glints';
-import { BRUSH_GLSL, effectMaterial, ORDER } from './shading';
+import { BRUSH_GLSL, effectMaterial, ORDER, WET_GLSL } from './shading';
 
 /**
  * ring   a circle painted with one brush stroke while it runs outwards
@@ -14,9 +13,13 @@ import { BRUSH_GLSL, effectMaterial, ORDER } from './shading';
  * wake   a long streak that runs after someone
  *
  * and for one frame at a time, a whole ring of sawteeth. Each tooth used to be a mark of its own.
+ *
+ * links  the same ring in thin lines, for what has depth: circles with a point in them, each joined to the next, as on the drums
+ * dabs   and one of single short strokes that point to the middle, with nothing to join them
  */
-const KIND = { ring: 0, crack: 1, glow: 2, wake: 3, teeth: 4 } as const;
-export type MarkKind = Exclude<keyof typeof KIND, 'teeth'>;
+const KIND = { ring: 0, crack: 1, glow: 2, wake: 3, teeth: 4, links: 5, dabs: 6 } as const;
+export type Band = 'teeth' | 'links' | 'dabs';
+export type MarkKind = Exclude<keyof typeof KIND, Band>;
 
 /** The share of its life after which a crack has run all the way out. A third of its heat is left by then. */
 const OPEN = 0.07;
@@ -108,6 +111,43 @@ void main() {
     float l = length(vAt / vSize.xy);
     float soft = pow(max(0.0, 1.0 - l), 2.2);
     paint(tint * soft * power, vTint.a * soft);
+  } else if (vKind > 4.5) {
+    float l = length(vAt);
+    float px = max(fwidth(l), 1e-4);
+    float half_ = vSize.z * 0.5;
+    float turn = fract(atan(vAt.x, vAt.y) / 6.28318 + 1.0) * vSize.w;
+    float wide = 6.28318 * l / vSize.w;                    // metres that one of them is long
+    vec2 p = vec2((fract(turn) - 0.5) * wide, l - vPhase.z + half_);
+    float thin = max(0.013, px * 0.6);                     // never thinner than a pixel
+    // Two lines hold what is between them. The outer one is where it ends, so it is the stronger.
+    float outer = 1.0 - smoothstep(thin * 1.5, thin * 1.5 + px, abs(p.y - half_));
+    float inner = 1.0 - smoothstep(thin * 0.6, thin * 0.6 + px, abs(p.y + half_));
+    float inside;
+    if (vKind < 5.5) {
+      float r = min(half_ * 0.62, wide * 0.3);
+      float o = length(p);
+      inside = max(1.0 - smoothstep(thin * 0.7, thin * 0.7 + px, abs(o - r)), 1.0 - smoothstep(r * 0.3, r * 0.3 + px, o));
+      // From over one to under the next.
+      vec2 q = vec2((fract(turn + 0.5) - 0.5) * wide, p.y);
+      float slope = 2.0 * r / wide;
+      float join = 1.0 - smoothstep(thin * 0.6, thin * 0.6 + px, abs(q.y + q.x * slope) / sqrt(1.0 + slope * slope));
+      inside = max(inside, join * smoothstep(r - px, r + px, o));
+    } else {
+      // Pressed down outside and drawn inwards until nothing is left on the brush.
+      float u = p.y / half_;
+      float broad = 0.075 * smoothstep(-1.0, 0.3, u) * (1.0 - smoothstep(0.7, 1.0, u));
+      float dab = (1.0 - smoothstep(broad, broad + px, abs(p.x))) * step(0.004, broad);
+      float burnt = (1.0 - smoothstep(broad * 0.4, broad * 0.4 + px, abs(p.x))) * step(0.004, broad) * saturate(t * vSize.w - floor(turn));
+      paint(mix(tint, hot, 0.4 * burnt) * burnt * power + ${WET_GLSL} * dab * vTint.a * 0.5, dab * vTint.a);
+      return;
+    }
+    // They go out one after the other, and what is left is ink.
+    float burns = saturate(t * vSize.w - floor(turn));
+    float lit = max(max(outer, inner * 0.5) * mix(0.3, 1.0, burns), inside * mix(0.1, 0.8, burns));
+    float cover = vTint.a * max(max(outer, inner), inside);
+    // A shadow under it carries it on snow and on pale stone.
+    float bed = vTint.a * 0.34 * (1.0 - smoothstep(half_ * 0.7, half_ + 0.1, abs(p.y)));
+    paint(mix(tint, hot, 0.35 * outer) * lit * power + ${WET_GLSL} * cover * 0.4, max(cover, bed));
   } else if (vKind > 3.5) {
     float l = length(vAt);
     float long_ = vSize.z;
@@ -213,9 +253,10 @@ export class Marks {
     this.write(KIND.crack, x, z, yaw, radius, radius, line, 0, tint, cover, OPEN, power, 0);
   }
 
-  /** A ring of teeth for this frame only, their points at `radius`. The share `left` of them still burns, clockwise from `yaw`. */
-  teeth(x: number, z: number, yaw: number, radius: number, long: number, count: number, tint: Color, power: number, cover: number, left = 1): void {
-    this.write(KIND.teeth, x, z, yaw, radius + 0.1, radius + 0.1, long, count, tint, cover, left, power, radius);
+  /** A ring of teeth for this frame only, their points at `radius`, or of what stands for them. The share `left` of them still burns,
+   * clockwise from `yaw`. */
+  teeth(x: number, z: number, yaw: number, radius: number, long: number, count: number, tint: Color, power: number, cover: number, left = 1, band: Band = 'teeth'): void {
+    this.write(KIND[band], x, z, yaw, radius + 0.1, radius + 0.1, long, count, tint, cover, left, power, radius);
   }
 
   /** A wake that stays where it is, for this frame only. */

@@ -266,6 +266,8 @@ export function stretches(a: Pick<Pose, 'calling' | 'anim' | 'until' | 'warn'>, 
  * (scripts/verify/world-motion.mjs measures it).
  */
 const FAR = 16;
+/** The outline of whoever has just been struck: seconds, how bright, and how much of the white all over is left. */
+const EDGE = { lasts: 0.2, power: 1.5, flash: 0.05 };
 const SELDOM = 1 / 15;
 
 /** Whoever does one of these is not in a fight for it. */
@@ -321,6 +323,7 @@ export class WorldActor {
   private duration = 0;
   private hp: number;
   private flash = 0;
+  private readonly edge = { tint: new Color(), left: 0 };
   private open = 0;
   private age = 0;
   /** Seconds and metres since his bones were last moved. */
@@ -437,6 +440,20 @@ export class WorldActor {
     motion?.learn([clips]);
     figure?.learn(cast.footwork ? cast.kit(model) : kitOf(shape.bones().model, cast.clips(model), tower, clips));
     this.bearing = this.manner();
+  }
+
+  /** Somebody has struck him: his outline is lit in this colour for a moment, and he does not go white all over. */
+  struck(tint: Color) {
+    this.edge.tint.copy(tint);
+    this.edge.left = EDGE.lasts;
+  }
+  /** For every picture, after his pose. `warned`: he is about to strike, and whoever looks at him has to see that and nothing else. */
+  outline(dt: number, warned: boolean) {
+    const { body, edge } = this;
+    if (edge.left <= 0) return;
+    edge.left = warned ? 0 : edge.left - dt;
+    body.setAura(edge.tint, EDGE.power * Math.max(0, edge.left / EDGE.lasts) ** 0.6);
+    if (!warned) body.fx.flash.value = Math.min(body.fx.flash.value, EDGE.flash);
   }
 
   pose(

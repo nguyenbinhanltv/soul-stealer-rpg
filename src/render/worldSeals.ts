@@ -3,13 +3,15 @@ import type { Family } from '../world/build';
 import { wardReach } from '../world/arts';
 import { array, stroke } from '../world/callings';
 import { grand } from '../world/crafts/seal';
+import { layered } from '../world/feel';
 import { HZ, type Effect } from '../world/protocol';
 import { distance, offset, toward, type Point } from '../world/shore';
 import { FAMILY_COLORS, HOSTILE_COLOR } from './palette';
-import { WET as INK, type GlintKind } from './vfx/glints';
-import { lerp } from './vfx/math';
+import type { GlintKind } from './vfx/glints';
+import { DIAL_CLOSES } from './vfx/hands';
+import { lerp, smooth } from './vfx/math';
 import { whose } from './vfx/pool';
-import { COLORS } from './vfx/shading';
+import { COLORS, WET as INK } from './vfx/shading';
 import type { SparkRecipe } from './vfx/sparks';
 import { inkFor } from './worldInk';
 import type { WorldKit } from './worldKit';
@@ -45,8 +47,15 @@ export const chips: SparkRecipe = {
 /** Burnt paper that rises when a circle goes out. */
 export const ash: SparkRecipe = { ...chips, kind: 'mote', life: [0.7, 1.5], speed: [0.2, 0.7], lift: [0.6, 1.5], gravity: -0.1, glow: 0.8 };
 const CHEST = 1.2;
+/** The rim that floats over a circle: how high, how soon it is there, how bright it is between two beats, and how fast it goes round. */
+const FLOATS = { high: 0.85, after: 0.28, rests: 0.3, turns: 0.04 } as const;
+/** With depth: how much of their light the rims of his own keep, those of one circle and those of a wide one, which are as long as the
+ * picture is broad. */
+const CALM = { one: 0.82, wide: 0.62 } as const;
 /** Seconds the brush takes to close a circle: as long as it is before it goes off. */
 const DRAWN = array.first;
+/** Seconds that ink is ahead of the jade in a rim that has depth. The jade closes in the very frame in which the circle does. */
+const LEAD = 3 / HZ;
 /** So long the page believes itself rather than what the region says of a circle that a skill has just changed. */
 const PATIENT = 0.6;
 /** Between the two rims of a wide circle lies a band out of the face of a drum: from which share of it on, and how bright it is. A
@@ -100,12 +109,18 @@ const TURNS = [false, true] as const;
 /** What an array master does: strokes that write a sign on somebody, and circles that keep burning where they were drawn. */
 export class WorldSeals {
   readonly circles: Circle[] = [];
+  /** Draws her strokes in layers, see worldBlows.ts, and says whether that is all of it. */
+  layers?: { swing(e: Effect, now: number): boolean };
   /** Those that have burst, and when. The region may still speak of them. */
   private readonly spent = new Map<number, number>();
   constructor(
-    private readonly kit: Pick<WorldKit, 'arcs' | 'gusts' | 'lights' | 'sparks' | 'marks' | 'dangers' | 'faces'>,
+    private readonly kit: Pick<WorldKit, 'arcs' | 'gusts' | 'lights' | 'sparks' | 'marks' | 'dangers' | 'faces'> & Partial<Pick<WorldKit, 'depth' | 'plain' | 'walls'>>,
     private readonly light: { readonly flash: number },
   ) {}
+  /** A rival's circle never has the new look: a warning is neither late nor thin. */
+  private deep({ hostile }: Pick<Effect, 'hostile'>) {
+    return !hostile && !!this.kit.depth?.on;
+  }
   /** What a rival leaves on the ground is a warning. Everything else lies beneath those. */
   ground({ hostile }: Pick<Effect, 'hostile'>) {
     return hostile ? this.kit.dangers : this.kit.marks;
@@ -203,7 +218,7 @@ export class WorldSeals {
       wake.power = 0.5 * power;
       wake.cover = 0.2;
     }
-    if (e.told) return;
+    if (e.told || (this.layers && layered(e) && this.layers.swing(e, now))) return;
     if (e.form === 'narrow') {
       // One long stroke down the ground, as broad as what it hits.
       const middle = offset(e, face, 0.4 + far / 2);
@@ -306,29 +321,40 @@ export class WorldSeals {
       tint = inkFor({ ...e, family }),
       power = share * (0.4 + 0.6 * this.light.flash) * (opening ? 1 : 0.42),
       size = 0.9 + 0.05 * circle.tier,
-      few = share < 1;
+      few = share < 1,
+      deep = this.deep(e);
     // It burns where the server has it, which may have moved it.
     if (now - (circle.ahead ?? -Infinity) > PATIENT) Object.assign(circle, { x: e.x, z: e.z, radius });
     Object.assign(circle, { left, beats: opening ? left + 1 : Math.max(left + 1, circle.beats), beat: now, share });
     // Its rim has fallen in, or it is on its way to another place.
     if ((circle.size ?? 1) < 0.5) return;
-    this.ripple(e, now, opening ? 0.55 : 0.4, e, circle.inner ? 0.1 : 0.4, radius * size, opening ? 0.24 : 0.1, tint, 1.2 * power);
+    this.ripple(e, now, opening ? 0.55 : 0.4, e, circle.inner ? 0.1 : 0.4, radius * size, deep ? 0.09 : opening ? 0.24 : 0.1, tint, (deep ? 0.8 : 1.2) * power);
+    if (deep && !few && !circle.inner) this.curtain(e, radius * size, opening ? 1.5 : 0.7, opening ? 0.7 : 0.45, tint, (opening ? 1.2 : 1.6) * power, now);
     if (few && !opening) return;
     if (family === 'slash') {
       // Phong Trận: wind that goes round, close above the ground.
-      for (let i = 0; i < (opening ? 3 : 1); i++) {
-        const arc = (e.hostile ? this.kit.arcs : this.kit.gusts).add(now + 0.04 * i, 0.24, 0.3);
-        arc.at.set(e.x, 0.35 + 0.4 * i, e.z);
-        arc.facing = circle.beat * 2.3 + i * 2.1;
-        arc.from = 0;
-        arc.to = 4.4;
-        arc.reach = radius * size * (1 - 0.16 * i);
-        arc.width = 0.75;
-        arc.gather = 0.1;
-        arc.thick = 0.1;
-        arc.tint.copy(tint);
-        arc.power = 1.1 * power;
-      }
+      const { walls } = this.kit;
+      // With depth it is one of her rings that goes round, for a crescent is the trace of a blade.
+      if (deep && walls)
+        for (let i = 0; i < (opening ? 2 : 1); i++) {
+          const dial = walls.add('dial', now + 0.04 * i, 0.5, e.x, 0.3 + 0.35 * i, e.z);
+          dial.tint.copy(tint);
+          Object.assign(dial, { from: radius * size * (0.35 - 0.05 * i), to: radius * size * (0.92 - 0.16 * i), width: 0.5, height: 0, lean: (i % 2 ? -1 : 1) * (18.6 - 4 * i), power: (opening ? 1.1 : 0.8) * power, cover: 0.25 });
+        }
+      else
+        for (let i = 0; i < (opening ? 3 : 1); i++) {
+          const arc = (e.hostile ? this.kit.arcs : this.kit.gusts).add(now + 0.04 * i, 0.24, 0.3);
+          arc.at.set(e.x, 0.35 + 0.4 * i, e.z);
+          arc.facing = circle.beat * 2.3 + i * 2.1;
+          arc.from = 0;
+          arc.to = 4.4;
+          arc.reach = radius * size * (1 - 0.16 * i);
+          arc.width = 0.75;
+          arc.gather = 0.1;
+          arc.thick = 0.1;
+          arc.tint.copy(tint);
+          arc.power = 1.1 * power;
+        }
     } else if (family === 'pierce') {
       // Lôi Trận: bolts that come down in broken pieces.
       this.storm(e, opening ? 4 : 1, now, tint, power * (opening ? 1.2 : 1.8), share);
@@ -347,6 +373,14 @@ export class WorldSeals {
         this.kit.sparks.burst(chips, 2, at.x, 0.1, at.z, 0, 1, 0, tint, power, 0.02 * i);
       }
     }
+  }
+  /** Short strokes that climb where its rim is. */
+  curtain({ x, z }: Point, radius: number, height: number, life: number, tint: Color, power: number, now: number, to = radius) {
+    const { plain, walls } = this.kit;
+    if (plain || !walls) return;
+    const curtain = walls.add('curtain', now, life, x, 0.02, z);
+    curtain.tint.copy(tint);
+    Object.assign(curtain, { from: radius, to, width: 5, height, lean: 0.04, power, cover: 0.2 });
   }
   /** So many bolts inside a circle, one soon after the other. Of somebody else's there are half as many. */
   storm(e: Effect, bolts: number, now: number, tint: Color, power: number, share: number) {
@@ -476,15 +510,21 @@ export class WorldSeals {
       radius = (wide ? array.radius : c.radius) * size,
       age = now - c.born,
       written = Math.min(1, age / DRAWN),
+      deep = this.deep(c),
+      ink = deep ? Math.min(1, age / (DRAWN - LEAD)) : written,
+      jade = deep ? Math.max(0, age - LEAD) / (DRAWN - LEAD) : written,
       total = Math.max(1, c.beats),
       since = c.left < total ? Math.min(1, now - c.beat) : 0,
-      left = written < 1 ? written : Math.max(0.02, (c.left + 1 - since) / total),
+      left = written < 1 ? jade : Math.max(0.02, (c.left + 1 - since) / total),
       beat = Math.exp(-(now - Math.max(c.beat, c.struck ?? 0)) * 4),
       power = c.share * (0.55 + 0.35 * beat) * lit;
     if (!c.inner) {
-      this.rim(c, radius, tint, power, left, written, outer < 0.99);
+      // It snaps shut, and that is when it is brightest.
+      const locks = deep && written === 1 ? 1 + 0.45 * Math.exp(-9 * (age - DRAWN)) : 1;
+      this.rim(c, radius, tint, power * locks * (deep && c.share === 1 ? lerp(CALM.one, CALM.wide, outer) : 1), left, ink, outer < 0.99);
       if (outer > 0.01) this.widened(c, size, outer, tint, power, left, beat, still ? 0 : now * BAND.turns);
     }
+    if (deep && !c.inner && c.share === 1) this.rises(c, radius, tint, power, beat, age, jade, still ? 0 : now);
     if (written < 1) return;
     const reach = (c.inner ? 1.25 : 2.35) * size;
     if (c.share < 1) {
@@ -515,25 +555,39 @@ export class WorldSeals {
         marks.streak(p.x, p.z, a + Math.PI / 2, j % 2 ? 0.07 : 0.12, half, now, tint, power * (j % 2 ? 0.6 : 1), 0.4);
       }
   }
+  /** What has only lain on the ground until then lifts off it as soon as it closes: a second rim of strokes and dots in the air, which stays
+   * faint, so that everybody inside is seen, and burns up with every beat. */
+  private rises(c: Circle, radius: number, tint: Color, power: number, beat: number, age: number, jade: number, turns: number) {
+    const { walls } = this.kit;
+    if (!walls) return;
+    const up = smooth(0, FLOATS.after, age - DRAWN),
+      closed = Math.min(1, jade) * DIAL_CLOSES,
+      strong = power * lerp(1.1, FLOATS.rests + 0.75 * beat, up);
+    walls.draw('dial', c.x, lerp(0.08, FLOATS.high, up), c.z, radius * 0.98, 0.42, 0, Math.round(radius * 11) + FLOATS.turns, tint, 0.25, strong, closed, 0, turns);
+  }
   /** A thick ring of ink. The outermost one has teeth, which tell how long it still burns. */
   private rim(c: Circle, radius: number, tint: Color, power: number, left: number, written: number, outermost: boolean) {
     const marks = this.ground(c),
-      thick = Math.min(0.42, radius * 0.3);
+      deep = this.deep(c),
+      thick = Math.min(deep ? 0.26 : 0.42, radius * 0.3);
     marks.circle(c.x, c.z, radius * 0.95, thick, 0.1, INK, 0, 0.92 * c.share, written);
     // Somebody else's ground has no teeth: his rim is whole, like that of every danger.
-    if (c.hostile || !outermost) marks.circle(c.x, c.z, radius, 0.1, 0.1, tint, 1.25 * power, 0.35 * (c.hostile ? 1 : c.share), outermost ? left : 1);
+    if (c.hostile || !outermost) marks.circle(c.x, c.z, radius, deep ? 0.05 : 0.1, 0.1, tint, (deep ? 0.8 : 1.25) * power, 0.35 * (c.hostile ? 1 : c.share), outermost ? left : 1);
+    else if (deep) marks.teeth(c.x, c.z, 0, radius + 0.06, Math.min(0.32, radius * 0.4), Math.max(8, Math.round(radius * 13)), tint, 1.35 * power, 0.75 * c.share, left, 'links');
     else marks.teeth(c.x, c.z, 0, radius + 0.06, Math.min(0.3, radius * 0.4), Math.round(radius * 12), tint, 1.25 * power, 0.7 * c.share, left);
   }
   /** Đại Trận: a second rim, and between the two a band out of the face of a drum. It is ink, and only its edges have the colour of
    * the system, so the middle stays free. */
   private widened(c: Circle, size: number, outer: number, tint: Color, power: number, left: number, beat: number, turn: number) {
     const radius = lerp(array.radius, grand.radius, outer) * size;
-    this.rim(c, radius, tint, power * outer, left, outer, outer >= 0.99);
+    this.rim(c, radius, tint, power * outer * (this.deep(c) && c.share === 1 ? CALM.wide : 1), left, outer, outer >= 0.99);
     const open = c.opens ?? 1;
     // What a rival has on the ground is nothing but a warning.
     if (open <= 0 || c.hostile) return;
     const show = (high: number, colour: Color, light: number, cover: number) =>
       this.kit.faces.show(c.x, high, c.z, radius * 0.99, turn, Math.PI / 2, 0, lerp(BAND.starts, 1, open), colour, light, cover, BAND.from);
+    // Bronze is dark by itself, and one of it does for both.
+    if (this.kit.depth?.on) return show(0.05, tint, 0.5 * (c.share === 1 ? (c.glow ?? BAND.rests) * (1 + 1.2 * beat) : 0.2), 0.9 * c.share);
     show(0.045, INK, 0.02 * c.share, c.share);
     if (c.share === 1) show(0.055, tint, BAND.power * (c.glow ?? BAND.rests) * (1 + 1.5 * beat), 0);
   }

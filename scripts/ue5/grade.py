@@ -16,6 +16,7 @@ def code():
     source = (stage.ROOT / 'src/render/post.ts').read_text(encoding='utf-8')
     if not render_source.matches('post', source, POST):
         raise ValueError('post.ts differs from 09d97f4')
+    source = render_source.without_lords('post', source)
     shader = source.split('const FINAL = /* glsl */ `')[1].split('`')[0]
     curve = shader[shader.index('vec3 filmic('):shader.index('vec3 hush(')]
     curve = curve.replace('vec3(peak)', 'peak.xxx')

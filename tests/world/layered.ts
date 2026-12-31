@@ -1,0 +1,37 @@
+/** What the player's own blows and skills are drawn with, frame by frame, for tests of the flag `layers`. */
+import { Vector3, type Color } from 'three';
+import { vi } from 'vitest';
+import { WorldEffects } from '../../src/render/worldEffects';
+import { withCuts } from '../../src/world/feel';
+import type { Effect } from '../../src/world/protocol';
+import { pt } from '../../src/world/shore';
+import { count, stage, tints } from './backdrop';
+
+export type Setting = { level?: string; flash?: number; still?: boolean; layers?: boolean };
+const pieces = ['arcs', 'glints', 'marks', 'sparks', 'inks', 'faces'] as const;
+export type Piece = (typeof pieces)[number];
+
+/** `told`: what the region tells of in which frame. The others go by without a word. `colours`: those of the first so many frames. */
+export function layered(told: Readonly<Record<number, readonly Effect[]>>, { level, flash = 1, still = false, layers = true }: Setting = {}, frames = 100, colours = 20) {
+  const { ctx, scene } = stage(level),
+    fx = new WorldEffects(ctx, { flash }, { track() {} } as unknown as ConstructorParameters<typeof WorldEffects>[2]),
+    lit = vi.fn(),
+    frame = () => fx.draw(1 / 60, pt(0, 0), [], false, false, still),
+    // Two runs of the same are the same.
+    lots = { n: 77 },
+    shown: Record<Piece, number>[] = [],
+    seen: { name: string; tint: Color }[] = [];
+  vi.spyOn(Math, 'random').mockImplementation(() => (lots.n = (lots.n * 16807) % 2147483647) / 2147483647);
+  fx.field = { ...fx.field, tip: () => new Vector3(-1, 1, 0.5), lit };
+  fx.layered = layers;
+  frame();
+  for (let i = 0; i < frames; i++) {
+    if (told[i]) fx.receive(layers ? withCuts(told[i]) : [...told[i]], pt(0, 0));
+    frame();
+    shown.push(Object.fromEntries(pieces.map((name) => [name, count(scene, name === 'faces' ? 'seals' : name)])) as Record<Piece, number>);
+    if (i < colours) seen.push(...tints(scene));
+  }
+  return { colours: seen, fx, lit, shown, most: (name: Piece) => Math.max(...shown.map((s) => s[name])), sum: (name: Piece) => shown.reduce((n, s) => n + s[name], 0) };
+}
+/** Dust is pale and brown, and gives hardly any light. */
+export const earth = (c: Color) => c.getHSL({ h: 0, s: 0, l: 0 }).s < 0.4;

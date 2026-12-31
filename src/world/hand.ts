@@ -1,21 +1,33 @@
 import { moves } from './callings';
 import { tables } from './crafts/craft';
+import { reaches } from './feel';
 import type { Marks } from './frames';
 import { combos, jolt, moveOf } from './moves';
 import type { Lead } from './prediction';
-import { blowOf, type Effect, type Pose } from './protocol';
-import { offset, type Point } from './shore';
+import { blowOf, type Effect, type Kind, type Pose } from './protocol';
+import { distance, offset, type Point } from './shore';
 
 /** So many frames late a stage may still be shown. A slow machine leaves some out. */
 const LATE = 8;
 
-/** What the region will say of the cut somebody is in, once it has been struck. */
-export function swung({ anim, calling, face }: Pick<Pose, 'anim' | 'calling' | 'face'>, at: Point): Effect {
+/** What the region will say of the cut somebody is in, once it has been struck. `foes`: whom he can strike. A stroke of the brush ends
+ * on the nearest of them that it reaches, unless it goes all along a line, and where nobody stands at the end of its reach. */
+export function swung({ anim, calling, face }: Pick<Pose, 'anim' | 'calling' | 'face'>, at: Point, foes: Iterable<Point & { kind?: Kind }> = []): Effect {
   const by = calling ?? 'sword',
     form = anim === 'slash_3n' ? 'narrow' : anim === 'slash_3w' ? 'wide' : undefined,
     style = moves[by],
-    reach = form === 'narrow' ? style.thrust : form === 'wide' ? style.wide : style.reach;
-  return { type: 'swing', amount: blowOf(anim), x: at.x, z: at.z, to: offset(at, face, reach - 0.2), form, by: by === 'sword' ? undefined : by };
+    reach = form === 'narrow' ? style.thrust : form === 'wide' ? style.wide : style.reach,
+    meets = by === 'seal' && form !== 'narrow' ? reaches({ anim, calling, face }, 0, at) : undefined;
+  let to = offset(at, face, reach - 0.2),
+    least = Infinity;
+  if (meets)
+    for (const foe of foes) {
+      const far = distance(at, foe);
+      if (far >= least || !meets(foe)) continue;
+      least = far;
+      to = { x: foe.x, z: foe.z };
+    }
+  return { type: 'swing', amount: blowOf(anim), x: at.x, z: at.z, to, form, by: by === 'sword' ? undefined : by };
 }
 
 /** Only a dry swing is predicted. The three strokes are further apart than this echo window. */
@@ -39,7 +51,7 @@ export class SwingLead {
     return events.filter(e => e.type !== 'swing' || e.remote || this.first(e, now));
   }
 
-  draw(a: Pose, at: Point, progress: number, now: number): Effect | undefined {
+  draw(a: Pose, at: Point, progress: number, now: number, foes?: Iterable<Point & { kind?: Kind }>): Effect | undefined {
     const combo = blowOf(a.anim);
     if (!combo || !a.hp) {
       this.pose = '';
@@ -49,7 +61,7 @@ export class SwingLead {
     const by = a.calling ?? 'sword';
     if (progress < combos[by][0].lands || pose === this.pose) return;
     this.pose = pose;
-    const e = swung(a, at);
+    const e = swung(a, at, foes);
     if (this.first(e, now)) return e;
   }
 }
