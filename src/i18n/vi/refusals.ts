@@ -87,6 +87,7 @@ export default areaLike<typeof english>()({
   // The class
   classClosed: 'Lớp này chưa mở',
   classSame: 'Đang là {calling}',
+  bodySame: 'Dáng người đang là {body}',
   classWait: 'Đổi lớp được sau {n} ngày',
 
   // Skills and sets

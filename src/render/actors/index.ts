@@ -1,6 +1,8 @@
 /** Everything with a body: whoever the player is, those who rise against him, and the blades that fight for him. */
+import type { SimState } from '../../game/types';
 import type { RenderContext, SceneSystem } from '../contracts';
-import { figuresOf, ofCalling } from '../callings';
+import { figuresOf, ofFigure } from '../callings';
+import { figuresIn, reflectionOf } from '../figures';
 import { Latecomer, lazily } from '../late';
 import { createBlades } from './blades';
 import { Shape } from './body';
@@ -17,25 +19,30 @@ import { createWhirls } from './whirls';
 export function createActorSystems(ctx: RenderContext) {
   let bosses: typeof import('./bosses');
   const loadBosses = async () => { bosses = await import('./bosses'); };
-  const ronin = lazily(() => new Shape(ctx.assets, 'ronin', RONIN_RIMS));
+  const swordsmen = figuresIn('sword').map((figure) => ({
+    figure,
+    shape: lazily(() => new Shape(ctx.assets, figure, RONIN_RIMS)),
+    /** Whether Tâm Ma has his looks. */
+    mirrored: (sim: Readonly<SimState>) => reflectionOf(sim.calling, ctx.self?.body) === figure,
+  }));
   const warden = lazily(() => shapeOf(ctx, 'warden'));
   const dragon = lazily(() => new Shape(ctx.assets, 'dragon', bosses.DRAGON_RIMS));
   const giant = lazily(() => new Shape(ctx.assets, 'giant', bosses.GIANT_RIMS));
   const fox = lazily(() => new Shape(ctx.assets, 'fox', bosses.FOX_RIMS));
   const late = (name: string, build: (ctx: RenderContext) => SceneSystem) => new Latecomer(ctx, name, build);
   const systems = [
-    ofCalling(ctx, 'sword', 'figure', (its) => createPlayer(its, ronin())),
+    ...swordsmen.map(({ figure, shape }) => ofFigure(ctx, figure, 'figure', (its) => createPlayer(its, shape(), figure))),
     ...figuresOf(ctx),
     createDecoy(ctx),
     createEnemies(ctx, ['husk', 'wisp']),
     late('late enemies', (its) => createEnemies(its, ['kasa', 'brute', 'toad', 'spider', 'mada', 'warden'], warden())),
-    ofCalling(ctx, 'sword', 'rival', (its) => createRival(its, ronin()), true),
+    ...swordsmen.map(({ figure, shape, mirrored }) => ofFigure(ctx, figure, 'rival', (its) => createRival(its, shape(), figure), mirrored)),
     late('dragon', (its) => bosses.createDragon(its, dragon())),
     late('giant', (its) => bosses.createGiant(its, giant())),
     late('fox', (its) => bosses.createFox(its, fox())),
     late('ossuary', (its) => bosses.createOssuary(its)),
     late('guardians', (its) => bosses.createGuardians(its, { warden: warden(), dragon: dragon(), giant: giant(), fox: fox() })),
-    late('guardian rival', (its) => bosses.createGuardians(its, { rival: ronin() })),
+    ...swordsmen.map(({ figure, shape, mirrored }) => new Latecomer(ctx, `guardian ${figure}`, (its) => bosses.createGuardians(its, { rival: shape() }, figure), mirrored)),
     late('gate', (its) => bosses.createGate(its)),
     createGrove(ctx),
     late('ferry', (its) => bosses.createFerry(its)),

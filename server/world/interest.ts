@@ -12,12 +12,12 @@ import { camps, distance } from '../../src/world/shore';
 import type { Fighter } from '../../src/world/hits';
 import { say, textOf } from '../../src/world/say';
 
-/** A region replaces a hero and never changes one, so each needs to be read only once. */
-const worn = new WeakMap<Hero, number>();
-function lookFor(h: Hero) {
-  let look = worn.get(h);
-  if (look === undefined) worn.set(h, (look = lookOf(h)));
-  return look;
+/** A region replaces a hero and never changes one, so each needs to be read only once, and once more when he is lent another calling. */
+const worn = new WeakMap<Hero, { calling: Fighter['calling']; look: number }>();
+function lookFor({ hero: h, calling }: Fighter) {
+  let known = worn.get(h);
+  if (known?.calling !== calling || !known) worn.set(h, (known = { calling, look: lookOf(h, calling) }));
+  return known.look;
 }
 
 /** What a page of version 3 has to know about the slots of its fighter. */
@@ -94,7 +94,7 @@ export class Interest {
       seen.add(unit.id);
       const old = this.previous.get(unit.id);
       if (!full && old && d > 32 && this.frameCount % (limited ? 6 : 3) !== 0 && !unit.warn) continue;
-      const packed = pack(unit, 'hero' in unit ? lookFor(unit.hero) : 0);
+      const packed = pack(unit, 'hero' in unit ? lookFor(unit) : 0);
       if (zone.areaPreview && 'hero' in unit && !zone.opposed) {
         const { charm } = current(unit.hero);
         const weapon = unit.weapon ?? 'reed';

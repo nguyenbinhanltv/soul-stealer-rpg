@@ -7,7 +7,7 @@ import { ActionHint, KeyHint } from '../parts/Button';
 import { Icon } from '../parts/icons';
 import { tap } from '../parts/tap';
 import { Coin, Vital } from '../parts/Vital';
-import { portraits } from '../portraits';
+import { portraitOf } from '../portraits';
 import { useHud, type GameCommands } from '../store';
 import { fighting, useVoice } from '../voice';
 import { useBlow, useLook } from './Skills';
@@ -81,7 +81,7 @@ function Auto({ game, touch }: SelfProps) {
 export function Self({ game, touch }: SelfProps) {
   const t = useVoice();
   const look = useLook();
-  const face = useHud((s) => portraits[fighting(s.hand.calling)]);
+  const face = useHud((s) => portraitOf(fighting(s.hand.calling), s.body));
   const hp = useHud((s) => Math.ceil(s.hp));
   const max = useHud((s) => Math.ceil(s.maxHp));
   const mail = useHud((s) => s.mail);

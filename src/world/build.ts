@@ -2,6 +2,7 @@ import { applied, syncBench } from './workshop';
 import type { Journey } from './journey';
 import { requireRule } from './rules';
 import { brings, joined, numbered, say, takes, thing, type Said, type Saying } from './say';
+import type { BodyId } from './bodies';
 import { craftOf, type Calling, type Shelf } from './callings';
 import { hasStature, weight } from './progression';
 import { forestKill, pickOpened, picks, soulShare, type Jade, type Robe } from './relics';
@@ -70,13 +71,15 @@ export type Hero = {
   journey?: Journey;
   /** Missing on fighters from before there was a choice. They are swordsmen. */
   calling?: Calling;
+  /** A man or a woman, which is only seen. Missing until he has chosen: he is then what his calling was before. */
+  body?: BodyId;
   /** Whose sets lie in `presets`, `active` and `mastery` now. The others wait in `shelves`. */
   worn?: Calling;
   shelves?: Partial<Record<Calling, Shelf>>;
   /** When the calling was last changed, once changes are rationed. */
   turned?: number;
 };
-export function freshHero(name: string, calling?: Calling): Hero {
+export function freshHero(name: string, calling?: Calling, body?: BodyId): Hero {
   const preset = (): Preset => ({
     root: 'focus',
     third: false,
@@ -105,6 +108,7 @@ export function freshHero(name: string, calling?: Calling): Hero {
     week: 0,
     version: 0,
     ...(calling && { calling }),
+    ...(body && { body }),
   };
 }
 const baseStats = resolveBuild(starter());

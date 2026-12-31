@@ -14,7 +14,8 @@ import {
 import type { Settings } from '../engine/settings';
 import { flags } from '../flags';
 import type { Weapon } from '../world/build';
-import { jadeOf, robeOf } from '../world/looks';
+import { otherThan } from '../world/bodies';
+import { bodyIn, jadeOf, robeOf, wornIn } from '../world/looks';
 import type { Jade } from '../world/relics';
 import type { Calling } from '../world/callings';
 import { glide, skills as seals } from '../world/crafts/seal';
@@ -32,28 +33,29 @@ import { Sway } from './actors/sway';
 import { GATE_RIMS } from './actors/gate';
 import { manners, tower, type State } from './actors/manners';
 import { Motion } from './actors/motion';
-import { HAT, Outfit } from './actors/outfit';
+import { gauzeOf, HAT, ScarfOutfit, veil, type Gauze } from './actors/outfit';
 import { RONIN_RIMS } from './actors/player';
 import { RoninMotion } from './actors/roninMotion';
 import { RONIN_ORDER, Shade } from './actors/shade';
 import { turnBone } from './actors/turns';
 import { weld, weldedMaterial, type Look, type Part } from './actors/weld';
 import { LAYER_REFLECT, type AssetLibrary, type AssetName } from './contracts';
+import { callingIn, figureOf, isFigure, learnsLate, rigOf, STAND_IN, type Figure, type Rig } from './figures';
 import { Environment } from './environment';
 import { HOSTILE_COLOR, SOUL_COLOR } from './palette';
 import { dress, put, type Dress } from './worldRobes';
 
-/** Who is drawn for each calling. All of them share the ronin's joints. */
-export const figures = { sword: 'ronin', fist: 'vophu', seal: 'transu' } as const satisfies Record<Calling, AssetName>;
-export type Figure = Exclude<(typeof figures)[Calling], 'ronin'>;
 type Model = Exclude<Pose['kind'], 'dummy' | LordKind> | Figure;
-/** What each of them fights with. The ronin's sword is part of him. */
-const weapons: Record<Figure, Record<Weapon, string>> = {
+/** What each of them fights with. The swordsman's is part of him. */
+const weapons: Record<Exclude<Rig, 'ronin'>, Record<Weapon, string>> = {
   vophu: { reed: 'vophu_cloth', sun: 'vophu_sun', mist: 'vophu_mist' },
   transu: { reed: 'transu_reed', sun: 'transu_sun', mist: 'transu_mist' },
 };
-const isFigure = (model: Model): model is Figure => model in weapons;
-/** What the two of them did as the ronin does before they had clips of their own, and still do without the flag `clips`. */
+const armsOf = (figure: Figure) => {
+  const rig = rigOf(figure);
+  return rig === 'ronin' ? undefined : weapons[rig];
+};
+/** What the first two of them did as the ronin does before they had clips of their own, and still do without the flag `clips`. */
 export const BORROWED: readonly string[] = ['title', 'prowl', 'dash', 'cast', 'guard', 'parry_1', 'parry_2', 'hurt', 'death'];
 type Pattern = { shape: Shape; clips: AnimationClip[] };
 
@@ -61,7 +63,7 @@ type Pattern = { shape: Shape; clips: AnimationClip[] };
 export class WorldCast {
   readonly env = new Environment('spring', true);
   private readonly patterns = new Map<Model, Pattern>();
-  private readonly kits = new Map<keyof typeof manners, Kit>();
+  private readonly kits = new Map<Figure, Kit>();
   /** Everybody moves as one does oneself. */
   footwork = flags.footwork;
   /** Whoever is not a swordsman moves like none. */
@@ -71,7 +73,8 @@ export class WorldCast {
   flash = 1;
   /** A weak machine: whatever is there only for its looks says less. */
   plain = false;
-  /** The ronin has all of his clips. */
+  private readonly gauzes = new Map<Figure, Gauze | null>();
+  /** Everybody has all of his clips. */
   private bears: boolean;
   /** Robes and jades can come into sight, so everybody is drawn with the material that knows them from the start. */
   relics = false;
@@ -80,7 +83,7 @@ export class WorldCast {
     readonly scene: Scene,
     settings: Settings,
   ) {
-    this.bears = assets.has('bearing');
+    this.bears = !learnsLate(STAND_IN) || assets.has('bearing');
     this.set(settings);
   }
   set(settings: Settings) {
@@ -92,19 +95,20 @@ export class WorldCast {
     this.env.temporal = settings.temporal;
   }
 
-  /** What somebody is drawn with. Until his own model is there, everybody looks like the ronin. */
-  modelOf({ kind, calling }: Pick<Pose, 'kind' | 'calling'>): Model {
+  /** What somebody is drawn with. Until his own model is there he looks like the other one of his calling, or like the swordsman. */
+  modelOf({ kind, calling, look }: Pick<Pose, 'kind' | 'calling' | 'look'>): Model {
     // A lord of the Tower is drawn by himself, see worldLords.ts.
     if (kind === 'dummy' || isLord(kind)) return 'husk';
-    const figure = kind === 'ronin' ? figures[calling ?? 'sword'] : kind;
-    return this.assets.has(figure) ? figure : kind;
+    if (kind !== 'ronin') return kind;
+    const body = bodyIn(look, calling);
+    return [body, otherThan(body)].map((body) => figureOf(calling, body)).find((figure) => this.assets.has(figure)) ?? STAND_IN;
   }
 
   pattern(model: Model) {
     let pattern = this.patterns.get(model);
     if (!pattern) {
       const shape =
-        model === 'ronin' || isFigure(model)
+        isFigure(model)
           ? new Shape(this.assets, model, RONIN_RIMS)
           : model === 'gate'
             ? new Shape(this.assets, model, GATE_RIMS)
@@ -118,11 +122,11 @@ export class WorldCast {
 
   clips(model: Exclude<Model, 'gate'>) {
     const all = this.assets.clips(model);
-    if (model !== 'ronin' && !isFigure(model)) return all;
-    const known = model === 'ronin' && this.bears ? [...all, ...this.assets.clips('bearing')] : all;
+    if (!isFigure(model)) return all;
+    const known = learnsLate(model) && this.bears ? [...all, ...this.assets.clips('bearing')] : all;
     // A fall is a rule of the region. It is shown by whoever has the clip.
     const own = this.ownClips ? known : known.filter(({ name }) => !CALM.includes(name));
-    if (this.ownClips || !isFigure(model)) return own;
+    if (this.ownClips || model === 'ronin' || rigOf(model) !== model) return own;
     const lent = ({ name }: AnimationClip) => BORROWED.includes(name);
     return [...own.filter((clip) => !lent(clip)), ...this.assets.clips('ronin').filter(lent)];
   }
@@ -132,34 +136,35 @@ export class WorldCast {
     if (this.bears || !this.assets.has('bearing')) return false;
     this.bears = true;
     // His body is the same as before.
-    const pattern = this.patterns.get('ronin');
-    if (pattern) pattern.clips = this.moving('ronin', pattern.shape.bones().model);
-    this.kits.delete('ronin');
+    const pattern = this.patterns.get(STAND_IN);
+    if (pattern) pattern.clips = this.moving(STAND_IN, pattern.shape.bones().model);
+    this.kits.delete(STAND_IN);
     return true;
   }
 
   /** Of these, what has to be played. A brush that fell from her hand lies on the ground until the next clip takes it up. */
   moving(model: Exclude<Model, 'gate'>, bones: Object3D) {
-    return (this.ownClips && isFigure(model) ? withoutStillTracks : withoutRestTracks)(this.clips(model), bones);
+    return (this.ownClips && isFigure(model) && callingIn(model) !== 'sword' ? withoutStillTracks : withoutRestTracks)(this.clips(model), bones);
   }
 
   /** How somebody moves, for all who look like him. */
-  kit(model: keyof typeof manners) {
+  kit(model: Figure) {
     let kit = this.kits.get(model);
     if (!kit) {
       const { model: bones } = this.pattern(model).shape.bones();
       const clips = this.clips(model);
-      this.kits.set(model, (kit = kitOf(bones, clips, manners[model], withoutStillTracks(clips, bones))));
+      this.kits.set(model, (kit = kitOf(bones, clips, manners[rigOf(model)], withoutStillTracks(clips, bones))));
     }
     return kit;
   }
 
   /** What somebody fights with, drawn on its own: it is the only part of the figure that changes. */
   weapon(figure: Figure, weapon: Weapon, jade?: Jade) {
-    const name = weapons[figure][weapon];
+    const part = armsOf(figure)![weapon],
+      name = `${figure} ${part}`;
     let held = this.held.get(name);
     if (!held) {
-      const parts = this.assets.parts(figure, name) as Part[];
+      const parts = this.assets.parts(figure, part) as Part[];
       const { geometry, starts: _, ...look } = weld(parts, RONIN_RIMS, (parts[0] as unknown as SkinnedMesh).skeleton);
       held = { geometry, look, material: weldedMaterial(this.env, look), lit: new Map() };
       this.held.set(name, held);
@@ -174,12 +179,27 @@ export class WorldCast {
     return { geometry: held.geometry, material };
   }
 
+  /** What somebody has over the robe that light comes through. A weak machine leaves it out. */
+  gauze(figure: Figure) {
+    let gauze = this.gauzes.get(figure);
+    if (gauze === undefined) this.gauzes.set(figure, (gauze = gauzeOf(this, figure, RONIN_RIMS)));
+    return gauze;
+  }
+
   /** Forgets all that was made of the model of a calling. Nobody may be drawn with it any more. */
   forget(figure: Figure) {
     this.patterns.get(figure)?.shape.dispose();
     this.patterns.delete(figure);
     this.kits.delete(figure);
-    this.drop(Object.values(weapons[figure]));
+    this.drop([...this.held.keys()].filter((name) => name.startsWith(figure + ' ')));
+    this.lift(figure);
+  }
+
+  private lift(figure: Figure) {
+    const gauze = this.gauzes.get(figure);
+    gauze?.geometry.dispose();
+    gauze?.material.dispose();
+    this.gauzes.delete(figure);
   }
 
   private drop(weapons: Iterable<string>) {
@@ -194,6 +214,7 @@ export class WorldCast {
 
   dispose() {
     this.drop([...this.held.keys()]);
+    for (const figure of [...this.gauzes.keys()]) this.lift(figure);
     for (const { shape } of this.patterns.values()) shape.dispose();
     this.env.dispose();
   }
@@ -304,7 +325,9 @@ export class WorldActor {
   progress = 0;
   readonly body: Body;
   readonly model: Model;
-  private readonly local?: { shade: Shade; outfit?: Outfit; ghosts?: Afterimages };
+  private readonly local?: { shade: Shade; outfit?: ScarfOutfit; ghosts?: Afterimages };
+  /** Thin cloth over his robe. */
+  private readonly veil?: SkinnedMesh;
   /** Hems and sash of somebody without a scarf, whose outfit would move them. */
   private readonly sway?: Sway;
   /** Legs and torso apart. */
@@ -372,7 +395,7 @@ export class WorldActor {
 
   /** Puts on the robe and the jade that others see on him. */
   private clothe(look: number) {
-    const worn = look >> 8;
+    const worn = wornIn(look);
     if (this.cast.relics || worn) this.dress ??= dress(this.body.mesh.material);
     if (!this.dress || this.dressed === worn) return;
     this.dressed = worn;
@@ -405,18 +428,21 @@ export class WorldActor {
     this.body = new Body(cast, shape);
     this.body.model.rotation.y = a.face;
     this.hp = a.hp;
-    this.ownPace = !!figure && cast.ownClips;
+    this.ownPace = !!figure && callingIn(figure) !== 'sword' && cast.ownClips;
     this.bearing = this.manner();
-    if (figure) this.sway = new Sway(this.body);
-    if (cast.footwork && (figure || model === 'ronin')) this.figure = new FigureMotion(this.body, cast.kit(figure ?? 'ronin'), true);
-    else if (own) this.figure = new RoninMotion(this.body, cast.clips(figure ?? 'ronin'), cast.moving(figure ?? 'ronin', this.body.model));
+    // The scarf of the first swordsman is cloth, and his outfit moves the rest with it.
+    if (figure && figure !== 'ronin') this.sway = new Sway(this.body);
+    const gauze = figure && cast.gauze(figure);
+    if (gauze) this.veil = veil(this.body, gauze);
+    if (cast.footwork && figure) this.figure = new FigureMotion(this.body, cast.kit(figure), true);
+    else if (own) this.figure = new RoninMotion(this.body, cast.clips(figure ?? STAND_IN), cast.moving(figure ?? STAND_IN, this.body.model));
     else if (a.kind !== 'gate') this.motion = new Motion(this.body.model, [clips]);
     if (own) {
       const shade = new Shade(this.body);
-      const outfit = figure ? undefined : new Outfit(cast, this.body, new Color(1, 1, 1));
+      const outfit = figure === 'ronin' ? new ScarfOutfit(cast, this.body, new Color(1, 1, 1)) : undefined;
       // Bare feet leave wind and dust, which come from WorldFists.
       const style = ghostsOf[a.calling ?? 'sword'];
-      const ghosts = style && new Afterimages(this.body, shape, figure ? [] : cast.assets.parts('ronin', HAT), style);
+      const ghosts = style && new Afterimages(this.body, shape, figure && callingIn(figure) === 'sword' ? cast.assets.parts(figure, HAT) : [], style);
       if (outfit) {
         outfit.scarf.mesh.renderOrder = RONIN_ORDER;
         cast.scene.add(outfit.scarf.mesh);
@@ -428,14 +454,14 @@ export class WorldActor {
 
   private manner() {
     const { cast, model } = this;
-    if (!cast.ownClips || (model !== 'ronin' && !isFigure(model))) return;
+    if (!cast.ownClips || !isFigure(model)) return;
     return new Bearing({ turns: cast.clips(model).some(({ name }) => name === 'turn_l'), sprints: true });
   }
 
   /** Takes up the clips that came after him, see `WorldCast.learned`. His body and all that hangs on it stay as they are. */
   learn() {
     const { cast, figure, model, motion } = this;
-    if (model !== 'ronin') return;
+    if (!isFigure(model) || !learnsLate(model)) return;
     const { clips, shape } = cast.pattern(model);
     motion?.learn([clips]);
     figure?.learn(cast.footwork ? cast.kit(model) : kitOf(shape.bones().model, cast.clips(model), tower, clips));
@@ -469,7 +495,8 @@ export class WorldActor {
     const { bearing, body, figure, local, motion } = this;
     const model = body.model;
     if (a.kind === 'ronin') this.clothe(a.look ?? 0);
-    if (isFigure(this.model)) this.wear(this.model, a.weapon ?? 'reed', !!local, jadeOf(a.look ?? 0));
+    if (this.veil) this.veil.visible = !this.cast.plain;
+    if (isFigure(this.model) && armsOf(this.model)) this.wear(this.model, a.weapon ?? 'reed', !!local, jadeOf(a.look ?? 0));
     // Keep the clip playing when the authoritative action confirms the same local wind-up.
     const known = this.preview && !preview && this.last === a.anim;
     // With the flag `feel` he winds up for as long as the region says, from where his page has taken him to.

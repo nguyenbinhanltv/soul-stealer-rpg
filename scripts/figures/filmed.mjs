@@ -32,7 +32,7 @@ export function take(id) {
       const q = Object.fromEntries(joints.map((joint, i) => [joint, part(i * 4, 4)]));
       return { q: Object.fromEntries(PARTS.map((j) => [j, new Q(...q[TAKE[j]]).normalize()])), h: new V(...part(joints.length * 4, 3)) };
     });
-    if (id === 'm-fall') { mendBody(frames, 62, 72); mendArms(frames, 77, 91); }
+    if (id === 'm-fall') { mendBody(frames, 62, 72); mendArms(frames, 77, 91, ['right']); mendArms(frames, 66, 88, ['left']); }
     return frames;
   })());
 }

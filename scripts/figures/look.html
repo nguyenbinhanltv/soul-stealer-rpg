@@ -2,7 +2,7 @@
 <!-- The page look.mjs draws in. -->
 <meta charset="utf-8"><script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script><script type="module">
 import * as T from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {Sway} from '/src/render/actors/sway.ts';
-const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}),sc=new T.Scene();sc.background=new T.Color(0xc4c8cf);r.toneMapping=T.NoToneMapping;
+const r=new T.WebGLRenderer({antialias:true,alpha:true,premultipliedAlpha:true,preserveDrawingBuffer:true}),sc=new T.Scene();sc.background=new T.Color(0xc4c8cf);r.toneMapping=T.NoToneMapping;
 sc.add(new T.HemisphereLight(0xffffff,0x9a938a,2.3));const l=new T.DirectionalLight(0xffffff,2.6);l.position.set(-1.6,3,3);sc.add(l);const g=new T.GridHelper(8,16,0x777777,0x9a9a9a);sc.add(g);
 const F={};
 async function get(k){if(F[k])return F[k];const at=(n)=>'/public/assets/'+n+'.glb';const m=await new GLTFLoader().loadAsync(k.startsWith('old-')?at(k.slice(4)):'/made/'+k+'.glb'),clips=[...m.animations];if(k==='old-ronin')clips.push(...(await new GLTFLoader().loadAsync(at('bearing'))).animations);
@@ -19,5 +19,10 @@ window.sheet=async(who,clip,list,az,o={})=>{const{w=230,h=290,size=2.3,cy=.9,up=
  f.sway?.hang();const before=f.c[from??'idle'];for(let i=0;i<(loop?0:40);i++){pose(before,0);f.sway?.update(1/60)}
  if(loop)for(let i=0;i<Math.max(60,Math.round(D*60)*2);i++){z+=v/60;pose(a,(i/60)%D);f.sway?.update(1/60)}
  const last=Math.max(...list),shots={};for(let n=0;n<=last;n++){z+=v/60;pose(a,loop?(n/60)%D:n/60);f.sway?.update(1/60);if(list.includes(n)){const p=o.follow?f.parts.hips.getWorldPosition(new T.Vector3()):new T.Vector3(0,0,z);cam.position.set(p.x+Math.sin(A)*8,cy+up*8/5,p.z+Math.cos(A)*8);cam.lookAt(p.x,cy,p.z);g.position.z=0;r.render(sc,cam);const i=list.indexOf(n);x.drawImage(r.domElement,i*w,0);x.font='13px monospace';x.fillStyle='#000';x.fillText((i?'':who+' ')+clip+' '+n,i*w+4,14)}}
- return c.toDataURL('image/jpeg',.9)};window.dur=async(w,c)=>Math.round((await get(w)).c[c].getClip().duration*60);window.ready=true;
+ return c.toDataURL('image/jpeg',.9)};// A portrait as large as the interface has them, drawn four times larger and made smaller.
+window.face=async(who,clip,n,o={})=>{const{azimuth=-28,size=.92,cy=0,cx=0,up=.02}=o,S=1280;const f=await get(who);for(const q of Object.values(F))q.m.visible=q===f;f.m.traverse(q=>{if(/_(veil|reed|sun|mist)$/.test(q.name))q.visible=false});
+ g.visible=false;sc.background=null;r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.05;r.setClearColor(0,0);sc.children.filter(q=>q.isLight).forEach(q=>sc.remove(q));const A=azimuth*Math.PI/180,at=(a,y,c,i)=>{const d=new T.DirectionalLight(c,i);d.position.set(Math.sin(A+a)*3,y,Math.cos(A+a)*3);sc.add(d)};sc.add(new T.HemisphereLight(0xcfe0ee,0x5a4a3c,1.5));at(.75,2.2,0xffe6c8,3.4);at(-2.4,1.4,0x8fc4d8,3.2);at(2.6,1.2,0x8fc4d8,1.4);
+ const b=f.c.idle,act=(a,t)=>{f.x.stopAllAction();a.reset().play();a.time=t;f.x.update(0);f.m.updateMatrixWorld(true)};f.sway?.hang();for(let i=0;i<60;i++){act(b,0);f.sway?.update(1/60)}for(let i=0;i<=n;i++){act(f.c[clip],i/60);f.sway?.update(1/60)}
+ const p=f.parts.head.getWorldPosition(new T.Vector3()),R=new T.Vector3(Math.cos(A),0,-Math.sin(A)).multiplyScalar(cx),cam=new T.PerspectiveCamera(2*Math.atan(size/2/3)*180/Math.PI,1,.1,20);p.add(R);p.y+=cy;cam.position.set(p.x+Math.sin(A)*3,p.y+up,p.z+Math.cos(A)*3);cam.lookAt(p);r.setPixelRatio(1);r.setSize(S,S);r.setClearAlpha(0);r.render(sc,cam);
+ let c=r.domElement;for(let s=S/2;s>=320;s/=2){const d=document.createElement('canvas');d.width=d.height=s;const x=d.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(c,0,0,s,s);c=d}return c.toDataURL('image/png')};window.dur=async(w,c)=>Math.round((await get(w)).c[c].getClip().duration*60);window.ready=true;
 </script>

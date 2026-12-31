@@ -16,6 +16,9 @@ export default area({
   sword: 'Swordsman',
   fist: 'Brawler',
   seal: 'Seal Master',
+  figure: 'Figure',
+  male: 'Male',
+  female: 'Female',
   martialWay: 'Martial Way',
   innerWay: 'Qi Cultivation',
 

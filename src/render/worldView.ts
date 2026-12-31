@@ -10,11 +10,12 @@ import { lampReach } from '../world/hunts';
 import type { BiomeId } from '../game/types';
 import { court, rooted, type Dungeon } from '../world/runs';
 import { WorldCompanions } from './worldCompanions';
-import { figures, WorldActor, WorldCast, type Figure } from './worldActor';
+import { WorldActor, WorldCast } from './worldActor';
+import { callingIn, figureOf, isFigure, learnsLate, STAND_IN, type Figure } from './figures';
 import { freeStepsOf, Governor, pressure, settingsFor, stepsOf } from './quality';
 import { FieldShadows, labelScale, plainAnimal, shadowsAt } from './worldQuality';
 import { Marks } from './worldFinery';
-import { pureWorn } from '../world/looks';
+import { bodyIn, pureWorn } from '../world/looks';
 import { PostPipeline } from './post';
 import { GpuMemory } from './gpuMemory';
 import { shadowTarget } from './targets';
@@ -79,7 +80,7 @@ import {
   type Point,
 } from '../world/shore';
 import type { LoadedAssets } from './assets';
-import { OWN_MODELS } from './late';
+import { modelsOf } from './late';
 import type { AssetName } from './contracts';
 import { Glide } from './glide';
 import { AIR, ArenaStage, ENDED, type Place } from './arena/stage';
@@ -101,6 +102,7 @@ type Avatar = {
   target: Pose;
   departed?: { pose: Pose; since: number; tick: number };
 };
+const isSword = (model: string) => isFigure(model) && callingIn(model) === 'sword';
 /** Milliseconds that the model of a calling is kept after the last of them has gone. */
 const LINGER = 60_000;
 /** Metres that whoever is struck may be from where the region says so. */
@@ -324,7 +326,7 @@ export class WorldView {
   ) {
     try {
       const small = assets.setSmall(settings.quality === 'low');
-      await assets.loadLate(signal, (f) => progress(f * 0.92), [...OWN_MODELS.sword, 'gate', 'brute', 'ferry', 'warden', ...(flags.clips ? (['bearing'] as const) : [])]);
+      await assets.loadLate(signal, (f) => progress(f * 0.92), [...modelsOf(STAND_IN), 'gate', 'brute', 'ferry', 'warden', ...(flags.clips && learnsLate(STAND_IN) ? (['bearing'] as const) : [])]);
       await small;
       signal.throwIfAborted();
       return new WorldView(host, assets, settings);
@@ -446,9 +448,12 @@ export class WorldView {
     return [((this.marker.x + 1) * this.w) / 2, ((1 - this.marker.y) * this.h) / 2];
   }
   /** Fetches the models of the callings that are about. One that failed is asked for again later. */
-  private call(a: Pose) {
-    const figure = figures[a.calling ?? 'sword'];
-    if (figure === 'ronin') return;
+  private call(a: Pose, own: boolean) {
+    if (a.kind !== 'ronin') return;
+    const figure = figureOf(a.calling, bodyIn(a.look, a.calling));
+    // He is seen from nearest and all the time. The pictures of everybody else are smaller.
+    if (own) void this.assets.setOwn(figure).catch(() => {});
+    if (figure === STAND_IN) return;
     this.metAt.set(figure, performance.now());
     this.fetch(figure);
   }
@@ -458,7 +463,7 @@ export class WorldView {
     this.calledAt[name] = now;
     this.assets.loadLate(this.closed.signal, undefined, [name]).catch(() => {});
   }
-  /** Lets go of the models of callings that nobody here has had for a while. Whoever comes with one is drawn as the ronin
+  /** Lets go of the models of callings that nobody here has had for a while. Whoever comes with one is drawn as the swordsman
    * until it is back, as at the first time. */
   private letGo(now: number) {
     for (const [figure, met] of this.metAt) {
@@ -644,7 +649,7 @@ export class WorldView {
       gear = link.frame?.areaPreview && !link.frame.duel,
       near = [...this.actors.values()].filter(
         ({ actor, target: a }) =>
-          ((actor.model === 'ronin' && (a.look || (twig && a.id === link.me) || (gear && a.weapon))) ||
+          ((isSword(actor.model) && (a.look || (twig && a.id === link.me) || (gear && a.weapon))) ||
             (gear && a.kind === 'ronin' && a.charm)) && distance(a, p) < Marks.reach,
       );
     if (near.length > Marks.people) near.sort((a, b) => distance(a.target, p) - distance(b.target, p));
@@ -652,7 +657,7 @@ export class WorldView {
     for (const { actor, target: a } of near.slice(0, Marks.people)) {
       const { body } = actor,
         bamboo = twig && a.id === link.me;
-      if (actor.model === 'ronin') {
+      if (isSword(actor.model)) {
         const hand = body.part('socket_hand_R'), sheath = body.part('socket_sheath');
         if (gear && (a.weapon || a.charm)) this.marks.add(hand, sheath, a.look ?? 0, bamboo, a);
         else this.marks.add(hand, sheath, a.look ?? 0, bamboo);
@@ -1085,12 +1090,12 @@ export class WorldView {
       }
     }
     this.cast.relics ||= !!link.hero && enabled(link.hero, 'relics');
-    if (link.hero && enabled(link.hero, 'falls')) this.fetch('bearing');
+    if (link.hero && enabled(link.hero, 'falls') && learnsLate(STAND_IN)) this.fetch('bearing');
     if (this.cast.learned()) for (const { actor } of this.actors.values()) actor.learn();
     if (flags.clips) this.foes = [...link.actors.values()].filter((a) => a.hp > 0 && a.kind !== 'ronin' && a.kind !== 'dummy');
     for (const a of link.actors.values()) {
       if (distance(p, a) > 40 || isLord(a.kind)) continue;
-      this.call(a);
+      this.call(a, a.id === link.me);
       let v = this.actors.get(a.id);
       if (v && v.actor.model !== this.cast.modelOf(a)) {
         this.remove(v);

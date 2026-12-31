@@ -148,6 +148,7 @@ export const summary = (h: Hero, p: LocationState) => ({
   xp: h.xp,
   area: p.area,
   calling: chosen(h),
+  body: h.body,
   passed: h.journey?.active ? h.journey.book.passed : undefined,
 });
 /** What this fighter has on them, for the lobby and the pages of the Tower, which only show it. */
