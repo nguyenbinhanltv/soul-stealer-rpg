@@ -75,7 +75,7 @@ function pchip(P) {
 /** Name of the clip: which take, and which frame of it is seen at which frame of the clip. */
 export const PLAN = {
   idle: { stands: true, id: 'x-idle', loop: [20, 74], seam: 20 }, stance: { low: -0.03, stands: true, id: 'x-stance', loop: [20, 74], seam: 20 },
-  walk: { faces: 15, knees: 15, ankle: 30, stays: 0.045, clear: 0.04, low: 0.035, id: 'm-walk', loop: [19, 50], seam: 6, goes: true }, run: { stays: 0.045, meets: 0.045, mid: -0.03, knees: 18, toes: 22, looks: 4, lifts: 5, wide: 1, duty: 0.25, id: 'm-run', loop: [18, 38], seam: 5, goes: true, only: true }, sprint: { faces: 12, toes: 14, knees: 12, lean: 30, id: 'g-sprint', loop: [61, 82], seam: 5, goes: true }, prowl: { wide: 1.5, duty: 0.4, id: 'g-prowl', loop: [67, 103], seam: 6, goes: true },
+  walk: { faces: 15, knees: 15, ankle: 30, stays: 0.045, clear: 0.04, low: 0.035, id: 'm-walk', loop: [19, 50], seam: 6, goes: true }, run: { stays: 0.045, meets: 0.045, mid: -0.03, knees: 18, toes: 22, looks: 4, lifts: 5, wide: 1, duty: 0.25, id: 'm-run', loop: [18, 38], seam: 5, goes: true, only: true }, sprint: { faces: 12, toes: 14, knees: 10, ankle: 35, stays: 0.06, lifts: 5, eases: 2, slack: 0.01, lean: 30, id: 'g-sprint', loop: [61, 82], seam: 5, goes: true }, prowl: { wide: 1.5, duty: 0.4, id: 'g-prowl', loop: [67, 103], seam: 6, goes: true },
   slash_1: { hits: [7], in: 0, out: [12,22,0.9], home: 9, id: 'm-punch', map: [[0, 17.5], [4, 19], [7, 23], [22, 36]] }, slash_2: { hits: [7], in: 4, out: [11,22,0.9], push: [[7, 0.1]], home: 9, id: 'm-cross', map: [[0, 2], [7, 7.5], [13, 8.4], [22, 10.4]] }, slash_3: { hits: [10], in: 0, out: [17,30,0.9], push: [[10, 0.17]], home: 13, id: 'm-push', map: [[0, 16], [4, 22], [10, 33], [20, 45], [30, 60]] },
   thrust: { steps: { right: [0, 4.5], left: [3.5, 9] }, hits: [10], in: 0, out: [17,30,0.85], push: [[10, 0.2]], home: 13, id: 'm-thrust', map: [[0, 24], [10, 32.5], [20, 45], [30, 58]] }, whirl: { in: 3, out: null, home: 12, id: 'g-whirl', map: [[0, 46], [10, 57], [20, 72], [30, 84]] },
   rush: { hits: [12, 22], in: 0, out: [25,30,0.35], still: 12, home: 22, id: 'm-rush', map: [[0, 0], [12, 6], [17, 7.5], [22, 10.5], [30, 13]] },
@@ -356,6 +356,12 @@ function clip(name, plan, was, note) {
     const share = /Leg$|Foot$|Toes$/.test(j) ? 0 : j === 'head' ? 0.4 : j === 'neck' ? 0.7 : 1;
     if (share) spin[j] = new Q().setFromAxisAngle(Y, plan.faces * share * RAD).multiply(spin[j]);
   }
+  // The hips of the reader jump: from 18 degrees to one side to 12 to the other within three frames, and stand still. They drag the leg on the ground along. Eased, they turn as far as they carry him.
+  if (plan.eases) {
+    const first = frames[0].spin.hips, turns = frames.map(({ spin }) => (spin.hips.dot(first) < 0 ? spin.hips.toArray().map((v) => -v) : spin.hips.toArray()));
+    const eased = [0, 1, 2, 3].map((c) => smooth(turns.map((q) => q[c]), plan.eases, loop));
+    frames.forEach(({ spin }, k) => (spin.hips = new Q(...eased.map((c) => c[k])).normalize()));
+  }
   // Whoever runs carries his head upright and looks where he goes. The reader has it bowed and on his right shoulder in every frame alike, by over twenty degrees: that goes, and how it moves stays.
   if (plan.looks !== undefined) {
     const held = (j) => frames.map(({ spin }) => { const ahead = new V(0, 0, 1).applyQuaternion(spin[j]), side = new V(1, 0, 0).applyQuaternion(spin[j]); return { ahead, down: Math.asin(-ahead.y) / RAD, aside: Math.asin(side.y / Math.hypot(ahead.x, ahead.z)) / RAD }; });
@@ -433,13 +439,15 @@ function clip(name, plan, was, note) {
       const down = smooth(held.map((h) => (h[side].firm ? 1 : 0)), 1.6, loop);
       smooth(up, 1.6, loop).forEach((e, k) => { const foot = held[k][side][key]; if (foot[4] >= 0) foot[4] += Math.max(0, e - foot[4]) * Math.min(1, 2 * down[k]); });
     }
+    // A leg that is all but straight can no longer be aimed (see tread), and its foot jumps aside. Slack keeps it bent by that much more.
+    const slack = plan.slack ?? 0;
     // A foot that is left behind gives way at the heel first,
     for (const side of ['left', 'right']) {
       const key = side === 'left' ? 'foot_L' : 'foot_R';
       const up = frames.map(({ hips }, k) => {
         if (held[k][side].firm < 0.5 || -held[k][side][key][1] > hips.z + 0.02) return 0;
         let e = plan.stays ? Math.max(0, held[k][side][key][4]) : 0;
-        while (e < 50 && reach(k, side, 0, e) > 0.985) e += 2.5;
+        while (e < 50 && reach(k, side, 0, e) > 0.985 - slack) e += 2.5;
         return e;
       });
       const wide = smooth(plan.stays ? up : up.map((_, k) => near(up, k)), 1.6, loop);
@@ -449,7 +457,7 @@ function clip(name, plan, was, note) {
     // and then the hips come down.
     const drop = frames.map((_, k) => {
       let d = 0;
-      while (d < 0.16 && ['left', 'right'].some((side) => held[k][side].firm >= 0.5 && reach(k, side, d) > 0.99)) d += 0.004;
+      while (d < 0.16 && ['left', 'right'].some((side) => held[k][side].firm >= 0.5 && reach(k, side, d) > 0.99 - slack)) d += 0.004;
       return d;
     });
     const soft = smooth(drop.map((_, k) => near(drop, k)), 1.6, loop);
