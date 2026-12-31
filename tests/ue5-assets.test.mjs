@@ -6,7 +6,7 @@ import { it } from 'vitest';
 import { ASSET_DIR, describe, io } from '../scripts/assets/lib.mjs';
 
 // Models made for the open world after the snapshot. The UE5 build does not have them.
-const later = ['bearing.glb', 'transu.glb', 'vophu.glb'];
+const later = ['bearing', 'transu', 'vophu', 'sword-m', 'sword-f', 'fist-m', 'fist-f', 'seal-m', 'seal-f'].map((name) => name + '.glb');
 
 // This snapshot has no quoted fields. Fail on a format change instead of guessing.
 // The bell carries four signs where it had characters, so its row was written anew.

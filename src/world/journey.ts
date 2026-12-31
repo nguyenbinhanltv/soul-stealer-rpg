@@ -13,7 +13,7 @@ import type { Hero } from './build';
 import { combatMarks, confirmDoor, doors, fought, newBook, proof, type Door, type RealmBook } from './progression';
 import { answerTrial } from './realmTrials';
 import type { Road } from './road';
-import { changeCalling, wear } from './callings';
+import { changeBody, changeCalling, wear } from './callings';
 import { FORMER, VERSION } from './protocol';
 import { requireRule } from './rules';
 import { joined, say, thing, type Said, type Saying } from './say';
@@ -242,6 +242,7 @@ export function journeyCommand(hero: Hero, site: Site, command: string, now: num
     requireRule(near(places.shrine, 8), 'refusals.atTabletForClass');
     return changeCalling(hero, command.slice(6), now);
   }
+  if (command.startsWith('body:')) return changeBody(hero, command.slice(5));
   if (command.startsWith('door:')) {
     requireRule(near(places.shrine, 8), 'refusals.atTabletForRealm');
     return confirmDoor(hero, command.slice(5), now);

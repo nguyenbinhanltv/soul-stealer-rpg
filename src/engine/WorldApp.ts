@@ -16,6 +16,7 @@ import type { Cue } from '../audio/cues';
 import { silent, worldCue } from '../audio/worldCues';
 import { profile } from '../world/progression';
 import { level } from '../world/build';
+import type { BodyId } from '../world/bodies';
 import type { Calling } from '../world/callings';
 import type { Rehearsal } from '../world/rehearsal';
 import type { Word } from '../world/say';
@@ -299,14 +300,14 @@ export class WorldApp {
     this.frame = requestAnimationFrame(this.loop);
   }
   /** Those named strike dummies in the page alone. One of them is played, several are only watched. */
-  async rehearse(...callings: Calling[]) {
+  async rehearse(callings: readonly Calling[], body?: BodyId) {
     const { Rehearsal } = await import('../world/rehearsal');
     if (this.stop.signal.aborted) return;
     this.rehearsal = undefined;
     const staged = callings.length > 1;
     this.link.rehearse((command, seq) => this.rehearsal?.handle(command, seq), staged);
     this.view?.restart();
-    this.rehearsal = new Rehearsal(callings, (msg) => this.link.take(msg));
+    this.rehearsal = new Rehearsal(callings, (msg) => this.link.take(msg), staged, body);
   }
   /** `arena` is where somebody new wants to go. Once inside, the connection knows it by itself. */
   join(take = false, arena = this.link.arena) {

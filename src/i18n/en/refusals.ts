@@ -88,6 +88,7 @@ export default area({
   // The class
   classClosed: 'This class is not open yet.',
   classSame: 'You are a {calling} already.',
+  bodySame: 'Your figure is {body} already.',
   classWait: { one: 'You can change your class in {n} day.', other: 'You can change your class in {n} days.' },
 
   // Skills and sets

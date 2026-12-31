@@ -1,4 +1,5 @@
 /** What every visual system receives and implements. */
+import type { BodyId } from '../world/bodies';
 import type { AnimationClip, Group, Mesh, Object3D, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import type { GameEvent, SimState } from '../game/types';
 import type { Panel } from './beyond';
@@ -57,6 +58,12 @@ export type AssetName =
   | 'bearing'
   | 'vophu'
   | 'transu'
+  | 'sword-m'
+  | 'sword-f'
+  | 'fist-m'
+  | 'fist-f'
+  | 'seal-m'
+  | 'seal-f'
   | 'blades'
   | 'onesword'
   | 'brush'
@@ -166,6 +173,8 @@ export interface Stages {
 }
 
 export interface RenderContext {
+  /** What only the picture knows of him: whether he is a man or a woman. Not set is what everybody saw before there was a choice. */
+  readonly self?: { body?: BodyId };
   waitingFor?: (name: string) => boolean;
   selectReflection?: (view: import('three').Frustum | null) => void;
   readonly renderer: WebGLRenderer;

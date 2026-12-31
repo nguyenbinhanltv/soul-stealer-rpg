@@ -29,6 +29,7 @@ import { ORDER } from '../../src/render/vfx/shading';
 import { WorldTracks } from '../../src/render/worldTracks';
 import { GuildWorks, guildWorks, worksAt } from '../../src/render/worldWorks';
 import { Interest } from '../../server/world/interest';
+import { FIGURES } from '../figures';
 
 afterEach(() => vi.unstubAllGlobals());
 const hero = (off?: Feature) => {
@@ -582,8 +583,8 @@ it('marks only a sword that is there, and flies the two swords of a swordsman al
     marks,
     actors: new Map(
       [
-        avatar('me', 'ronin', 2),
-        avatar('fist', 'vophu', 255),
+        avatar('me', 'sword-f', 2),
+        avatar('fist', 'fist-m', 255),
         avatar('seal', 'transu', 255),
         avatar('new', 'ronin'),
       ].map((a) => [a.target.id, a]),
@@ -610,7 +611,7 @@ it('marks only a sword that is there, and flies the two swords of a swordsman al
 it('finds on every figure the joints that riding moves', () => {
   const joints = new Set<string>();
   skeleton().traverse((o) => o.name && joints.add(o.name));
-  for (const name of ['ronin', 'vophu', 'transu']) {
+  for (const name of ['ronin', 'vophu', 'transu', ...FIGURES]) {
     const file = readFileSync('public/assets/' + name + '.glb'),
       { nodes } = JSON.parse(file.toString('utf8', 20, 20 + file.readUInt32LE(12))) as { nodes: { name: string }[] },
       names = nodes.map((n) => n.name);

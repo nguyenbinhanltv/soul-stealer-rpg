@@ -63,7 +63,7 @@ export class Practice {
     this.order = lesson.form === 3 ? (lesson.order ?? [0, 1, 2]) : [lesson.form];
     this.stepIndex = this.order[0];
     this.end = start + HZ * (lesson.form === 3 ? 150 : 60);
-    const p = (this.p = z.join(pupil.id, freshHero(pupil.name), demo ? offset(places.dummy, 0.7, 4.6) : home));
+    const p = (this.p = z.join(pupil.id, freshHero(pupil.name, undefined, pupil.hero.body), demo ? offset(places.dummy, 0.7, 4.6) : home));
     p.latency = pupil.latency;
     this.actor = demo ? z.join('giang', freshHero(by ?? textOf(thing('giang'))), home) : p;
     // Teacher and pupil strike in the way the pupil has to learn.
@@ -262,7 +262,7 @@ export class Dojo {
     this.free(id, art === 'ward' && distance(p, places.forge) <= 12);
     const calling = enabled(p.hero, 'classes') ? p.calling : undefined,
       scene = open(
-        { id, name: p.name, latency: p.latency, auto: p.auto, calling, areaPreview: this.zone.areaPreview },
+        { id, name: p.name, latency: p.latency, auto: p.auto, calling, body: p.hero.body, areaPreview: this.zone.areaPreview },
         this.zone.t,
       );
     this.borrow(id, Object.assign(scene, { why }));

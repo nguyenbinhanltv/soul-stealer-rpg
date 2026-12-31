@@ -324,6 +324,17 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 | Until its two pictures are there, or if they never come, everything is drawn as before | `tests/world/arrays.test.ts` |
 | The pictures lie where the game looks for them, and can be made again | `tests/world/arrays.test.ts`, `node scripts/blender/array/build.mjs` |
 
+**`figures`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| Everybody is drawn as the man or the woman of his calling, in the open world, in matches and in the Tower, and his reflection too | `tests/world/figures.test.ts`, `world-skills.mjs --body both` |
+| Who had a fighter before keeps him and is asked once which of the two he wants to be. The choice is free and changes nothing else about him | `tests/world/bodies.test.ts`, `tests/calling-page.test.ts` |
+| A value that the server does not know is refused, and the choice never gets into tapes, scores or damage | `tests/world/bodies.test.ts` |
+| The six have every clip of their calling, as long as before, and their feet stay where they are put | `pnpm assets:check`, `tests/bearing.test.ts`, `tests/world/moveClips.test.mjs` |
+| With the switch shut everybody looks and moves as before | `tests/world/ownClips.test.ts`, `tests/world/late.test.ts` |
+| The figures can be made again from what lies in this repository | `node scripts/assets/build.mjs --only sword-m,sword-f,fist-m,fist-f,seal-m,seal-f` |
+
 **`tower`, with `account` and `tower` on the server**
 
 | What has to hold | What shows it |

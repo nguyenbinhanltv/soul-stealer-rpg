@@ -10,6 +10,7 @@ import { parseArgs } from 'node:util';
 import { EXTTextureWebP } from '@gltf-transform/extensions';
 import { dedup, prune, resample } from '@gltf-transform/functions';
 import { findBlender } from './find-blender.mjs';
+import { buildFigure, FIGURES } from '../figures/build.mjs';
 import { buildBearing, buildRonin } from '../ronin/build.mjs';
 import { buildTransu } from '../transu/build.mjs';
 import { buildVophu } from '../vophu/build.mjs';
@@ -24,8 +25,11 @@ if (unknown.length) {
   process.exit(2);
 }
 
-/** All three fighters come from a finished figure and from clips in code; everything else is described in Blender scripts. */
-const inCode = { ronin: buildRonin, bearing: buildBearing, vophu: buildVophu, transu: buildTransu };
+/** All fighters come from a finished figure and from clips in code; everything else is described in Blender scripts. */
+const inCode = {
+  ...{ ronin: buildRonin, bearing: buildBearing, vophu: buildVophu, transu: buildTransu },
+  ...Object.fromEntries(FIGURES.map((name) => [name, (io) => buildFigure(io, name)])),
+};
 const blender = names.every((n) => inCode[n]) ? null : findBlender();
 if (blender) console.log(`Blender ${blender.version} at ${blender.bin}`);
 else if (names.some((n) => !inCode[n])) {

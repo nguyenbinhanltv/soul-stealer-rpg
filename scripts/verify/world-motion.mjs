@@ -274,7 +274,7 @@ async function open(browser, { width, height, quality }) {
       const [{ WorldView }, { LoadedAssets }, { settingsOf }] = await Promise.all(['src/render/worldView', 'src/render/assets', 'src/engine/settings'].map((file) => load('/' + file + '.ts')));
       const never = new AbortController().signal;
       const assets = await LoadedAssets.load('/', () => {}, never);
-      await assets.loadLate(never, () => {}, ['vophu', 'transu', 'bearing']);
+      await assets.loadLate(never, () => {}, [...(await load('/src/render/figures.ts')).FIGURES].filter((name) => !assets.has(name)));
       const settings = settingsOf({ quality, adaptive: false, looks: false, weather: false }, { quality, calm: false });
       const view = await WorldView.start(document.getElementById('host'), assets, never, () => {}, settings);
       const page = {
@@ -479,9 +479,9 @@ try {
     const G = await gather(load, {
       ...modules,
       ...drawn, WorldActor: 'src/render/worldActor', CORE: 'src/render/actors/manners',
-      flags: 'src/flags', assetsOf: 'tests/figures', solesOf: 'tests/figures', Slides: 'tests/figures',
+      flags: 'src/flags', FIGURES: 'src/render/figures', assetsOf: 'tests/figures', solesOf: 'tests/figures', Slides: 'tests/figures',
     });
-    const assets = await G.assetsOf('ronin', 'vophu', 'transu', 'bearing');
+    const assets = await G.assetsOf(...G.FIGURES);
     const report = {};
     for (const [name, measure] of Object.entries({ feet, steady, turning, facing, jumps })) {
       const [off, on] = [false, true].map((footwork) => measure(G, assets, footwork));

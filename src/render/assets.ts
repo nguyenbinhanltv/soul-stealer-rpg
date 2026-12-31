@@ -2,16 +2,16 @@
 import { Box3, LinearMipmapLinearFilter, Mesh, Quaternion, Texture, Vector3, type AnimationClip, type BufferGeometry, type Group, type Material, type Object3D } from 'three';
 import { GLTFLoader, type GLTF, type GLTFLoaderPlugin, type GLTFParser } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
-import type { CallingId } from '../game/types';
 import type { Anchor, AssetLibrary, AssetName } from './contracts';
-import { LATE_MODELS, ON_CALL, OWN_MODELS } from './late';
+import { FIGURES, isFigure, STAND_IN, type Figure } from './figures';
+import { LATE_MODELS, modelsOf, ON_CALL } from './late';
 
-const NAMES: readonly AssetName[] = ['ronin', 'bearing', 'vophu', 'transu', 'blades', 'onesword', 'brush', 'husk', 'wisp', 'kasa', 'toad', 'spider', 'mada', 'brute', 'gate', 'warden', 'dragon', 'giant', 'fox', 'army', 'ice', 'crane', 'bell', 'grove', 'ferry', 'diorama', 'props', 'trees'];
+const NAMES: readonly AssetName[] = ['sword-m', 'sword-f', 'fist-m', 'fist-f', 'seal-m', 'seal-f', 'ronin', 'bearing', 'vophu', 'transu', 'blades', 'onesword', 'brush', 'husk', 'wisp', 'kasa', 'toad', 'spider', 'mada', 'brute', 'gate', 'warden', 'dragon', 'giant', 'fox', 'army', 'ice', 'crane', 'bell', 'grove', 'ferry', 'diorama', 'props', 'trees'];
 
 /** What the title and the first waves need for whoever begins them. */
-export const openingOf = (calling: CallingId): readonly AssetName[] => {
-  const others = Object.values(OWN_MODELS).flat();
-  return NAMES.filter((name) => OWN_MODELS[calling].includes(name) || ![...LATE_MODELS, ...ON_CALL, ...others].includes(name));
+export const openingOf = (figure: Figure): readonly AssetName[] => {
+  const own = modelsOf(figure), others = FIGURES.flatMap(modelsOf);
+  return NAMES.filter((name) => own.includes(name) || ![...LATE_MODELS, ...ON_CALL, ...others].includes(name));
 };
 
 /** Seconds without a single byte before loading gives up. */
@@ -20,10 +20,11 @@ const STALL = 30;
 /** As they are: transparency may hold something else, such as how brightly a place shines. */
 const AS_IS = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' } as const;
 
-/** Half as wide and as high, which is a quarter of the memory. A browser that cannot do it keeps the whole one. */
-async function halved(whole: ImageBitmap): Promise<ImageBitmap> {
+/** So many times half as wide and as high, which is a quarter of the memory each time. A browser that cannot do it keeps the whole one. */
+async function halved(whole: ImageBitmap, times: number): Promise<ImageBitmap> {
+  if (!times) return whole;
   try {
-    const half = await createImageBitmap(whole, { ...AS_IS, resizeWidth: whole.width >> 1, resizeHeight: whole.height >> 1, resizeQuality: 'medium' });
+    const half = await createImageBitmap(whole, { ...AS_IS, resizeWidth: whole.width >> times, resizeHeight: whole.height >> times, resizeQuality: 'medium' });
     whole.close();
     return half;
   } catch {
@@ -31,9 +32,8 @@ async function halved(whole: ImageBitmap): Promise<ImageBitmap> {
   }
 }
 
-/** The picture of a texture at its own size again, or at half of it, from the bytes that it came in. */
-const sized = (texture: Texture, small: boolean) =>
-  createImageBitmap(texture.userData.packed as Blob, AS_IS).then((whole) => (small ? halved(whole) : whole));
+/** The picture of a texture at the size that is wanted, from the bytes that it came in. */
+const sized = (texture: Texture, times: number) => createImageBitmap(texture.userData.packed as Blob, AS_IS).then((whole) => halved(whole, times));
 
 /** The marks of the brush are cut out of their picture one by one and seen large, all others from afar. */
 const seenLarge = (asset: AssetName) => asset === 'brush';
@@ -111,6 +111,8 @@ export class LoadedAssets implements AssetLibrary {
   private readonly gltfs = new Map<AssetName, GLTF>();
   private readonly loader = new GLTFLoader().register(pictures);
   private small = false;
+  /** Whoever the camera is nearest to all the time. Everybody else has pictures of half that size. */
+  private own?: AssetName;
 
   private constructor(
     private readonly baseUrl: string,
@@ -119,7 +121,7 @@ export class LoadedAssets implements AssetLibrary {
   ) {}
 
   /** All that the title and the first waves need. */
-  static async load(baseUrl: string, onProgress: Report, signal: AbortSignal, calling: CallingId = 'sword', preferCompact = true): Promise<LoadedAssets> {
+  static async load(baseUrl: string, onProgress: Report, signal: AbortSignal, figure: Figure = STAND_IN, preferCompact = true): Promise<LoadedAssets> {
     return watched(signal, async (stop, alive) => {
       const response = await fetch(`${baseUrl}assets/manifest.json`, { signal: stop.signal });
       if (!response.ok) throw new Error(`Asset manifest failed to load (HTTP ${response.status})`);
@@ -149,11 +151,11 @@ export class LoadedAssets implements AssetLibrary {
           const { MeshoptDecoder } = await import('virtual:meshopt-reference');
           library.loader.setMeshoptDecoder(MeshoptDecoder);
         }
-        await library.download([...openingOf(calling)].sort((a,b) => manifest.assets[b].bytes - manifest.assets[a].bytes), onProgress, stop, alive);
+        await library.download([...openingOf(figure)].sort((a,b) => manifest.assets[b].bytes - manifest.assets[a].bytes), onProgress, stop, alive);
       } catch (error) {
         library.dispose();
         if (!library.original || signal.aborted) throw error;
-        return LoadedAssets.load(baseUrl, onProgress, signal, calling, false);
+        return LoadedAssets.load(baseUrl, onProgress, signal, figure, false);
       }
       return library;
     });
@@ -203,7 +205,7 @@ export class LoadedAssets implements AssetLibrary {
           if (size !== bytes) throw new Error(`${file} is incomplete. Reload to retry.`);
           const start = performance.now();
           const model = await loader.parseAsync(buffer.buffer, '');
-          if (!seenLarge(name)) await this.fit(model);
+          await this.fit(name, model);
           performance.measure('hk.parse.' + name, { start });
           // An in-flight decoder can finish after the library was torn down, or after somebody else who asked for the same
           // one. The first of the two may be drawn already, so that one stays.
@@ -217,36 +219,61 @@ export class LoadedAssets implements AssetLibrary {
     if (signal.aborted) throw signal.reason;
   }
 
-  /** Gives a new model the pictures that are wanted. `setSmall` does not know of it yet, and may be called meanwhile. */
-  private async fit(model: GLTF): Promise<void> {
-    for (let small = false; small !== this.small; ) {
-      small = this.small;
+  /** How many times the pictures of this model are to be halved. */
+  private times(name: AssetName): number {
+    if (seenLarge(name)) return 0;
+    return +this.small + +(isFigure(name) && !!this.own && this.own !== name);
+  }
+
+  /** Gives a new model the pictures that are wanted. `resize` does not know of it yet, and may be called meanwhile. */
+  private async fit(name: AssetName, model: GLTF): Promise<void> {
+    for (let has = 0; has !== this.times(name); ) {
+      const [had, times] = [has, this.times(name)];
       await Promise.all(
         [...texturesOf([model])].map(async (texture) => {
           const image = texture.image as ImageBitmap;
-          texture.image = small ? await halved(image) : await sized(texture, false);
-          if (!small) image.close();
+          texture.image = had ? await sized(texture, times) : await halved(image, times);
+          texture.userData.halved = times;
+          if (had) image.close();
         }),
       );
+      has = times;
     }
   }
 
-  /** Pictures at half their size, or at their own again. Whoever draws them holds the same textures as before. */
+  /** Whoever draws them holds the same textures as before. */
+  private async resize(): Promise<void> {
+    await Promise.all(
+      [...this.gltfs].flatMap(([name, model]) =>
+        [...texturesOf([model])].map(async (texture) => {
+          const times = this.times(name);
+          const fits = () => (texture.userData.halved ?? 0) === times;
+          if (fits()) return;
+          const next = await sized(texture, times);
+          // Somebody may have changed his mind, or left.
+          if (this.disposed || this.gltfs.get(name) !== model || this.times(name) !== times || fits()) return next.close();
+          texture.dispose();
+          (texture.image as ImageBitmap).close();
+          texture.image = next;
+          texture.userData.halved = times;
+          texture.needsUpdate = true;
+        }),
+      ),
+    );
+  }
+
+  /** Pictures at half their size, or at their own again. */
   async setSmall(small: boolean): Promise<void> {
     if (small === this.small) return;
     this.small = small;
-    const textures = texturesOf([...this.gltfs].filter(([name]) => !seenLarge(name)).map(([, model]) => model));
-    await Promise.all(
-      [...textures].map(async (texture) => {
-        const next = await sized(texture, small);
-        // Somebody may have changed his mind, or left.
-        if (this.disposed || this.small !== small) return next.close();
-        texture.dispose();
-        (texture.image as ImageBitmap).close();
-        texture.image = next;
-        texture.needsUpdate = true;
-      }),
-    );
+    await this.resize();
+  }
+
+  /** Whose pictures are to be the largest among those of all fighters. Until somebody says so, all of them are. */
+  async setOwn(own: AssetName): Promise<void> {
+    if (own === this.own) return;
+    this.own = own;
+    await this.resize();
   }
 
   /** Lets go of a model that nobody draws any more. It has to be loaded again before somebody does. */

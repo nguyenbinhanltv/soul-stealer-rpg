@@ -13,7 +13,7 @@ import { FORMER, VERSION } from '../src/world/protocol';
 import { stage } from './world/stage';
 
 const session = (more: Partial<Session> = {}) => ({ v: VERSION, invite: false, name: null, callings: ['sword', 'fist', 'seal'], provider: 'Google', ...more }) as Session;
-const fighter = { name: 'Sương', rank: '', xp: 14860, area: 'shore', calling: 'sword', passed: 1 } as const;
+const fighter = { name: 'Sương', rank: '', xp: 14860, area: 'shore', calling: 'sword', body: 'female', passed: 1 } as const;
 const owner = session({ name: 'Sương', linked: true, account: { codes: 8 } as Session['account'], fighter });
 const guest = session({ account: null });
 
@@ -189,7 +189,7 @@ describe('the gate at Bến Đèn', () => {
     const page = await lobby(owner, { passed: 'came' });
     expect(page.text(page.find('lobby__box')!)).toContain('Back to Bến Đèn where you stood');
     await page.press('Enter the TowerEnter');
-    expect(page.asked).toEqual(['ownCalling sword', 'start']);
+    expect(page.asked).toEqual(['ownCalling sword female', 'start']);
     expect(page.sent).toEqual(['who']);
     expect(page.join).not.toHaveBeenCalled();
   });
@@ -204,7 +204,7 @@ describe('the gate at Bến Đèn', () => {
   it('is gone through by itself, once, for whoever has chosen so in the Tower', async () => {
     const page = await lobby(owner, { passed: 'leaving' });
     await page.pass(10);
-    expect(page.asked).toEqual(['toTitle', 'ownCalling sword']);
+    expect(page.asked).toEqual(['toTitle', 'ownCalling sword female']);
     expect(page.sent).toEqual(['who', { action: 'continue' }]);
     expect(page.join).toHaveBeenCalledExactlyOnceWith(undefined, false);
   });
@@ -418,7 +418,7 @@ describe('an answer that comes late', () => {
     await page.again();
     await arrives();
     // Once for each time that he has come to the card of the Tower.
-    expect(page.asked).toEqual(['ownCalling sword', 'ownCalling sword', 'start']);
+    expect(page.asked).toEqual(['ownCalling sword female', 'ownCalling sword female', 'start']);
     expect(page.join).not.toHaveBeenCalled();
     expect(page.entry).not.toHaveBeenCalled();
     expect(page.sent).toEqual(['who', { action: 'continue' }]);

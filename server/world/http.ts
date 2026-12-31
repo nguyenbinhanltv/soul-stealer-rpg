@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage } from 'node:http';
 import { WebSocketServer } from 'ws';
+import { isBody } from '../../src/world/bodies';
 import { callingOf } from '../../src/world/callings';
 import { lookOf } from '../../src/world/boards';
 import { enabled, spokenTo } from '../../src/world/journey';
@@ -311,7 +312,7 @@ export function answer({
         if (wear !== null && (typeof wear !== 'string' || !/^(tower|arena)-[1-9]\d{0,5}$/.test(wear))) return reply({}, 400);
         return (await reads.run(() => store.wear(cookie(req), wear))) ? reply({ worn: wear }) : reply({}, 401);
       }
-      const { name, invite, action, code, set, device, attempt, calling } = JSON.parse(raw) ?? {};
+      const { name, invite, action, code, set, device, attempt, calling, body } = JSON.parse(raw) ?? {};
       const again = typeof attempt === 'string' && /^[a-f0-9-]{36}$/.test(attempt) ? attempt : undefined;
       const current = cookie(req);
       if (action === 'signin' || action === 'link') {
@@ -354,11 +355,13 @@ export function answer({
         if (creating && (typeof name !== 'string' || !/^([\p{L}\p{M}0-9 _-]){2,18}$/u.test(name.trim())))
           return reply(refusal('gate.badName'), 400);
         if (creating && calling !== undefined && !store.callings.includes(calling)) return reply(refusal('refusals.classClosed'), 400);
+        if (creating && body !== undefined && !isBody(body)) return reply({}, 400);
         signIn.discard(loginKey);
         const data = await store.login(
           { who: proof.who, current, expected: proof.expected, undo: proof.undo, label },
           creating ? name.trim() : undefined,
           calling,
+          body,
         );
         if (data.prior) game.revoke(data.prior);
         if (data.undone) game.revoke(data.id, undefined, 'Account moved');
@@ -494,11 +497,12 @@ export function answer({
       if (typeof name !== 'string' || !/^([\p{L}\p{M}0-9 _-]){2,18}$/u.test(name.trim()))
         return reply(refusal('gate.badName'), 400);
       if (calling !== undefined && !store.callings.includes(calling)) return reply(refusal('refusals.classClosed'), 400);
+      if (body !== undefined && !isBody(body)) return reply({}, 400);
       if (me) {
-        await store.enlist(current, name.trim(), calling);
+        await store.enlist(current, name.trim(), calling, body);
         return reply({ name: name.trim(), v: await tongue(current) });
       }
-      const token = await store.create(name.trim(), again, calling);
+      const token = await store.create(name.trim(), again, calling, body);
       setCookie(token);
       reply({ name: name.trim(), v: await tongue(token) });
     } catch (e) {

@@ -96,7 +96,7 @@ function Who({ t, known: { reach, session }, ways }: { t: Say; known: Known; way
   if (reach === 'away')
     return (
       <div className="lobby__who">
-        <Coin calling={session?.fighter?.calling} title={shown(session?.season, session?.ranked)} />
+        <Coin calling={session?.fighter?.calling} body={session?.fighter?.body} title={shown(session?.season, session?.ranked)} />
         <div>
           <p className="lobby__self">{t(navigator.onLine ? 'lobby.unreached' : 'lobby.offline')}</p>
           <button type="button" className="lobby__link" onClick={ways.ask}>
@@ -114,7 +114,7 @@ function Who({ t, known: { reach, session }, ways }: { t: Say; known: Known; way
   if (account === null && provider && !look)
     return (
       <div className="lobby__who">
-        <Coin calling={fighter?.calling} />
+        <Coin calling={fighter?.calling} body={fighter?.body} />
         <div>
           <p className="lobby__self">{name ?? t('lobby.guest')}</p>
           <button type="button" className="lobby__link" onClick={name ? ways.link : ways.signIn}>
@@ -127,7 +127,7 @@ function Who({ t, known: { reach, session }, ways }: { t: Say; known: Known; way
   if (!name && !account && !look) return null;
   return (
     <button type="button" className="lobby__who" title={t('lobby.account')} onClick={() => ways.entry()}>
-      {(fighter || !name) && <Coin calling={fighter?.calling} title={title} />}
+      {(fighter || !name) && <Coin calling={fighter?.calling} body={fighter?.body} title={title} />}
       <span>
         <span className="lobby__self">{name ?? t(account ? 'lobby.signedIn' : 'lobby.guest')}</span>
         {look ? (
@@ -365,6 +365,7 @@ export function Lobby({ game, open, touch, join, entry }: LobbyProps) {
                 }}
                 daily={() => game.openLadder('day')}
                 own={session?.fighter && (session.fighter.calling ?? 'sword')}
+                ownBody={session?.fighter?.body}
                 back={join && cameByGate() ? home : undefined}
                 busy={busy}
               />

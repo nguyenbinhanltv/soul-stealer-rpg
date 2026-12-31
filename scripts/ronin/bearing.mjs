@@ -268,7 +268,7 @@ const FALL = laidDown(
 );
 
 /** The left hand pushes him off the stones, the blade goes round low to keep them away, and he is behind it again. */
-const GET_UP = resting(
+export const GET_UP = resting(
   laidDown(
     {
       hips: [[0, LIES.hips], [5, [0, 0.42, -0.79]], [11, [0.01, 0.37, -0.7]], [18, [0.02, 0.17, -0.5]], [24, [0, 0.03, -0.32]], [31, [0, 0, -0.19]], [40, GUARD.hips]],

@@ -138,6 +138,7 @@ export default area({
   lessonDone: '{door} · Lesson passed',
   formSaved: '{door} · Form {n} saved',
   classChanged: 'Class changed · {calling}',
+  bodyChanged: 'Figure changed · {body}',
 
   // The specialities
   artLesson: '{art} · {done}/{all}',

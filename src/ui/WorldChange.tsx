@@ -3,9 +3,12 @@ import { serverNow } from '../net/world';
 import { previewOf } from '../world/compare';
 import { enabled } from '../world/journey';
 import { callingOf, changeCalling, changeWait, craftsmen, freeUntil, opened, restDays, type Calling } from '../world/callings';
+import { bodyOf } from '../world/bodies';
 import { distance, places } from '../world/shore';
 import type { AdventureProps } from './WorldAdventure';
 import { useLines } from './words';
+import { flags } from '../flags';
+import { BodyChoice } from './parts/BodyChoice';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
 import { Confirm, useAsk } from './parts/Confirm';
@@ -27,6 +30,13 @@ export function WorldChange({ hero, self, frame, send, track, busy }: AdventureP
   const [asked, ask, sent] = useAsk(frame, () => [atStone, now], busy);
   return (
     <>
+      {flags.figures && (
+        <>
+          <p className="settings__label">{t('glossary.figure')}</p>
+          <BodyChoice t={t} value={bodyOf(now, hero.body)} onChange={(body) => !busy && send('path:body:' + body)} />
+          <p>{t('entry.bodyFree')}</p>
+        </>
+      )}
       <p className="settings__label">{t('entry.now', { calling: named(now) })}</p>
       <Choice
         label={t('glossary.calling')}
