@@ -13,7 +13,7 @@ import sys
 import bpy
 
 o = dict(jets=26, r=(0.05, 0.16), spread=0.17, cone=0.16, v=(18, 62), on=(1, 5), dens=(0.6, 1.8), vort=0.35, dissolve=70, seed=3, turb=0, cfl=4, steps=4, alpha=0, floor=False,
-         up=(0.05, 0.5), ring=(0.15, 0.45), arms=2, sweep=2.2, patch=0.9, trails=0, tr=(0.03, 0.075), tv=(14, 34), tl=(9, 20), tc=0.42, ta=(22, 60), tring=0.25)
+         up=(0.05, 0.5), ring=(0.15, 0.45), arms=2, sweep=2.2, patch=0.9, trails=0, tr=(0.03, 0.075), tv=(14, 34), tl=(9, 20), tc=0.42, ta=(22, 60), tring=0.25, arc=1.4, far=1.25, sweeps=6, long=1.7, clumps=0, twist=0.55, again=1)
 o.update(json.loads(sys.argv[sys.argv.index('--') + 1]))
 R = random.Random(o['seed'])
 KIND = o['kind']
@@ -104,6 +104,12 @@ def trail(place, velocity, radius, drag, on, last, density):
     open_between(flow, on, on + last)
 
 
+def clump(nth, wide):
+    """A share of all of it, 0 to 1. What is thrown flies in a few bunches with nothing in between, and never like the teeth of a comb."""
+    k = nth % o['clumps']
+    return (k + 0.5 + 0.38 * math.sin(k * 5.1 + o['seed'])) / o['clumps'] + R.gauss(0, wide / o['clumps'])
+
+
 def trails():
     for i in range(o['trails']):
         a, q = R.uniform(0, math.tau), math.sqrt(R.random())
@@ -117,8 +123,18 @@ def trails():
             a = math.tau * (i % o['arms']) / o['arms'] + g * o['sweep']
             far, up = 0.4 + 0.8 * g, R.uniform(0.02, 0.4)
             trail((far * math.cos(a), far * math.sin(a), 0.15 + 0.7 * g), (speed * (-math.sin(a) + 0.5 * math.cos(a)), speed * (math.cos(a) + 0.5 * math.sin(a)), speed * up), r, drag, 1 + int(9 * g), last, density)
+        elif KIND == 'sweep':
+            g = min(1, max(0, clump(i, 0.22)))
+            a, goes = o['arc'] * (2 * g - 1), 0.75 * R.random() ** 2 - 0.12
+            far, last = o['far'] * R.uniform(0.9, 1.06), round(last * R.uniform(0.4, 1.1))
+            trail((far * math.cos(a), far * math.sin(a), R.uniform(-0.05, 0.05)), (speed * (math.cos(a) * goes - math.sin(a)), speed * (math.sin(a) * goes + math.cos(a)), R.gauss(0, 0.6)), r, drag, 1 + round(o['sweeps'] * g), last, density)
+        elif KIND == 'column':
+            a, far = R.uniform(0, math.tau), o['patch'] * R.uniform(0.6, 1.1)
+            up = speed * R.uniform(0.6, 1)
+            trail((far * math.cos(a), far * math.sin(a), 0.1), (-math.sin(a) * speed * o['twist'], math.cos(a) * speed * o['twist'], up), r, drag, R.randint(1, 10), last, density)
         elif KIND in ('slam', 'erupt'):
-            a = math.tau * (i + R.uniform(-0.4, 0.4)) / o['trails']
+            a = math.tau * (clump(i, 0.2) if o['clumps'] else (i + R.uniform(-0.4, 0.4)) / o['trails'])
+            speed *= R.uniform(0.35, 1) if o['clumps'] else 1
             t, far = math.radians(R.uniform(*o['ta'])), o['tring']
             trail((far * math.cos(a), far * math.sin(a), 0.05), (speed * math.cos(t) * math.cos(a), speed * math.cos(t) * math.sin(a), speed * math.sin(t)), r, drag, on, last, density)
 
@@ -152,6 +168,23 @@ def jets():
             speed = o['v'][1] * (1 - 0.65 * c) * R.uniform(0.6, 1)
             lean = speed * (0.10 + 0.3 * c)
             jet((far * math.cos(a), far * math.sin(a), r), r, (lean * math.cos(a) + R.gauss(0, 1), lean * math.sin(a) + R.gauss(0, 1), speed), on, off, density)
+        elif KIND == 'sweep':
+            # Ink off a brush that comes round: it goes the way of the brush, and a little outwards.
+            g = i / o['jets']
+            a, goes = o['arc'] * (2 * g - 1) + R.gauss(0, 0.03), R.uniform(0.1, 0.5)
+            far, on = o['far'] * R.uniform(0.92, 1.04), 1 + round(o['sweeps'] * g)
+            thin = r * (0.45 + 0.75 * math.sin(math.pi * min(1, g * 1.15)))
+            jet((far * math.cos(a), far * math.sin(a), R.uniform(-0.04, 0.04)), thin, (speed * (math.cos(a) * goes - math.sin(a)), speed * (math.sin(a) * goes + math.cos(a)), 0), on, on + 2, density)
+        elif KIND == 'mist':
+            # It wells up out of a groove all along it, here more of it and there less, and each place of it opens again and again.
+            x = o['long'] * ((i + R.uniform(0.2, 0.8)) / o['jets'] - 0.5)
+            for _ in range(o['again']):
+                jet((x, R.gauss(0, 0.03), r * 0.7), r * R.uniform(0.8, 1.2), (R.gauss(0, 0.25), R.gauss(0, 0.2), speed * R.uniform(0.6, 1.2)), on, on + R.randint(8, 16), density)
+                on += R.randint(14, 24)
+        elif KIND == 'column':
+            # What was held down goes up, and turns as it goes.
+            far = math.sqrt(R.uniform(0.15, 1)) * o['patch']
+            jet((far * math.cos(a), far * math.sin(a), r), r, (-math.sin(a) * speed * o['twist'], math.cos(a) * speed * o['twist'], speed * (1.15 - 0.5 * far / o['patch'])), on, off, density)
         elif KIND == 'breath':
             jet((R.uniform(-0.02, 0.02), R.gauss(0, 0.012), R.gauss(0, 0.012)), r, (speed, R.gauss(0, 0.2), R.gauss(0, 0.2)), on, on + R.randint(4, 9), density)
 

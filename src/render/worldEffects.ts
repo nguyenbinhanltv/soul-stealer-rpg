@@ -105,6 +105,7 @@ export class WorldEffects {
     const glare = new Glare();
     this.blows = this.fists.layers = this.seals.layers = on ? new WorldBlows(this.kit, this.light, this.ctx, this, glare) : undefined;
     const depths = (this.depths = on ? new WorldDepths(this.kit, this.light, this.ctx, this, glare) : undefined);
+    this.seals.hand = depths?.hand;
     this.flights.arrives = depths && ((e, now) => depths.arrives(e, now));
   }
   private blows?: WorldBlows;

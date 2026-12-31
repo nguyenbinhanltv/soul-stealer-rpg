@@ -13,7 +13,8 @@ import { lerp, smooth } from './vfx/math';
 import { whose } from './vfx/pool';
 import { COLORS, WET as INK } from './vfx/shading';
 import type { SparkRecipe } from './vfx/sparks';
-import { inkFor } from './worldInk';
+import type { CarvedHand } from './worldArrays';
+import { inkFor, lightOf } from './worldInk';
 import type { WorldKit } from './worldKit';
 
 /** The pale jade light in her ink. Ink hides what is behind it, so it also reads on snow. */
@@ -53,9 +54,9 @@ const FLOATS = { high: 0.85, after: 0.28, rests: 0.3, turns: 0.04 } as const;
  * picture is broad. */
 const CALM = { one: 0.82, wide: 0.62 } as const;
 /** Seconds the brush takes to close a circle: as long as it is before it goes off. */
-const DRAWN = array.first;
+export const DRAWN = array.first;
 /** Seconds that ink is ahead of the jade in a rim that has depth. The jade closes in the very frame in which the circle does. */
-const LEAD = 3 / HZ;
+export const LEAD = 3 / HZ;
 /** So long the page believes itself rather than what the region says of a circle that a skill has just changed. */
 const PATIENT = 0.6;
 /** Between the two rims of a wide circle lies a band out of the face of a drum: from which share of it on, and how bright it is. A
@@ -92,9 +93,13 @@ type Circle = Point & {
   outer?: number;
   opens?: number;
   glow?: number;
+  /** Only its light goes back to the middle, and what is cut into the ground stays. */
+  keeps?: boolean;
   /** When a skill last struck out of it, and when the page moved or widened it without waiting for the region. */
   struck?: number;
   ahead?: number;
+  /** Which way from its middle the brush set down. */
+  face?: number;
   /** What it was before that. */
   was?: Point & { radius: number };
 };
@@ -111,12 +116,22 @@ export class WorldSeals {
   readonly circles: Circle[] = [];
   /** Draws her strokes in layers, see worldBlows.ts, and says whether that is all of it. */
   layers?: { swing(e: Effect, now: number): boolean };
+  /** What the hand of his own does if his circles are to be of stone, see worldArrays.ts. */
+  hand?: CarvedHand;
   /** Those that have burst, and when. The region may still speak of them. */
   private readonly spent = new Map<number, number>();
   constructor(
-    private readonly kit: Pick<WorldKit, 'arcs' | 'gusts' | 'lights' | 'sparks' | 'marks' | 'dangers' | 'faces'> & Partial<Pick<WorldKit, 'depth' | 'plain' | 'walls'>>,
+    private readonly kit: Pick<WorldKit, 'arcs' | 'gusts' | 'lights' | 'sparks' | 'marks' | 'dangers' | 'faces'> & Partial<Pick<WorldKit, 'carved' | 'depth' | 'plain' | 'walls'>>,
     private readonly light: { readonly flash: number },
   ) {}
+  /** What those are made of. */
+  get rings() {
+    return this.kit.carved?.rings;
+  }
+  /** Whether this is cut into the ground. */
+  real(share: number, of: Pick<Effect, 'hostile'>) {
+    return share === 1 && this.deep(of) && !!this.hand?.ready;
+  }
   /** A rival's circle never has the new look: a warning is neither late nor thin. */
   private deep({ hostile }: Pick<Effect, 'hostile'>) {
     return !hostile && !!this.kit.depth?.on;
@@ -128,6 +143,7 @@ export class WorldSeals {
   clear() {
     this.circles.length = 0;
     this.spent.clear();
+    this.rings?.clear();
   }
 
   /** One circle, as often as it has systems. */
@@ -148,7 +164,10 @@ export class WorldSeals {
   }
   /** Nothing is left of it, and it does not go out once more. */
   spend(ring: number, now: number) {
-    for (const c of this.of(ring)) this.circles.splice(this.circles.indexOf(c), 1);
+    for (const c of this.of(ring)) {
+      this.circles.splice(this.circles.indexOf(c), 1);
+      if (!c.inner && this.real(c.share, c)) this.rings!.leaves(c, lightOf(tintOf(c)), now, true);
+    }
     this.spent.set(ring, now);
   }
   /** From now on the region is right about it. */
@@ -295,7 +314,9 @@ export class WorldSeals {
       power = share * (0.5 + 0.5 * this.light.flash),
       face = toward(e, e.to),
       far = distance(e, e.to);
+    circle.face = toward(e.to, e);
     if (circle.inner) return;
+    if (this.real(share, e)) return;
     this.line('comet', now, DRAWN * 0.7, aside(e, face, 0.5), 0.9, e.to, 0.06, 0.16, e.hostile ? COLORS.hostile : JADE, 1.2 * power);
     if (far > 1) {
       const middle = offset(e, face, far / 2),
@@ -328,6 +349,7 @@ export class WorldSeals {
     Object.assign(circle, { left, beats: opening ? left + 1 : Math.max(left + 1, circle.beats), beat: now, share });
     // Its rim has fallen in, or it is on its way to another place.
     if ((circle.size ?? 1) < 0.5) return;
+    if (this.real(share, e)) return this.hand!.beat({ ...e, radius }, family, opening, now);
     this.ripple(e, now, opening ? 0.55 : 0.4, e, circle.inner ? 0.1 : 0.4, radius * size, deep ? 0.09 : opening ? 0.24 : 0.1, tint, (deep ? 0.8 : 1.2) * power);
     if (deep && !few && !circle.inner) this.curtain(e, radius * size, opening ? 1.5 : 0.7, opening ? 0.7 : 0.45, tint, (opening ? 1.2 : 1.6) * power, now);
     if (few && !opening) return;
@@ -416,6 +438,7 @@ export class WorldSeals {
     const tint = FAMILY_COLORS[family],
       power = share * (0.35 + 0.65 * this.light.flash),
       few = share < 1;
+    if (this.real(share, at)) return this.hand!.touch(at, family, now, tint);
     if (family === 'slash') {
       const a = now * 5;
       for (const lean of few ? [0.35] : [0.35, -0.35])
@@ -437,6 +460,7 @@ export class WorldSeals {
       radius = wide(e);
     for (const c of gone) this.circles.splice(this.circles.indexOf(c), 1);
     if (!gone.length) return;
+    if (this.real(share, e)) return this.rings!.leaves(gone[0], lightOf(tintOf(gone[0])), now, false);
     const power = share * (0.4 + 0.6 * this.light.flash);
     this.ripple(e, now, 0.8, e, radius, radius * 0.55, 0.3, INK, 0, 0.92 * share);
     for (let i = 0; i < (share < 1 ? 3 : 8); i++) {
@@ -491,6 +515,10 @@ export class WorldSeals {
 
   /** The circles that burn, for this frame. His own lie on top. `still`: for eyes that bear no motion. */
   draw(now: number, still = false) {
+    if (this.rings) {
+      this.rings.flash = this.light.flash;
+      this.rings.draw(now);
+    }
     // The end of some was not heard of.
     for (let i = this.circles.length - 1; i >= 0; i--) if (now - Math.max(this.circles[i].beat, this.circles[i].struck ?? 0) > 2.4) this.circles.splice(i, 1);
     for (const own of TURNS) {
@@ -502,6 +530,7 @@ export class WorldSeals {
   /** One circle: a thick rim of ink, and teeth on it that go out like the time that is left. */
   private burn(c: Circle, now: number, still: boolean) {
     const { size = 1, lit = 1 } = c;
+    if (this.real(c.share, c)) return c.inner ? undefined : this.rings!.circle(c, lightOf(tintOf(c)), now, still, DRAWN, LEAD);
     if (size < 0.05) return;
     const marks = this.ground(c),
       tint = tintOf(c),
@@ -510,8 +539,8 @@ export class WorldSeals {
       radius = (wide ? array.radius : c.radius) * size,
       age = now - c.born,
       written = Math.min(1, age / DRAWN),
-      deep = this.deep(c),
-      ink = deep ? Math.min(1, age / (DRAWN - LEAD)) : written,
+      deep = this.deep(c);
+    const ink = deep ? Math.min(1, age / (DRAWN - LEAD)) : written,
       jade = deep ? Math.max(0, age - LEAD) / (DRAWN - LEAD) : written,
       total = Math.max(1, c.beats),
       since = c.left < total ? Math.min(1, now - c.beat) : 0,

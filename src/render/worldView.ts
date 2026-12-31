@@ -1114,6 +1114,7 @@ export class WorldView {
     const ahead = (frame.transit ?? 0) + Math.min(0.2, time - this.stamp / 1000) * HZ;
     this.lords.draw(frame, link.actors.values(), p, frame.tick + ahead, dt, time, begun);
     this.effects.kit.heavy?.wear(self.calling === 'fist');
+    this.effects.kit.carved?.wear(self.calling === 'seal');
     this.effects.draw(
       dt, p, this.threats.fields, !!this.threats.active.size,
       this.effects.pure && this.threats.covers(p, this.effects.inked), this.calm.matches,

@@ -8,6 +8,7 @@ import { Clear } from './vfx/clear';
 import { Depth } from './vfx/depth';
 import { Discs } from './vfx/discs';
 import { Glints } from './vfx/glints';
+import { createCarved, type Carved } from './vfx/array';
 import { createHeavy, type Heavy } from './vfx/heavy';
 import { Inks } from './vfx/inks';
 import { Marks } from './vfx/marks';
@@ -62,6 +63,8 @@ export class WorldKit {
   readonly depth = new Depth();
   /** What his own fists move, if it is to have weight. */
   readonly heavy?: Heavy;
+  /** What an array master of his own cuts into the ground. */
+  readonly carved?: Carved;
   private readonly great: GreatSword;
   private readonly particles: readonly { setTime(now: number): void }[];
   private readonly pools: readonly { flush(now: number): void; dispose(): void }[];
@@ -102,11 +105,13 @@ export class WorldKit {
     this.heavy = createHeavy(ctx, uniforms);
     // Out here it is dark earth.
     if (this.heavy) this.heavy.pale = 0.52;
+    this.carved = createCarved(ctx, uniforms);
+    if (this.carved) this.carved.pale = 0.6;
     // Its shaders are those of the swords that fly, but its picture takes 12 MB: they are only spent once somebody calls it.
     this.great.hide();
-    this.particles = [this.sparks, this.splinters, ...(this.heavy ? [this.heavy] : [])];
+    this.particles = [this.sparks, this.splinters, ...(this.heavy ? [this.heavy] : []), ...(this.carved ? [this.carved] : [])];
     this.pools = [this.arcs, this.gusts, this.walls, this.marks, this.dangers, this.lights, this.faces, this.shadows];
-    this.streams = [this.ribbons, this.strokes, this.inks, this.sparks, this.splinters, this.discs, this.slits, ...(this.heavy ? [this.heavy] : [])];
+    this.streams = [this.ribbons, this.strokes, this.inks, this.sparks, this.splinters, this.discs, this.slits, ...(this.heavy ? [this.heavy] : []), ...(this.carved ? [this.carved] : [])];
   }
 
   /** On a weak machine there are no walls of dust, no splinters and few ghosts: whatever says no more than something else does. */

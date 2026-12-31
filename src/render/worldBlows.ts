@@ -10,6 +10,7 @@ import type { Effect } from '../world/protocol';
 import { distance, offset, toward, type Point } from '../world/shore';
 import { HAND } from './vfx/hands';
 import { COLORS, INK } from './vfx/shading';
+import { CarvedHand } from './worldArrays';
 import { HeavyFists } from './worldHeavy';
 import { AIR, CHEST, DUST, MIST, puffs } from './worldFists';
 import { blots, boulders, chips, clouds, frames, FULL, gusts, HAZE, Layers, LOOKS, motes, plumes, slivers, STONE, stones, TAU } from './worldLayers';
@@ -30,6 +31,7 @@ export type Told = Effect & { rises?: true };
 export class WorldBlows extends Layers {
   private wounds: Wound[] = [];
   private readonly heavy = new HeavyFists(this.kit, this.light, this.ctx, this.known, this.glare);
+  private readonly hand = new CarvedHand(this.kit, this.light, this.ctx, this.known, this.glare);
 
   clear() {
     this.wounds = [];
@@ -139,6 +141,7 @@ export class WorldBlows extends Layers {
     const { amount = 1, form } = e,
       sets = met - frames(4),
       tip = offset(e, face, 1.4);
+    if (this.hand.ready) return this.hand.swing(e, to, face, met);
     if (wait) {
       const at = this.known.field.tip?.('') ?? { ...offset(e, face - 1.2, 1.1), y: 1 },
         drop = this.kit.lights.add('halo', sets, frames(5), at.x, at.y, at.z, 0.14);
@@ -294,7 +297,9 @@ export class WorldBlows extends Layers {
   }
   /** Ink bursts on him the way of the stroke, and only then there is light in it. The first writes the lower half of the rim, the second
    * the upper one, and the third stamps the star of the drum into the middle, and all of it flies apart. */
-  private written(p: Point, { amount = 1, form, to }: Effect, face: number, whole: boolean, now: number) {
+  private written(p: Point, e: Effect, face: number, whole: boolean, now: number) {
+    if (this.hand.ready) return this.hand.written(p, e, face, whole, now);
+    const { amount = 1, form, to } = e;
     const { lights, sparks, stamps } = this.kit,
       last = amount === 3,
       stamped = last && !form,
