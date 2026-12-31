@@ -57,6 +57,8 @@ export const DEFAULTS = {
   tells: true,
   /** In the Tower whoever is out of breath after his blow, and takes a third more, has a mark around him that runs down with his opening. */
   winded: true,
+  /** In the Tower whoever shields the others carries a banner of gold on his back, which stands over the crowd. */
+  banner: true,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;
