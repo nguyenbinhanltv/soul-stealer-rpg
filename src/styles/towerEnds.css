@@ -145,6 +145,41 @@
   cursor: pointer;
 }
 
+/* What to do about whoever has felled him. */
+.tower .fallen__escape {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-8);
+  padding-block: var(--space-4);
+  border-top: 1px solid var(--rule);
+}
+.tower .fallen__escape p {
+  flex: 1 1 260px;
+  margin: 0;
+  color: var(--text);
+  font-size: var(--type-3);
+  line-height: 1.45;
+}
+.tower .fallen__escape b {
+  display: block;
+  color: var(--text-faint);
+  font-size: var(--type-2);
+  font-weight: inherit;
+}
+.tower .fallen__escape .button {
+  min-height: 44px;
+  padding-inline: 0;
+}
+.tower .fallen__briefly {
+  display: none;
+}
+/* Whoever is asked for his name finds that first. */
+.tower .fallen:has(.line__field) > :is(.fallen__escape, .menu__actions) {
+  order: 1;
+}
+
 /* The way on, and beside it the ways out. Going back a few seconds has a row of its own. */
 .tower .fallen .menu__actions {
   flex-flow: row wrap;
@@ -181,7 +216,7 @@
   .tower .fallen {
     --margin: 14px;
     --air: var(--space-7);
-    grid-template: auto auto 1fr auto / minmax(0, 1fr) minmax(0, 1fr);
+    grid-template: auto auto auto 1fr auto / minmax(0, 1fr) minmax(0, 1fr);
     align-content: stretch;
     justify-content: stretch;
     column-gap: var(--space-9);
@@ -194,7 +229,7 @@
     grid-row: 1;
   }
   .tower .fallen > .fallen__result {
-    grid-row: 2 / 4;
+    grid-row: 2 / 5;
     align-content: start;
   }
   .tower .fallen > :is(.fallen__figures, .laurels) {
@@ -202,8 +237,18 @@
     padding-top: 0;
     border-top: 0;
   }
-  .tower .fallen > :is(.fallen__entry, .arms__ahead) {
+  .tower .fallen > .fallen__escape {
     grid-area: 3 / 2;
+  }
+  .tower .fallen > :is(.fallen__entry, .arms__ahead) {
+    grid-area: 4 / 2;
+  }
+  .tower .fallen:has(.line__field) > .fallen__entry {
+    grid-row: 3;
+  }
+  .tower .fallen:has(.line__field) > .fallen__escape {
+    grid-row: 4;
+    align-self: start;
   }
   .tower .fallen > dl.fallen__figures {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -214,7 +259,7 @@
     grid-column: span 2;
   }
   .tower .fallen > .menu__actions {
-    grid-area: 4 / 1 / auto / -1;
+    grid-area: 5 / 1 / auto / -1;
   }
   .tower .fallen__others {
     gap: 0 var(--space-6);
@@ -247,9 +292,33 @@
   }
 }
 
+/* Whom it is about stands right above it, and there is no room to say it twice. */
+@media (--side), (--upright-tight) {
+  .tower .fallen__escape {
+    flex-wrap: nowrap;
+  }
+  .tower .fallen__escape p {
+    flex-basis: auto;
+  }
+  .tower .fallen__whom {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+  .tower .fallen__briefly {
+    display: inline;
+    white-space: nowrap;
+  }
+}
+
 @media (--side-tight) {
   .tower .fallen {
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+  .tower .fallen__escape b {
+    display: inline;
   }
   .tower .fallen__figure dt {
     font-size: var(--type-1);

@@ -7,6 +7,7 @@ import board from './board';
 import choices from './choices';
 import common from './common';
 import controls from './controls';
+import escapes from './escapes';
 import fight from './fight';
 import foes from './foes';
 import gate from './gate';
@@ -48,6 +49,7 @@ export default {
   choices,
   common,
   controls,
+  escapes,
   fight,
   foes,
   gate,

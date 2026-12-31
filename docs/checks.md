@@ -38,6 +38,7 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | `third.mjs` | Build codes, stances, variants of the rush, an expedition and the ghost of an earlier run | 42 s |
 | `tower-callings.mjs` | Võ phu in the Tower, and Trận sư with `--calling seal` (switch `tower_classes`): what each calling fetches, what happens while a file of theirs is missing, their keys, each of the five lords, and runs that set out from the title of an empty browser and of one that has everything, and that `server/trial.js` plays again. `--parts tapes --runs 200 --seconds 300` takes 3 min, `--parts long` is half an hour of fighting in which neither memory nor the time for a tick may grow, for her with a circle that always burns, and takes 3 min, `--size 844x390 --season winter --lang vi --quality low` is a phone, `--try hub,keys` the new layout | 108 s |
 | `tower-words.mjs` | The lobby and the Tower in both languages at fifteen sizes: every page, both ends of a run, a fight. No word of the other language, nothing cut, covered or too small, and how much of the picture the screen takes in a fight. `--sizes`, `--languages` and `--scenes` take a part. Needs `pnpm build:world:web` | 10 min |
+| `tower-escapes.mjs` | The end of a run says how to get away from the blow that felled him, for each foe of `--foes`; from there into a duel with that foe and back; and on a phone the name he is asked for and his place stay in sight (switch `escapes`). `--part blows`, `ways` and `room` run by themselves. Needs `pnpm build:world:web` | 3 min |
 | `tower-choice.mjs` | Each calling from the choice in the lobby to the board and the replay (switch `tower_classes`), with the keyboard, a gamepad and a finger, in both languages, as far as the boards from the title that stands there without the lobby, the trial of the day with all three, and how long it takes from the choice to the first floor on a poor line. `--parts room` measures on a desktop and four phones that nothing is cut or covered: the title under a notice and while a calling is fetched, a board of sixty with his own line far down, every foe in the book, the arms in the lobby. `--callings`, `--ways`, `--langs` and `--parts` name some of it. For the title of `title` and `room` it takes a build of its own, which has no lobby: `VITE_DESKTOP=1 pnpm exec vite build --outDir artifacts/title-web` | 16 min, 4 min for `--parts room` |
 | `profile.mjs visual` | Pictures of fixed moments against `signatures.json`, and memory after 6 rounds (`HK_REGRESSION=check HK_SOAK=6`) | 63 s |
 | `profile.mjs timing` | Loading and frame times, for `budgets.mjs` and `compare-profiles.mjs`. `HK_CALLING=fist HK_TRY=tower_classes` measures the fist fighter. See [web-perf-report](web-perf-report.md) | 39 s |
@@ -300,6 +301,14 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 | Nothing in the region depends on a flinch, and it takes no foe out of a blow, a fall or a wind-up | `tests/world/reactions.test.ts` |
 | Everybody who sees it is told once who fell, in the field, in a dungeon and on a hunt | `tests/world/reactions.test.ts` |
 | Whoever fell is gone within a second, a guardian within two, and leaves nothing in memory | `world-felled.mjs` |
+
+**`escapes`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| Every blow that can fell him has a line in both languages, and one that is in doubt says no more than whose it was | `tests/blow.test.ts` |
+| Only the swordsman is offered a duel, and only with somebody who can be called out | `tests/tower-pages.test.ts`, `tower-escapes.mjs --part ways` |
+| The way on stays in sight, and so do the name and the place on 844x390, 667x375 and 390x844 | `tower-escapes.mjs --part room`, `tower-words.mjs --scenes fallen` |
 
 **`layers`**
 

@@ -67,6 +67,8 @@ const look = ([scope, touch]) => {
   const list = root.querySelector('.settings__list');
   if (list && list.scrollWidth > list.clientWidth + 1) bad.push('The page is wider than its room');
   if (document.documentElement.scrollWidth > innerWidth + 1) bad.push('The page scrolls sideways');
+  // Where a screen is higher than the window, what lies under the row that stays in sight is reached by scrolling as well.
+  const stays = root.scrollHeight > root.clientHeight + 1 && [...root.children].find((e) => getComputedStyle(e).position === 'sticky');
   const lines = [];
   for (const e of root.querySelectorAll('*')) {
     if (e.closest('svg, script, style') || !shown(e)) continue;
@@ -84,7 +86,7 @@ const look = ([scope, touch]) => {
     const r = range.getBoundingClientRect(),
       // What is scrolled out of a list, or out of the row of groups, is reached by scrolling.
       within = e.closest('.settings__list, .lobby__side, .hub-groups'),
-      room = within ? box(within) : { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+      room = within ? box(within) : { left: 0, top: 0, right: innerWidth, bottom: stays && !stays.contains(e) ? box(stays).top : innerHeight };
     if (!r.width || r.bottom < room.top + 8 || r.top > room.bottom - 8) continue;
     const row = e.closest('.hub-groups');
     if (!row && (r.left < -0.5 || r.right > innerWidth + 0.5)) bad.push(name(e) + ' leaves the screen');

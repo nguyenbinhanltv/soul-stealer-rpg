@@ -31,6 +31,8 @@ export default area({
   felledBy: 'Felled by',
   hurtBy: 'Hurt most by',
   hurtShare: '{foe}, {share}',
+  escape: 'How to get away',
+  faceAlone: 'Cross swords: {foe}',
   rehearsalOver: 'Rehearsal · no score',
   offlineOver: 'Offline run ended',
   rewinds: 'Unranked rehearsal',

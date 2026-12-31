@@ -351,6 +351,31 @@ describe('the words of the pages', () => {
     await page.leave();
   });
 
+  it('tell whoever has fallen how to get away from that blow, and offer the swordsman whoever dealt it', async () => {
+    const duel = vi.fn();
+    const end = () => stage(() => h(Fallen, { game: { ...game, duel }, open: true, touch: false }));
+    const fallen = { screen: 'dead', settingsOpen: false, trail: [], practice: null, drill: 0, offline: false, hand: HANDS.sword } as const;
+    hud.set({ ...fallen, downfall: { by: 'giant', worst: 'giant', share: 1 }, blow: 'giantCage' });
+    expect(await inVietnamese(end)).toMatch(/Cách tránh Xương khép lại quanh bạn\..*Quyết đấu: Vạn Cốt/);
+    const page = await end();
+    expect(page.text()).toMatch(/How to get away Bones close round you\..*Cross swords: /);
+    await page.leave();
+    // Lightning can be told of, but not be called out, and the others would have to fight as somebody else.
+    hud.set({ downfall: { by: 'sky', worst: 'sky', share: 1 }, blow: 'sky' });
+    expect(await inVietnamese(end)).toMatch(/Sét đánh vào vòng dưới chân/);
+    expect(await inVietnamese(end)).not.toContain('Quyết đấu');
+    hud.set({ hand: HANDS.fist, downfall: { by: 'fox', worst: 'fox', share: 1 }, blow: 'foxLeap' });
+    expect(await inVietnamese(end)).toMatch(/Nó vồ hai, ba lần liền/);
+    expect(await inVietnamese(end)).not.toContain('Quyết đấu');
+    // A run before this one says nothing, and neither does the page with the flag shut.
+    hud.set({ hand: HANDS.sword, blow: null });
+    expect(await inVietnamese(end)).not.toContain('Cách tránh');
+    hud.set({ blow: 'foxLeap' });
+    Object.assign(flags, { escapes: false });
+    expect(await inVietnamese(end)).not.toContain('Cách tránh');
+    Object.assign(flags, { escapes: true });
+  });
+
   it('say where the best times of the rushes are: here, or on the account', async () => {
     const practice = (tower: HudState['tower']) => async () => open('practice', { tower });
     const [off, kept] = [{ state: 'off' }, { state: 'kept', profile: blankProfile(), crowded: null, waiting: null, imports: [] }] as HudState['tower'][];
