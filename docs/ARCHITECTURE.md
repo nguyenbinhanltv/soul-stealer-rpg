@@ -68,7 +68,7 @@ What the rules call things is English, and stays in `src/game/config.ts`, becaus
 
 `src/flags.ts` lists what is built, and whether it is open to everybody. `?try=pseudo` in the address turns a closed one on for this tab, and `?try=-clips,-scenery` shuts two open ones, to see the game as it was before. The tab keeps what it was asked for across a reload, and an empty `?try=` forgets it. The name of one that has opened since does no harm there. All are read once. `pseudo` only works under `pnpm dev`: it makes every line of the dictionaries a third longer, with more accents and in brackets, so that what does not fit or is still in the code shows.
 
-Open to everybody are `languages`, `hub` (not in the desktop build), `footwork`, `scenery`, `clips`, `tower`, `keys`, `feel`, `layers`, `tower_layers`, `fist_real`, `seal_real`, `figures`, `felled`, `tower_classes` and `ordeal`. Closed is `pseudo`, a tool.
+Open to everybody are `languages`, `hub` (not in the desktop build), `footwork`, `scenery`, `clips`, `tower`, `keys`, `feel`, `layers`, `tower_layers`, `fist_real`, `seal_real`, `figures`, `felled`, `tower_classes`, `ordeal`, `escapes` and `tells`. Closed is `pseudo`, a tool.
 
 The open world has switches of its own on the server: `WORLD_FEATURES`, read by `server/world/switches.ts`. Most name a feature of the fighter (`src/world/journey.ts`); `account`, `tower` and `season` are switches of the server, the last two need `account`, and `all` leaves all three out. A page shows what the server says is open, and a server that lacks a feature keeps what was saved under it.
 
@@ -800,7 +800,7 @@ Nothing is downloaded. `sounds.ts` builds each sound from the blocks in `dsp.ts`
 - `MATTERS` in `Soundscape` names the sounds for which the music steps aside, and for how long.
 - Everything pitched is tuned to D, and souls climb the scale of the season, so effects and music never clash.
 - `Soundscape` owns the audio context. Browsers allow one only after a touch or a key, so it is created then. It stops while the page is hidden or the sound is off.
-- Heavy attacks swell while they wind up (`enemyWindup`): they can be heard coming from off screen.
+- Heavy attacks swell while they wind up (`enemyWindup`): they can be heard coming from off screen. Four voices say what is drawn on the ground (`TELLS`, switch `tells`): `quake` a ring, `draft` a strip, `steel` a fan, and `embers` shots, which nothing marks. Each is made to be loudest at `STRUCK` seconds and is played as much faster or slower as it takes to be so when the blow lands. An art of a lord, a core that bursts, and a light blow from off screen keep `warn`.
 
 ## The ronin
 
@@ -854,6 +854,8 @@ F3 opens a panel for whoever works on the game (`ui/hud/PerfPanel.tsx`). What is
 - **The fight** (`engine/ledger.ts`): hit-stop, attacks being wound up, damage a second by source over the last five seconds, and the harm done to the ronin by whom. It listens to the events, as the sound does.
 
 `playerHit` and `drain` name in `by` whom the harm comes from: a kind of enemy, a bursting `core`, the `sky`, falling `bamboo`, the pole of the `ferry` or the `army` of the night. Bolts, rings and walls of water count for whoever sent them. A blow counts for what gets through armour and mail, so one that the petals take whole counts for nobody. The screen after a fall reads the same ledger. None of it reaches back into the rules, so it changes nothing about how a run is replayed.
+
+With which blow it was the rules do not say. `engine/blow.ts` tells it from the tick he falls in: a shot that has ended on him, a ring that runs through him, or what they were doing. `captureStep` asks for it, because by the next tick they may have gone on to something else. Where that leaves a doubt it names no more than whose blow it was. The dictionaries hold a line for each under `escapes`, with the way out that holds for all three callings, and `Fallen.tsx` shows it (switch `escapes`). Beside it the swordsman can call out whoever felled him with `GameApp.duel`. The other two are not offered that, because in a duel everybody is the swordsman.
 
 ## Cleanup
 

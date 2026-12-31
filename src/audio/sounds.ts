@@ -16,6 +16,9 @@ function make(seconds: number, ...layers: ((out: Buffer) => void)[]): Buffer {
 const climb = (out: Buffer, start: number, step: number, notes: readonly number[], decay: number) =>
   notes.forEach((semitones, i) => ring(out, { at: start + i * step, gain: 0.5, decay, pitch: ROOT * 2 ** (semitones / 12), partials: BELL }));
 
+/** Seconds until the warnings that rise with a blow are at their loudest. */
+export const STRUCK = 0.9;
+
 interface Sound {
   build(): Buffer;
   /** Playback level. */
@@ -151,6 +154,27 @@ export const SOUNDS = {
   warn: {
     build: () => make(0.62, (o) => tone(o, { gain: 1, attack: 0.3, decay: 0.08, from: 92, to: 165, glide: 0.25, grit: 0.7 }), (o) => air(o, { seed: 43, gain: 0.5, attack: 0.34, decay: 0.06, from: 300, to: 1500, sweep: 0.5, focus: 1.6 })),
     gain: 0.3, rest: 0.12, vary: 0.04, echo: 0.15, vital: true,
+  },
+  // Four that say what is drawn on the ground. Each is loudest at `STRUCK` seconds, which is when the blow lands.
+  /** A ring to get out of: stone that grinds its way up. The grinding is for small speakers, which leave out the rest. */
+  quake: {
+    build: () => make(1.08, (o) => tone(o, { gain: 0.4, attack: STRUCK, decay: 0.035, from: 58, to: 118, glide: 0.8, grit: 0.9 }), (o) => tone(o, { at: 0.45, gain: 0.35, attack: STRUCK - 0.45, decay: 0.035, from: 174, to: 330, glide: 0.4, grit: 0.8 }), (o) => air(o, { seed: 47, gain: 5, attack: STRUCK, decay: 0.035, from: 200, to: 560, sweep: STRUCK, focus: 1.4 })),
+    gain: 0.5, rest: 0.12, vary: 0.02, echo: 0.12, vital: true,
+  },
+  /** A strip to step off: wind that whistles through a crack. */
+  draft: {
+    build: () => make(1.08, (o) => air(o, { seed: 48, gain: 1, attack: STRUCK, decay: 0.035, from: 260, to: 1250, sweep: STRUCK, focus: 6 }), (o) => air(o, { seed: 49, at: 0.45, gain: 0.5, attack: STRUCK - 0.45, decay: 0.035, from: 480, to: 1500, sweep: STRUCK - 0.45, focus: 4 }), (o) => tone(o, { gain: 0.07, attack: STRUCK, decay: 0.035, from: 260, to: 1000, glide: 0.75 })),
+    gain: 0.5, rest: 0.12, vary: 0.02, echo: 0.2, vital: true,
+  },
+  /** A fan to go round: steel that is drawn slowly. */
+  steel: {
+    build: () => make(1.08, (o) => ring(o, { gain: 0.8, attack: STRUCK, decay: 0.035, pitch: 1480, partials: METAL }), (o) => ring(o, { at: 0.4, gain: 0.6, attack: STRUCK - 0.4, decay: 0.035, pitch: 2217, partials: METAL }), (o) => air(o, { seed: 50, gain: 0.6, attack: STRUCK, decay: 0.035, from: 3400, to: 8200, sweep: STRUCK, focus: 2.5 })),
+    gain: 0.38, rest: 0.12, vary: 0.02, echo: 0.2, vital: true,
+  },
+  /** Shots to slip through: embers that crackle closer and closer together. */
+  embers: {
+    build: () => make(1.08, (o) => tone(o, { gain: 0.03, attack: STRUCK, decay: 0.035, from: 240, to: 460, glide: 0.8, grit: 0.25 }), ...Array.from({ length: 34 }, (_, i) => (o: Buffer) => air(o, { seed: 60 + i, at: STRUCK * (1 - (1 - (i + 1) / 34) ** 1.7), gain: 0.3 + (0.7 * i) / 33, attack: 0.001, decay: 0.012, from: 1900 + (i % 3) * 1300, to: 900, sweep: 0.05, focus: 0.9 }))),
+    gain: 0.7, rest: 0.12, vary: 0.02, echo: 0.12, vital: true,
   },
   roar: {
     build: () =>

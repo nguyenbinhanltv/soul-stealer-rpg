@@ -51,6 +51,10 @@ export const DEFAULTS = {
   /** Tầng Kiếp: whoever has come far enough may swear one to three hard rules before he sets out in the Tower, and the board has boards of
    * its own for that. It hides the choice and those boards: the rules, the tapes and the server know it with it or without. */
   ordeal: true,
+  /** The end of a run in the Tower says how to get away from the blow that felled him, and the swordsman may cross swords with whoever dealt it. */
+  escapes: true,
+  /** In the Tower a heavy blow is heard by what is drawn on the ground for it, and is loudest as it lands. Without it they all share one sound. */
+  tells: true,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;

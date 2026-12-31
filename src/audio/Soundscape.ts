@@ -33,7 +33,7 @@ const ABOVE = 20000;
 const PAUSED = 0.4;
 const ASIDE = 0.55;
 /** For so many seconds the music steps aside for these. */
-const MATTERS: Partial<Record<SoundName, number>> = { warn: 0.6, chimes: 0.8, roar: 1.2, gong: 2.4, triumph: 3, death: 3, gain: 1.2, merge: 1.6, dodge: 0.5 };
+const MATTERS: Partial<Record<SoundName, number>> = { warn: 0.6, quake: 1, draft: 1, steel: 1, embers: 1, chimes: 0.8, roar: 1.2, gong: 2.4, triumph: 3, death: 3, gain: 1.2, merge: 1.6, dodge: 0.5 };
 /** Effects playing at once before the less important ones are dropped. */
 const CROWD = 24;
 /** Notes are handed to the audio clock this many seconds early, so a slow frame does not break the beat. */

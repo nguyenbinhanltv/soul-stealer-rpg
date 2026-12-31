@@ -31,6 +31,8 @@ export default areaLike<typeof english>()({
   felledBy: 'Ngã bởi',
   hurtBy: 'Trúng đòn nhiều nhất từ',
   hurtShare: '{foe}, {share}',
+  escape: 'Cách tránh',
+  faceAlone: 'Quyết đấu: {foe}',
   rehearsalOver: 'Tập lại · không tính điểm',
   offlineOver: 'Lượt ngoại tuyến đã hết',
   rewinds: 'Tập lại, không tính hạng',
