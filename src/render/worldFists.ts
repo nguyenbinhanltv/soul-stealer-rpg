@@ -1,4 +1,5 @@
 import { Color, Vector3 } from 'three';
+import { layered } from '../world/feel';
 import type { Effect } from '../world/protocol';
 import { distance, offset, toward, type Point } from '../world/shore';
 import { COLORS } from './vfx/shading';
@@ -101,6 +102,8 @@ export class Run {
 export class WorldFists {
   /** Whether Song Kình kicks up more dust than it used to, as it does together with the other skills. */
   dusty = false;
+  /** Draws his blows in layers, see worldBlows.ts, and says whether that is all of it. */
+  layers?: { swing(e: Effect, now: number): boolean };
   constructor(
     private readonly kit: Pick<WorldKit, 'arcs' | 'lights' | 'sparks' | 'marks' | 'dangers'>,
     private readonly light: { readonly flash: number },
@@ -163,7 +166,7 @@ export class WorldFists {
         wake.power = 0.4 * power;
         wake.cover = 0.2;
       }
-    if (e.told) return;
+    if (e.told || (this.layers && layered(e) && this.layers.swing(e, now))) return;
     if (e.form === 'wide') {
       // Around himself on one heel: a level stroke of air that comes back to where it began.
       for (let i = 0; i < 2; i++) {

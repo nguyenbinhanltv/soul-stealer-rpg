@@ -3,6 +3,7 @@ import type { Family } from '../world/build';
 import { wardReach } from '../world/arts';
 import { array, stroke } from '../world/callings';
 import { grand } from '../world/crafts/seal';
+import { layered } from '../world/feel';
 import { HZ, type Effect } from '../world/protocol';
 import { distance, offset, toward, type Point } from '../world/shore';
 import { FAMILY_COLORS, HOSTILE_COLOR } from './palette';
@@ -100,6 +101,8 @@ const TURNS = [false, true] as const;
 /** What an array master does: strokes that write a sign on somebody, and circles that keep burning where they were drawn. */
 export class WorldSeals {
   readonly circles: Circle[] = [];
+  /** Draws her strokes in layers, see worldBlows.ts, and says whether that is all of it. */
+  layers?: { swing(e: Effect, now: number): boolean };
   /** Those that have burst, and when. The region may still speak of them. */
   private readonly spent = new Map<number, number>();
   constructor(
@@ -203,7 +206,7 @@ export class WorldSeals {
       wake.power = 0.5 * power;
       wake.cover = 0.2;
     }
-    if (e.told) return;
+    if (e.told || (this.layers && layered(e) && this.layers.swing(e, now))) return;
     if (e.form === 'narrow') {
       // One long stroke down the ground, as broad as what it hits.
       const middle = offset(e, face, 0.4 + far / 2);

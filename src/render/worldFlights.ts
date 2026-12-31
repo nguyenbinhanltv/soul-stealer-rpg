@@ -38,6 +38,8 @@ const TURNS = [true, false] as const;
 
 interface Flight extends Timed {
   e: Effect;
+  /** It has come to its end, and whoever waits for that knows. */
+  came: boolean;
   end: Point;
   /** Seconds in the air. What it has written stays a little longer. */
   flies: number;
@@ -54,6 +56,8 @@ interface Flight extends Timed {
 
 /** Souls, the bolts of wisps, and the swords of a fan with the ink they write on their way. */
 export class WorldFlights {
+  /** A blade of the player's own is where it was thrown. */
+  arrives?: (e: Effect, now: number) => void;
   private readonly pool: Pool<Flight>;
   private readonly stock = new Map<string, Object3D[]>();
   /** The metals of a flying sword, as they glow on a rival's. */
@@ -71,7 +75,7 @@ export class WorldFlights {
     const none: Effect = { type: 'cast', x: 0, z: 0 };
     this.pool = new Pool(MOST, () => {
       const pen = new Pen(kit.clear, { ...STROKES.slash, tint: FAMILY_COLORS.slash.clone(), fades: FAMILY_COLORS.slash.clone(), strength: 1, seed: 0 }, BESIDE),
-        flight: Flight = { born: 0, life: 1, flies: 1, e: none, end: none, sway: 0, curve: 0, share: 1, own: true, seed: 0, pen },
+        flight: Flight = { born: 0, life: 1, flies: 1, came: false, e: none, end: none, sway: 0, curve: 0, share: 1, own: true, seed: 0, pen },
         { veil } = pen.look;
       // Of what others write there is less ink as well, not only less light.
       pen.look.veil = (rung) => {
@@ -93,7 +97,7 @@ export class WorldFlights {
       stroke = family && STROKES[family],
       f = this.pool.take(now, flies + (stroke ? stroke.life : 0));
     if (f.blade) this.release(f);
-    Object.assign(f, { e, end: e.to, flies, family, own, share: shareFor(e, allies), seed: Math.random() });
+    Object.assign(f, { e, came: false, end: e.to, flies, family, own, share: shareFor(e, allies), seed: Math.random() });
     f.sway = (family === 'pierce' ? -0.6 : family === 'crush' ? 0.68 : 0.32) * Math.min(1, long * 0.42);
     f.curve = e.type === 'soul' ? 1.1 : 0.4;
     if (!stroke) return;
@@ -135,6 +139,10 @@ export class WorldFlights {
   private sweep(f: Flight, t: number, now: number) {
     const { pen } = f;
     if (t >= 1 && f.blade) this.release(f);
+    if (t >= 1 && !f.came) {
+      f.came = true;
+      if (!f.e.remote && !f.e.hostile) this.arrives?.(f.e, now);
+    }
     this.at(f, Math.min(1, t));
     if (t < 1) {
       const { e, end, sway, curve } = f,

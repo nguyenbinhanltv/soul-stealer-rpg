@@ -51,7 +51,7 @@ import { answerText, flashColor, healthDrain } from './worldFeedback';
 import { WorldBlades } from './worldBlades';
 import { WorldEffects } from './worldEffects';
 import { Falls, WorldFeel } from './worldFeel';
-import { formOf } from '../world/feel';
+import { formOf, withCuts } from '../world/feel';
 import { Run } from './worldFists';
 import { WorldLords } from './worldLords';
 import { WorldThreats } from './worldThreats';
@@ -102,6 +102,8 @@ type Avatar = {
 };
 /** Milliseconds that the model of a calling is kept after the last of them has gone. */
 const LINGER = 60_000;
+/** Metres that whoever is struck may be from where the region says so. */
+const NEXT_TO = 0.9;
 /** The season behind each door. */
 const halls: Record<Dungeon, BiomeId> = { kiln: 'autumn', palace: 'winter', dragon: 'summer', giant: 'winter', fox: 'spring' };
 const stageShot = { distance: 8.4, pitch: 0.17, lift: 1.05, fov: 32 };
@@ -250,7 +252,19 @@ export class WorldView {
         this.shake = shake;
         this.direction = face;
       },
+      lit: (at, tint) => {
+        let least = NEXT_TO,
+          found: Avatar | undefined;
+        for (const v of this.actors.values()) {
+          const far = distance(v.target, at);
+          if (far >= least || v.target.id === this.mine) continue;
+          least = far;
+          found = v;
+        }
+        found?.actor.struck(tint);
+      },
     };
+    this.effects.layered = flags.layers;
     if (flags.feel)
       this.feel = new WorldFeel({
         trace: (e, whose) => this.effects.trace({ ...e, lands: e.lands! + this.passed }, this.predicted, whose, this.allies(this.shown)),
@@ -554,6 +568,7 @@ export class WorldView {
         ...(flags.clips && a.kind === 'ronin' && { ...this.mood(a, link), stick: own ? Math.hypot(stick.x, stick.z) : undefined }),
       },
     );
+    if (flags.layers) v.actor.outline(dt, a.warn > tick);
     if (a.anim === 'fall' && this.falls.touches(a, tick) && distance(a, this.predicted) < 19) {
       const remote = !own || undefined;
       this.effects.thud(root.position, !!this.map?.winter, remote && !link.frame?.duel ? 0.5 : 1);
@@ -570,7 +585,7 @@ export class WorldView {
     if (own && link.frame?.craft && (!link.frame.duel || link.frame.duel.strokes) && !link.staged)
       for (const e of this.skills.draw(a, this.motion.lead, v.actor.progress)) this.leads(e, goal, link.frame);
     if (own && !this.feel && link.frame?.areaPreview && !link.frame.duel && !link.staged) {
-      const stroke = this.hand.draw(a, goal, v.actor.progress, time * 1000);
+      const stroke = this.hand.draw(a, goal, v.actor.progress, time * 1000, this.effects.field?.foes());
       if (stroke) this.leads(stroke, goal, link.frame);
     }
     if (animals && !v.companions) v.companions = new WorldCompanions(v.root, v.shadow);
@@ -673,6 +688,7 @@ export class WorldView {
     if (!fresh && self.hp < this.lastHp) this.pipeline.feedback.hurt = 0.62 * this.cast.flash;
     this.lastHp = self.hp;
     this.shown = frame;
+    if (flags.layers) frame = { ...frame, events: withCuts(frame.events) };
     const { feel } = this;
     if (feel) frame = { ...frame, events: feel.receive(frame, self, all) };
     else if (frame.areaPreview && !frame.duel) {

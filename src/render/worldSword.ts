@@ -37,6 +37,8 @@ export interface Field {
   systems(): readonly Family[];
   /** What he does shakes the view, and goes that way. */
   shaken(shake: NonNullable<Marks['shake']>, face: number): void;
+  /** Whoever stands here is struck, and his outline is lit in this colour for a moment. */
+  lit?(at: Point, tint: Color): void;
 }
 /** Takes the real ones of his own along, see worldBlades.ts. */
 type Blades = { track(family: Family, at: Vector3, direction: Vector3, phase?: 'flight' | 'wheel'): void };

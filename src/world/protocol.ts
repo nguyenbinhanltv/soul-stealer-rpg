@@ -130,6 +130,8 @@ export type Effect = Point & {
   /** Nor these, with the flag `feel`: in how many seconds the blow lands whose trace it is, and what is heard at this place and not seen. */
   lands?: number;
   heard?: Heard;
+  /** Nor this, with the flag `layers`: the cut that a hit comes from. */
+  cut?: Effect;
   /** Which circle on the ground, and how wide it is. */
   ring?: number;
   radius?: number;

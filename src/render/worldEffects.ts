@@ -4,6 +4,7 @@ import type { CutForm } from '../game/types';
 import type { Sign } from './vfx/telegraphs';
 import { SLASH } from '../game/config';
 import { array, moves, type Calling } from '../world/callings';
+import { layered } from '../world/feel';
 import { combos } from '../world/moves';
 import { HZ, type Effect } from '../world/protocol';
 import { distance, offset, toward, type Point } from '../world/shore';
@@ -14,6 +15,8 @@ import type { SparkRecipe } from './vfx/sparks';
 import { shapeSwing, swingOf } from './vfx/swings';
 import type { PondContext } from './world/water';
 import type { WorldBlades } from './worldBlades';
+import { WorldBlows } from './worldBlows';
+import { WorldDepths } from './worldDepths';
 import { FistSkills } from './worldFistSkills';
 import { ascend, puffs, WorldFists, type Run, type Stance } from './worldFists';
 import { WorldFlights } from './worldFlights';
@@ -93,6 +96,14 @@ export class WorldEffects {
   match = false;
   /** Whether his own finishing cut leaves a stroke of ink. */
   pure = false;
+  /** Whether his own blows are drawn in layers, as far as they have any. */
+  set layered(on: boolean) {
+    this.blows = this.fists.layers = this.seals.layers = on ? new WorldBlows(this.kit, this.light, this.ctx, this) : undefined;
+    const depths = (this.depths = on ? new WorldDepths(this.kit, this.light, this.ctx, this) : undefined);
+    this.flights.arrives = depths && ((e, now) => depths.arrives(e, now));
+  }
+  private blows?: WorldBlows;
+  private depths?: WorldDepths;
   /** Whether everybody has the other skills of his calling, too. */
   set skilled(skilled: boolean) {
     this.fists.dusty = skilled;
@@ -119,6 +130,7 @@ export class WorldEffects {
     this.kit.clearAir();
     this.tracks.clear();
     this.traces.clear();
+    this.blows?.clear();
   }
   hoof(at: Point, facing: number, side: number, winter: boolean) {
     this.tracks.step(at, facing, side, winter, this.kit.now);
@@ -180,7 +192,8 @@ export class WorldEffects {
     const cuts = { own: 0, others: 0 },
       hits = { own: 0, others: 0 };
     // A circle strikes everybody inside on the same beat.
-    const beats = events.filter((e) => e.type === 'pulse');
+    const beats = events.filter((e) => e.type === 'pulse'),
+      struck = new Map<Effect, number>();
     for (const e of events) {
       const d = distance(e, self);
       if (d > 19 || (e.remote && e.type === 'soul')) continue;
@@ -192,9 +205,11 @@ export class WorldEffects {
         continue;
       }
       whose.own = side === 'own';
-      this.ink.hit(e, now);
+      const deep = !!this.blows && !!e.cut && (layered(e.cut) || WorldDepths.strikes(e.cut));
+      if (!deep) this.ink.hit(e, now);
       const fist = e.by === 'fist',
         seal = e.by === 'seal';
+      if (this.depths && !e.remote && !e.hostile && e.told !== 'echo') this.depths.tell(e, now);
       if (e.type === 'ascend') ascend(e, now, visibility, kit, this.light.flash);
       if (e.type === 'rush') this.fists.rush(e, now, visibility);
       if (e.type === 'palm') this.fists.palm(e, now, visibility);
@@ -212,11 +227,16 @@ export class WorldEffects {
       if ((e.type === 'cast' && !seal) || e.type === 'soul' || e.type === 'bolt') this.flights.launch(e, now, allies);
       if (e.type === 'hit' || e.type === 'death' || e.type === 'parry' || e.type === 'heal' || e.type === 'fall') {
         if (hits[side]++ >= CROWD.hits) continue;
+        if (deep) {
+          const nth = struck.get(e.cut!) ?? 0;
+          struck.set(e.cut!, nth + 1);
+          (e.cut!.type === 'swing' ? this.blows! : this.depths!).lands(e, e.cut!, nth, now);
+        }
         const parry = e.type === 'parry',
           gone = e.type === 'death',
           hit = e.type === 'hit',
           tint = inkFor(e);
-        if (this.light.flash) {
+        if (this.light.flash && !deep) {
           const light = kit.lights.add(
             parry && !e.by ? 'star' : 'halo',
             now,
@@ -275,6 +295,7 @@ export class WorldEffects {
       facing = toward(e, to),
       range = reachOf(e, to),
       tint = inkFor(e);
+    if (layered(e)) this.blows?.swing(e, now);
     if (combo === 2 && form === 'thrust') {
       const { x, z } = e;
       thrustNeedle(lights, marks, now, { x, y: 1, z, facing, range, delay, travel: seconds * travel, follow: null, tint, power });
