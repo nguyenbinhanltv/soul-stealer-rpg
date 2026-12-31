@@ -164,6 +164,9 @@ const SPRINT = {
   // The fist goes out and up while the knee under it does: it used to run into the thigh, and was pushed out of it.
   sword: [[0.02, [-57, -40, 0.712]], [0.27, [-52, -36, 0.65]], [0.52, [-58, -21, 0.655]], [0.77, [-61, -29, 0.76]]],
   blade: [[0.02, [13, 40]], [0.27, [10, 34]], [0.52, [12, 26]], [0.77, [9, 29]]],
+  // The free hand comes past the hip at the waist: in the first strides after a walk the knee under it is up sooner than here.
+  hand: [[0.02, [64, -23, 0.58]], [0.27, [122, -26, 0.798]], [0.52, [64, -37, 0.687]], [0.77, [24, -15, 0.753]]],
+  elbow_L: still(-5),
 };
 
 const FIRST = { slash_1: [22 / 60, STROKE_1], slash_2: [22 / 60, STROKE_2] };
