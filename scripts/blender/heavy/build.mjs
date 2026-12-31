@@ -78,10 +78,11 @@ for (const { name, across, first, width, count } of rows) {
   for (let i = 0; i < count; i++) paste(smoke, tiles, width, TILE, i * width * TILE * 4, (i % across) * width, (first + Math.floor(i / across)) * TILE);
   console.log(name, { row: first, across, count });
 }
-save('smoke', row * TILE, smoke, 80, 80);
+save('smoke', row * TILE, smoke, 72, 75);
 
 // Blender's pictures begin with their lowest line.
 const turned = (picture) => Buffer.concat(Array.from({ length: QUARTER }, (_, r) => picture.subarray((QUARTER - 1 - r) * QUARTER * 4, (QUARTER - r) * QUARTER * 4)));
-const broken = Buffer.alloc(WIDE * WIDE * 4);
-for (const [i, name] of ['pit', 'rift', 'press', 'pit'].entries()) paste(broken, turned(readFileSync(raw(name))), QUARTER, QUARTER, 0, (i % 2) * QUARTER, (i >> 1) * QUARTER);
+// The fourth quarter is free: whole ground, which weighs nothing.
+const broken = Buffer.alloc(WIDE * WIDE * 4, Buffer.from([128, 128, 128, 255]));
+for (const [i, name] of Object.keys(stone).entries()) paste(broken, turned(readFileSync(raw(name))), QUARTER, QUARTER, 0, (i % 2) * QUARTER, (i >> 1) * QUARTER);
 save('stone', WIDE, broken, 66, 70);

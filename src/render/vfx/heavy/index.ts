@@ -34,6 +34,8 @@ export const BREAKS = {
   press: { cell: [0, 1], size: [3.6, 3.6], at: [0.5, 0.5] },
 } as const satisfies Record<string, Break>;
 
+/** Milliseconds until pictures that did not come are asked for again. */
+const PATIENT = 10_000;
 const AS_IS = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' } as const;
 async function picture(url: string, small: boolean, signal: AbortSignal): Promise<Texture> {
   const response = await fetch(url, { signal });
@@ -63,7 +65,8 @@ export class Heavy {
   /** Whether there is only water at this place, where nothing can break. */
   wet: (x: number, z: number) => boolean = () => false;
   private readonly stop = new AbortController();
-  private asked = false;
+  /** When they may be asked for: at once, later, or no more. */
+  private due = 0;
   private readonly pictures: Texture[] = [];
 
   constructor(private readonly ctx: Pick<RenderContext, 'scene' | 'quality'>, uniforms: Record<string, IUniform>) {
@@ -80,8 +83,8 @@ export class Heavy {
   /** Asked for on every frame. The pictures are fetched for the first who needs them. If they do not come nothing is lost but the look. */
   wear(on: boolean) {
     this.worn = on;
-    if (!on || this.asked) return;
-    this.asked = true;
+    if (!on || performance.now() < this.due) return;
+    this.due = Infinity;
     const { signal } = this.stop;
     const small = this.ctx.quality.level === 'low';
     void Promise.all([smokeUrl, stoneUrl].map((url) => picture(url, small, signal))).then(
@@ -93,7 +96,7 @@ export class Heavy {
         this.loaded = true;
       },
       () => {
-        this.asked = signal.aborted;
+        if (!signal.aborted) this.due = performance.now() + PATIENT;
       },
     );
   }

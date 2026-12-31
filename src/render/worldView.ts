@@ -574,7 +574,6 @@ export class WorldView {
       },
     );
     if (flags.layers) v.actor.outline(dt, a.warn > tick);
-    if (flags.fist_real && own) this.effects.kit.heavy?.wear(a.calling === 'fist');
     if (a.anim === 'fall' && this.falls.touches(a, tick) && distance(a, this.predicted) < 19) {
       const remote = !own || undefined;
       this.effects.thud(root.position, !!this.map?.winter, remote && !link.frame?.duel ? 0.5 : 1);
@@ -1114,6 +1113,7 @@ export class WorldView {
     this.effects.pure = this.pure && !this.calm.matches;
     const ahead = (frame.transit ?? 0) + Math.min(0.2, time - this.stamp / 1000) * HZ;
     this.lords.draw(frame, link.actors.values(), p, frame.tick + ahead, dt, time, begun);
+    this.effects.kit.heavy?.wear(self.calling === 'fist');
     this.effects.draw(
       dt, p, this.threats.fields, !!this.threats.active.size,
       this.effects.pure && this.threats.covers(p, this.effects.inked), this.calm.matches,

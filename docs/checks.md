@@ -308,6 +308,14 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 | The desktop build still knows its own drawing code | `python3 -m unittest discover -s scripts/ue5` |
 | Every skill and the last blow on a lord, with what they cost to draw | `tower-callings.mjs` for fists and seals |
 
+**`fist_real`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| Dust, stone and breath stand for every line and light of the player's own fists, in the colour of the ground, and nothing changes for a rival or another calling | `tests/world/heavy.test.ts` |
+| Until its two pictures are there, or if they never come, everything is drawn as before | `tests/world/heavy.test.ts` |
+| The pictures lie where the game looks for them, and can be made again | `tests/world/heavy.test.ts`, `node scripts/blender/heavy/build.mjs` |
+
 **`tower`, with `account` and `tower` on the server**
 
 | What has to hold | What shows it |

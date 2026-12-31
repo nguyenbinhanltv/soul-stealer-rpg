@@ -116,7 +116,8 @@ export function createOpening(kit: Kit): SceneSystem {
       uniforms.uNow.value = clock.now;
       if (ctx.lens) ctx.lens.now = clock.now;
       deep?.depth.feet(ctx.anchors.root.x, ctx.anchors.root.z);
-      heavy?.wear(sim.calling === 'fist');
+      // Before the title stands no time passes, and nothing may be fetched that it does not need.
+      if (frame.time > 0) heavy?.wear(sim.calling === 'fist');
       ctx.renderer.getDrawingBufferSize(pixels);
       uniforms.uPixel.value = (2 * Math.tan((ctx.camera.fov * Math.PI) / 360)) / Math.max(1, pixels.y);
       // The light a plain diffuse surface would get, as three computes it.

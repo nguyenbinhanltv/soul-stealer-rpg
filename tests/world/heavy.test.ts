@@ -104,12 +104,16 @@ describe('the pictures', () => {
     h.dispose();
     expect(close).toHaveBeenCalledTimes(2);
   });
-  it('are asked for again where they did not come', async () => {
+  it('are asked for again where they did not come, but not on every frame', async () => {
     const { fetched } = answers(false),
-      h = heavy();
+      h = heavy(),
+      now = vi.spyOn(performance, 'now').mockReturnValue(1000);
     h.wear(true);
     await later();
     expect(h.ready).toBe(false);
+    for (let i = 0; i < 60; i++) h.wear(true);
+    expect(fetched).toHaveBeenCalledTimes(2);
+    now.mockReturnValue(12_000);
     h.wear(true);
     expect(fetched).toHaveBeenCalledTimes(4);
   });
