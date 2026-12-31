@@ -254,10 +254,6 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--space-3) var(--space-6);
   }
-  /* Who hurt him most is the longest of them. */
-  .tower .fallen__figure:nth-child(7) {
-    grid-column: span 2;
-  }
   .tower .fallen > .menu__actions {
     grid-area: 5 / 1 / auto / -1;
   }
@@ -280,11 +276,15 @@
     background: rgb(var(--ink) / 0.9);
   }
   .tower .fallen > dl.fallen__figures {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--space-3) var(--space-6);
   }
 }
 @media (--side), (--upright) {
+  /* Who hurt him most is the longest of them. */
+  .tower .fallen__figure:nth-child(7) {
+    grid-column: span 2;
+  }
   .tower .fallen > .menu__actions {
     gap: 0 var(--space-6);
     padding-top: var(--space-5);
