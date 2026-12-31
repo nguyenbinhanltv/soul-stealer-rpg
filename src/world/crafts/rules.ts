@@ -3,7 +3,7 @@
 import type { Calling } from '../callings';
 import type { Fighter, Hit } from '../hits';
 import type { Stroke } from '../lords';
-import type { Mob, Zone } from '../zone';
+import type { Mob, Ring, Zone } from '../zone';
 import type { Skill } from '../skills';
 import type { Own, Seen } from './craft';
 import { fist } from './fistRules';
@@ -45,6 +45,8 @@ export type Rules = {
   answered?(z: Zone, p: Adept, how: 'guard' | 'dodge'): void;
   /** An enemy he has struck is gone. */
   felled?(z: Zone, p: Adept, lord: boolean): void;
+  /** Whom a beat of this circle strikes besides those who stand in it. */
+  beats?(z: Zone, p: Adept, r: Ring, inside: readonly Mob[]): Mob[];
   /** What his page has to know. */
   seen?(z: Zone, p: Adept): Seen;
   /** What the others in a match see coming from his skills, exactly where it will strike. `held` is the one he winds up. */

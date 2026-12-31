@@ -39,11 +39,14 @@ it('has the numbers of the plan for every move', () => {
     wheel: [0, 420, 0, 420, null, 0],
     myriad: [207, 0, 36, 243, null, 0],
     issen: [22, 0, 9, 31, 26, 0],
+    moon: [16, 0, 12, 28, 0, 330],
+    moon_shut: [12, 0, 8, 20, 0, 0],
   });
   expect(rows('fist')).toEqual({
     ...cuts([7, 0, 15, 22, 0, 0], [10, 0, 20, 30, 0, 0]),
     dash,
     rush: [12, 10, 8, 30, 0, 210],
+    thunder: [12, 0, 12, 24, 0, 210],
     ward: [8, 0, 16, 24, 12, 600],
     ward_hold: [0, 240, 0, 240, null, 0],
     ward_hit: [0, 0, 14, 14, 0, 0],
@@ -58,6 +61,7 @@ it('has the numbers of the plan for every move', () => {
     dash,
     inscribe: [24, 0, 6, 30, 0, 420],
     shift: [8, 8, 12, 28, 18, 360],
+    star: [18, 0, 12, 30, 0, 360],
     grand: [32, 6, 22, 60, 46, 0],
     unseal: [14, 4, 16, 34, 22, 0],
   });
@@ -205,9 +209,10 @@ it('never hands out a move that is only planned', () => {
 it('is never seen in a planned move, however it is played', () => {
   const seen = Object.fromEntries(callings.map((c) => [c, new Set<string>()])) as Record<Calling, Set<string>>;
   for (const c of callings) {
-    for (const [seed, sweep] of [false, true, undefined].entries()) {
+    // At last with the Q that keeps his feet where they are.
+    for (const [seed, [sweep, still]] of ([[false], [true], [undefined], [false, true]] as [boolean?, boolean?][]).entries()) {
       const roll = dice(seed + 1),
-        h = fighter(c, undefined, sweep !== undefined, true, sweep);
+        h = fighter(c, undefined, sweep !== undefined, true, sweep || still, still);
       h.presets[0].sweep = !!sweep;
       const { z, p, mobs, tick } = field(h, ['brute', 0, 2], ['husk', 1, 3]);
       // The great sword would take either of them at once.
@@ -227,6 +232,7 @@ it('is never seen in a planned move, however it is played', () => {
         tick((rich ? slotKeys[SLOTS[keys % 4]] : keys) * +(roll() < 0.2), roll() - 0.5, roll() - 0.5);
         seen[c].add(p.anim);
         if (p.craft?.wheel) seen[c].add('wheel');
+        if (p.craft?.shut) seen[c].add('moon_shut');
         // Nobody strikes here, so what a blow does to it belongs to fistSkills.test.ts.
         if (p.craft?.ward) for (const pose of ['ward_hold', 'ward_hit']) seen[c].add(pose);
       }
@@ -257,12 +263,12 @@ it('is never seen in a planned move, however it is played', () => {
 /** What the zone does when a move is used, against what the table says about it. */
 it('is played as it is written: sounds, the push of the view and the first frame a dash can end it', () => {
   const start = (c: Calling, pose: string) => {
-    const f = field(fighter(c, undefined, false, true, true), ['brute', 0, 2]);
+    const { button, needs, stays } = moveOf({ calling: c, anim: pose })!,
+      f = field(fighter(c, undefined, false, true, true, stays), ['brute', 0, 2]);
     Object.assign(f.mobs[0], { hp: 9999, max: 9999 });
     // All that a skill needs.
     Object.assign(f.p.craft!, { intent: 100, blows: 100, charge: 100, link: { by: { chain_push: 'ward_out', chain_whirl: 'quake' }[pose] ?? 'rush', until: Infinity, family: 'slash' } });
     f.z.stances.wear(f.mobs[0], Infinity, false, f.z.t);
-    const { button, needs } = moveOf({ calling: c, anim: pose })!;
     // A circle that lies there and keeps still.
     if (needs === 'circle') {
       f.tick(slotKeys.e);

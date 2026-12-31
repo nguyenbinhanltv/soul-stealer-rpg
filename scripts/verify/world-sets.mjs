@@ -2,7 +2,7 @@
  * that of docs/mmorpg/operations.md, "Mở nhóm", and `tests/world/opening.test.ts` holds one against the other. */
 const steps = {
   ground: [
-    'realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,skills_fist,skills_seal,falls,arena_skills',
+    'realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,skills_fist,skills_seal,skills_still,falls,arena_skills',
     ['journey', 'path', 'guide', 'calling', 'loadout', 'wardrobe'],
   ],
   story: ['story,routes', ['visit', 'boarding', 'gate', 'switch']],

@@ -11,6 +11,7 @@ import {
   type Trip,
 } from '../../src/world/expedition';
 import { moves } from '../../src/world/callings';
+import { thunder } from '../../src/world/crafts/fist';
 import type { Fighter } from '../../src/world/hits';
 import { requireRule } from '../../src/world/rules';
 import { startWalk, steer } from '../../src/world/navigation';
@@ -229,7 +230,9 @@ export function directHunt(z: Zone, p: Fighter) {
       }
       q.path = undefined;
       const d = distance(p, target);
-      const { hold, far } = moves[p.calling];
+      const { hold } = moves[p.calling],
+        // One that keeps his feet where they are is of no use from further away than it goes.
+        far = p.calling === 'fist' && p.craft?.still ? thunder.reach : moves[p.calling].far;
       if (target.id !== q.target || d < q.nearest - 0.3 || d < Math.max(2.4, hold + 0.3)) {
         q.stall = t;
         q.nearest = d;
