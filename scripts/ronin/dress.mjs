@@ -53,7 +53,7 @@ function aboveGround(way, mouth) {
 }
 
 /** Rotation and place of `socket_hat` and `socket_sheath` against their bones, frame by frame. */
-export function dress({ poses, loop }) {
+export function dress({ poses, loop }, hat = HAT) {
   // A loop's last pose is its first one again.
   const own = loop ? poses.slice(0, -1) : poses;
   const rate = (values) => rates(values, loop);
@@ -68,7 +68,7 @@ export function dress({ poses, loop }) {
 
   const out = own.map(({ spin, place, stance, blade }, i) => {
     const head = spin.head;
-    const worn = place.head.clone().add(HAT.joint.clone().applyQuaternion(head));
+    const worn = place.head.clone().add(hat.joint.clone().applyQuaternion(head));
     const resting = angle(FALLEN.turn).multiply(angle(stance.hat_rock));
     const lying = new Vector3(place.head.x + FALLEN.x, onBrim(resting), place.head.z + FALLEN.z);
     const down = smooth(stance.down);

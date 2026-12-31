@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<!-- The page look.mjs draws in. -->
+<meta charset="utf-8"><script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script><script type="module">
+import * as T from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {Sway} from '/src/render/actors/sway.ts';
+const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}),sc=new T.Scene();sc.background=new T.Color(0xc4c8cf);r.toneMapping=T.NoToneMapping;
+sc.add(new T.HemisphereLight(0xffffff,0x9a938a,2.3));const l=new T.DirectionalLight(0xffffff,2.6);l.position.set(-1.6,3,3);sc.add(l);const g=new T.GridHelper(8,16,0x777777,0x9a9a9a);sc.add(g);
+const F={};
+async function get(k){if(F[k])return F[k];const at=(n)=>'/public/assets/'+n+'.glb';const m=await new GLTFLoader().loadAsync(k.startsWith('old-')?at(k.slice(4)):'/made/'+k+'.glb'),clips=[...m.animations];if(k==='old-ronin')clips.push(...(await new GLTFLoader().loadAsync(at('bearing'))).animations);
+ m.scene.traverse(o=>{o.frustumCulled=false;if(/_(sun|mist)$/.test(o.name))o.visible=false;if(o.isMesh){const a=o.material,glow=a.name==='M_Glow',gz=a.name==='M_Gauze';o.material=glow?new T.MeshBasicMaterial({color:0x33ddff}):new T.MeshStandardMaterial({map:a.map,side:2,roughness:Math.max(.55,a.roughness),metalness:0,vertexColors:!!o.geometry.attributes.color,transparent:gz,depthWrite:!gz})}});
+ const x=new T.AnimationMixer(m.scene),parts={};m.scene.traverse(o=>parts[o.name]=o);const body={model:m.scene,part:n=>parts[n]};let sway=null;try{sway=new Sway(body)}catch(e){}
+ sc.add(m.scene);return F[k]={m:m.scene,x,sway,parts,c:Object.fromEntries(clips.map(a=>[a.name,x.clipAction(a)]))}}
+const SPEED={run:5,sprint:6.5,walk:2,prowl:1.6};
+// Plays a clip as the game does: from the guard before it, in steps of a sixtieth, with what sways.
+window.sheet=async(who,clip,list,az,o={})=>{const{w=230,h=290,size=2.3,cy=.9,up=1.2,gauze=true,from}=o;const f=await get(who);for(const q of Object.values(F))q.m.visible=q===f;f.m.traverse(q=>{if(/_veil$/.test(q.name))q.visible=gauze});
+ const c=document.createElement('canvas');c.width=w*list.length;c.height=h;const x=c.getContext('2d'),A=az*Math.PI/180,cam=new T.OrthographicCamera(-size*w/h/2,size*w/h/2,size/2,-size/2,.1,30);r.setSize(w,h);
+ const a=f.c[clip];if(!a){x.fillText(who+' has no '+clip,9,20);return c.toDataURL('image/jpeg',.9)}
+ const loop=/^(idle|stance|run|walk|sprint|prowl|ward_hold)$/.test(clip),D=a.getClip().duration,v=SPEED[clip]??0;let z=0;
+ const pose=(act,t)=>{f.x.stopAllAction();act.reset().play();act.setLoop(T.LoopOnce);act.clampWhenFinished=true;act.time=Math.min(t,act.getClip().duration-1e-4);f.x.update(0);f.m.position.set(0,0,z);f.m.updateMatrixWorld(true)};
+ f.sway?.hang();const before=f.c[from??'idle'];for(let i=0;i<(loop?0:40);i++){pose(before,0);f.sway?.update(1/60)}
+ if(loop)for(let i=0;i<Math.max(60,Math.round(D*60)*2);i++){z+=v/60;pose(a,(i/60)%D);f.sway?.update(1/60)}
+ const last=Math.max(...list),shots={};for(let n=0;n<=last;n++){z+=v/60;pose(a,loop?(n/60)%D:n/60);f.sway?.update(1/60);if(list.includes(n)){const p=o.follow?f.parts.hips.getWorldPosition(new T.Vector3()):new T.Vector3(0,0,z);cam.position.set(p.x+Math.sin(A)*8,cy+up*8/5,p.z+Math.cos(A)*8);cam.lookAt(p.x,cy,p.z);g.position.z=0;r.render(sc,cam);const i=list.indexOf(n);x.drawImage(r.domElement,i*w,0);x.font='13px monospace';x.fillStyle='#000';x.fillText((i?'':who+' ')+clip+' '+n,i*w+4,14)}}
+ return c.toDataURL('image/jpeg',.9)};window.dur=async(w,c)=>Math.round((await get(w)).c[c].getClip().duration*60);window.ready=true;
+</script>
