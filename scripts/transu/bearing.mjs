@@ -3,7 +3,7 @@
  * eight clips as in ronin/bearing.mjs, by the keys of clips.mjs. Her legs stay inside her robe, so she bows from the hips.
  */
 import { step, swap, twice } from '../ronin/clips.mjs';
-import { DART, held, legs, PACES, performed, resting, shorter, standing, stays, still, TURN, turning, wave } from '../ronin/bearing.mjs';
+import { DART, held, legs, performed, resting, shorter, standing, stays, still, TURN, turning, wave } from '../ronin/bearing.mjs';
 import { POISED as KEYED } from './clips.mjs';
 import { dropped } from './drop.mjs';
 
@@ -48,18 +48,33 @@ const STANCE = {
   fingers: wave(READY.fingers, [1.5, 2.4, 2], 0.36),
 };
 
-/** At a walk she carries the brush across her back, and the left hand rests before her belt. */
+/** How far behind her a foot of hers is while it stands at a walk: it goes back evenly, just as fast as the ground does. */
+const trodden = (t) => -0.3112 + 0.9595 * t;
+/**
+ * PACES in her short steps, and even from the heel's touch until the toes are off, so that no foot slides under her robe. Heels are round: a raised foot must sink to touch.
+ * And it is over its spot before it is 2 cm from the ground, where footing.ts takes hold of it: held short of that, it would stumble.
+ */
+const TREAD = [
+  [0, trodden(0), -0.0065, -13], [0.06, trodden(0.06), -0.002, -3.4], [0.1, trodden(0.1), 0, 0], [0.25, trodden(0.25), 0, 0], [0.4, trodden(0.4), 0, 4.2], [0.5, trodden(0.5), 0, 18.6], [0.58, trodden(0.58), 0, 35.4],
+  [0.605, trodden(0.605), 0.003, 42], [0.635, 0.293, 0.018, 45.6], [0.72, 0.195, 0.0555, 35.4], [0.82, -0.0666, 0.0555, 8.4], [0.907, -0.309, 0.0316, -5], [0.956, -0.349, 0.02, -8.5],
+];
+/** At a walk she carries the brush upright beside her like a staff, and the left hand rests before her belt. */
 const WALK = upright({
-  ...legs(shorter(PACES, 0.74), 0.062, 5),
-  hips: twice([0, 0, -0.04], [0, 0, -0.02]).map(([t, [, back, up]]) => [t, [-0.016 * Math.cos(TAU * (t - 0.27)), back, up]]),
+  ...legs(TREAD, 0.062, 5),
+  // As high as her legs let her: any higher, and the hind leg is drawn out straight before its heel is up.
+  hips: twice([0, 0, -0.028], [0, 0, -0.011]).map(([t, [, back, up]]) => [t, [-0.016 * Math.cos(TAU * (t - 0.27)), back, up]]),
   hips_turn: swap([2, 0, 0], [0, 3, 6], 0.78),
   spine: swap([1, 0, 0], [0, -2, -5], 0.8),
   chest: swap([1, 0, -2], [0, -1, -4], 0.82),
   look: swap([4, 0, 0], [0, 0, 1.5], 0.8),
-  sword: swap([-146, -50, 0.86], [-3, 2, 0.004], 0.82),
-  blade: swap([112, 38], [3, 2], 0.88),
-  hand: swap([-6, -38, 0.52], [3, 1.6, 0.008], 0.84),
-  fingers: swap([-66, 8, 20], [3, 3, 2], 0.88),
+  // Beside her, not behind: standing and running she has it before her, and between the two every joint takes its shortest way, which led through her hips.
+  sword: swap([-87, -12, 0.703], [-3, 2, 0.004], 0.82),
+  blade: swap([107, 82], [3, 2], 0.88),
+  elbow_R: still(-10),
+  // Clear of the belt and the coat of both of them: from inside, relief.mjs would lead the hand out another way in every other step.
+  hand: swap([14, -32, 0.57], [3, 1.6, 0.008], 0.84),
+  fingers: swap([-60, 10, 12], [3, 3, 2], 0.88),
+  elbow_L: still(16),
   seal: still(0),
   curl: still(0.35),
 });
