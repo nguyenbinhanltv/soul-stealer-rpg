@@ -17,14 +17,14 @@ Cách làm một lượt model, bộ công cụ, bản gốc, bản vẽ duyệt
 ```text
 Bổ sung cho vòng lặp của phiên này. Từ giờ mỗi vòng làm đủ hai phần, nối tiếp nhau:
 
-Phần 1, animation: giữ nguyên như đang làm, một lượt aaa-animation cho ronin walk,run,sprint.
+Phần 1, animation: việc animation tôi giao mà còn dở, hiện là cách cầm kiếm. walk, run, sprint đã đạt và tôi đã giữ bản mới, không sửa lại nếu tôi không yêu cầu. Hết việc thì bỏ qua phần 1.
 Phần 2, model: đúng một lượt sửa model, phụ kiện hoặc vũ khí cho kiem-si-nam (sword-m) và kiem-si-nu (sword-f), theo D:/METAGRIT/nhan-vat-3d/HUONG-DAN.md.
 
 Làm ngay bây giờ
-1. Làm xong lượt animation đang dở, không bỏ giữa chừng.
+1. Làm xong việc cầm kiếm đang dở, không bỏ giữa chừng.
 2. Đọc D:/METAGRIT/nhan-vat-3d/HUONG-DAN.md và D:/METAGRIT/nhan-vat-3d/nhat-ky/kiem-si.md.
-3. Hủy lịch lặp cũ của chính phiên này, rồi gọi skill loop một lần, không đặt khoảng thời gian, với args:
-   Mỗi vòng làm đủ hai phần nối tiếp. Phần 1: gọi skill aaa-animation với args "ronin walk,run,sprint". Phần 2: đúng một lượt model cho kiem-si-nam và kiem-si-nu theo D:/METAGRIT/nhan-vat-3d/HUONG-DAN.md, việc lấy từ D:/METAGRIT/nhan-vat-3d/nhat-ky/kiem-si.md. Xong vòng này chạy ngay vòng sau.
+3. Hủy lịch lặp cũ của chính phiên này nếu còn, rồi gọi skill loop một lần, không đặt khoảng thời gian, với args:
+   Mỗi vòng làm hai phần nối tiếp. Phần 1: việc animation của Kiếm Sĩ mà chủ dự án đã giao và còn dở, không có thì bỏ qua. Phần 2: đúng một lượt model cho kiem-si-nam và kiem-si-nu theo D:/METAGRIT/nhan-vat-3d/HUONG-DAN.md, việc lấy từ D:/METAGRIT/nhan-vat-3d/nhat-ky/kiem-si.md. Xong vòng này chạy ngay vòng sau.
 
 Thứ tự việc của phần model
 - Lượt đầu: đưa model mới nhất vào scripts/figures/sword-m và sword-f. Nhân vật trong game đang được dựng từ bản cũ hơn bản trong xưởng.
