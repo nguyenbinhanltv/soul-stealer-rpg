@@ -104,7 +104,7 @@ export function createOpening(kit: Kit): SceneSystem {
   const { palette } = ctx.env;
   const pixels = new Vector2();
   const heavy = deep?.heavy;
-  const particles = [sparks, shards, rubble, scraps, debris, ...(heavy ? [heavy] : [])];
+  const particles = [sparks, shards, rubble, scraps, debris, ...(heavy ? [heavy] : []), ...(deep?.carved ? [deep.carved] : [])];
   return {
     name: 'vfx.open',
     onEvent(event, sim) {
@@ -117,7 +117,8 @@ export function createOpening(kit: Kit): SceneSystem {
       if (ctx.lens) ctx.lens.now = clock.now;
       deep?.depth.feet(ctx.anchors.root.x, ctx.anchors.root.z);
       // Before the title stands no time passes, and nothing may be fetched that it does not need.
-      if (frame.time > 0) heavy?.wear(sim.calling === 'fist');
+      heavy?.wear(sim.calling === 'fist', frame.time > 0);
+      deep?.carved?.wear(sim.calling === 'seal', frame.time > 0);
       ctx.renderer.getDrawingBufferSize(pixels);
       uniforms.uPixel.value = (2 * Math.tan((ctx.camera.fov * Math.PI) / 360)) / Math.max(1, pixels.y);
       // The light a plain diffuse surface would get, as three computes it.
@@ -137,7 +138,7 @@ export function createOpening(kit: Kit): SceneSystem {
 export function createClosing(kit: Kit): SceneSystem {
   const { clear, clock, ctx, deep, stamps, arcs, walls, marks, glints, seals, phantoms, ribbons, strokes, inks, sparks, shards, rubble, scraps, debris } = kit;
   const pools = [arcs, walls, marks, glints, seals, phantoms, ...(deep ? [deep.arcs, deep.walls, deep.marks, deep.glints, deep.seals] : [])];
-  const streams = [ribbons, strokes, inks, sparks, shards, rubble, scraps, debris, ...(deep?.heavy ? [deep.heavy] : [])];
+  const streams = [ribbons, strokes, inks, sparks, shards, rubble, scraps, debris, ...(deep?.heavy ? [deep.heavy] : []), ...(deep?.carved ? [deep.carved] : [])];
   return {
     name: 'vfx.close',
     update() {

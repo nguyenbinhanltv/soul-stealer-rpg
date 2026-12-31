@@ -39,6 +39,9 @@ export const DEFAULTS = {
   /** What the fists of the player's own move is dust, stone and breath with weight in it, wherever his blows are drawn in layers, see
    * worldHeavy.ts. The pictures for it are fetched only then. */
   fist_real: true,
+  /** The circles of the player's own array master are cut into the ground, with stones that stand up out of it, and what she writes is ink that
+   * flows, see worldArrays.ts. The pictures for it are fetched only then. */
+  seal_real: true,
   /** Whom he sets out as in the Tower. It only hides the choice: the rules know every calling with it or without. */
   tower_classes: true,
   /** Tầng Kiếp: whoever has come far enough may swear one to three hard rules before he sets out in the Tower, and the board has boards of

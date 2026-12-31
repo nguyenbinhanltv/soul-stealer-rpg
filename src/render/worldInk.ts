@@ -1,3 +1,4 @@
+import { Color } from 'three';
 import type { Strength } from '../engine/settings';
 import type { Sign } from './vfx/telegraphs';
 import type { Effect } from '../world/protocol';
@@ -60,3 +61,9 @@ export class WorldInk {
     this.hits.length = 0;
   }
 }
+
+/** What the light of an array master has of its own in every colour. */
+export const GREEN = new Color('#a6e6c8');
+const shade = new Color();
+/** The light in what she cuts into the ground: that of its system with some of her own in it. It is the same colour object every time. */
+export const lightOf = (tint: Color) => shade.copy(GREEN).lerp(tint, 0.45);

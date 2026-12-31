@@ -90,6 +90,7 @@ export function createCircles(kit: Kit): SceneSystem {
   const seals = new WorldSeals(pieces, light);
   const layered = layers && new Layered(kit, layers, light, field, meets);
   seals.layers = layered?.blows;
+  seals.hand = layered?.depths.hand;
   const skills = new SealSkills(pieces, light, seals, { field });
 
   /** The circle that lies there by its number in the rules, and the one she draws. Here each has a number from its first stroke on. */

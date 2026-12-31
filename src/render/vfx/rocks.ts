@@ -141,18 +141,21 @@ void main() {
 
 const LAYOUT = { aFrom: 4, aGoes: 4, aRock: 4, aTint: 4 };
 /** Stones first, then plates. */
-const SHAPES = [{ cuts: 9, half: [1, 0.5, 0.7], seed: 3 }, { cuts: 8, half: [1, 0.55, 0.66], seed: 41 }, { cuts: 5, half: [1, 0.17, 0.8], seed: 77, level: true }] as const;
+const SHAPES = [{ cuts: 9, half: [1, 0.5, 0.7], seed: 3 }, { cuts: 8, half: [1, 0.55, 0.66], seed: 41 }, { cuts: 5, half: [1, 0.17, 0.8], seed: 77, level: true }] as const satisfies readonly Shape[];
 
 type Corners = Vector3[];
+/** How often it is cut, half its length, height and depth, and whether the cuts leave its upper side as it is. `far`: at which share of
+ * the way out to its corners they go through. */
+export type Shape = { readonly cuts: number; readonly half: readonly [number, number, number]; readonly seed: number; readonly level?: boolean; readonly far?: Range };
 /** A box from which one plane after the other takes a corner off. */
-function cut({ cuts, half: [hx, hy, hz], seed, ...rest }: (typeof SHAPES)[number]): Corners[] {
+function cut({ cuts, half: [hx, hy, hz], seed, level, far: [least, most] = [0.66, 0.92] }: Shape): Corners[] {
   let n = seed;
   const next = (from: number, to: number) => from + (to - from) * hash(n++);
   const corner = (i: number) => new Vector3(i & 1 ? hx : -hx, i & 2 ? hy : -hy, i & 4 ? hz : -hz);
   let faces: Corners[] = [[0, 4, 6, 2], [1, 3, 7, 5], [0, 1, 5, 4], [2, 6, 7, 3], [0, 2, 3, 1], [4, 5, 7, 6]].map((face) => face.map(corner));
   for (let i = 0; i < cuts; i++) {
-    const normal = new Vector3(next(-1, 1), 'level' in rest ? next(-0.25, 0.25) : next(-1, 1), next(-1, 1)).normalize();
-    const far = Math.max(...faces.flat().map((p) => p.dot(normal))) * next(0.66, 0.92);
+    const normal = new Vector3(next(-1, 1), level ? next(-0.25, 0.25) : next(-1, 1), next(-1, 1)).normalize();
+    const far = Math.max(...faces.flat().map((p) => p.dot(normal))) * next(least, most);
     const rim: Corners = [];
     faces = faces
       .map((face) =>
@@ -176,9 +179,10 @@ function cut({ cuts, half: [hx, hy, hz], seed, ...rest }: (typeof SHAPES)[number
   }
   return faces.filter((face) => face.length > 2);
 }
-function shapes(): BufferGeometry {
+/** All of them in one, so that one draw call does for them. Every corner knows which of them it belongs to. */
+export function shapes(all: readonly Shape[] = SHAPES): BufferGeometry {
   const [position, normal, face] = [[] as number[], [] as number[], [] as number[]];
-  for (const [which, shape] of SHAPES.entries())
+  for (const [which, shape] of all.entries())
     for (const [k, corners] of cut(shape).entries()) {
       const out = corners[1].clone().sub(corners[0]).cross(corners[2].clone().sub(corners[0])).normalize();
       if (out.dot(corners[0]) < 0) {

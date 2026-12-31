@@ -24,6 +24,8 @@ export function layered(told: Readonly<Record<number, readonly Effect[]>>, { lev
   vi.spyOn(Math, 'random').mockImplementation(() => (lots.n = (lots.n * 16807) % 2147483647) / 2147483647);
   fx.field = { ...fx.field, tip: () => new Vector3(-1, 1, 0.5), lit };
   fx.layered = layers;
+  // As for whoever plays these callings, but before the pictures have come.
+  for (const own of [fx.kit.heavy, fx.kit.carved]) own?.wear(true, false);
   frame();
   for (let i = 0; i < frames; i++) {
     if (told[i]) fx.receive(layers ? withCuts(told[i]) : [...told[i]], pt(0, 0));

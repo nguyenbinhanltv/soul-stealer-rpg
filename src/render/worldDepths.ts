@@ -17,6 +17,7 @@ import { GOLD } from './palette';
 import { COLORS, INK } from './vfx/shading';
 import type { Stamp } from './vfx/stamps';
 import { AIR, CHEST, DUST, MIST } from './worldFists';
+import { CarvedHand } from './worldArrays';
 import { HeavyFists } from './worldHeavy';
 import { inkFor } from './worldInk';
 import { blots, boulders, chips, clouds, frames, FULL, GREY, HAZE, Layers, LOOKS, motes, plumes, slabs, slivers, STONE, stones, TAU } from './worldLayers';
@@ -46,6 +47,8 @@ export class WorldDepths extends Layers {
   /** What was drawn last. A circle with two systems tells of everything twice in one frame. */
   private last = '';
   private readonly heavy = new HeavyFists(this.kit, this.light, this.ctx, this.known, this.glare);
+  /** That of an array master. Her circles ask it, too. */
+  readonly hand = new CarvedHand(this.kit, this.light, this.ctx, this.known, this.glare);
   /** The calling of his that he has last done something with, and where that is going on. */
   private look = LOOKS.sword;
   private middle?: Point;
@@ -81,6 +84,7 @@ export class WorldDepths extends Layers {
     else if (heavy) this.heavy.act(e, face, now);
     else if (e.type === 'rush') this.rush(e, to, face, now);
     else if (e.type === 'palm') this.palm(e, to, face, now);
+    else if (e.by === 'seal' && this.hand.ready) this.carves(e, to, face, now);
     else if (e.type === 'cast' && e.by === 'seal') this.closes(e, to, now);
     else if (e.type === 'act' && e.by === 'fist') this.fist(e, face, now);
     else if (e.type === 'act' && e.by === 'seal') this.seal(e, to, face, now);
@@ -106,6 +110,8 @@ export class WorldDepths extends Layers {
     if (type === 'pulse' && !cut.chained) return;
     // What a fist does to him comes out behind him already.
     if (this.kit.heavy?.ready && (by === 'fist' || type === 'palm')) return;
+    // And what comes out of a circle of stone stands round him.
+    if (by === 'seal' && this.hand.ready) return;
     const pierced = skill === 'thrust' || skill === 'issen';
     // Under the great ones of the seal the ground itself opens, and they have no way of their own.
     const opens = skill === 'grand' || skill === 'unseal';
@@ -361,6 +367,13 @@ export class WorldDepths extends Layers {
       if (i % 2) sparks.burst(blots, this.few(2), p.x, 0.15, p.z, Math.cos(a), 0.7, -Math.sin(a), INK, 0.9, late);
     }
     if ((e.amount ?? 1) > 2) this.gilt(meets, at, radius * 1.04);
+  }
+
+  /** Where her circles are cut into the ground. */
+  private carves(e: Effect, to: Point, face: number, now: number) {
+    if (e.type === 'act') return this.hand.act(e, to, face, now);
+    this.hand.cast(e, to, now);
+    if ((e.amount ?? 1) > 2) this.gilt(now + DRAWN, to, (e.radius ?? array.radius) * 1.04);
   }
 
   private seal(e: Effect, to: Point, face: number, now: number) {

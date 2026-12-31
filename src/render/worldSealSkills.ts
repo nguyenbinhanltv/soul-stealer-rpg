@@ -11,7 +11,7 @@ import { whose } from './vfx/pool';
 import { COLORS, WET as INK } from './vfx/shading';
 import { AIR } from './worldFists';
 import { stones, STONE } from './worldFistSkills';
-import { inkFor } from './worldInk';
+import { inkFor, lightOf } from './worldInk';
 import type { WorldKit } from './worldKit';
 import { ash, chips, drops, JADE, type WorldSeals } from './worldSeals';
 import type { Field } from './worldSword';
@@ -177,6 +177,10 @@ export class SealSkills {
   private runs(count: number, turns: number) {
     return (turns < 0 ? -1 : 1) * (count + (this.still ? 0 : Math.abs(turns)));
   }
+  /** Whether this is done with stone, and by whom. */
+  private made(a: Act) {
+    return this.seals.real(a.share, a) ? this.seals.rings : undefined;
+  }
   private lightOf = ({ hostile }: Act) => (hostile ? COLORS.hostile : JADE);
   private ring(a: Act, at: Point, from: number, to: number, life: number, line: number, tint: Color, power: number, cover: number, now: number) {
     this.seals.ripple(a, now, life, at, from, to, line, tint, power * this.power(a.share), cover * a.share);
@@ -206,6 +210,10 @@ export class SealSkills {
   private shift(a: Act, stage: number, now: number) {
     const { from, to, tint } = a,
       s = stages.shift;
+    if (this.made(a)) {
+      if (stage === s.leaves) this.seals.move(a.ring, from, now, !a.sure);
+      return;
+    }
     if (stage === s.begins) {
       for (const at of [from, a.at]) {
         this.ring(a, at, 1.5, 0.55, 0.22, 0.3, INK, 0, 0.95, now + secondsOf(1));
@@ -261,7 +269,17 @@ export class SealSkills {
     const { at, from, share, tint } = a,
       s = stages.grand,
       few = share < 1,
-      power = this.power(share);
+      power = this.power(share),
+      rings = this.made(a);
+    if (rings) {
+      const face = this.seals.of(a.ring)[0]?.face ?? 0,
+        drum = stage - s.first;
+      if (stage === s.strikes) {
+        this.seals.grow(a.ring, grand.radius, now, !a.sure);
+        if (once) for (let i = 0; i < 4; i++) for (const foot of rings.feet(at, face, i)) rings.puff(foot, 0.4, 0, 4);
+      } else if (once && drum >= 0 && drum < 4) for (const foot of rings.feet(at, face, drum)) rings.puff(foot, 0.2, 0.02, 3);
+      return;
+    }
     if (stage === s.begins && once && this.deep(a)) {
       // Two rings that cross, tilted to either side, with her in the middle.
       const face = toward(from, at);
@@ -313,6 +331,15 @@ export class SealSkills {
   private unseal(a: Act, family: Family, stage: number, now: number, once: boolean) {
     const s = stages.unseal,
       power = this.power(a.share);
+    if (this.made(a)) {
+      if (stage === s.bursts && a.strokes === undefined) {
+        const [circle] = this.seals.of(a.ring);
+        a.strokes = circle ? strokesOf(circle.left, circle.beats) : unseal.strokes / 2;
+        this.seals.rings?.crown(a.at, a.radius, a.strokes / unseal.strokes, lightOf(a.tint));
+        this.seals.spend(a.ring, now);
+      }
+      return;
+    }
     if (stage === s.gathers && once && this.light.flash) {
       const hand = this.known.field.hands(a.id)?.[0],
         p = offset(a.from, toward(a.from, a.at), 0.75),
@@ -421,7 +448,7 @@ export class SealSkills {
       frame = (now - a.born) * 60,
       circles = this.seals.of(a.ring);
     if (back >= 1 || frame > skills[a.skill].total + PATIENT * 60 || (a.stage === last[a.skill] && frame >= skills[a.skill].total)) {
-      for (const c of circles) Object.assign(c, { size: undefined, lit: undefined, outer: undefined, opens: undefined, glow: c.radius >= grand.radius ? (this.deep(a) ? DIMS.rests : RESTS) : undefined });
+      for (const c of circles) Object.assign(c, { size: undefined, lit: undefined, outer: undefined, opens: undefined, keeps: undefined, glow: c.radius >= grand.radius ? (this.deep(a) ? DIMS.rests : RESTS) : undefined });
       return false;
     }
     // Nothing goes on before the region, or her own page, has said so.
@@ -435,7 +462,7 @@ export class SealSkills {
   private closing(a: Act, frame: number, back: number, now: number) {
     const size = frame < glide.from ? 1 - (frame / glide.from) * SHRINKS : frame < OPENS ? 0 : Math.min(1, 0.27 + (frame - OPENS) * 0.15);
     for (const c of this.seals.of(a.ring)) c.size = lerp(size, 1, back);
-    if (frame >= RUNS && a.gone === undefined) this.run(a, now);
+    if (frame >= RUNS && a.gone === undefined && !this.made(a)) this.run(a, now);
     this.wet(a, frame < glide.from ? 0.8 : 0);
   }
   private growing(a: Act, frame: number, back: number, circles: ReturnType<WorldSeals['of']>) {
@@ -443,14 +470,16 @@ export class SealSkills {
       here = 1 - back,
       power = this.power(a.share) * here;
     // As far as it will reach, and hardly more than that.
-    if (waits) this.seals.ground(a).circle(a.at.x, a.at.z, grand.radius, 0.035, 0, this.lightOf(a), 0.7 * power, 0.25 * a.share * here, smooth(0, 8, frame));
+    const rings = this.made(a);
+    if (waits && !rings) this.seals.ground(a).circle(a.at.x, a.at.z, grand.radius, 0.035, 0, this.lightOf(a), 0.7 * power, 0.25 * a.share * here, smooth(0, 8, frame));
     for (const c of circles) {
       c.outer = waits ? smooth(...SPREADS, frame) * here : 1;
       c.opens = Math.max(0, Math.min(1, (frame - OPENED[0]) / (OPENED[1] - OPENED[0]))) * here;
       // The dark before the blow makes it great, so nothing on the ground may be brighter than that.
       c.glow = this.deep(a) ? lerp(waits ? DIMS.waits : 1, DIMS.rests, waits ? 0 : smooth(0, 16, frame - frameOf('grand', stages.grand.strikes))) : lerp(1, RESTS, smooth(skills.grand.cancelFrom, skills.grand.total, frame));
     }
-    if (this.deep(a)) this.presses(a, frame, here);
+    if (rings) rings.tall(a.at, circles[0]?.face ?? 0, frame, here, lightOf(a.tint));
+    else if (this.deep(a)) this.presses(a, frame, here);
     this.wet(a, frame < frameOf('grand', stages.grand.opens) ? 1.2 * here : 0);
   }
   /** Over the circle rings close, one above the other, each of them turning against the next. They sink a little, hold, and in the frame
@@ -477,8 +506,10 @@ export class SealSkills {
       size = frame < from ? 1 : Math.max(0, 1 - ((frame - from) / (FALLS - from)) * 0.92);
     for (const c of this.seals.of(a.ring)) {
       c.size = frame < FALLS ? lerp(size, 1, back) : back;
+      c.keeps = true;
       c.lit = lerp(1 + 0.4 * smooth(0, from, frame), 1, back);
     }
+    if (this.made(a)) return;
     if (this.deep(a) && !bursts && !back && frame > 1 && frame < FALLS) {
       // It gathers itself into two rings that cross, and they fall in with the rim.
       const near = radius * size;

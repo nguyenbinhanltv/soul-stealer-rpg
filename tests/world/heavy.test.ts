@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import recipes from '../../scripts/blender/heavy/recipes.json';
 import { flags } from '../../src/flags';
+import { Carved } from '../../src/render/vfx/array';
 import { Broken } from '../../src/render/vfx/broken';
 import { BREAKS, Heavy, SHEETS } from '../../src/render/vfx/heavy';
 import { whose } from '../../src/render/vfx/pool';
@@ -11,7 +12,7 @@ import { Smoke } from '../../src/render/vfx/smoke';
 import type { Calling } from '../../src/world/callings';
 import type { Effect } from '../../src/world/protocol';
 import { pt, type Point } from '../../src/world/shore';
-import { stage, warm } from './backdrop';
+import { shown, stage, warm } from './backdrop';
 import { earth, layered, type Setting } from './layered';
 
 vi.mock('../../src/render/actors/greatSword', () => ({ GreatSword: class { raise() { return false; } show() {} hide() {} dispose() {} } }));
@@ -28,6 +29,7 @@ afterEach(() => {
   whose.own = true;
 });
 
+let place = stage();
 const HOME = pt(0, 0);
 const foe = pt(0, 1.4);
 const hit = (more: Partial<Effect> = {}): Effect => ({ type: 'hit', amount: 15, ...foe, ...more });
@@ -125,6 +127,29 @@ describe('the pictures', () => {
     await later();
     expect([h.ready, close.mock.calls.length]).toEqual([false, 2]);
   });
+});
+
+it.each([['the fists', () => new Heavy(place.ctx, {}), 4], ['the array master', () => new Carved(place.ctx, {}), 7]] as const)('what %s move stands in the scene only for whom it is for', (_, make, many) => {
+  const fetched = vi.fn(async () => ({ ok: false }));
+  vi.stubGlobal('fetch', fetched);
+  place = stage();
+  const own = make();
+  for (const on of [false, false]) {
+    own.wear(on, false);
+    own.flush();
+  }
+  // Whatever stands there costs programs, also when it is never drawn.
+  expect(place.scene.children).toEqual([]);
+  own.wear(true, false);
+  own.flush();
+  // One blank of each goes out with the first picture, and nothing is fetched before the title.
+  expect(shown(place.scene)).toHaveLength(many);
+  expect(fetched).not.toHaveBeenCalled();
+  own.flush();
+  own.wear(false);
+  expect([place.scene.children.length, shown(place.scene).length]).toEqual([many, 0]);
+  own.dispose();
+  expect(place.scene.children).toEqual([]);
 });
 
 describe.each(names)('%s', (name) => {
