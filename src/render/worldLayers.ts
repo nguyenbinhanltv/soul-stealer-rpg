@@ -95,6 +95,8 @@ export const plumes: SparkRecipe = { ...clouds, life: [0.45, 1], speed: [0.4, 1.
 export const blots: SparkRecipe = { kind: 'blot', life: [0.25, 0.6], size: [0.03, 0.09], speed: [2.5, 7.5], spread: 0.4, lift: [0.4, 2.2], scatter: 0.12, drag: 1.6, gravity: 9, glow: 1, cover: 0.95 };
 export const stones: ShardRecipe = { life: [0.5, 1], size: [0.02, 0.055], stretch: [1, 1.9], speed: [2, 6], spread: 0.5, lift: [1.4, 3.6], scatter: 0.15, gravity: 13, tumble: true, glow: 0 };
 export const boulders: ShardRecipe = { ...stones, life: [0.8, 1.5], size: [0.06, 0.15], stretch: [1, 1.6], speed: [1, 3.4], lift: [3, 6.4], scatter: 0.5 };
+/** Few of them, as large as a head or a shield, and slow because of it: they tell how heavy a blow was. */
+export const slabs: ShardRecipe = { ...boulders, life: [0.9, 1.35], size: [0.13, 0.27], stretch: [0.9, 1.5], speed: [2.4, 4.4], spread: 0.3, lift: [3, 5.4] };
 export const slivers: ShardRecipe = { life: [0.3, 0.6], size: [0.012, 0.028], stretch: [4, 9], speed: [4, 9], spread: 0.35, lift: [0.3, 1.8], scatter: 0.1, gravity: 10, tumble: false, glow: 0 };
 
 /** That of the open world, or the pieces of the Tower that stand for it. */

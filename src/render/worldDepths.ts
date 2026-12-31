@@ -18,7 +18,7 @@ import { COLORS, INK } from './vfx/shading';
 import type { Stamp } from './vfx/stamps';
 import { AIR, CHEST, DUST, MIST } from './worldFists';
 import { inkFor } from './worldInk';
-import { blots, boulders, chips, clouds, frames, FULL, GREY, HAZE, Layers, LOOKS, motes, plumes, slivers, STONE, stones, TAU } from './worldLayers';
+import { blots, boulders, chips, clouds, frames, FULL, GREY, HAZE, Layers, LOOKS, motes, plumes, slabs, slivers, STONE, stones, TAU } from './worldLayers';
 import { JADE } from './worldSeals';
 
 /** What he does, and not what comes of it. */
@@ -232,13 +232,27 @@ export class WorldDepths extends Layers {
         this.around(e, quake.reach * 0.75, 9, plumes, 3, frames(2));
         // A second bank runs out behind the first, lower and farther: the ground gives twice.
         this.bank(now + frames(7), 0.95, e, 1.4, quake.reach * 1.02, 0.6);
-        this.heaves(e, quake.reach * 0.62, 7, 1, frames(1));
+        this.heaves(e, quake.reach * 0.66, 7, 1.4, frames(1));
         splinters.burst(boulders, this.few(26), e.x, 0.1, e.z, 0, 1, 0, STONE);
+        for (let i = 0; i < 7; i++) {
+          const a = (i / 7) * TAU + 0.5,
+            p = offset(e, a, 1.1);
+          splinters.burst(slabs, this.few(1), p.x, 0.1, p.z, Math.sin(a), 0.5, Math.cos(a), STONE);
+        }
       } else if (stage === fists.quake.answers) {
         this.known.field.gives?.('dent', e, e, 1.15, 0.055);
-        this.burn(e, face, LOOKS.fist, { at: now, size: 1.6, holds: 2, long: 0, heart: 0.7 });
+        this.burn(e, face, LOOKS.fist, { at: now, size: 2.1, holds: 3, long: 0, heart: 0.7 });
         this.bank(now + frames(8), 1.1, e, quake.reach * 0.8, quake.again * 1.02, 0.95);
-        this.heaves(e, quake.again * 0.72, 10, 1.35, frames(1));
+        // What lay under him goes up as one: dust higher than he is, behind him so that he stands before it, and slabs that fly outwards
+        // and come down when the dust is already thin.
+        const behind = offset(e, this.eye(e) + Math.PI, 1.1);
+        sparks.burst({ ...plumes, size: [0.3, 0.7], lift: [5, 9.5], scatter: 0.6, spread: 0.22, life: [0.7, 1.3] }, this.few(26), behind.x, 0.2, behind.z, 0, 1, 0, HAZE, 1.1, frames(2));
+        this.heaves(e, quake.again * 0.7, 10, 2, frames(1));
+        for (let i = 0; i < 7; i++) {
+          const a = (i / 7) * TAU,
+            p = offset(e, a, quake.again * 0.55);
+          splinters.burst(slabs, this.few(2), p.x, 0.1, p.z, Math.sin(a), 0.6, Math.cos(a), STONE, 1.15, frames(i % 3));
+        }
         for (let i = 0; i < 8; i++) {
           const p = offset(e, (i / 8) * TAU + 0.2, quake.again * 0.72),
             late = frames(i % 4);
