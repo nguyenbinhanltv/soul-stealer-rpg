@@ -31,7 +31,7 @@ const dust: SparkRecipe = { kind: 'mote', life: [0.7, 1.5], size: [0.02, 0.05], 
 /** How a moon stands: metres its middle is behind the place, how far round it goes, how high it is, and how far it leans. */
 const CRESCENT = { behind: 1.15, half: 1.3, reach: 2.05, high: 1.05, leans: 0.42 } as const;
 /** Metres from which thunder comes down, and in how many pieces. */
-const BOLT = { high: 8, pieces: 6, strays: 0.55 } as const;
+const BOLT = { high: 8, pieces: 6, strays: 0.55, lasts: 0.26 } as const;
 /** The head of a comet is where it goes after this share of its life. */
 const COMET = 0.42;
 /** So much longer than it lasts something waits for the word that it is gone. */
@@ -56,8 +56,12 @@ interface Left {
   pieces: { piece: Piece; seed: number }[];
 }
 
+/** One piece of a bolt. It is there all at once and fades as a whole, so it is drawn anew for each frame. */
+type Bolt = { born: number; from: Vector3; to: Vector3; width: number; tint: Color; power: number; cover: number; own: boolean };
+
 export class WorldStills {
   private readonly left: Left[] = [];
+  private readonly bolts: Bolt[] = [];
   private readonly from = new Vector3();
   private readonly to = new Vector3();
 
@@ -71,7 +75,7 @@ export class WorldStills {
   ) {}
 
   clear() {
-    this.left.length = 0;
+    this.left.length = this.bolts.length = 0;
   }
   private power(share: number) {
     return share * (0.5 + 0.5 * this.light.flash);
@@ -264,10 +268,16 @@ export class WorldStills {
       for (const [width, bright, tone] of [[0.09, 2, AIR], [0.24, 0.9, tint]] as const) {
         // One flash from the sky to the ground, and whoever is far away sees no more than its light.
         if (share < 1 && tone === AIR) continue;
-        const bolt = lights.add('cut', now, 0.26, x + (x - nx) * 0.3, high + 0.4, z + (z - nz) * 0.3, width);
-        bolt.to.set(nx + (nx - x) * 0.3, Math.max(0.03, low - 0.4), nz + (nz - z) * 0.3);
-        bolt.tint.copy(tone);
-        Object.assign(bolt, { whole: true, power: bright * power, cover: 0.4 * share, pull: 0.6 });
+        this.bolts.push({
+          born: now,
+          from: new Vector3(x + (x - nx) * 0.3, high + 0.4, z + (z - nz) * 0.3),
+          to: new Vector3(nx + (nx - x) * 0.3, Math.max(0.03, low - 0.4), nz + (nz - z) * 0.3),
+          width,
+          tint: tone.clone(),
+          power: bright * power,
+          cover: 0.4 * share,
+          own: whose.own,
+        });
       }
       x = nx;
       z = nz;
@@ -357,6 +367,13 @@ export class WorldStills {
       this.from.set(circle.x, 0.07, circle.z);
       this.to.set(l.at.x, 0.07, l.at.z);
       this.kit.lights.line(this.from, this.to, 0.055, l.tint, (0.55 + 0.25 * beat) * power, 0.25 * l.share * here, 0);
+    }
+    for (let i = this.bolts.length - 1; i >= 0; i--) {
+      const b = this.bolts[i],
+        t = (now - b.born) / BOLT.lasts;
+      whose.own = b.own;
+      if (t < 1) this.kit.lights.line(b.from, b.to, b.width, b.tint, b.power * (1 - smooth(0.3, 1, t)), b.cover, 0.6);
+      else this.bolts.splice(i, 1);
     }
     whose.own = true;
   }

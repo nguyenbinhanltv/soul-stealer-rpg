@@ -72,7 +72,10 @@ it('shows where it will thunder until it does, or no longer when he is broken of
     f.run(told ? 10 : fists.thunder.echo - 2);
     expect(count(f.scene, 'marks')).toBeGreaterThanOrEqual(2);
     f.act('fist', 'thunder', s.answers, end);
-    f.run(120);
+    f.run(3);
+    // From the sky to the ground in one go, and then it is over.
+    expect(count(f.scene, 'glints')).toBeGreaterThanOrEqual(12);
+    f.run(117);
     expect(all(f.scene)).toEqual(nothing);
     f.fx.dispose();
   }
