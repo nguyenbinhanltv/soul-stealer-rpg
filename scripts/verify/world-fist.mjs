@@ -2,10 +2,11 @@
 import { strict as assert } from 'node:assert';
 import { setTimeout as wait } from 'node:timers/promises';
 import { launch } from './world-browser.mjs';
-import { until } from './world-fixture.mjs';
+import { allBut, until } from './world-fixture.mjs';
 import { camps, offset, places, toward } from '../../src/world/shore.ts';
 
-const f = await launch({ features: 'all' });
+// With the Q of the Arena, which carries him. What the open world has in its place: world-still.mjs.
+const f = await launch({ features: allBut('skills_still') });
 try {
   const camp = camps[0];
   // Between the dock and the camp, out of sight of its husks.

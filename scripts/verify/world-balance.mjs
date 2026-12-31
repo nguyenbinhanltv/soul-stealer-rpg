@@ -12,6 +12,8 @@ const { values } = parseArgs({
     classes: { type: 'boolean' },
     // The calling whose hunts are run with one skill and then with all four, with the same gear and the same seeds.
     skills: { type: 'string' },
+    // With --skills: his Q keeps his feet where they are, as with the switch skills_still.
+    still: { type: 'boolean' },
     // The callings beside each other, and every one with all four skills of his.
     skilled: { type: 'boolean' },
     breakdown: { type: 'boolean' },
@@ -34,6 +36,7 @@ assert(['paired', 'roam', 'trails'].includes(values.routes));
 assert(['win', 'miss', 'loss', 'cross'].includes(values.scenario));
 assert(!values.classes || (!values.goals && values.scenario === 'win'));
 assert(!values.skills || (!values.goals && !values.classes && !values.features && values.scenario === 'win'));
+assert(!values.still || values.skills, '--still needs --skills');
 assert(!(values.spacing || values.timing || values.skilled) || values.classes);
 assert(values.scenario === 'win' || (values.preview && !values.goals));
 const scenario = values.scenario;
@@ -67,11 +70,11 @@ const [
   { echoLoot },
   { artLoot },
   { moves },
-  { skillIn, homeOf },
+  { skillIn, homeOf, letsGo },
   { lackOf, switchOf },
-  { flash },
-  { chain, out, quake, skills: { ward } },
-  { grand },
+  { flash, moon },
+  { chain, out, quake, thunder, skills: { ward } },
+  { grand, star },
   { Rift, prizes },
   { reader },
   { speakers, loadOpenWorld },
@@ -81,13 +84,19 @@ await loadOpenWorld('vi');
 await loader.close();
 /** When a careful player uses each of his skills: `near` counts whom he could meet so many metres around him, or around a circle,
  * `far` is how far the nearest one is, `lord` whether that of the gate is about, `coming` whether a blow falls in more than so many
- * ticks, `raised` the ward he stands behind, `circles` those of hers that stand, and `again` the ticks until she can draw the next.
+ * ticks, `raised` the ward he stands behind, `circles` those of hers that stand, `again` the ticks until she can draw the next, and
+ * `hung` the moon that he has cut, with `since` the ticks since then.
  * The first that he can use and that is worth it now is the one he presses. */
 const habits = {
   sword: [
     ['f', () => true],
     ['r', { myriad: ({ near }) => near(8) > 1, wheel: ({ near }) => near(4) > 1 }],
-    ['q', ({ far }) => far < 4.6],
+    ['q', {
+      thrust: ({ far }) => far < 4.6,
+      moon: ({ far }) => far < moon.far,
+      // On two of them if he can, and before it fades on one.
+      moon_shut: ({ near, hung, since }) => near(moon.shut, hung.at) > (since > 45 || near(moon.far) < 2 ? 0 : 1),
+    }],
     ['e', () => true],
   ],
   fist: [
@@ -99,11 +108,15 @@ const habits = {
     }],
     ['f', ({ near }) => near(chain.blow.reach) > 0],
     ['r', ({ near, lord }) => near(quake.reach) > (lord ? 0 : 1)],
-    ['q', ({ far }) => far < moves.fist.cast],
+    ['q', { rush: ({ far }) => far < moves.fist.cast, thunder: ({ far }) => far < thunder.reach }],
   ],
   seal: [
     // Whoever has come too close to her finds himself in the circle, and she is where it lay.
-    ['q', ({ circles, near, p }) => circles.some((c) => distance(p, c) > 5 && near(c.radius) > near(c.radius, c) && near(2.4) > 1)],
+    ['q', {
+      shift: ({ circles, near, p }) => circles.some((c) => distance(p, c) > 5 && near(c.radius) > near(c.radius, c) && near(2.4) > 1),
+      // It is there without a circle, but then every beat of one runs along the way to it as well.
+      star: ({ circles, far, again }) => far < star.far && (circles.length > 0 || again > HZ),
+    }],
     ['r', ({ circles, near, lord }) => circles.some((c) => c.left > 3 && near(grand.radius, c) > (lord ? 0 : 1))],
     // Alone she wants it over with. In company, and against that lord, it is better left to burn until she can draw the next.
     ['f', ({ circles, near, again, alone, lord }) => ((alone && !lord) || again < HZ) && circles.some((c) => near(c.radius, c) > 0)],
@@ -123,18 +136,44 @@ function skillNow(z, p, enemies) {
       lord: enemies.some((m) => m.kind === 'gate'),
       coming: (ticks) => enemies.some((m) => m.warn > z.t + ticks && distance(p, m) < 3.4),
       raised: wall,
+      hung: p.craft.moon,
+      since: p.craft.moon && z.t - p.craft.moon.began,
     };
   for (const [slot, worth] of habits[p.calling]) {
     const { id } = skillIn(p.calling, slot, p.craft),
       wants = worth[id] ?? worth;
     // What needs nothing but a ward is there while the ward rests.
-    if (id !== 'ward_out' && (slot === homeOf(p.calling) ? p.cast : (p.rests[slot] ?? 0)) > z.t) continue;
+    if (!letsGo(id) && (slot === homeOf(p.calling) ? p.cast : (p.rests[slot] ?? 0)) > z.t) continue;
     if (lackOf(p.calling, id, { craft: p.craft, open, place: { at: p, ground: z.ground(p) } }) || !wants(has)) continue;
     // A second press would let go of it.
-    if (id === 'wheel' && p.craft.wheel) continue;
+    if ((id === 'wheel' && p.craft.wheel) || p.craft.moon?.shuts) continue;
     return slotKeys[slot];
   }
   return 0;
+}
+/** How often each stage of a Q that stays where it is has come, and how many it has struck: `[times, times it met somebody, foes]`. */
+let met = {};
+const landed = [];
+function follow(z) {
+  const { hit } = z;
+  z.hit = (...all) => {
+    const one = hit.apply(z, all);
+    if (one) landed.push(one);
+    return one;
+  };
+}
+function counted(z) {
+  for (const e of z.events) {
+    const { amount, type } = e,
+      { skill } = z.origins.get(e) ?? {};
+    if (type !== 'act' || !['moon', 'thunder', 'star'].includes(skill)) continue;
+    const foes = new Set(landed.filter(({ own }) => own === skill)).size,
+      row = (met[skill + ' ' + amount] ??= [0, 0, 0]);
+    row[0]++;
+    row[1] += +(foes > 0);
+    row[2] += foes;
+  }
+  landed.length = 0;
 }
 // A journey gives no strength, except by the realms. Those are measured with --features.
 const journeys = features.filter((f) => f !== 'stature');
@@ -374,7 +413,7 @@ function run(route, size, seconds = tripSeconds, expanded = false, calling, skil
       // spawn offsets, control cadence and loot seeds paired across callings.
       const hero = calling ? freshHero(saved.name, calling) : saved;
       if (calling) {
-        unlock(hero, ['realm', 'classes', ...(skilled ? ['skills', switchOf[calling]] : [])], 0);
+        unlock(hero, ['realm', 'classes', ...(skilled ? ['skills', switchOf[calling], ...(values.still ? ['skills_still'] : [])] : [])], 0);
         hero.xp = 480;
         hero.ash = 96;
         flag(hero, 'shrine');
@@ -423,6 +462,7 @@ function run(route, size, seconds = tripSeconds, expanded = false, calling, skil
       camp:circuit.at(-1), opposite:true,
     } : undefined;
     if (opposite) opposite.hero = opposite.p.hero;
+    if (skilled && values.still) follow(z);
     let fought = false,
       gateAt = 0,
       gateTime = 0;
@@ -442,6 +482,7 @@ function run(route, size, seconds = tripSeconds, expanded = false, calling, skil
         if (values.breakdown) observe(b, z, gate, finish);
       }
       z.step();
+      if (skilled && values.still) counted(z);
       if (values.breakdown) record(players[0], z);
       if (values.preview) {
         if (z.people.has('caller')) z.remove('caller');
@@ -650,6 +691,8 @@ if (values.classes) {
       const more = (what) => round(100 * (mean(rows[1].map((r) => r[what])) / mean(rows[0].map((r) => r[what])) - 1));
       const summary = { calling, route, size, trips, one, four, xp: more('xp'), ash: more('ash') };
       console.log(JSON.stringify(summary));
+      if (values.still) console.log(JSON.stringify(met));
+      met = {};
       reports.push({ summary, rows });
       writeFileSync('artifacts/world-play/' + values.log + '.json', JSON.stringify(reports, null, 2));
     }
