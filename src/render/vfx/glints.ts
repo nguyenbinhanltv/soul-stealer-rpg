@@ -205,6 +205,8 @@ export interface Glint extends Timed {
   /** How far the heart of a star burns away from its tint: 1 for a flash, less where the colour itself is the message. */
   heat: number;
   turn: number;
+  /** A cut or comet that is there all at once and fades as a whole, for one that is put together from several. */
+  whole: boolean;
   power: number;
   cover: number;
   pull: number;
@@ -215,7 +217,7 @@ export interface Glint extends Timed {
 export class Glints {
   private readonly batch: LiveBatch;
   private readonly pool = new Pool<Glint>(72, () => ({
-    born: 0, life: 1, kind: 0, from: new Vector3(), to: new Vector3(), follow: null, size: 1, start: 0, line: 0.03, stroke: 0.4, heat: 1, turn: 0, power: 1, cover: 0.3, pull: 0.5, tint: new Color(), seed: 0,
+    born: 0, life: 1, kind: 0, from: new Vector3(), to: new Vector3(), follow: null, size: 1, start: 0, line: 0.03, stroke: 0.4, heat: 1, turn: 0, whole: false, power: 1, cover: 0.3, pull: 0.5, tint: new Color(), seed: 0,
   }));
 
   /** `inked`: the kinds that are drawn in ink are wanted as well. `depth`: and those that need it. */
@@ -244,6 +246,7 @@ export class Glints {
     glint.stroke = 0.4;
     glint.heat = 1;
     glint.turn = 0;
+    glint.whole = false;
     glint.power = 1;
     glint.cover = 0.25;
     glint.pull = 0.5;
@@ -287,6 +290,9 @@ export class Glints {
         extra = closing ? 1 : easeOut(t / g.stroke, 1.6);
         // A closing ring gathers strength; an opening one spends it.
         power = closing ? g.power * smooth(0, 0.5, t) * (1 - smooth(0.88, 1, t)) : g.power * (1 - t) ** 1.3;
+      } else if (g.whole) {
+        head = 1;
+        power = g.power * (1 - smooth(0.3, 1, t));
       } else {
         head = easeOut(t / 0.42, 2.2);
         tail = clamp01((t - 0.16) / 0.84) ** 1.5;

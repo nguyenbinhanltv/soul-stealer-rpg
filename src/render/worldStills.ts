@@ -32,6 +32,8 @@ const dust: SparkRecipe = { kind: 'mote', life: [0.7, 1.5], size: [0.02, 0.05], 
 const CRESCENT = { behind: 1.15, half: 1.3, reach: 2.05, high: 1.05, leans: 0.42 } as const;
 /** Metres from which thunder comes down, and in how many pieces. */
 const BOLT = { high: 8, pieces: 6, strays: 0.55 } as const;
+/** The head of a comet is where it goes after this share of its life. */
+const COMET = 0.42;
 /** So much longer than it lasts something waits for the word that it is gone. */
 const PATIENT = 0.8;
 
@@ -95,14 +97,17 @@ export class WorldStills {
     for (let i = this.left.length - 1; i >= 0; i--) {
       const l = this.left[i];
       if (l.id !== id || l.skill !== skill || (coming && !l.comes)) continue;
-      for (const { piece, seed } of l.pieces) {
-        if (piece.seed !== seed) continue;
-        // What has not begun yet never does.
-        if (piece.born > now) piece.born = -1e6;
-        else piece.life = Math.min(piece.life, now - piece.born + within);
-      }
-      this.left.splice(i, 1);
+      this.end(i, now, within);
     }
+  }
+  private end(i: number, now: number, within: number) {
+    for (const { piece, seed } of this.left[i].pieces) {
+      if (piece.seed !== seed) continue;
+      // What has not begun yet never does.
+      if (piece.born > now) piece.born = -1e6;
+      else piece.life = Math.min(piece.life, now - piece.born + within);
+    }
+    this.left.splice(i, 1);
   }
 
   act(e: Effect, now: number, share: number) {
@@ -117,16 +122,24 @@ export class WorldStills {
   broken(e: Effect, now: number) {
     if (isStill(e.skill)) this.drop(this.who(e), e.skill, now, 0.12, e.skill !== 'thunder');
   }
-  /** What is on its way to the place reaches it as it opens there. His own page is ahead of the region by about so much. */
+  /** His own page is ahead of the region by about so many seconds. */
+  private waits = (e: Effect) => (e.told === 'ahead' ? 0.12 : 0);
+  /** What is on its way to the place reaches it as it opens there. */
   private sent(e: Effect, skill: 'moon' | 'star', from: Point & { y?: number }, high: number, startup: number, now: number, share: number, tint: Color, width: number, power: number, more: Piece[] = []) {
     const to = e.to!,
-      flies = 0.17 + (e.told === 'ahead' ? 0.1 : 0),
+      flies = 0.14 + this.waits(e),
       born = now + startup - 0.14,
-      light = this.kit.lights.add('comet', born, flies, from.x, from.y ?? CHEST, from.z, width);
+      light = this.kit.lights.add('comet', born, flies / COMET, from.x, from.y ?? CHEST, from.z, width);
     light.to.set(to.x, high, to.z);
     light.tint.copy(tint);
     Object.assign(light, { power, cover: 0.35 * share, pull: 0.6 });
-    this.keep(e, skill, to, startup + 0.2, now, share, tint, [light, ...more], { comes: true });
+    this.keep(e, skill, to, startup + 0.4, now, share, tint, [light, ...more], { comes: true });
+  }
+
+  /** One more piece goes when what he has there goes. */
+  private joins(e: Effect, skill: Id, piece: Piece) {
+    const id = this.who(e);
+    this.left.find((l) => l.id === id && l.skill === skill && !l.comes)?.pieces.push({ piece, seed: piece.seed });
   }
 
   /** Huyền Nguyệt. */
@@ -169,9 +182,9 @@ export class WorldStills {
       this.flare(e, 1.2, tint, 1.1, 0.3, 6);
     } else if (stage === s.called) {
       const close = secondsOf(swords.moon_shut.startup);
-      this.ring(e, moon.shut * 1.15, 0.25, close, 0.09, tint, 0.9 * power, 0.35 * share, now, 0.05);
+      this.joins(e, 'moon', this.ring(e, moon.shut * 1.15, 0.25, close * 1.4 + this.waits(e), 0.09, tint, 0.9 * power, 0.35 * share, now, 0.05));
     } else if (stage === s.shuts) {
-      this.drop(this.who(e), 'moon', now, 0.06);
+      this.drop(this.who(e), 'moon', now, 0);
       // Its two horns meet, and for a moment it is full.
       for (const side of [-1, 1]) {
         const arc = arcs.add(now, 0.08, 0.32);
@@ -249,10 +262,12 @@ export class WorldStills {
         nx = last ? e.x : e.x + rand(-1, 1) * BOLT.strays,
         nz = last ? e.z : e.z + rand(-1, 1) * BOLT.strays;
       for (const [width, bright, tone] of [[0.09, 2, AIR], [0.24, 0.9, tint]] as const) {
-        const bolt = lights.add('cut', now, 0.2 + 0.02 * i, x + (x - nx) * 0.3, high + 0.4, z + (z - nz) * 0.3, width);
+        // One flash from the sky to the ground, and whoever is far away sees no more than its light.
+        if (share < 1 && tone === AIR) continue;
+        const bolt = lights.add('cut', now, 0.26, x + (x - nx) * 0.3, high + 0.4, z + (z - nz) * 0.3, width);
         bolt.to.set(nx + (nx - x) * 0.3, Math.max(0.03, low - 0.4), nz + (nz - z) * 0.3);
         bolt.tint.copy(tone);
-        Object.assign(bolt, { power: bright * power, cover: 0.4 * share, pull: 0.6 });
+        Object.assign(bolt, { whole: true, power: bright * power, cover: 0.4 * share, pull: 0.6 });
       }
       x = nx;
       z = nz;
@@ -297,7 +312,12 @@ export class WorldStills {
         flash.tint.copy(tint);
         Object.assign(flash, { power: 1.5 * power, pull: 1 });
       }
-      this.keep(e, 'star', at, secondsOf(star.lasts) + PATIENT, now, share, tint, []);
+      // The ink it has fallen with darkens the ground, so that it is seen on snow as well.
+      const lasts = secondsOf(star.lasts) + PATIENT,
+        blot = marks.add('glow', now, lasts * 1.8, at.x, at.z, 0.95);
+      blot.tint.copy(WET);
+      Object.assign(blot, { power: 0.2, cover: 0.85 * share });
+      this.keep(e, 'star', at, lasts, now, share, tint, [blot]);
       this.flare(at, 0.8, tint, 1.2, 0.3, 6);
     } else if (stage === shines.beats && e.to) {
       const middle = { x: (e.x + e.to.x) / 2, z: (e.z + e.to.z) / 2 },
@@ -315,7 +335,7 @@ export class WorldStills {
   }
 
   draw(now: number, still: boolean) {
-    for (let i = this.left.length - 1; i >= 0; i--) if (now > this.left[i].ends) this.left.splice(i, 1);
+    for (let i = this.left.length - 1; i >= 0; i--) if (now > this.left[i].ends) this.end(i, now, 0.12);
     for (const l of this.left) {
       if (l.comes) continue;
       const foe = l.foe && this.known.field.where(l.foe);
@@ -329,7 +349,8 @@ export class WorldStills {
       if (here <= 0) continue;
       this.kit.faces.show(l.at.x, 0.055, l.at.z, 0.62, 0, Math.PI / 2, still ? 0 : age * 0.5, here, l.tint, (0.75 + 0.2 * beat) * power, 0.4 * l.share * here);
       this.from.set(l.at.x, 0.42, l.at.z);
-      if (this.light.flash) this.kit.lights.draw('star', this.from, 0.5 + 0.06 * beat, 0, l.tint, 0.8 * power, 0.2 * l.share * here, 0.5);
+      // It burns without a flicker for whoever wants no flashes.
+      this.kit.lights.draw('star', this.from, 0.5 + (this.light.flash ? 0.06 * beat : 0.03), 0, l.tint, 0.8 * power, 0.2 * l.share * here, 0.5);
       // The line lies there all the time, so that it is seen who will walk into it.
       const circle = l.own && joined(l.at, this.seals.circles.filter((c) => !c.hostile && c.share === l.share && !c.inner));
       if (!circle) continue;

@@ -8,9 +8,11 @@ import { moon, skills as swords, stages as sword } from '../../src/world/crafts/
 import { features, requested, trials } from '../../src/world/journey';
 import { key, slotKeys } from '../../src/world/protocol';
 import { distance, offset } from '../../src/world/shore';
+import { frameData, type Move } from '../../src/world/moves';
 import { skillIn, skillsOf, slotsOf } from '../../src/world/skills';
 import { stance } from '../../src/world/stances';
 import type { Mob } from '../../src/world/zone';
+import { looks } from '../../src/ui/crafts';
 import { stand, type Spot } from './arena';
 
 const { q, e, r, f } = slotKeys;
@@ -40,6 +42,11 @@ it('is off unless somebody asks for it by its name, and then only Q is another o
     expect(ground(calling, ['husk', 0, 3]).frame().craft).toMatchObject({ still: true });
     expect(stand(calling, ['slash', 'crush'], [['husk', 0, 3]]).frame().craft).not.toHaveProperty('still');
   }
+});
+
+it('is shown nowhere as one that everybody has', () => {
+  for (const calling of callings)
+    for (const [id, look] of Object.entries(looks[calling].skills)) expect(!!look!.trial, id).toBe(!!(frameData[calling] as Record<string, Move>)[id].stays);
 });
 
 it.each(callings)('leaves the feet of a %s where they are, whoever is there and whichever way he steers', (calling) => {
@@ -208,6 +215,43 @@ describe('Thốn Lôi', () => {
     expect(g.came('thunder')).toEqual([[stage.begins, 0], [stage.strikes, startup], [stage.answers, startup + echo]]);
   });
 
+  it('clings to the first it has met, and stays where he falls', () => {
+    for (const falls of [false, true]) {
+      const g = ground('fist'),
+        at = (away: number) => ({ x: g.start.x, z: g.start.z + away }),
+        m = g.z.spawn('brute', at(3.6));
+      Object.assign(m, { hp: 9999, max: 9999, next: Infinity });
+      g.run(startup + 1, q);
+      expect(lost(m)).toBeGreaterThan(0);
+      const first = lost(m);
+      // He walks up to him, farther than the thunder is wide.
+      for (let i = 1; i < 20; i++) {
+        Object.assign(m, at(3.6 - i * 0.12));
+        g.run(1);
+      }
+      if (falls) g.z.mobs.delete(m.id);
+      expect(distance(g.craft.bolts[0].at!, at(3.6 - 19 * 0.12))).toBeLessThan(0.2);
+      g.run(echo - 19);
+      expect(lost(m) > first).toBe(!falls);
+      expect(g.came('thunder').at(-1)).toEqual([stage.answers, startup + echo]);
+    }
+  });
+
+  it('follows whom he has chosen until it strikes, and nobody he has steered away from', () => {
+    for (const steers of [false, true]) {
+      const g = tough(ground('fist', ['brute', 0, 3])),
+        m = g.mob;
+      // He walks by, out of the way of a blow that goes on as it was begun.
+      for (let i = 0; i <= startup; i++) {
+        m.x = g.start.x + (i / startup) * 1.8;
+        m.z = g.start.z + 3;
+        g.run(1, i ? 0 : q, 0, steers && !i ? -1 : 0);
+      }
+      g.run(1);
+      expect(lost(m) > 0).toBe(!steers);
+    }
+  });
+
   it('is as strong as Song Kình, and thunders at its end with nobody there', () => {
     const old = tough(stand('fist', ['slash', 'crush'], [['brute', 0, 2]]) as Ground),
       now = tough(ground('fist', ['brute', 0, 2]));
@@ -257,6 +301,16 @@ describe('Điểm Tinh', () => {
     expect(distance(alone.craft.star!.at, offset(alone.start, 0, star.ahead))).toBeCloseTo(0, 5);
     alone.run(star.lasts);
     expect(alone.craft.star).toBeUndefined();
+  });
+
+  it('goes to somebody outside her circle if there is one, for the sake of the line', () => {
+    for (const [away, goes] of [[7, 7], [20, 3]] as const) {
+      const g = tough(ground('seal', ['brute', 0, 3], ['brute', 0, away])),
+        circle = { x: g.start.x, z: g.start.z + 2, radius: 3 };
+      g.z.drawn = () => [circle] as unknown as ReturnType<typeof g.z.drawn>;
+      g.run(2, q);
+      expect(g.craft.dab!.at.z - g.start.z).toBeCloseTo(goes, 5);
+    }
   });
 
   it('strikes along the line with each beat, everybody once and nobody twice', () => {

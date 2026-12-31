@@ -28,8 +28,8 @@ export const sword: Look = {
   skills: {
     cast: { name: 'keys.swordSkill', short: 'world.cast', icon: 'volley', says: 'world.saysCast' },
     thrust: { name: 'keys.thrust', short: 'world.thrust', icon: 'pierce', says: 'world.saysThrust' },
-    moon: { name: 'keys.moon', short: 'world.moon', icon: 'moon', says: 'world.saysMoon' },
-    moon_shut: { name: 'keys.moonShut', short: 'world.moonShut', icon: 'moon', says: 'world.saysMoonShut', takes: 'world.takesMoon' },
+    moon: { name: 'keys.moon', short: 'world.moon', icon: 'moon', says: 'world.saysMoon', trial: true },
+    moon_shut: { name: 'keys.moonShut', short: 'world.moonShut', icon: 'moon', says: 'world.saysMoonShut', takes: 'world.takesMoon', trial: true },
     wheel: { name: 'keys.swordWheel', short: 'world.wheel', icon: 'whirl', says: 'world.saysWheel', takes: 'world.takesHeat' },
     myriad: { name: 'keys.swordRain', short: 'world.myriad', icon: 'rain', says: 'world.saysMyriad', takes: 'world.takesIntent' },
     issen: { name: 'keys.issen', short: 'world.issen', icon: 'flash', says: 'world.saysIssen', takes: 'world.takesOpening' },

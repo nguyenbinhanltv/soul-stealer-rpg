@@ -90,10 +90,10 @@ it('keeps a star where it was put until it is told that it is gone, and draws no
   f.act('seal', 'star', shines.begins, pt(0, 0), there);
   f.act('seal', 'star', shines.falls, there);
   f.run(120);
-  expect([count(f.scene, 'seals'), count(f.scene, 'glints'), count(f.scene, 'marks')]).toEqual([1, 1, 0]);
+  expect([count(f.scene, 'seals'), count(f.scene, 'glints'), count(f.scene, 'marks')]).toEqual([1, 1, 1]);
   f.act('seal', 'star', shines.beats, pt(3, 5), there, { radius: 3 });
   f.run(2);
-  expect(count(f.scene, 'marks')).toBe(1);
+  expect(count(f.scene, 'marks')).toBe(2);
   f.act('seal', 'star', shines.fades, there);
   f.run(60);
   expect(all(f.scene)).toEqual(nothing);

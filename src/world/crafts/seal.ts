@@ -110,7 +110,7 @@ export const reach = 12;
 /** Điểm Tinh. It falls on the nearest enemy within `far` metres, or `ahead` of her, and at her own feet as soon as one of them has come
  * within its `radius`: then it drives the light ones so many metres away. It lasts so many ticks. The circle nearest to it, if that
  * is within `joins`, strikes with each of its beats along the way there as well, so far to either side. `power` in first cuts. */
-export const star = { far: 9, ahead: 5, radius: 1.8, power: 0.6, lasts: 480, joins: 12, half: 0.6, push: { metres: 1.2, over: 8 } } as const;
+export const star = { far: 9, ahead: 5, radius: 1.8, power: 0.45, lasts: 480, joins: 12, half: 0.6, push: { metres: 1.2, over: 8 } } as const;
 /** Its stages: it falls, a beat has run along the line, from the circle to it, and it is gone. */
 export const shines = { begins: 0, falls: 1, beats: 2, fades: 3 } as const;
 /** Di Trận: the first and the last frame in which she is on her way. On the first one the circle is where she stood. */

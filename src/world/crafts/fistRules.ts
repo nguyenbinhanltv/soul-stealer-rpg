@@ -87,7 +87,8 @@ function gather(z: Zone, p: Adept, skill: Skill) {
   p.riposteId = '';
   begin(z, p, skill);
   turnTo(z, p, 'thunder');
-  p.craft.bolts.push({ began: z.t, powers, reply });
+  const aims = z.targets(p, looks('thunder')).find((m) => toward(p, m) === p.face)?.id;
+  p.craft.bolts.push({ began: z.t, aims, powers, reply });
   z.act(p, 'thunder', z.t, stages.thunder.begins, p, offset(p, p.face, thunder.reach), systemOf(p, 'thunder'));
 }
 function roll(z: Zone, p: Adept) {
@@ -106,6 +107,11 @@ function roll(z: Zone, p: Adept) {
       marked = z.mobs.get(b.foe ?? '');
     // Whoever comes nearer brings it along, and where he falls it stays.
     if (marked && z.plain(marked)) b.at = here(marked);
+    if (at <= startup) {
+      const foe = z.mobs.get(b.aims ?? '');
+      // He keeps turning to whom he has chosen until it strikes.
+      if (foe && z.plain(foe) && distance(p, foe) > 0.3 && distance(p, foe) < looks('thunder') + 1) p.face = toward(p, foe);
+    }
     if (at === startup) {
       const end = offset(p, p.face, thunder.reach),
         struck = along(z, p, p, end, thunder.half);

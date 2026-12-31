@@ -52,12 +52,12 @@ export const skills = {
     cancelFrom: always,
     buffer: patient,
     cooldown: 210,
-    echo: 42,
+    echo: 30,
     clip: 'thrust',
     part: { from: 0, to: 20, takes: 24 },
     rooted: true,
     stays: true,
-    after: [{ at: 54, name: 'bolt', rate: 0.8, gain: 1.4 }],
+    after: [{ at: 42, name: 'bolt', rate: 0.8, gain: 1.4 }],
     marks: {
       hits: [12],
       trail: [6, 14],
@@ -266,8 +266,8 @@ export const fresh = () => ({
   ward: undefined as { began: number; notches: number; over: boolean } | undefined,
   /** `asked`: he has let go of it himself, and it has not gone off because it was full. */
   out: undefined as { began: number; notches: number; asked: boolean } | undefined,
-  /** Thốn Lôi, where it will thunder once that is known, and what both of its blows are worth. */
-  bolts: [] as { began: number; at?: Point; foe?: string; powers: readonly number[]; reply: string }[],
+  /** Thốn Lôi, whom he aims at until it strikes, where it will thunder once that is known, and what both of its blows are worth. */
+  bolts: [] as { began: number; aims?: string; at?: Point; foe?: string; powers: readonly number[]; reply: string }[],
   /** Everywhere he has struck the ground and it has not answered yet. */
   quakes: [] as { began: number; at: Point }[],
   chain: undefined as { skill: Chain; began: number; family: Family } | undefined,

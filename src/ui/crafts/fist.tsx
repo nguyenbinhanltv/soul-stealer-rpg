@@ -31,7 +31,7 @@ function Meters({ craft, t }: { craft: Seen; t: Say }) {
 export const fist: Look = {
   skills: {
     rush: { name: 'keys.fistSkill', short: 'world.rush', icon: 'rush', says: 'world.saysRush' },
-    thunder: { name: 'keys.thunder', short: 'world.thunder', icon: 'thunder', says: 'world.saysThunder' },
+    thunder: { name: 'keys.thunder', short: 'world.thunder', icon: 'thunder', says: 'world.saysThunder', trial: true },
     ward: { name: 'keys.ward', short: 'world.ward', icon: 'ward', says: 'world.saysWard' },
     ward_out: { name: 'keys.wardOut', short: 'world.wardOut', icon: 'release', says: 'world.saysWardOut', takes: 'world.takesWard' },
     quake: { name: 'keys.quake', short: 'world.quake', icon: 'quake', says: 'world.saysQuake', takes: 'world.takesBlows' },
