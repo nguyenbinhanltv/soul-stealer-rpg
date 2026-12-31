@@ -36,6 +36,9 @@ export const DEFAULTS = {
   layers: true,
   /** The same for one's own three blows and Q, E, R and F in the Tower, see vfx/layered.ts. */
   tower_layers: true,
+  /** What the fists of the player's own move is dust, stone and breath with weight in it, wherever his blows are drawn in layers, see
+   * worldHeavy.ts. The pictures for it are fetched only then. */
+  fist_real: false,
   /** Whom he sets out as in the Tower. It only hides the choice: the rules know every calling with it or without. */
   tower_classes: true,
   /** Tầng Kiếp: whoever has come far enough may swear one to three hard rules before he sets out in the Tower, and the board has boards of

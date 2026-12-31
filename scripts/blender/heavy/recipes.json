@@ -1,0 +1,33 @@
+{
+  "dust": {
+    "strike": {
+      "simulate": {"kind": "strike", "res": 192, "size": [7, 3.6, 3.6], "at": [3.1, 0, 0], "frames": 36, "jets": 44, "r": [0.05, 0.13], "spread": 0.24, "cone": 0.18, "v": [12, 70], "on": [1, 6], "dens": [0.7, 2.4], "vort": 0.5, "turb": 12, "dissolve": 60, "trails": 26, "tv": [26, 62], "tc": 0.36, "tl": [9, 22], "seed": 4},
+      "light": {"width": 512, "depth": 96, "shows": [7, 3.5, 3.6], "frames": [2, 3, 4, 5, 7, 9, 11, 13, 16, 19, 23, 28]}
+    },
+    "jab": {
+      "simulate": {"kind": "strike", "res": 176, "size": [4, 1.8, 1.8], "at": [1.8, 0, 0], "frames": 26, "jets": 18, "r": [0.03, 0.07], "spread": 0.1, "cone": 0.13, "v": [12, 44], "on": [1, 4], "dens": [0.6, 1.8], "vort": 0.4, "turb": 8, "dissolve": 38, "trails": 16, "tv": [18, 42], "tr": [0.018, 0.04], "tc": 0.34, "tl": [7, 15], "seed": 9},
+      "light": {"width": 512, "depth": 72, "shows": [4, 2, 1.8], "k": 16, "kl": 9, "frames": [2, 3, 4, 6, 8, 11, 15, 20]}
+    },
+    "slam": {
+      "simulate": {"kind": "slam", "res": 176, "size": [7, 7, 3], "at": [0, 0, 1.4], "frames": 38, "jets": 54, "r": [0.05, 0.12], "v": [8, 32], "on": [1, 5], "dens": [0.6, 2], "up": [0.02, 0.3], "floor": true, "vort": 0.4, "turb": 9, "dissolve": 60, "trails": 22, "tv": [11, 30], "ta": [14, 58], "seed": 5},
+      "light": {"width": 256, "depth": 112, "pitch": 47, "shows": [7, 7, 7], "frames": [2, 3, 4, 5, 6, 7, 8, 10, 12, 14, 17, 20, 24, 28, 32, 37]}
+    },
+    "erupt": {
+      "simulate": {"kind": "erupt", "res": 160, "size": [6, 6, 5.5], "at": [0, 0, 2.5], "frames": 44, "jets": 46, "patch": 1.0, "r": [0.06, 0.15], "v": [10, 50], "on": [1, 8], "dens": [0.7, 2.2], "floor": true, "dissolve": 70, "turb": 14, "alpha": -0.6, "vort": 0.4, "trails": 26, "tv": [14, 40], "ta": [48, 86], "tring": 0.7, "tl": [12, 26], "seed": 6},
+      "light": {"width": 256, "depth": 104, "pitch": 47, "shows": [7, 7, 7], "frames": [2, 3, 4, 5, 6, 8, 10, 12, 15, 18, 21, 25, 29, 33, 38, 43]}
+    },
+    "whirl": {
+      "simulate": {"kind": "whirl", "res": 160, "size": [7, 7, 3], "at": [0, 0, 1.3], "frames": 38, "jets": 46, "arms": 2, "sweep": 2.4, "r": [0.05, 0.13], "v": [8, 26], "dens": [0.6, 2], "floor": true, "dissolve": 60, "turb": 8, "vort": 0.5, "trails": 22, "tv": [10, 26], "seed": 7},
+      "light": {"width": 256, "depth": 104, "pitch": 47, "shows": [7, 7, 7], "frames": [2, 3, 4, 5, 6, 8, 10, 12, 14, 17, 20, 23, 26, 29, 33, 37]}
+    },
+    "breath": {
+      "simulate": {"kind": "breath", "res": 128, "size": [1.6, 0.8, 0.8], "at": [0.65, 0, 0.05], "frames": 40, "jets": 14, "r": [0.012, 0.03], "v": [2, 5], "on": [1, 8], "dens": [0.5, 1], "vort": 0.3, "dissolve": 45, "turb": 1.5, "alpha": 0.4, "seed": 3},
+      "light": {"width": 256, "depth": 48, "shows": [1.6, 1.6, 0.8], "k": 26, "kl": 12, "frames": [3, 5, 8, 12, 16, 22, 28, 36]}
+    }
+  },
+  "stone": {
+    "pit": {"kind": "pit", "seed": 7, "pit": 0.2, "rim": 0.08, "tilt": 25, "piece": 1.3, "loose": 46},
+    "rift": {"kind": "rift", "seed": 3, "pit": 0.15, "rim": 0.07, "tilt": 27, "piece": 1.1, "loose": 40},
+    "press": {"kind": "pit", "seed": 21, "pit": 0.07, "rim": 0.03, "tilt": 13, "piece": 2.6, "loose": 12}
+  }
+}

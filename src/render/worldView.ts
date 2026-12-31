@@ -574,6 +574,7 @@ export class WorldView {
       },
     );
     if (flags.layers) v.actor.outline(dt, a.warn > tick);
+    if (flags.fist_real && own) this.effects.kit.heavy?.wear(a.calling === 'fist');
     if (a.anim === 'fall' && this.falls.touches(a, tick) && distance(a, this.predicted) < 19) {
       const remote = !own || undefined;
       this.effects.thud(root.position, !!this.map?.winter, remote && !link.frame?.duel ? 0.5 : 1);

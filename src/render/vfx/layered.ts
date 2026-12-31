@@ -23,6 +23,8 @@ import { Arcs } from './arcs';
 import type { Strip } from './cuts';
 import { Depth } from './depth';
 import { Glints } from './glints';
+import { groundAt } from './ground';
+import { createHeavy, type Heavy } from './heavy';
 import type { Kit } from './kit';
 import { Marks } from './marks';
 import { Seals } from './seals';
@@ -58,6 +60,8 @@ export interface Deep extends Strip {
   readonly marks: Marks;
   readonly walls: Walls;
   readonly seals: Seals;
+  /** What a fist moves, if it is to have weight. */
+  readonly heavy?: Heavy;
 }
 export function createDeep(ctx: RenderContext, { clock, debris, sparks, uniforms }: Pick<Kit, 'clock' | 'debris' | 'sparks' | 'uniforms'>): Deep {
   const depth = new Depth();
@@ -71,16 +75,18 @@ export function createDeep(ctx: RenderContext, { clock, debris, sparks, uniforms
     marks: new Marks(ctx, uniforms, ORDER.seal),
     walls: new Walls(ctx, uniforms, depth),
     seals: new Seals(ctx, uniforms, depth),
+    heavy: createHeavy(ctx, uniforms),
   };
+  if (deep.heavy) deep.heavy.wet = (x, z) => groundAt(x, z, ctx.env.biome, ctx.env.uniforms.uWaterLevel.value > 0) === 'water';
   // Ink covers what is behind it, and so many foes warn him at once here that some of that would always be a warning.
   for (const mesh of children.slice(before)) if (mesh.renderOrder > BENEATH) mesh.renderOrder = BENEATH + mesh.renderOrder / 100;
   return deep;
 }
 
 /** By the names that the open world has for them. */
-export function piecesOf({ clock, ctx, shards, sparks, stamps }: Kit, { arcs, depth, glints, marks, seals, walls }: Deep): Pieces & { readonly depth: Depth } {
+export function piecesOf({ clock, ctx, shards, sparks, stamps }: Kit, { arcs, depth, glints, heavy, marks, seals, walls }: Deep): Pieces & { readonly depth: Depth } {
   return {
-    ...{ arcs, depth, marks, sparks, stamps, walls, faces: seals, lights: glints, splinters: shards },
+    ...{ arcs, depth, heavy, marks, sparks, stamps, walls, faces: seals, lights: glints, splinters: shards },
     get now() {
       return clock.now;
     },
