@@ -227,10 +227,10 @@ describe('the language', () => {
 });
 
 it.each([
-  ['title', false, ['Hồn', ...Object.values(BIOME_NAMES).map(({ name }) => name)], ['Kiếm', 'Enter', 'Space', 'Giữ Space', 'Esc']],
-  ['lobby', true, [], ['Enter', 'Esc', 'Ngôn ngữ: Tiếng Việt']],
+  ['title', false, ['Hồn', ...Object.values(BIOME_NAMES).map(({ name }) => name)], ['Kiếm', 'Enter', 'cần vượt tầng 25', 'Space', 'Giữ Space', 'Esc']],
+  ['lobby', true, [], ['cần vượt tầng 25', 'Enter', 'Esc', 'Ngôn ngữ: Tiếng Việt']],
 ])('puts no word of the other language on the %s', async (_, hub, names, keys) => {
-  Object.assign(flags, { hub });
+  Object.assign(flags, { hub, ordeal: true });
   hud.set(INITIAL_HUD);
   const there = await stage(() => h(Title, { game: {} as GameCommands, open: true, touch: false }));
   /** Every text and every name that is read out, without those that both languages have in common. */

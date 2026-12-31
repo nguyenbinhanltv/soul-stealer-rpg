@@ -1,7 +1,8 @@
 /**
  * What is built, and whether it is open to every player. A switch opens for everybody by changing its default here. Until
  * then `?try=clips` in the address, with commas between several, turns it on for this tab. The tab remembers it
- * across a reload, and an empty `?try=` forgets it. All of them are read once, so nothing changes halfway through.
+ * across a reload, and an empty `?try=` forgets it. `?try=-clips` shuts one that is open, to see the game as it was before.
+ * All of them are read once, so nothing changes halfway through.
  */
 export const DEFAULTS = {
   /** The choice of a language. It then holds for every text that is in the dictionaries. */
@@ -12,32 +13,32 @@ export const DEFAULTS = {
   /** Longer words with more accents, to see what does not fit. It does nothing in a build. */
   pseudo: false,
   /** In the open world everybody moves as one does oneself: legs and torso apart, and feet that stay on the ground. */
-  footwork: false,
+  footwork: true,
   /** Light from the sky of the season, mist on the ground, and stone, wood, earth and snow that are drawn as such. */
-  scenery: false,
+  scenery: true,
   /**
    * Võ phu and Trận sư guard, dash, call, die and greet in ways of their own. Without it they do these as the ronin does.
    * All three stand ready near a foe, walk, sprint and turn on the spot, the ronin in the Tower as well, for which the page
    * fetches bearing.glb. Being thrown down and shaken is not behind it: that is seen wherever the server has `falls`.
    */
-  clips: false,
+  clips: true,
   /** The Tower on the account: what was reached there is on every device, and its runs bring ash to the open world. */
   tower: false,
   /** Q, E, R and F are the four skills in every mode, and the open world has keys of its own for its pages. It belongs with
    * the feature `skills` of the server, so that nobody has to change his habits twice. */
-  keys: false,
+  keys: true,
   /** A blow in the open world is felt: the two whom it concerns keep their pose for a moment, its trace is brightest when it lands,
    * the weapon is heard as it is swung, and the view gives a little for one's own. */
-  feel: false,
+  feel: true,
   /** One's own blows and skills are drawn in layers: dark, a flash of a few frames, a line through whoever is struck and an outline
    * of light on him, then only what is torn loose and written on the ground. See worldBlows.ts for the three blows and
    * worldDepths.ts for the skills. It is best seen together with `feel`. */
-  layers: false,
+  layers: true,
   /** Whom he sets out as in the Tower. It only hides the choice: the rules know every calling with it or without. */
   tower_classes: true,
   /** Tầng Kiếp: whoever has come far enough may swear one to three hard rules before he sets out in the Tower, and the board has boards of
    * its own for that. It hides the choice and those boards: the rules, the tapes and the server know it with it or without. */
-  ordeal: false,
+  ordeal: true,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;
@@ -47,7 +48,7 @@ const KEPT = 'hon-kiem.try';
 
 export const flagsFor = (names: string): Flags => {
   const asked = names.split(',').map((name) => name.trim());
-  return Object.fromEntries(Object.entries(DEFAULTS).map(([name, open]) => [name, open || asked.includes(name)])) as Flags;
+  return Object.fromEntries(Object.entries(DEFAULTS).map(([name, open]) => [name, asked.includes(open ? '-' + name : name) ? !open : open])) as Flags;
 };
 
 /** The names in the address, or else those this tab was opened with. */

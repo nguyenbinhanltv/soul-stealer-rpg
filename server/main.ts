@@ -61,7 +61,10 @@ if (desk) {
   rightSeasons();
   setInterval(keepHouse, HOUR).unref();
   // During a release the server from before goes on beside this one for a moment.
-  setTimeout(rightSeasons, HOUR).unref();
+  setTimeout(() => {
+    attempt('fill the boards of the callings', () => store.fill());
+    rightSeasons();
+  }, HOUR).unref();
   if (WORLD_URL) follow(store, WORLD_URL);
 }
 

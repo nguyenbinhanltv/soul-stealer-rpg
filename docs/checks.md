@@ -17,6 +17,10 @@
 
 **Several at once.** Do not. On a machine that is busy with something else a region that gets no turn for five seconds is given up by the gateway: `World stopped on startup`, `No server` or a fight that ends in "Vùng đang khôi phục" then say nothing about the game. Run what failed once more by itself before you believe it.
 
+**Switches of the page.** `HK_TRY=pseudo` opens switches of `src/flags.ts` in every page of a check, and a minus shuts one that is open, so that one build shows before and after: `HK_TRY=-keys,-feel,-footwork,-clips,-scenery,-layers` is the page as it was before those six. By hand it is `?try=-keys` in the address. The features of the server are `HK_FEATURES`, where a check does not have a set of its own.
+
+**Keys.** A check never names a letter for a command of the open world. `player.ask('map')` presses the key that this page has for it, with whatever was chosen in its settings, and `keyOf(page, 'second', 'fist')` of `world-browser.mjs` only says which one it is. `second` is the skill that everybody of a calling has.
+
 **Parts.** `HK_PARTS=foot,back node scripts/verify/world-pages.mjs` runs some parts of a long check, `pnpm verify:web --part boss,storm` the same for the lake. The head of each script names them.
 
 The times are from 29 December 2026, one script after the other, on a Windows desktop with a graphics card that other work kept busy as well. On a quiet machine they are shorter.
@@ -54,7 +58,7 @@ The rest of the open world opens in groups: `ground`, `story`, `people`, `runs`,
 | Script | What it covers | Time |
 | --- | --- | --- |
 | `world-title.mjs` | From the menu of the Tower into the world and back, a failed request, and a finger on the entry page of a phone with a gamepad | 2 min |
-| `world-lobby.mjs` | The lobby: guest, character, account, a server that is gone, every size in both languages, also with the way to Tầng Kiếp (switch `ordeal`) | 3 min |
+| `world-lobby.mjs` | The lobby: guest, character, account, a server that is gone, every size in both languages, with and without the way to Tầng Kiếp (switch `ordeal`) | 3 min |
 | `world-layout.mjs` | Everything on the screen at the narrowest sizes, in play and with a page open | 2 min |
 | `world-ways.mjs` | All groups of pages by one hand alone: keyboard, keyboard at 200 %, gamepad (a simulated one), thumb. In the lobby, a run of the Tower and the open world | 3 min |
 | `world-pages.mjs` | Every page of the menu at every size: nothing clipped, covered or out of reach. Then going back, locks, refusals and long prices (`foot`) | 6 min |
@@ -208,7 +212,7 @@ With `--gifts --runs=32 --from=50000 --callings=fist,seal` every gift of both ha
 
 | Script | What it needs | What it covers |
 | --- | --- | --- |
-| `world.mjs` | Docker | `pnpm verify:world`: the world from an empty database to a backup and its restore. Runs in CI |
+| `world.mjs` | Docker | `pnpm verify:world`: the world from an empty database to a backup and its restore, with the features that `HK_FEATURES` names. Runs in CI |
 | `world-restore.mjs` | Docker for the backup itself. With `HK_POSTGRES` the server copies instead, and the rest is the same (50 s) | What the released version has written, opened by this one and by the released one again; a backup, and its restore into a new server. Runs in CI. Run it after any new table or feature |
 | `board-releases.mjs` | `git` with the released commits, `HK_RELEASES` names others (5 s) | The leaderboard server of the last releases and this one take turns with one file: each reads what the other has written, and no season loses anything |
 | `world-storage.mjs` | Docker | The ledger under load, moved to a second server |
@@ -256,3 +260,33 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 | The open world looks as before, but where it is meant | `world-compare.mjs` |
 | No more to draw, no longer a frame | `profile.mjs` with `budgets.mjs`; for a comparison `profile.mjs` once more on a build with `VITE_DESKTOP=1`, which has the switch closed |
 | From the lobby into any mode with two presses | `world-lobby.mjs`, `tests/lobby.test.ts` |
+
+**`footwork` and `clips`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| A foot that stands slides less than 2 cm, a body is less than 2° off after twenty dashes and cuts, no joint jumps, oneself and another | `world-motion.mjs`, with `--try=-clips` as well |
+| The legs run on under a blow | `world-motion.mjs`, `tests/figureMotion.test.ts` |
+| Falling, getting up and staggering last as long as the rules, and every mark lies inside its clip | `tests/world/moveClips.test.mjs` |
+| Each calling stands and walks in a way of its own | `tests/world/ownClips.test.ts`; `world-motion.mjs --sheets stroll,sprint,turn` for the eye |
+| Runs of the Tower that were kept before go on | `tests/compat.test.ts`, `tests/tape.test.ts` |
+
+**`keys`, with `skills` and its three callings on the server**
+
+| What has to hold | What shows it |
+| --- | --- |
+| Keyboard, gamepad and thumbs reach every skill | `tests/keymap.test.ts`, `tests/world/skillButtons.test.ts`, `world-access.mjs` (`pad`, `glass`), `world-mobile.mjs` |
+| Keys of one's own are kept, on the way in and back | `world-access.mjs` (`keys`), `tests/keymap.test.ts` |
+| Whoever has played before hears once that keys, gamepad or thumbs have changed, a newcomer never, and the time in which the page stands still does not count as reading | `tests/keymap.test.ts`, `tests/reading.test.ts` |
+| Nothing lies on anything else with a third column of thumbs and the book over the coin | `world-hub.mjs`, `world-layout.mjs`, `world-arena.mjs`, `world-access.mjs` (`warning`) |
+| A press that cannot be used says why | `tests/world/skills.test.ts` |
+| In the arena every blow is seen coming | `tests/world/arenaSkills.test.ts`, `world-arena-skills.mjs` |
+
+**`feel` and `scenery`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| Nobody stands anywhere else for a blow that is felt, and the region notices nothing | `world-feel.mjs` |
+| The ground speaks no louder than a warning in any season | `tests/light.test.ts`; pictures with the two values of `HK_TRY` above |
+| Scenery that is drawn at once is the same scenery, with its shadows | `tests/world/scenery.test.ts` |
+| Loading, frames and memory of graphics | `profile.mjs` with `budgets.mjs`, `world-profile.mjs`, `world-memory.mjs` |

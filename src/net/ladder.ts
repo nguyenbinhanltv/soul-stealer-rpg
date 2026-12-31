@@ -5,6 +5,7 @@
 import { RULES } from 'virtual:rules';
 import { isDailyRun, isKey, isOfTrials, isOfVows, PAGE, PLAYER_HEADER, readSelf, seedOf, selfOf, tidyCode, tidyName, type Board, type BoardRow, type Fate, type Named, type Pass, type Refusal, type RunDetails, type RunResult, type ScoreRequest, type Span, type Standing, type Ticket } from '../../server/protocol';
 import { heardNow } from '../../server/terms';
+import { flags } from '../flags';
 import { CALLING_ORDER } from '../game/config';
 import type { CallingId } from '../game/types';
 import type { HudStore } from '../ui/store';
@@ -184,9 +185,12 @@ export class Ladder {
   private attempt: Attempt | null = null;
   /** Counts what was asked for, so that an answer that comes too late is dropped. */
   private asked = 0;
+  /** Whose boards of Tầng Kiếp he has turned to since his last run. Until he does they are those of his own calling. */
+  private turned?: CallingId | null;
   private readonly timer?: ReturnType<typeof setInterval>;
 
-  constructor(private readonly hud: HudStore, prepareRuns = true, private readonly receipts?: Receipts) {
+  /** `own`: his calling, where he is no fighter of the Tower. */
+  constructor(private readonly hud: HudStore, prepareRuns = true, private readonly receipts?: Receipts, private readonly own?: CallingId) {
     if (!prepareRuns) return;
     hud.set({ playerName: savedName() });
     void this.prepare('usual');
@@ -267,6 +271,7 @@ export class Ladder {
 
   /** A run begins. Returns its seed. Without a ticket any will do, because the board will never hear of it. */
   begin(calling: CallingId = 'sword', sworn = false): number {
+    this.turned = undefined;
     if (sworn) void this.askForVows();
     const ticket = !this.counts(calling) ? this.passBy() : sworn && this.hud.get().takesSworn === false ? this.passBy(true) : this.take('usual');
     // The upper half of all seeds is out of the question: some of them are trials.
@@ -398,13 +403,24 @@ export class Ladder {
 
   // --- Boards ---------------------------------------------------------------------
 
-  /** Opens a board at a place, or around the player: that of the calling he was looking at last, unless it says whose. */
-  async load(open: Span, from: number | 'me' = 1, wanted = this.hud.get().ladder.calling): Promise<void> {
+  /** Whose board it is until he turns to another: among the usual ones that of the calling he was looking at last, and in Tầng Kiếp, where
+   * they do not all come equally far, that of his own. */
+  private whose(span: Span): CallingId | null {
+    const { ladder, calling } = this.hud.get();
+    if (!isOfVows(span)) return isOfVows(ladder.span) ? null : ladder.calling;
+    if (this.turned !== undefined) return this.turned;
+    return flags.tower_classes ? (this.own ?? calling) : null;
+  }
+
+  /** Opens a board at a place, or around the player. `turned`: whose it is to be, if he has said so. */
+  async load(open: Span, from: number | 'me' = 1, turned?: CallingId | null): Promise<void> {
     if (isOfVows(open)) await this.askForVows();
     const span = isOfVows(open) && this.hud.get().takesSworn === false ? 'all' : open;
     if (isOfTrials(span)) void this.prepare('daily');
+    if (isOfVows(span) && turned !== undefined) this.turned = turned;
+    const wanted = turned === undefined ? this.whose(span) : turned;
     // The server of the last release may be back, which has no board of theirs.
-    const calling = wanted && this.counts(wanted) && !isOfVows(span) ? wanted : null;
+    const calling = wanted && this.counts(wanted) ? wanted : null;
     const { board: shown, opened } = this.hud.get().ladder;
     const same = shown?.span === span && (shown.calling ?? null) === calling;
     await this.fetchBoard(span, calling, from, same ? shown : null, opened + 1, (board) => board);
@@ -428,9 +444,12 @@ export class Ladder {
     const board = await this.ask<Board>(`scores?span=${span}&from=${from}${calling ? `&calling=${calling}` : ''}`).catch(() => null);
     if (asked !== this.asked || this.abort.signal.aborted) return;
     heardNow(board?.calendar);
+    // The server of the last release has the boards of Tầng Kiếp for everybody alone. Its lines do not go on with those of a calling.
+    const mixed = !!board && !!calling && board.calling !== calling;
     this.hud.set({
       ...(board && { taken: takenBy(board.callings), takesSworn: !!board.vows, seasons: !!board.calendar }),
-      ladder: { span, calling, state: board ? 'ready' : 'failed', board: board ? join(board) : meanwhile, opened },
+      ...(board && calling && isOfVows(span) && { swornMixed: mixed }),
+      ladder: { span, calling: mixed ? null : calling, state: board ? 'ready' : 'failed', board: board ? (mixed ? board : join(board)) : meanwhile, opened },
     });
   }
 

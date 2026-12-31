@@ -411,8 +411,14 @@ describe('a row that waits for a key', () => {
     return after;
   }
 
-  it('takes the key that is pressed, and nothing else hears it', async () => {
-    expect(await hear('KeyB', true)).toEqual({ set: [[{ keys: { dash: 'KeyB' } }]], waits: false, kept: true });
+  it.each([
+    [false, { keys: { dash: 'KeyB' } }],
+    // The page of the arts has been there since, so the two change places.
+    [true, { binds: { dash: 'KeyB', book: 'Space' } }],
+  ])('takes the key that is pressed, and nothing else hears it, with the switch keys %s', async (keys, change) => {
+    Object.assign(flags, { keys });
+    expect(await hear('KeyB', true)).toEqual({ set: [[change]], waits: false, kept: true });
+    Object.assign(flags, DEFAULTS);
   });
 
   it('lets a gamepad walk on, whose keys nobody pressed, and changes nothing', async () => {

@@ -61,11 +61,13 @@ const moves = (p) => ({
 });
 
 const parts = {
-  /** Chosen in the settings of the lake game, which are the same here, and played with in the open world. Then changed
-   * and taken back on the page of the open world. */
+  /** Chosen in the settings of the lake game, which are the same here, and played with in the open world. Somebody who comes back
+   * when the switch `keys` has been opened still has all of them. Then changed and taken back on the page of the open world. */
   async keys() {
     const guest = await create('Khải Phím', { x: places.dummy.x, z: places.dummy.z + 1.5 });
-    const p = await enter(guest, { lobby: true, width: 1100, height: 680 });
+    const TRY = 'hon-kiem.try';
+    const shut = (page) => page.addInitScript((kept) => location.protocol === 'http:' && (sessionStorage.getItem(kept) ?? sessionStorage.setItem(kept, '-keys')), TRY);
+    const p = await enter(guest, { lobby: true, width: 1100, height: 680, prepare: shut });
     const { page, panel, sent } = p;
     await page.locator('.lobby__groups').getByRole('button', { name: /Trình đơn|Menu/ }).click();
     await page.locator('.page-ways').getByRole('button', { name: /^(Cài đặt|Settings)/ }).click();
@@ -126,8 +128,13 @@ const parts = {
         await until(() => !p.frame.auto, 'The automatic cut goes on');
       }
       for (const [name, own, old] of [['slash', 'KeyH', 'KeyJ'], ['dash', 'KeyG', 'Space'], ['cast', 'KeyF', 'KeyK']]) {
-        // The second key of the volley stays where it is. The first of each other action is free now.
+        // The second key of the volley stays where it is. The first of each other action is free now, or opens the page
+        // that has changed places with it.
         if (name !== 'cast') assert.equal(await press(old), 0, old + ' still means ' + name);
+        if (await panel.count()) {
+          await page.keyboard.press('Escape');
+          await gone(panel);
+        }
         const acted = moves(p)[name];
         let seen = false;
         const watch = acted && setInterval(() => (seen ||= acted()), 5);
@@ -168,10 +175,17 @@ const parts = {
     assert.deepEqual(first, ['H', 'G', 'Z', 'E']);
     await wait(450);
     await p.shot('access-controls-1100');
-    await page.reload();
-    await page.locator('form .button--primary').click();
-    await arrived();
-    await play();
+    const again = async (layout) => {
+      await page.evaluate(([kept, layout]) => sessionStorage.setItem(kept, layout), [TRY, layout]);
+      await page.reload();
+      await page.locator('form .button--primary').click();
+      await arrived();
+      assert.equal(await page.locator('.world').getAttribute('data-keys'), layout === 'keys' ? 'true' : null);
+      await play();
+    };
+    await again('keys');
+    await p.shot('access-keys-kept-1100');
+    await again('-keys');
     await page.keyboard.press('Escape');
     await titled(p, 'Thế Giới Mở');
     await panel.getByRole('button', names('Cài đặt')).click();
@@ -226,7 +240,7 @@ const parts = {
     const p = await enter(guest, { width: 844, height: 390, prepare: gamepad });
     const { page, panel, sent } = p;
     const button = {
-      ...{ south: 0, east: 1, west: 2, north: 3, l1: 4, r1: 5, l2: 6, start: 9, r3: 11 },
+      ...{ south: 0, east: 1, west: 2, north: 3, l1: 4, r1: 5, l2: 6, select: 8, start: 9, r3: 11 },
       ...{ up: 12, down: 13, left: 14, right: 15 },
     };
     const hold = (name, on) =>
@@ -260,7 +274,9 @@ const parts = {
       assert(seen, name + ' reaches the server, but he does not ' + move);
       await wait(700);
     }
-    const pages = { north: 'Bến Đèn', l1: 'Kiếm phổ', l2: 'Đồng hành', start: 'Thế Giới Mở' };
+    // With four skills on it the gamepad has one button for the last page and one for the menu, and he goes on from there.
+    const four = (await page.locator('.ui.world').getAttribute('data-keys')) !== null;
+    const pages = four ? { select: 'Nhân vật', start: 'Thế Giới Mở' } : { north: 'Bến Đèn', l1: 'Kiếm phổ', l2: 'Đồng hành', start: 'Thế Giới Mở' };
     for (const [name, title] of Object.entries(pages)) {
       await press(name, 200);
       await titled(p, title);
@@ -421,14 +437,20 @@ const parts = {
     console.log('The six groups keep their places, and the gamepad walks them and finds the last page again');
   },
 
-  /** A phone in a gamepad: the button of the map answers at once and goes with the others while the thumb is still on it. */
+  /** A phone in a gamepad: a button goes with all others while the thumb is still on it, because the map has opened. */
   async glass() {
     const guest = await create('Khải Kính', { x: places.dummy.x, z: places.dummy.z + 1.5 });
     const p = await enter(guest, { touch: true, width: 844, height: 390, prepare: gamepad });
     const { page, panel } = p;
     await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
     const lean = (x) => page.evaluate((x) => void (window.pad.axes[2] = x), x);
-    const back = await orphaned(page, '.touch__buttons .thumb--formation', () => titled(p, 'Bến Đèn'), lean);
+    // Where the circle at the top opens the map, no button under a thumb does, and the finger is on another one meanwhile.
+    const thumb = page.locator('.touch__buttons .thumb--formation');
+    const open = async () => {
+      if (!(await thumb.count())) await page.evaluate(() => document.querySelector('.hub-map button')?.click());
+      await titled(p, 'Bến Đèn');
+    };
+    const back = await orphaned(page, '.touch__buttons :is(.thumb--formation, .thumb--slash)', open, lean);
     assert(back, 'The page is not laid out for the gamepad again');
     await page.evaluate(() => Object.assign(window.pad.buttons[1], { pressed: true, value: 1 }));
     await gone(panel);
@@ -455,8 +477,8 @@ const parts = {
     const blade = page.locator('.world .hub-poise .meter__fill');
     await blade.waitFor({ state: 'attached' });
     assert.equal(await blade.evaluate((e) => getComputedStyle(e).transitionDuration), '0s');
-    for (const code of ['KeyR', 'KeyQ', 'KeyX', 'Escape']) {
-      await page.keyboard.press(code);
+    for (const open of ['map', 'book', 'party', 'menu']) {
+      await (open === 'menu' ? page.keyboard.press('Escape') : p.ask(open));
       await panel.waitFor();
       await wait(350);
       await page.keyboard.press('Escape');
@@ -498,7 +520,7 @@ const parts = {
     for (const p of [small, large]) {
       mate.act('team:invite-' + p.me);
       await until(() => p.team?.invite, 'No invitation');
-      await p.page.keyboard.press('KeyX');
+      await p.ask('party');
       await p.panel.getByRole('button', names('Đồng ý')).click();
       await until(() => p.team?.members.length > 1, 'No party');
       await p.page.keyboard.press('Escape');

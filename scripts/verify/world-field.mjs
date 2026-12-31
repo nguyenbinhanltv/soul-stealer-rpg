@@ -1,7 +1,7 @@
 /** Real incoming blow, then an isolated presentation replay over the same landscape viewport. */
 import assert from 'node:assert/strict';
 import { setTimeout as wait } from 'node:timers/promises';
-import { launch } from './world-browser.mjs';
+import { launch, thumbOf } from './world-browser.mjs';
 import { until } from './world-fixture.mjs';
 import { places } from '../../src/world/shore.ts';
 
@@ -36,7 +36,7 @@ try {
   });
   const { page } = p;
   assert(p.frame.areaPreview);
-  const volley = page.locator('.touch__buttons .thumb--volley');
+  const volley = page.locator(thumbOf());
   await volley.tap();
   await until(() => p.frame.noTarget, 'No private miss on a free cast', 2500);
   assert.equal(p.frame.cast, 0);

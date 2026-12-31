@@ -50,7 +50,7 @@ try {
   assert.equal(a.self.calling, 'seal');
   page.setDefaultTimeout(6500);
   const button = name => page.getByRole('button', { name, exact: true });
-  await page.keyboard.press('q');
+  await a.ask('book');
   await page.locator('.world-panel .choice').first().getByText('Trang bị', { exact: true }).tap();
   await button('Cường hóa').tap();
   const spare = page.getByRole('group', { name: 'Chọn món' }).getByRole('button').filter({ hasText: '+1' });

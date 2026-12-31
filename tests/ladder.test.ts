@@ -8,6 +8,7 @@ import { PAGE, seedOf, type BoardRow } from '../server/protocol.ts';
 import { Shelf } from '../server/shelf.ts';
 import { Store } from '../server/store.ts';
 import { bundleRules } from '../scripts/rules.ts';
+import { DEFAULTS, flags } from '../src/flags';
 import { isDaily } from '../src/game/daily';
 import { outcomeOf } from '../src/game/replay';
 import { createSim } from '../src/game/sim';
@@ -154,7 +155,7 @@ it('hands in the runs of whoever he plays as, and shows the board of one calling
   expect([hud.get().ladder.board?.calling, shown()?.length]).toEqual([null, 1]);
 });
 
-it('hands in a run of Tầng Kiếp as such, and shows the board of as many rules', async () => {
+it('hands in a run of Tầng Kiếp as such, and shows the board of as many rules, first among his own calling', async () => {
   const { clock } = await openBoard();
   const { hud, ladder, ready } = visit();
   await ready();
@@ -162,11 +163,81 @@ it('hands in a run of Tầng Kiếp as such, and shows the board of as many rule
   play(ladder, clock, undefined, 'fist', ['frail', 'hunted']);
   await ladder.sign('Kiếm Khách');
   expect(line.callings).toEqual(['fist-frail-hunted']);
-  expect(hud.get().entry).toMatchObject({ state: 'placed', standing: { sworn: { rules: 2, place: 1, total: 1 }, all: { total: 0 } } });
-  await ladder.load('sworn-2', 1, 'fist');
-  expect(hud.get().ladder).toMatchObject({ span: 'sworn-2', calling: null, board: { rows: [{ name: 'Kiếm Khách', details: { calling: 'fist', vows: ['frail', 'hunted'] } }] } });
+  expect(hud.get().entry).toMatchObject({ state: 'placed', standing: { sworn: { rules: 2, place: 1, total: 1, own: { calling: 'fist', place: 1, total: 1 } }, all: { total: 0 } } });
+  // Among the usual boards he was looking at that of the seal masters.
+  await ladder.load('all', 1, 'seal');
+  hud.set({ calling: 'fist' });
+  const shown = () => [hud.get().ladder.span, hud.get().ladder.calling, hud.get().ladder.board?.calling, hud.get().ladder.board?.total];
+  await ladder.load('sworn-2');
+  expect(hud.get().ladder.board).toMatchObject({ calling: 'fist', rows: [{ name: 'Kiếm Khách', details: { calling: 'fist', vows: ['frail', 'hunted'] } }] });
+  // Whoever he has turned to stays for another number of rules, until his next run.
+  await ladder.load('sworn-2', 1, null);
+  expect(shown()).toEqual(['sworn-2', null, null, 1]);
+  await ladder.load('sworn-1');
+  expect(shown()).toEqual(['sworn-1', null, null, 0]);
+  await ladder.load('sworn-2', 1, 'seal');
+  expect(shown()).toEqual(['sworn-2', 'seal', 'seal', 0]);
+  // The usual ones begin with that of everybody again.
   await ladder.load('all');
-  expect(hud.get().ladder.board?.rows).toEqual([]);
+  expect(shown()).toEqual(['all', null, null, 0]);
+  await ladder.load('sworn-2');
+  expect(shown()).toEqual(['sworn-2', 'seal', 'seal', 0]);
+  ladder.begin('fist', true);
+  await ladder.load('sworn-2');
+  expect(shown()).toEqual(['sworn-2', 'fist', 'fist', 1]);
+});
+
+it('shows the boards of Tầng Kiếp among everybody without the switch that tells the callings apart', async () => {
+  await openBoard();
+  const { hud, ladder } = visit();
+  Object.assign(flags, { tower_classes: false });
+  closing.push(() => Object.assign(flags, DEFAULTS));
+  hud.set({ calling: 'fist' });
+  await ladder.load('sworn-1');
+  expect(hud.get().ladder).toMatchObject({ span: 'sworn-1', state: 'ready', calling: null, board: { calling: null } });
+});
+
+describe('a board with those of Tầng Kiếp for everybody alone', () => {
+  /** The one of the release before answers with that whoever is asked for, and says nothing of his place among his own. */
+  const older = () => {
+    const { fetch } = globalThis;
+    const back = { now: true };
+    vi.stubGlobal('fetch', async (path: string, options?: RequestInit) => {
+      const answer = await fetch(back.now && path.includes('span=sworn') ? path.replace(/&calling=\w+/, '') : path, options);
+      if (!back.now || !/\/(runs|scores)/.test(path) || !answer.ok) return answer;
+      const { sworn, ...rest } = await answer.json();
+      const { own, ...place } = sworn ?? {};
+      return Response.json({ ...rest, ...(sworn && { sworn: place }) }, answer);
+    });
+    return back;
+  };
+
+  it('is shown for what it is, with no choice of a calling, until the new one is there', async () => {
+    const { clock, store } = await openBoard();
+    const back = older();
+    const { hud, ladder, ready } = visit();
+    await ready();
+    play(ladder, clock, undefined, 'fist', ['frail']);
+    await ladder.sign('Kiếm Khách');
+    expect(hud.get().entry).toMatchObject({ state: 'placed', standing: { sworn: { rules: 1, place: 1, total: 1 } } });
+    hud.set({ calling: 'fist' });
+    await ladder.load('sworn-1');
+    expect(hud.get()).toMatchObject({ swornMixed: true, ladder: { span: 'sworn-1', state: 'ready', calling: null, board: { calling: null, total: 1 } } });
+    // The usual ones are as ever.
+    await ladder.load('all', 1, 'fist');
+    expect(hud.get()).toMatchObject({ swornMixed: true, ladder: { calling: 'fist', board: { calling: 'fist' } } });
+    back.now = false;
+    await ladder.load('sworn-1');
+    expect(hud.get()).toMatchObject({ swornMixed: false, ladder: { calling: 'fist', board: { calling: 'fist', total: 1 } } });
+    // It is back while he reads on. Its lines are not put behind those of a calling.
+    const id = store.begin(clock.now - A_MINUTE);
+    store.queue(id, 'another', 'Người Khác', { wave: 9, points: 9000, kills: 90, time: 500 }, { rules: '', tape: new Uint8Array(1), longest: 999 }, clock.now, null, 'seal-frail');
+    store.settle(id, { calling: 'seal', vows: ['frail'], season: 'autumn', omen: null, bosses: 0, blades: [], blessings: {} });
+    back.now = true;
+    await ladder.extend('after');
+    expect(hud.get()).toMatchObject({ swornMixed: true, ladder: { calling: null } });
+    expect(hud.get().ladder.board?.rows.map(({ place }) => place)).toEqual([2]);
+  });
 });
 
 describe('a board from before Tầng Kiếp', () => {

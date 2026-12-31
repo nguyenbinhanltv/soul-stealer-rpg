@@ -96,9 +96,9 @@ try {
   // The fox of whoever is called tells the way, by the lake as well.
   const [caller, listener] = riders,
     press = (rider, name) => rider.page.getByRole('button', { name, exact: true }).click();
-  await caller.page.keyboard.press('x');
+  await caller.ask('party');
   await press(caller, 'Mời');
-  await listener.page.keyboard.press('x');
+  await listener.ask('party');
   await press(listener, 'Đồng ý');
   await until(() => caller.team?.members.length === 2, 'no party');
   await listener.page.keyboard.press('Escape');
@@ -106,7 +106,7 @@ try {
   await caller.page.keyboard.down('w');
   await until(() => caller.self.z < listener.self.z - 8, 'the caller did not ride ahead');
   await caller.page.keyboard.up('w');
-  await caller.page.keyboard.press('x');
+  await caller.ask('party');
   await press(caller, 'Đến đây');
   await caller.page.keyboard.press('Escape');
   const told = /^Cáo trúc · Hàn Sơn · Đến đây · [0-9]+ m$/;

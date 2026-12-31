@@ -12,6 +12,9 @@ export default area({
   // Said once, with the new keys behind it: "Keys have changed: Map G".
   changed: 'Keys have changed',
   changedPad: 'Buttons have changed',
+  changedTouch: 'Buttons have moved',
+  touch: '{cut} is in the lower corner, dash to its left',
+  touchMap: 'the circle at the top opens the map',
 
   up: 'Forward',
   left: 'Left',

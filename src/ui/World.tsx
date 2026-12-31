@@ -917,8 +917,8 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
     if (game) game.offersTwo = two;
   }, [game, two]);
   useEffect(() => {
-    if (!flags.keys || !hero || !ready || choice || touch) return;
-    const news = tidings(hero.xp > 0);
+    if (!flags.keys || !hero || !ready || choice) return;
+    const news = tidings(hero.xp > 0, touch);
     if (!news) return;
     const says = (t: Say) => `${news.title(t)} · ${news.line(t)}`;
     notes.current!.add(says(t), SAVED, news.read, () => says(linesNow(hero)));

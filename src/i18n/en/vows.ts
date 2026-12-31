@@ -7,7 +7,7 @@ export default area({
   shutShort: 'pass floor {floor} first',
   open: 'hard rules',
   rules: { one: '1 rule', other: '{n} rules' },
-  counts: 'It has leaderboards of its own, by the number of rules, and does not count on the usual ones or for the season. Daily tasks, the book of souls and Ash count as ever.',
+  counts: 'It has leaderboards of its own, by class and number of rules, and does not count on the usual ones or for the season. Daily tasks, the book of souls and Ash count as ever.',
   none: 'With no rule chosen you enter the usual Tower.',
   boards: 'Its leaderboards',
 });

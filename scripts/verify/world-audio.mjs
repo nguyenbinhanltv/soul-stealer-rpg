@@ -99,7 +99,7 @@ try {
   const start = performance.now();
   while (performance.now() - start < 30000 && !p.frame.dead && p.frame.gate.phase === 'fight') {
     await p.page.keyboard.press('j');
-    if (!p.frame.cast) await p.page.keyboard.press('e');
+    if (!p.frame.cast) await p.ask('second');
     await wait(200);
   }
   const data = await p.page.evaluate(() => window.audioProbe);

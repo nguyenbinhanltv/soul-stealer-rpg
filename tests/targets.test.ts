@@ -61,12 +61,12 @@ it('gives a shadow map the depth that three compares, and next to no colour', ()
   expect(depthTexture!.compareFunction).toBe(LessEqualCompare);
 });
 
-it('puts the shadow map of the Tower on the card before the mirror can read it, at every level', () => {
+it.each([false, true])('puts the shadow map of the Tower on the card before the mirror can read it, at every level, with the switch scenery %s', (scenery) => {
   const scene = new Scene(),
     there = new Set<unknown>(),
     level = (shadowSize: number) => ({ shadowSize }) as QualitySettings,
-    renderer = { initRenderTarget: (target: unknown) => there.add(target) };
-  const lights = createLights({ scene, renderer, env: new Environment('spring'), quality: level(1024) } as unknown as RenderContext),
+    renderer = { shadowMap: { render() {} }, initRenderTarget: (target: unknown) => there.add(target) };
+  const lights = createLights({ scene, renderer, env: new Environment('spring', false, scenery), quality: level(1024) } as unknown as RenderContext),
     { shadow } = scene.children.find((o) => o instanceof DirectionalLight)!,
     first = shadow.map!,
     gone = vi.fn();

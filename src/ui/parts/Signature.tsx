@@ -1,6 +1,6 @@
 /** The last run on its way to the leaderboard: the name, then the place, or what went wrong. */
 import { useState } from 'react';
-import { NAME, type Standing } from '../../../server/protocol';
+import { NAME, type Place, type Standing } from '../../../server/protocol';
 import { flags } from '../../flags';
 import type { Say } from '../../i18n';
 import { useT } from '../../i18n/useT';
@@ -13,8 +13,7 @@ import { LineForm } from './LineForm';
 import { refusalOf } from './refusals';
 import { GAP, Within } from './Within';
 
-function placing(t: Say, { all, day, week, sworn }: Standing): string {
-  if (sworn) return t('board.placedVowed', { place: ordinalIn(t, sworn.place), among: t('board.players', { n: sworn.total }), rules: t('vows.rules', { n: sworn.rules }) });
+function placing(t: Say, { all, day, week }: Standing): string {
   const { place, total } = day ?? all;
   const at = { place: ordinalIn(t, place), among: t('board.players', { n: total }) };
   return day ? t('board.placedDay', at) : t('board.placed', { ...at, week: ordinalIn(t, week.place) });
@@ -24,6 +23,14 @@ function placing(t: Say, { all, day, week, sworn }: Standing): string {
 function placingOf(t: Say, { calling, all, day }: NonNullable<Standing['own']>): string {
   const { place, total } = day ?? all;
   return t('board.placedAs', { name: t(`glossary.${calling}`), place: ordinalIn(t, place), among: t('board.players', { n: total }) });
+}
+
+/** After a run of Tầng Kiếp that among his own calling comes first: the others do not come equally far there. */
+function placingVowed(t: Say, { rules: n, own, ...all }: NonNullable<Standing['sworn']>): string[] {
+  const at = ({ place, total }: Place) => ({ place: ordinalIn(t, place), among: t('board.players', { n: total }) });
+  const rules = t('vows.rules', { n });
+  if (!own || !flags.tower_classes) return [t('board.placedVowed', { ...at(all), rules })];
+  return [t('board.placedVowedAs', { ...at(own), name: t(`glossary.${own.calling}`), rules }), t('board.placedAll', at(all))];
 }
 
 function News({ entry, name }: { entry: Entry; name: string }) {
@@ -41,11 +48,13 @@ function News({ entry, name }: { entry: Entry; name: string }) {
     case 'refused':
       return refusalOf(t, entry.reason);
     case 'placed': {
-      const { ahead, own } = entry.standing;
+      const { ahead, own, sworn } = entry.standing;
       return (
         <>
           <bdi className="signature__name display">{name}</bdi>
-          <span>{placing(t, entry.standing)}</span>
+          {(sworn ? placingVowed(t, sworn) : [placing(t, entry.standing)]).map((line) => (
+            <span key={line}>{line}</span>
+          ))}
           {own && flags.tower_classes && <span>{placingOf(t, own)}</span>}
           {ahead && (
             <span className="signature__ahead">

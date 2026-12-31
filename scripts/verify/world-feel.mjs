@@ -56,7 +56,7 @@ async function open(browser, feel) {
   await page.route('**/stage?automation*', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<!doctype html><style>*{margin:0}#host{position:fixed;inset:0}#host canvas{position:absolute;inset:0;width:100%;height:100%}</style><div id=host></div>' }),
   );
-  await page.goto(vite.resolvedUrls.local[0] + 'stage?automation&try=' + (feel ? 'feel' : ''));
+  await page.goto(vite.resolvedUrls.local[0] + 'stage?automation&try=' + (feel ? 'feel' : '-feel'));
   await page.evaluate(
     async ({ modules, quality, set, still }) => {
       const load = (file) => import(file);

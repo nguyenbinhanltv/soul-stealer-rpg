@@ -124,7 +124,7 @@ try {
     // A match in which somebody never lifts a hand counts for nobody.
     if (b.frame.duel && b.frame.tick - answered > 4 * 60) {
       answered = b.frame.tick;
-      await b.page.keyboard.press('k');
+      await b.ask('second');
     }
     if (!chose && a.frame.duel?.round > 1 && a.frame.duel.count) {
       chose = true;

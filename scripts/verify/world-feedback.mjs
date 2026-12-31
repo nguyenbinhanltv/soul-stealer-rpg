@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
 import { places } from '../../src/world/shore.ts';
-import { launch } from './world-browser.mjs';
+import { launch, thumbOf } from './world-browser.mjs';
 import { until } from './world-fixture.mjs';
 
 const off = process.argv.includes('--off');
@@ -131,8 +131,8 @@ async function twins() {
   const names = off ? ['Đôi hộ đăng'] : ['Hộ đăng tây', 'Hộ đăng đông'];
   assert.deepEqual(await meters.evaluateAll((es) => es.map((e) => e.getAttribute('aria-label'))), names);
   await snap(p, 'twins');
-  if (muted) await page.locator('.touch__buttons .thumb--volley').tap({ timeout: 4000 });
-  else await page.keyboard.press('e', { delay: 42 });
+  if (muted) await page.locator(thumbOf()).tap({ timeout: 4000 });
+  else await p.ask('second', { delay: 42 });
   if (off) await wait(270);
   else await page.waitForFunction(() => window.answers.words.includes('KHIÊN'), null, { timeout: 2000 });
   await snap(p, 'shield');
@@ -237,7 +237,7 @@ async function party() {
   const [caster, neighbour] = players;
   await wait(820);
   assert(players.every(p => p.frame.areaPreview && p.frame.run.shield));
-  await caster.page.locator('.touch__buttons .thumb--volley').tap({ timeout: 4000 });
+  await caster.page.locator(thumbOf()).tap({ timeout: 4000 });
   await caster.page.waitForFunction(() => window.answers.words.includes('KHIÊN'), null, { timeout: 3000 });
   await Promise.all([caster.shot('party-muted-seal-100'), neighbour.shot('party-hearing-sword-100')]);
   await clearReceipt(caster);
@@ -324,7 +324,7 @@ async function gate() {
     await move('touchEnd');
     await touch.detach();
   }
-  const attacks = players.map(p => ['slash', 'volley'].map(k => p.page.locator('.touch__buttons .thumb--' + k)));
+  const attacks = players.map(p => ['.touch__buttons .thumb--slash', thumbOf()].map(k => p.page.locator(k)));
   const layers = new Set();
   const credit = players.map(() => 0);
   await until(() => players.every(p => p.frame.gate.phase === 'fight'), 'Gate never opened', 36000);
