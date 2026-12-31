@@ -3,6 +3,8 @@
 const link = (by, family) => ({ link: { by, until: 1e9, family } });
 export const scenes = {
   rush: { slot: 'q', foes: [['husk', 0.6, 3.2], ['husk', -0.9, 4]], frames: [2, 5, 9, 12, 14, 18, 22, 25, 30] },
+  // With the switch `skills_still`.
+  thunder: { slot: 'q', stays: true, foes: [['husk', 0.6, 3.2], ['husk', -0.9, 4]], frames: [3, 8, 12, 14, 17, 24, 34, 42, 48, 52, 55, 62] },
   ward: { slot: 'e', foes: [['husk', -1.5, 1.2], ['husk', -0.4, 2]], frames: [2, 6, 9, 12, 24, 32, 35, 46, 60], struck: [30, 56] },
   ward_out: { slot: 'e', foes: [['husk', -1.5, 1.2], ['husk', -0.4, 2]], frames: [2, 6, 8, 10, 12, 15, 18, 22, 26], struck: [14, 28, 42] },
   quake: { slot: 'r', needs: { blows: 100 }, foes: [['husk', 1.3, 1.5], ['husk', -1.9, 0.6], ['husk', 0.4, -2.4]], frames: [4, 10, 18, 23, 26, 29, 34, 57, 84, 101, 113, 116, 119, 126, 140], lasts: 150 },

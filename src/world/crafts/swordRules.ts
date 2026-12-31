@@ -3,6 +3,7 @@
 import { MYRIAD, WHEEL } from '../../game/config';
 import { current } from '../build';
 import { frames } from '../frames';
+import { isDown } from '../moves';
 import { blowOf, HZ } from '../protocol';
 import { drawIn } from '../reactions';
 import { distance, move, offset, toward } from '../shore';
@@ -10,7 +11,8 @@ import type { Skill } from '../skills';
 import type { Mob, Zone } from '../zone';
 import { along, begin, here, sign, strike, strip } from './common';
 import type { Adept, Rules } from './rules';
-import { flash, full, handOf, headed, heat, intent, myriad, opening, pace, pass, past, skills, stages, ways, wheel } from './sword';
+import { spot } from './spot';
+import { flash, full, handOf, headed, heat, intent, moon, myriad, opening, pace, pass, past, skills, stages, ways, wheel } from './sword';
 
 const upTo = (n: number) => Math.min(full, Math.max(0, n));
 const warm = (z: Zone, p: Adept, much: number) => (p.craft.heat = upTo(p.craft.heat + much * z.gathers(p)));
@@ -151,10 +153,61 @@ function rainDown(z: Zone, p: Adept) {
   p.craft.rain = undefined;
 }
 
-/** What his hand does for the wheel. It has begun in a tick that counts, so there is always at least one. */
-const hand = (z: Zone, { craft: { wheel: turning, closed } }: Adept) => ({
+/** Says how far the moon has come: where it hangs, and which way he looked when he cut it. */
+function tellMoon(z: Zone, p: Adept, stage: number) {
+  const { began, at, face } = p.craft.moon!;
+  z.act(p, 'moon', began, stage, at, offset(at, face, 1));
+}
+function drawMoon(z: Zone, p: Adept, skill: Skill, wish: number, steers: boolean) {
+  const { at, face, foe } = spot(p, wish, steers, z.targets(p, moon.far), moon);
+  begin(z, p, skill);
+  p.face = face;
+  p.craft.moon = { began: z.t, at, face, foe: foe?.id ?? '', over: false };
+  z.act(p, 'moon', z.t, stages.moon.begins, p, at);
+}
+/** It takes a moment to shut, and nothing takes that back. */
+function callMoon(z: Zone, p: Adept) {
+  const hung = p.craft.moon!;
+  hung.shuts = z.t + skills.moon_shut.startup;
+  p.craft.shut = z.t + skills.moon_shut.total;
+  tellMoon(z, p, stages.moon.called);
+}
+function hangMoon(z: Zone, p: Adept) {
+  const { craft } = p,
+    hung = craft.moon;
+  if (!hung) return;
+  const at = z.t - hung.began,
+    { startup } = skills.moon;
+  if (at < startup) {
+    // Whoever it is for may still come nearer, and then it opens where he is.
+    const foe = z.mobs.get(hung.foe);
+    if (!foe || !z.plain(foe) || distance(p, foe) > moon.far + 1) return;
+    hung.at = here(foe);
+    if (distance(p, foe) > 0.3) p.face = hung.face = toward(p, foe);
+  } else if (at === startup) {
+    const [left, right] = [-1, 1].map((side) => offset(hung.at, hung.face + (side * Math.PI) / 2, moon.wide));
+    for (const m of along(z, p, left, right, moon.deep)) strike(z, p, 'moon', hung.began, m, moon.power);
+    z.spent(p);
+    tellMoon(z, p, stages.moon.opens);
+    if (hung.over) callMoon(z, p);
+  } else if (z.t === hung.shuts) {
+    for (const m of z.targets(p, moon.shut, hung.at)) {
+      strike(z, p, 'moon', hung.began, m, moon.close);
+      z.stances.wear(m, moon.wears, z.lord(m), z.t);
+    }
+    tellMoon(z, p, stages.moon.shuts);
+    craft.moon = undefined;
+  } else if (!hung.shuts && (at >= startup + moon.lasts || distance(p, hung.at) > moon.holds)) {
+    tellMoon(z, p, stages.moon.fades);
+    craft.moon = undefined;
+  }
+}
+
+/** What his hand does for the wheel, or for a moon. It has begun in a tick that counts, so there is always at least one. */
+const hand = (z: Zone, { craft: { wheel: turning, closed, shut } }: Adept) => ({
   ...(turning && { wheel: z.t - turning.began + 1 }),
   ...(!turning && closed > z.t && { closing: closed - z.t }),
+  ...(!turning && shut > z.t && { shutting: shut - z.t }),
 });
 
 /** Where one of his skills will strike that begins, or has begun, on that tick. */
@@ -175,6 +228,14 @@ function told(z: Zone, p: Adept, id: string, began: number) {
 export const sword: Rules = {
   press(z, p, { id }) {
     const { craft } = p;
+    if (id === 'moon_shut') {
+      // Too early, it shuts as soon as it is there. Whoever lies on the ground has no hand free for it.
+      if (craft.moon && !craft.moon.shuts && !isDown(p.anim)) {
+        if (z.t - craft.moon.began < skills.moon.startup) craft.moon.over = true;
+        else callMoon(z, p);
+      }
+      return true;
+    }
     if (id !== 'wheel') return false;
     if (craft.wheel) {
       // Too early, it waits for the first moment in which he can let go.
@@ -190,6 +251,10 @@ export const sword: Rules = {
   use(z, p, skill) {
     const { craft } = p,
       { x, z: ahead } = p.input;
+    if (skill.id === 'moon') {
+      const steers = Math.hypot(x, ahead) > 0.1;
+      return drawMoon(z, p, skill, steers ? Math.atan2(x, ahead) : p.face, steers);
+    }
     if (skill.id === 'thrust') {
       const steers = Math.hypot(x, ahead) > 0.1,
         face = headed(p, steers ? Math.atan2(x, ahead) : p.face, steers, z.targets(p, pass.length + 1));
@@ -206,6 +271,7 @@ export const sword: Rules = {
     if (craft.way && p.until <= z.t) craft.way = undefined;
     turnWheel(z, p);
     opens(z, p);
+    hangMoon(z, p);
     rainDown(z, p);
     if (p.combat <= z.t && !craft.wheel) craft.heat = upTo(craft.heat - heat.cools);
   },
@@ -224,6 +290,7 @@ export const sword: Rules = {
   broken(_z, p, skill) {
     const { craft } = p;
     if (skill === 'myriad') craft.intent /= 2;
+    if (skill === 'moon') craft.moon = undefined;
     craft.way = craft.rain = undefined;
   },
   down(z, p) {
@@ -231,11 +298,15 @@ export const sword: Rules = {
     if (craft.wheel) z.act(p, 'wheel', craft.wheel.began, stages.wheel.gone, p);
     if (craft.rain) z.of(p, 'myriad', craft.rain.began, z.emit('broken', p));
     craft.way = craft.rain = craft.wheel = undefined;
-    if (p.dead) craft.heat = craft.intent = 0;
+    // It hangs there without him, but not for the dead.
+    if (!p.dead) return;
+    if (craft.moon) tellMoon(z, p, stages.moon.fades);
+    craft.moon = undefined;
+    craft.heat = craft.intent = 0;
   },
   left(_z, { craft }) {
-    craft.way = craft.rain = craft.wheel = undefined;
-    craft.closed = 0;
+    craft.way = craft.rain = craft.wheel = craft.moon = undefined;
+    craft.closed = craft.shut = 0;
   },
   landed(z, p, _m, hit) {
     const { craft } = p,
@@ -275,6 +346,7 @@ export const sword: Rules = {
       intent: Math.floor(craft.intent),
       ...hand(z, p),
       ...(open.length && { open }),
+      ...(craft.moon && { moon: Math.max(1, craft.moon.began + skills.moon.startup + moon.lasts - z.t) }),
     };
   },
   pose(z, p) {

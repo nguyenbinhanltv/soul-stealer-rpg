@@ -10,7 +10,7 @@ const loader = await createServer({
   server: { middlewareMode: true, watch: null, hmr: false, ws: false },
   optimizeDeps: { noDiscovery: true },
 });
-const [{ array }, { skills, stages }] = await Promise.all(['/src/world/callings.ts', '/src/world/crafts/seal.ts'].map((file) => loader.ssrLoadModule(file))).finally(() => loader.close());
+const [{ array }, { shines, skills, stages }] = await Promise.all(['/src/world/callings.ts', '/src/world/crafts/seal.ts'].map((file) => loader.ssrLoadModule(file))).finally(() => loader.close());
 
 const f = await launch({ features: 'all' });
 try {
@@ -133,7 +133,7 @@ try {
   await until(() => !a.frame.craft?.circles?.length, 'The circle never went out', 5000);
   assert.equal(beats.size, array.beats);
 
-  // Once more, and this time she changes places with it, and then ends it.
+  // Once more, and this time she marks a star beside it, and then ends it.
   const did = (list, skill) => list.find((e) => e.skill === skill && e.amount === Math.max(...Object.values(stages[skill])));
   await use('e', () => a.frame.craft?.circles?.length, 'No second circle');
   await steer();
@@ -149,20 +149,25 @@ try {
       15000,
       100,
     );
-  await spend('q', 'shift');
-  const went = did(told.acts, 'shift');
-  assert(went, 'The circle went out before she could change places with it ' + JSON.stringify([a.self, a.frame.refused]));
-  assert(Math.hypot(went.to.x - circle.x, went.to.z - circle.z) < 0.1, 'She did not go where it lay');
+  const fell = (list) => list.find((e) => e.skill === 'star' && e.amount === shines.falls);
+  await until(
+    async () => {
+      if (free() && !a.frame.rests.q) await a.page.keyboard.press('q');
+      return fell(told.acts);
+    },
+    'No star fell ' + JSON.stringify([a.self, a.frame.refused]),
+    15000,
+    100,
+  );
   await spend('f', 'unseal');
   const burst = did(told.acts, 'unseal');
   assert(burst, 'The circle went out before she could burst it ' + JSON.stringify([a.self, a.frame.refused]));
-  // It burst where she had stood before.
-  assert(Math.hypot(burst.x - went.x, burst.z - went.z) < 0.1, 'It did not burst where she had stood');
+  assert(Math.hypot(burst.x - circle.x, burst.z - circle.z) < 0.1, 'It did not burst where it lay');
   await near(a, 'seal-unsealed', 900, 560);
-  await until(() => ['shift', 'unseal'].every((skill) => did(shown.acts, skill)), 'The swordsman did not see both');
+  await until(() => fell(shown.acts) && did(shown.acts, 'unseal'), 'The swordsman did not see both');
   await until(() => !a.frame.craft?.circles?.length, 'The circle still burns', 4000);
   console.log(
-    'A master of seals wears her own model, sets a circle on the camp, writes from afar, changes places with her circle and bursts it, and the swordsman beside her sees it',
+    'A master of seals wears her own model, sets a circle on the camp, writes from afar, marks a star beside her circle and bursts it, and the swordsman beside her sees it',
     JSON.stringify({ beats: beats.size, hits: told.hits }),
   );
 } finally {

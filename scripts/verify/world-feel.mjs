@@ -109,7 +109,7 @@ async function open(browser, feel) {
       };
       const world = {
         ...M,
-        unlock: (hero) => M.unlock(hero, M.features, 0),
+        unlock: (hero) => M.unlock(hero, M.features.filter((f) => f !== 'skills_still'), 0),
       };
       Object.assign(window, { M, Stage, T, heard, light, page, view, world });
     },
