@@ -326,6 +326,13 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 | The mark stands around a foe exactly when the rules make a blow do more to him, and he can be struck | `tests/winded.test.ts`, for every kind but the gate, whose doors show it |
 | It reads beside the mark of the blades and over the warnings, on stone and on snow, and runs down with his opening | pictures of `node scripts/verify/tower-winded.mjs`, also with `--season winter` |
 
+**`banner`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| Whoever shields the others, and nobody else, carries it, and it goes down with him | `tests/banners.test.ts` |
+| It stands over the heads of a crowd and beside his bar, on every kind that can bear a shield | pictures of `node scripts/verify/tower-banner.mjs` |
+
 **`layers`**
 
 | What has to hold | What shows it |
