@@ -51,6 +51,7 @@ export default area({
   // The search
   rule: `Best of three rounds. Opponents within {n}% of your ${names.power}.`,
   ruleEven: 'Best of three rounds. The opponent has chosen equal strength too.',
+  machineRule: 'After {n} seconds without anybody you fight a bot.',
   seek: 'Find a match',
   searching: 'Searching',
   range: `${names.power} from {a} to {b}`,
@@ -60,8 +61,11 @@ export default area({
   within: 'within {n}%',
   widens: '{time} to {n}%',
   shadeAt: '{time} a shadow',
+  machineAt: '{time} a bot',
   others: { one: '{n} other is searching', other: '{n} others are searching' },
   alone: 'Nobody else is searching yet',
+  machineSoon: { one: 'A bot in {n} second.', other: 'A bot in {n} seconds.' },
+  machineWaits: 'Rings for bots are full, you are in as soon as one is free.',
   stop: 'Stop searching',
   stopped: 'Reconnected. Your search has ended.',
 
@@ -78,6 +82,9 @@ export default area({
   alike: 'as strong as you',
 
   // A fight against the gear of a real fighter
+  machine: 'Bot',
+  machineFound: 'You fight a bot',
+  machineText: 'Still searching. As soon as a real player comes, you change over to that match.',
   shade: 'Fight a shadow',
   shadow: 'Shadow',
   shadowOf: "{name}'s shadow",
@@ -154,6 +161,7 @@ export default area({
 
   // How it ended, and what decided it
   kindEven: `${names.arena}, equal strength`,
+  kindMachine: `${names.arena}, against a bot ({level}). No result is kept.`,
   kindShade: `${names.arena}, against a shadow. No result is kept.`,
   kindShadeOf: `${names.arena}, against {name}'s shadow. No result is kept.`,
   won: 'Won {mine}–{theirs}',

@@ -18,10 +18,12 @@ import { RankChange, rankedOrder, verdictOn } from './Ranked';
 import { useRematch } from './rematch';
 
 /** What kind of match it was. Whose shadow it was is only said if that one has lent the name. */
-const kind = (t: Say, { shade, even, ranked }: Outcome, name: string) =>
-  shade && name
-    ? t('arena.kindShadeOf', { name })
-    : t(shade ? 'arena.kindShade' : even ? 'arena.kindEven' : ranked ? 'ranked.kindOf' : 'glossary.arena');
+const kind = (t: Say, { shade, machine, even, ranked }: Outcome, name: string) =>
+  machine
+    ? t('arena.kindMachine', { level: t(`arena.${machine}`).toLowerCase() })
+    : shade && name
+      ? t('arena.kindShadeOf', { name })
+      : t(shade ? 'arena.kindShade' : even ? 'arena.kindEven' : ranked ? 'ranked.kindOf' : 'glossary.arena');
 /** What the server says about the match has all been said already, except that the first one a day with somebody earns a medal. */
 function recorded({ journey }: Hero, { id }: Outcome) {
   const { last, pairs } = journey!.record!,
@@ -231,7 +233,7 @@ export function Result({ last, me, hero, counted, view, touch, open, busy, level
     main = useRef<HTMLDivElement>(null);
   const side = sideOf(last, me),
     foe = last.sides[1 - side],
-    name = last.shade ? t('arena.shadow') : foe.name,
+    name = last.machine ? t('arena.machine') : last.shade ? t('arena.shadow') : foe.name,
     wins = { mine: last.score[side], theirs: last.score[1 - side] },
     about = { last, side, name };
   const words = useWords(hero),

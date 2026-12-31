@@ -1,6 +1,6 @@
 # Hồn Kiếm · Một đời luyện kiếm
 
-**Đề xuất thay hệ cấp số trong MMORPG, 27/12/2026.** Game đang chạy vẫn dùng cấp 1–8. Tên cảnh, bài luyện và các nhánh dưới đây dành cho bản mở rộng. Chưa thay mã, dữ liệu hay giao diện người chơi.
+**Đề xuất thay hệ cấp số trong MMORPG, 27/12/2026.** Lúc viết, game đang chạy dùng cấp 1–8. Nay Thế Giới Mở đã dùng mười võ cảnh và ba lần phá cảnh (`realm`, từ 28/12/2026), và từ 31/12/2026 võ cảnh cộng lực và HP (`stature`). Tám mốc cũ vẫn là điều kiện dùng tính năng. Bài luyện và các nhánh dưới đây là thiết kế, không phải phần nào cũng đã làm.
 
 [Nghiên cứu Kiếm Lai](kiem-lai-research.md#paths) · [Bảng ngưỡng và thời gian](expansion-balance.md#realms) · [Mười nhóm tính năng](expansion-plan.md#scope) · [Thứ tự phát triển](expansion-delivery.md#realms)
 
@@ -31,7 +31,7 @@ Từ I đến IX, mỗi cảnh có **Sơ kỳ → Trung kỳ → Hậu kỳ**. C
 | “Ta đã luyện được bao lâu?” | **Tu vi**, chính là XP đã lưu | Đi săn, giữ cổng, hạ boss. Tích lũy cả lúc chờ phá, không tiêu khi rèn |
 | “Ta đã tới đâu?” | **Võ cảnh** và tiểu cảnh | Đủ tu vi, thêm bài chứng minh ở ba cửa lớn. Cảnh mở cách học và ghi dấu |
 | “Ta giỏi môn nào?” | **Thông thạo** của từng họ và bài đã qua | Dùng họ kiếm đúng lúc, tự chứng minh trên hình nhân. Đổi bộ vẫn giữ điều đã học |
-| “Ta mạnh trong trận này ra sao?” | Bộ đang dùng, hồn tạm, tư thế, kỹ thuật và cách vận kiếm | Đọc thế đòn, chọn đồ và cách xử lý. Khi bật `stature`, mỗi võ cảnh sau cảnh đầu thêm +1% lực và +1,5% HP, và cả bộ gộp thành một số [Lực chiến](expansion-balance.md#might). Khi bật `relics`, có thêm [áo, ngọc và hồn thủ lĩnh](expansion-balance.md#relics). Khi tắt, tên cảnh không đổi sát thương hay HP |
+| “Ta mạnh trong trận này ra sao?” | Bộ đang dùng, hồn tạm, tư thế, kỹ thuật và cách vận kiếm | Đọc thế đòn, chọn đồ và cách xử lý. Với `stature` (đang bật từ 31/12/2026), mỗi võ cảnh sau cảnh đầu thêm +1% lực và +1,5% HP, và cả bộ gộp thành một số [Lực chiến](expansion-balance.md#might). Với `relics` (cũng đang bật), có thêm [áo, ngọc và hồn thủ lĩnh](expansion-balance.md#relics). Trước 31/12/2026 tên cảnh không đổi sát thương hay HP |
 
 **Hai nghĩa của đột phá.** Giữ nguyên hai công thức *Đột phá I* và *Đột phá II* tại lò vì chúng mở ô và biến thể kỹ năng. Dòng mô tả ghi rõ *Kiếm kỹ · Ô III* hoặc *Kiếm kỹ · Nhát ba*. Chỉ dùng động từ **Phá cảnh** trên bia cho sự thay đổi võ cảnh. Không dùng chung nút, nguyên liệu, bài chứng nhận hoặc biểu tượng khóa.
 

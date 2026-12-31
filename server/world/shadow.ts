@@ -1,6 +1,6 @@
-import { numbersOf, withArts, type Numbers } from '../../src/world/bouts';
-import { current, strength, type Hero, type Weapon } from '../../src/world/build';
-import { callingOf } from '../../src/world/callings';
+import { numbers, numbersOf, own, withArts, type Numbers } from '../../src/world/bouts';
+import { current, strength, type Family, type Hero, type Weapon } from '../../src/world/build';
+import { callingOf, craftsmen, type Calling } from '../../src/world/callings';
 import { blocked, social } from '../../src/world/community';
 import { out, quake, spans, ward, type Opener } from '../../src/world/crafts/fist';
 import { full, grand, reach as hold } from '../../src/world/crafts/seal';
@@ -10,7 +10,7 @@ import { nextBlow, touches, type Stroke } from '../../src/world/lords';
 import { HZ, key, neutral, slotKeys } from '../../src/world/protocol';
 import { beyond, distance, offset, pt, toward } from '../../src/world/shore';
 import { drawnAt, threatened } from '../../src/world/telegraph';
-import { corner, ringRadius, wearing, weighed, type Corner, type Level } from '../../src/world/versus';
+import { corner, ringRadius, rival, wearing, weighed, type Corner, type Level } from '../../src/world/versus';
 import type { Arms } from './referee';
 import type { Ring } from './ring';
 import type { Entrant, Spar } from './spar';
@@ -343,6 +343,17 @@ export function shadowOf(h: Hero, named = !!social(h)?.shade): Fielded {
   const gear = fielded(shadowId, h, { blade: current(h).pair[0] }),
     name = named ? h.name : '';
   return { ...gear, name: 'Bóng' + (named ? ' · ' + name : ''), corner: { ...gear.corner, name } };
+}
+/** What a machine fights with that takes the place of a stranger: whatever makes this fighter strong, in the hands of any
+ * calling. So it is exactly as strong, wears nobody's gear and needs nobody to be there. */
+export function machineFor(h: Hero, calling: Calling, blade: Family, even = false): Fielded {
+  const has = own(h),
+    max = (has.max * craftsmen[calling].health) / craftsmen[callingOf(h)].health,
+    fights = numbers(calling, even ? undefined : { ...has, max });
+  return {
+    ...{ id: shadowId, name: 'Máy', blade, calling, weapon: current(h).weapon as Weapon, numbers: fights },
+    corner: { ...rival(shadowId, h), name: '', calling, numbers: weighed(fights, blade) },
+  };
 }
 /** Out of these the one who is nearest in strength, if there is any whose shadow may be fought. Whoever has blocked somebody
  * does not want to meet them in this way either. */

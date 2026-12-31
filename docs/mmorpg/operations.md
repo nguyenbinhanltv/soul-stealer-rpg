@@ -25,22 +25,22 @@ Khi thiết bị báo mất mạng, dòng **Đang nối lại…** hiện ngay. 
 
 ## Điều khiển và chuyến đầu
 
-Màn hình tiêu đề, thanh máu, quạt kiếm, bảng chọn và cảm ứng dùng các thành phần của Hồn Kiếm. Chế độ này đọc tùy chỉnh phím hiện có. Với bộ phím mặc định, các thao tác riêng cho thế giới mở chiếm vị trí của một số chiêu chỉ có trong lượt chơi ở sân hồ.
+Màn hình tiêu đề, thanh máu, quạt kiếm, bảng chọn và cảm ứng dùng các thành phần của Hồn Kiếm. Chế độ này đọc tùy chỉnh phím hiện có. Từ 31/12/2026 cờ `keys` của trang đã mở: bốn chiêu nằm ở Q, E, R, F trong mọi chế độ và Thế Giới Mở có phím riêng cho các trang. Trước đó Q mở Kiếm phổ, R mở bản đồ, X mở Đồng hành, F bật tự chém và E phóng kiếm. Bảng phím nằm ở `src/engine/commands.ts`.
 
 | Thao tác | Bàn phím hoặc chuột | Tay cầm |
 | --- | --- | --- |
 | Di chuyển | WASD hoặc phím mũi tên | Cần trái |
 | Chém và đỡ | J hoặc chuột trái | Nút trái |
 | Lướt | Space hoặc Shift | Nút dưới |
-| Phóng kiếm | E hoặc chuột phải | R1 |
-| Bật và tắt tự chém | F | R3 |
-| Tương tác gần điểm đến | C | Nút phải |
-| Bản đồ và ghim đường | R | Nút trên |
-| Kiếm phổ | Q | L1 |
-| Đồng hành | X | L2 |
+| Bốn chiêu | Q, E (hoặc K), R (hoặc L), F. Chuột phải ra chiêu mà lớp có từ đầu | L1, R1, R2, nút trên |
+| Bật và tắt tự chém | T | R3 |
+| Tương tác gần điểm đến | C hoặc I | Nút phải. Khi có hai việc, giữ để làm việc thứ hai |
+| Bản đồ và ghim đường | G | Select, rồi L1 hoặc R1 để đổi nhóm trang |
+| Kiếm phổ | B | Như trên |
+| Đồng hành | H | Như trên |
 | Trình đơn | Esc hoặc P | Start |
 
-Trên điện thoại, **Auto** bật hoặc tắt tự chém như trên sân hồ. Kéo bên trái để di chuyển. Chạm các nút bên phải để chiến đấu, tên gần nhân vật để tương tác, các biểu tượng góc trên phải để mở bảng. Mở bảng khi đang bị tấn công vẫn có thể mất máu.
+Trên điện thoại, **Auto** bật hoặc tắt tự chém như trên sân hồ. Kéo bên trái để di chuyển. Chạm các nút bên phải để chiến đấu, tên gần nhân vật để tương tác, các biểu tượng góc trên phải để mở bảng, bản đồ nhỏ để mở bản đồ. Mở bảng khi đang bị tấn công vẫn có thể mất máu.
 
 1. Theo hướng bia đá để gặp bãi trúc đầu. Sau khi thắp bia, bảng chỉ đường gợi ý bãi có quái còn sống. Mở **Bản đồ → Chọn bãi săn** để xem khoảng cách, ghim một bãi hoặc xem lúc quái hồi. Thời gian chỉ là ước tính vì người đứng chắn điểm sinh sẽ làm quái xuất hiện muộn hơn. Chém khi vòng cảnh báo khép lại để đỡ. Chặt tre hướng về phía quái.
 2. Đủ 40 XP thì chọn Focus hoặc Pursuit tại bia hoặc lò. Đủ 180 XP và 36 tro thì về lò mở ô II. Hồn tạm tan khi chết hoặc về bến. Tro, XP, thông thạo và đồ đã chốt vẫn còn.
@@ -88,7 +88,7 @@ Bài kiểm tra trình duyệt cần Chromium cho Playwright. Lệnh `pnpm verif
 | `pnpm verify:world:response` | Tự dựng gói có đồng hồ đo riêng. Mặc định 200 đòn cho từng cặp RTT và độ dao động, tổng cộng 1.600 đòn. Thêm `--log=response-clock` để đặt tên bộ kết quả. |
 | `pnpm verify:world:balance` | Mô phỏng 60 chuyến, mỗi chuyến 20 phút, cho 1, 2 và 4 kiếm sĩ ở từng tuyến. Thêm `--sizes=1,2,4,8` để thử tám người cùng bãi, `--rifts` để có khe nứt mười phút một lần. Báo cáo so thu nhập của các cặp xuất phát cùng cấp. Phần `projection` ước tính riêng tác động của tốc độ, mức đông và lượt cổng trượt lên tiền thưởng. |
 | `node scripts/verify/world-arena.mjs` | Hai trình duyệt thật đấu với nhau trong Võ Đài, mỗi bên trễ 150 ms cả đi lẫn về: vào từ màn vào game và từ Thế Giới Mở, mời, xem Lực chiến, đấu, mất mạng 4 giây rồi nối lại, kết quả, trở về chỗ cũ. Cần hai bản dựng ở hàng dưới. |
-| `node scripts/verify/world-arena-rounds.mjs` | Hai trình duyệt thật đi từ trang Võ Đài tới kết quả theo mọi cách: tìm trận, mời bạn từ Thế Giới Mở và từ sảnh, đấu bóng, người lệch quá 10%, mất mạng ở hiệp hai, bỏ cuộc, hết giờ và hòa. Bài tự dựng một bản máy chủ có hiệp 8 giây để chạy xong trong khoảng bốn phút. Thêm tên để chạy vài cách, ví dụ `lost,shadow`. Cần bản dựng web ở hàng dưới. |
+| `node scripts/verify/world-arena-rounds.mjs` | Hai trình duyệt thật đi từ trang Võ Đài tới kết quả theo mọi cách: tìm trận, mời bạn từ Thế Giới Mở và từ sảnh, đấu với máy, đấu bóng, người lệch quá 10%, mất mạng ở hiệp hai, bỏ cuộc, hết giờ và hòa. Bài tự dựng một bản máy chủ có hiệp 8 giây để chạy xong trong khoảng bốn phút. Thêm tên để chạy vài cách, ví dụ `machine,shadow`. Cần bản dựng web ở hàng dưới. |
 | `node scripts/verify/world-ranked.mjs` | [Đấu hạng](ranked.md) bằng hai trình duyệt thật, một máy tính bằng tiếng Anh và một điện thoại bằng tiếng Việt: khung danh hiệu ở sảnh, tìm trận, kết quả, không làm gì suốt hiệp một, rời trận, bảng hạng, rồi đối soát sổ. Tự dựng máy chủ có hiệp ngắn, chạy khoảng hai phút rưỡi. Cần bản dựng web ở hàng dưới. |
 | `node scripts/verify/world-ladders.mjs` | Hồ sơ, trang bảng xếp hạng và việc trong ngày, mở từ sảnh, Thế Giới Mở và Võ Đài, trên máy tính và điện thoại, bằng hai ngôn ngữ. |
 | `node scripts/verify/world-tower-gate.mjs` | Qua cổng Tháp ở Bến Đèn rồi về lại chỗ cũ, trên máy tính và điện thoại, bằng hai ngôn ngữ. Xem [Cổng Tháp](#cổng-tháp-ở-bến-đèn). |
@@ -198,7 +198,7 @@ Ba biến đầu lấy từ Secret `hon-kiem-world` trong namespace thử. Khôn
 
 ### Bốn ô chiêu và giao thức 3
 
-Cờ `skills` trong `WORLD_FEATURES` mở bốn ô chiêu. Cờ đang tắt trên bản công khai và cần có `realm`. Mở cùng lúc với cờ `keys` của trang (`src/flags.ts`), để người chơi chỉ phải đổi thói quen một lần.
+Cờ `skills` trong `WORLD_FEATURES` mở bốn ô chiêu, cần có `realm`. Đã mở trên bản công khai từ 31/12/2026, cùng cờ `keys` của trang (`src/flags.ts`), để người chơi chỉ phải đổi thói quen một lần.
 
 - **Hai phiên bản.** Ai có cờ thì nói giao thức 3, ai chưa có thì vẫn nói giao thức 2, giống như trước. Cả hai chỉ thêm các trường mã câu (`said`, `found`, `fell`) cạnh câu tiếng Việt cũ, trang cũ bỏ qua chúng. `GET /world/session` và câu trả lời khi tạo, khôi phục hoặc xác nhận nhân vật đều có phiên bản của người đó trong `v`. Dùng được với `WORLD_PREVIEW_IDS`.
 - **Trang cũ.** Trang nối bằng phiên bản kia nhận câu "Thế giới đã đổi phiên bản. Tải lại để tiếp tục." và kết nối đóng với mã 4002. Vì vậy, bật hoặc tắt cờ thì ai đang mở trang đều phải tải lại một lần.
@@ -206,7 +206,7 @@ Cờ `skills` trong `WORLD_FEATURES` mở bốn ô chiêu. Cờ đang tắt trê
 
 ### Võ Đài
 
-Cờ `arena` trong `WORLD_FEATURES` mở Võ Đài. Cờ đang tắt trên bản công khai. Cờ cần có `realm`, và người vào phải liên kết tài khoản. Có thêm `pvp` thì bãi tranh đèn ở Băng Hồ thành một lối vào nữa.
+Cờ `arena` trong `WORLD_FEATURES` mở Võ Đài. Đã mở trên bản công khai từ 31/12/2026, với `WORLD_ARENA_LIMIT=4`. Cờ cần có `realm`, và người vào phải liên kết tài khoản. Có thêm `pvp` thì bãi tranh đèn ở Băng Hồ thành một lối vào nữa.
 
 - **Tiến trình riêng.** Võ Đài chạy trong tiến trình con thứ ba, cạnh Bến Đèn và Băng Hồ. Tắt cờ thì không có tiến trình này. Võ Đài dừng không làm hai vùng dừng, và `/readyz` không chờ nó. Nếu 5 giây sau nó vẫn chưa khởi động lại được thì cả dịch vụ thoát để chạy lại từ đầu, giống như với một vùng.
 - **Chỗ.** Vào Võ Đài thì trả chỗ ở vùng. Khi ra mà vùng đã đầy, người chơi ở lại Võ Đài và được báo. Chỗ đứng cũ được ghi vào database ngay lúc vào.
@@ -219,7 +219,8 @@ Cờ `arena` trong `WORLD_FEATURES` mở Võ Đài. Cờ đang tắt trên bản
 - **Danh sách trong Võ Đài.** Mỗi người thấy tối đa 12 người rảnh có Lực chiến gần mình nhất.
 - **Mời bạn.** Người cùng nhóm và cùng bang mời nhau được từ Võ Đài lẫn từ Thế Giới Mở. Ở sảnh (công tắc `hub`), trang Mời bạn đọc danh sách từ `GET /world/friends`. Bấm mời thì vào Võ Đài trước rồi lời mời mới được gửi. Nhóm tan 30 giây sau khi rời thế giới, nên ở sảnh thường chỉ còn người cùng bang. Người đang trong ải, phụ bản hoặc hàng chờ của chúng thì không mời được. Đấu xong, ai từ đâu tới thì về đó.
 - **Mất mạng trong trận.** Sau 30 giây không nối lại thì thua.
-- **Đấu bóng.** Máy chủ lấy đồ của một nhân vật khác có Lực chiến gần nhất, chọn trong tối đa 24 người ngẫu nhiên. Bóng không có tên, trừ khi chủ của nó đã cho mượn tên ở trang Riêng tư. Trận với bóng không ghi gì vào database, và chỉ được chiếm tối đa một nửa số sàn.
+- **Đấu với máy.** Tìm trận thường quá 30 giây chưa gặp ai thì máy chủ tự mở trận với máy. Máy mạnh đúng bằng người chơi, lớp và vũ khí ngẫu nhiên, không lấy đồ của ai và không đọc database. Trong lúc đó vẫn tìm người thật, có người là chuyển sang trận đó. Không ghi gì vào database, nên không tính vào 30 trận người thật cần có trước khi mở xếp hạng. Đổi thời gian ở `searching.machine` trong `src/world/versus.ts`.
+- **Đấu bóng.** Máy chủ lấy đồ của một nhân vật khác có Lực chiến gần nhất, chọn trong tối đa 24 người ngẫu nhiên. Bóng không có tên, trừ khi chủ của nó đã cho mượn tên ở trang Riêng tư. Trận với bóng không ghi gì vào database. Bóng và máy cộng lại chỉ được chiếm tối đa một nửa số sàn, hết sàn thì người tìm trận chờ tiếp.
 - **Theo dõi.** `/metrics` có thêm `arena` (số người, thời gian tick, `limit`, `limited`) và `restarts.arena`.
 - **Sức chứa.** Đo ngày 29/12/2026 trên i5-12400F. Số in đậm đo lúc máy còn rảnh một phần, số còn lại lúc CPU của máy đã kín. Cần đo lại trên máy thử ở bước 0b.
 
@@ -231,7 +232,7 @@ Cờ `arena` trong `WORLD_FEATURES` mở Võ Đài. Cờ đang tắt trên bản
   | 32 | 64 | 6–13% | 27, 41, 21, **5**, **9**, **7** ms | 59, 10, 17, **59**, **39**, **46** |
   | 64 | 128 | 14–17% | 49, **9**, **23** ms | 28, **23**, **14** |
 
-  Đủ nhịp là 60. Võ Đài giữ nhịp với 16 trận ở cả bốn lượt, với 32 trận ở hai trong sáu lượt, với 64 trận thì chưa lượt nào. Lúc máy rảnh hơn, P95 với 32 trận nằm dưới ngưỡng 12 ms, nhưng tiến trình vẫn có lúc đứng hơn nửa giây và phải bỏ tick. Chưa rõ do Võ Đài hay do máy: chỉ mô phỏng thì tick lâu nhất với 64 trận là 5 ms. Vì vậy chưa có con số nào trên 16 trận được coi là chắc chắn. Mặc định là 8.
+  Đủ nhịp là 60. Võ Đài giữ nhịp với 16 trận ở cả bốn lượt, với 32 trận ở hai trong sáu lượt, với 64 trận thì chưa lượt nào. Lúc máy rảnh hơn, P95 với 32 trận nằm dưới ngưỡng 12 ms, nhưng tiến trình vẫn có lúc đứng hơn nửa giây và phải bỏ tick. Chưa rõ do Võ Đài hay do máy: chỉ mô phỏng thì tick lâu nhất với 64 trận là 5 ms. Vì vậy chưa có con số nào trên 16 trận được coi là chắc chắn. Mặc định là 8. Ngày 30/12/2026 chủ dự án để việc đo này lại sau, nên bản K3s giữ giới hạn thấp là 4.
 
   Chỉ mô phỏng, không gửi đi:
 
@@ -244,11 +245,11 @@ Cờ `arena` trong `WORLD_FEATURES` mở Võ Đài. Cờ đang tắt trên bản
   Phần CPU ở bảng dưới tính trên mọi tick, kể cả tick báo danh sách người chờ. Trên máy đã kín CPU, các số này gấp khoảng hai lần. Mỗi lần ghép trận với 200 người chờ mất dưới 1 ms, với 800 người mất 6–12 ms. Mỗi người tải xuống khoảng 12 KB mỗi giây.
 - **Bốn chiêu.** Tên `arena_skills` cho Võ Đài dùng đủ bốn chiêu của mỗi lớp, theo [luật ở trang các lớp](classes.md#bốn-chiêu-trong-võ-đài). Cần có sẵn `arena`, `skills`, `falls`, `skills_sword`, `skills_fist` và `skills_seal`. Trận nào có một người thiếu cờ thì cả trận đấu theo bộ một chiêu. Giá trị `all` có gồm tên này. **Rút lại** thì bỏ tên khỏi danh sách rồi khởi động lại: trận đang đấu bị hủy như mỗi lần dừng, trận sau trở về bộ một chiêu với số liệu cũ. Không có gì phải chuyển đổi trong CSDL.
 - **Rút lại.** Bỏ `arena` khỏi `WORLD_FEATURES` rồi khởi động lại. Bãi ở Băng Hồ trở về luật cũ với 300 HP. Kết quả đã ghi vẫn xem được. Không có thay đổi cấu trúc dữ liệu.
-- **Đấu hạng.** Cờ `ranked` cần thêm `account`, đang tắt trên bản công khai. Luật, cách mở và cách rút lại ở [trang riêng](ranked.md), lịch mùa ở [mục Mùa](#mua). Ba bảng của nó là phiên bản 9 của CSDL. Bảng được thêm ở lần khởi động đầu tiên sau khi phát hành, dù cờ tắt.
+- **Đấu hạng.** Cờ `ranked` cần thêm `account`, đang tắt trên bản công khai cho tới khi có ít nhất 30 trận giữa người thật. Luật, cách mở và cách rút lại ở [trang riêng](ranked.md), lịch mùa ở [mục Mùa](#mua). Ba bảng của nó là phiên bản 9 của CSDL. Bảng được thêm ở lần khởi động đầu tiên sau khi phát hành, dù cờ tắt.
 
 ### Ải săn
 
-Cờ `hunts` trong `WORLD_FEATURES` mở ải săn ba cấp, cần có `realm`. Cờ đang tắt trên bản công khai. Luật và số đo nằm ở [Nhịp cày](expansion-balance.md).
+Cờ `hunts` trong `WORLD_FEATURES` mở ải săn ba cấp, cần có `realm`. Đã mở trên bản công khai từ 31/12/2026. Luật và số đo nằm ở [Nhịp cày](expansion-balance.md).
 
 - **Chỗ.** Ải săn chạy trong tiến trình Bến Đèn, kể cả ải trên Băng Hồ. Người trong ải vẫn giữ một chỗ của vùng. Đã đủ `WORLD_HUNT_LIMIT` hoặc vùng đang quá tải (`limited`) thì không mở thêm ải, người chơi được báo thử lại sau. Nếu chỗ cuối mất trong lúc một nhóm đang xác nhận thì cả nhóm được báo và có thêm 30 giây để bấm lại. Ải đang đi không bị ngắt. Phụ bản không bị tính vào.
 - **Sức chở.** Đo ngày 29/12/2026 trên i5-12400F, tổ bốn người ở cấp Cực đánh liên tục, thêm bốn người ngoài bãi. p95 của một tick: 2,9 ms với 12 ải, 5,3 ms với 24, 8,2 ms với 40, 11 ms với 56. Ngưỡng của vùng là 12 ms. Mặc định lấy khoảng một phần năm vì máy chủ thật chậm hơn và chưa đo trên đó.
@@ -258,7 +259,7 @@ Cờ `hunts` trong `WORLD_FEATURES` mở ải săn ba cấp, cần có `realm`. 
 
 ### Ba thủ lĩnh của Tháp
 
-Cờ `lords` trong `WORLD_FEATURES` mở phụ bản Vực Rồng, Đồi Xương và Động Hồ Ly. Cờ cần có `runs`, thêm `relics` thì mới có dị bảo và hồn. Cờ đang tắt trên bản công khai. Luật và số đo nằm ở [Nhịp cày](expansion-balance.md#lords).
+Cờ `lords` trong `WORLD_FEATURES` mở phụ bản Vực Rồng, Đồi Xương và Động Hồ Ly. Cờ cần có `runs`, thêm `relics` thì mới có dị bảo và hồn. Đã mở trên bản công khai từ 31/12/2026. Luật và số đo nằm ở [Nhịp cày](expansion-balance.md#lords).
 
 - **Chỗ.** Phòng chạy trong tiến trình Bến Đèn như hai phụ bản cũ. Người trong phòng vẫn giữ một chỗ của vùng.
 - **Sức chở.** Đo ngày 29/12/2026 trên i5-12400F, bản Hiểm, thêm bốn người ngoài bãi. Số trong bảng là p95 của một tick, ngưỡng của vùng là 12 ms:
@@ -278,7 +279,7 @@ Cờ `lords` trong `WORLD_FEATURES` mở phụ bản Vực Rồng, Đồi Xươn
 
 ### Khe nứt
 
-Cờ `rift` trong `WORLD_FEATURES` cho khe nứt 60 giây mở ngoài bãi, ở Bến Đèn và Băng Hồ. Cờ cần có `realm`. Cờ đang tắt trên bản công khai. Luật nằm ở [rift.ts](../../src/world/rift.ts), số đo ở [Nhịp cày](expansion-balance.md#rift).
+Cờ `rift` trong `WORLD_FEATURES` cho khe nứt 60 giây mở ngoài bãi, ở Bến Đèn và Băng Hồ. Cờ cần có `realm`. Đã mở trên bản công khai từ 31/12/2026. Luật nằm ở [rift.ts](../../src/world/rift.ts), số đo ở [Nhịp cày](expansion-balance.md#rift).
 
 - **Chỗ.** Mỗi vùng tự giữ một khe nứt, không có phòng và không có tiến trình riêng. Quái đứng lên ở tám chỗ dự phòng mà bãi đó vốn có, nên khung gửi đi không dài thêm.
 - **Lịch.** Mười phút một lần, tính từ lúc khe trước mở hoặc từ lúc khởi động. Tới giờ, máy chủ rút một trong các bãi đang có người tự tay đánh. Không ai đánh thì chờ. Quỷ Môn đang gọi hoặc đang đánh thì cũng chờ.
@@ -288,7 +289,7 @@ Cờ `rift` trong `WORLD_FEATURES` cho khe nứt 60 giây mở ngoài bãi, ở 
 
 ### Bảng xếp hạng thế giới mở
 
-Cờ `boards` trong `WORLD_FEATURES` cho bảng Võ cảnh và bảng thời gian từng phụ bản. Cờ cần có `realm`, trang chỉ có mục Phụ bản khi cờ `runs` cũng bật. Cờ đang tắt trên bản công khai. Bảng không trao thưởng gì ngoài thứ hạng.
+Cờ `boards` trong `WORLD_FEATURES` cho bảng Võ cảnh và bảng thời gian từng phụ bản. Cờ cần có `realm`, trang chỉ có mục Phụ bản khi cờ `runs` cũng bật. Đã mở trên bản công khai từ 31/12/2026. Bảng không trao thưởng gì ngoài thứ hạng.
 
 - **Võ cảnh.** Xếp theo tu vi, bằng nhau thì ai đạt trước đứng trên. `world_board_realm` được ghi mỗi phút, chỉ gồm những người vừa đổi tu vi. Lần đầu sau khi khởi động, máy chủ đọc hết kiếm sĩ một lượt trên kết nối đọc và lấy thời điểm đạt từ biên nhận. Mỗi lần nó chỉ đọc 500 người rồi ghi phần còn thiếu, nên các lượt lưu khác vẫn xen vào giữa, và phần đã ghi được giữ nếu phần sau lỗi. Đo trên máy ngày 30/12/2026: với 20.000 nhân vật cỡ 2,6 KB, lượt đầu mất 1,5 giây và một lượt lưu khác chờ lâu nhất 35 ms; với 100.000 nhân vật rất nhỏ là 3,6 giây và 28 ms.
 - **Phụ bản.** Cộng thời gian giao đấu của mọi trận trên cùng một phiếu, chia theo số người và độ khó. `world_board_stage` giữ các trận của phiếu còn dở, `world_board_time` giữ lần nhanh nhất của mỗi nhóm. Cả hai được ghi trong đúng giao dịch trả thưởng.
@@ -301,7 +302,7 @@ Cờ `boards` trong `WORLD_FEATURES` cho bảng Võ cảnh và bảng thời gia
 
 ### Việc trong ngày
 
-Cờ `daily_tasks` cho mỗi người ba việc một ngày, làm được ở cả Tháp, Thế Giới Mở và Võ Đài. Sảnh chỉ hiện việc khi `account` cũng bật. Cờ đang tắt trên bản công khai.
+Cờ `daily_tasks` cho mỗi người ba việc một ngày, làm được ở cả Tháp, Thế Giới Mở và Võ Đài. Sảnh chỉ hiện việc khi `account` cũng bật. Đã mở trên bản công khai từ 31/12/2026.
 
 - **Tro.** Mỗi việc 20 tro, nằm trong mức 210 tro mỗi ngày chung với Tháp và Võ Đài. Việc không còn chỗ trong ngày thì chờ tới hết ngày hôm sau. Ngày tính theo UTC, tức 7 giờ sáng ở Việt Nam.
 - **Cờ đi cùng.** Việc *Một mạch* chỉ có trong ngày khi `runs` hoặc `hunts` cũng bật, vì ngoài hai cờ đó Thế Giới Mở không có cách làm. Khi cả hai tắt thì ngày nào cũng là ba việc còn lại. Trang chỉ kể những cách đang mở. Khách chưa liên kết tài khoản chỉ thấy cách làm ở Thế Giới Mở.
@@ -314,7 +315,7 @@ Cờ `daily_tasks` cho mỗi người ba việc một ngày, làm được ở c
 <a id="mua"></a>
 ### Mùa
 
-Tháp và Võ Đài chung một lịch mùa. Luật nằm ở [trang riêng](seasons.md). Cờ `season` trong `WORLD_FEATURES` cho thấy mùa và trao danh hiệu, cần có `account`. Giá trị `all` không gồm cờ này, và cũng không gồm `tower`, nên muốn đủ thì ghi `all,account,tower,season`. Cờ đang tắt trên bản công khai.
+Tháp và Võ Đài chung một lịch mùa. Luật nằm ở [trang riêng](seasons.md). Cờ `season` trong `WORLD_FEATURES` cho thấy mùa và trao danh hiệu, cần có `account`. Giá trị `all` không gồm cờ này, và cũng không gồm `tower`, nên muốn đủ thì ghi `all,account,tower,season`. Cờ đang tắt trên bản công khai: mùa đầu tiên đi sau đấu hạng.
 
 **Phát hành bản này không mở mùa nào.** Người vận hành mở bằng một lệnh, trong lúc máy chủ đang chạy:
 
@@ -346,7 +347,7 @@ nothing is written yet. The same with go at the end does it
 
 **Trước khi mở mùa đầu tiên:**
 
-1. Thêm `season` vào `WORLD_FEATURES`, cùng với `account`. Danh hiệu của Tháp cần thêm `tower`, danh hiệu của Võ Đài cần thêm `ranked` (`all` đã gồm). Khởi động lại. Trang cũng phải bật cờ `tower` trong `src/flags.ts`: thiếu nó thì trang không gửi lượt nào của Tháp vào tài khoản, nên không ai có danh hiệu của Tháp.
+1. Thêm `season` vào `WORLD_FEATURES`, cùng với `account`. Danh hiệu của Tháp cần thêm `tower`, danh hiệu của Võ Đài cần thêm `ranked` (`all` đã gồm). Khởi động lại. Trang cũng phải bật cờ `tower` trong `src/flags.ts` (đã bật từ 31/12/2026): thiếu nó thì trang không gửi lượt nào của Tháp vào tài khoản, nên không ai có danh hiệu của Tháp.
 2. Đặt mùa bằng lệnh trên. Lệnh nhắc nếu thiếu `season`, `tower` hoặc `ranked`. Nó không thấy được cờ của trang.
 3. Xem bảng xếp hạng đã nghe chưa: `curl https://soul-stealer.alandev.io.vn/api/healthz` có `seasons` với `known` từ 1, `shown: true` và `heard` trong vòng vài phút. `null` là chưa từng hỏi được, xem `WORLD_URL` của container `board`.
 
@@ -359,7 +360,7 @@ nothing is written yet. The same with go at the end does it
 
 ### Cổng Tháp ở Bến Đèn
 
-Cờ `tower_gate` thắp hai đèn cạnh ngôi tháp nhỏ phía tây bến. Đứng đó, người chơi vào được Tháp và về lại đúng chỗ cũ. Cổng chỉ hiện khi trang có cờ `hub`. Cờ đang tắt trên bản công khai, và không ai cần đến cổng, vì sảnh vẫn dẫn vào Tháp như trước.
+Cờ `tower_gate` thắp hai đèn cạnh ngôi tháp nhỏ phía tây bến. Đứng đó, người chơi vào được Tháp và về lại đúng chỗ cũ. Cổng chỉ hiện khi trang có cờ `hub`. Đã mở trên bản công khai từ 31/12/2026. Không ai buộc phải qua cổng, vì sảnh vẫn dẫn vào Tháp như trước.
 
 - **Chỗ trong vùng** được trả ngay khi qua cổng. Lúc về mà vùng đã đầy thì phải chờ như mọi người.
 - **Đang trong tổ** thì phải rời tổ trước. Máy chủ từ chối chứ không tự gỡ ai khỏi tổ.
@@ -368,7 +369,7 @@ Cờ `tower_gate` thắp hai đèn cạnh ngôi tháp nhỏ phía tây bến. Đ
 <a id="mo-nhom"></a>
 ## Mở nhóm
 
-Phần còn lại của Thế Giới Mở mở lần lượt từ trên xuống, mỗi lần một nhóm. Mỗi nhóm là một PR chỉ đổi giá trị của `WORLD_FEATURES` trong `deploy/k3s/app.yaml` thành đúng dòng ghi dưới đây. Mỗi dòng đã gồm mọi nhóm trước nó. `guild`, `market`, `pvp`, `ranked` và `season` không có trong dòng nào và vẫn đóng.
+**Nền và cả sáu nhóm đã mở trên bản công khai từ 31/12/2026.** Mục này giữ lại để đóng từng nhóm hoặc mở lại. `ranked` chờ 30 trận giữa người thật, `season` đi sau nó tám tuần một mùa, `guild` và `market` cần có người trực, `pvp` đã được `arena` thay. Các nhóm mở lần lượt từ trên xuống, mỗi lần một nhóm. Mỗi nhóm là một PR chỉ đổi giá trị của `WORLD_FEATURES` trong `deploy/k3s/app.yaml` thành đúng dòng ghi dưới đây. Mỗi dòng đã gồm mọi nhóm trước nó. `guild`, `market`, `pvp`, `ranked` và `season` không có trong dòng nào và vẫn đóng.
 
 **Trước khi mở.** Chạy `node scripts/verify/world-open.mjs <nhóm>` rồi `node scripts/verify/world-back.mjs <nhóm>`. Tên nhóm là chữ trong ngoặc. Đã chạy lần nào, đạt gì: [kết quả thử](expansion-playtest.md#tung-nhom). Bài đầu chạy các bài kiểm tra của nhóm với đúng bộ cờ này, bài sau mở nhóm, đưa người vào giữa nội dung rồi đóng lại. Bộ cờ nằm ở `scripts/verify/world-sets.mjs`, và `tests/world/opening.test.ts` giữ cho hai nơi giống nhau.
 
@@ -485,7 +486,7 @@ Sau khi đóng kết nối và ghi xong, công cụ so từng xác nhận máy k
 
 - Giữ `/healthz`, `/readyz` và `/metrics` trên mạng nội bộ. `/healthz` kiểm tra tiến trình còn hoạt động. `/readyz` trả 503 khi đang tạm ngừng nhận phiên, khôi phục vùng hoặc dừng dịch vụ. Theo dõi thời gian tick P95/P99 tính bằng ms, số nhân vật, hàng chờ ghi và RSS. Số người có thể bao gồm nhân vật giữ chỗ tạm sau khi mất kết nối. `oldestMs` cho biết tuổi giao dịch chờ lâu nhất. Sau 2 giây chờ, hai vùng tạm dừng và ngừng nhận lệnh. Dịch vụ tiếp tục nếu hàng ghi hồi phục. Lỗi PostgreSQL hoặc chờ quá 10 giây có thể khiến tiến trình thoát. Kiểm tra nhật ký trước khi mở lại.
 - Khi cập nhật, chặn phiên vào mới ở proxy, gửi SIGTERM và chờ tiến trình lưu trạng thái rồi dừng. Thay máy chủ và web đồng bộ, đối chiếu phiên bản rồi mở lại. Khi cần rút bản thử, ngắt đường dẫn `/world/` và chuyển về web mặc định. Giữ database.
-- Sao lưu database bằng `pg_dump -Fc` trước khi cập nhật và định kỳ. Giữ bản sao ngoài máy chủ. Phục hồi bằng `pg_restore --exit-on-error` vào database rỗng, so số nhân vật, biên nhận, phiên bản, số dư và trạng thái cổng trước khi chuyển kết nối. Mỗi lần chạy kiểm tra tạo một database phục hồi mới rồi so nội dung mọi bảng `world_*`, gồm bang, chợ, nhật ký, danh tính và tài khoản. Bản sao chứa dữ liệu riêng của người chơi, cần giới hạn quyền đọc.
+- **Chủ dự án quyết ngày 30/12/2026: không cần sao lưu ngoài máy chủ.** Nghĩa là mất đĩa hoặc mất CSDL thì mất kiếm sĩ, tài khoản và phần Tháp mà máy người chơi không còn giữ, không lấy lại được. Cũng ngày đó dữ liệu thật của thế giới mở bắt đầu lại từ đầu. Ai muốn có bản sao thì: sao lưu database bằng `pg_dump -Fc` trước khi cập nhật và định kỳ. Giữ bản sao ngoài máy chủ. Phục hồi bằng `pg_restore --exit-on-error` vào database rỗng, so số nhân vật, biên nhận, phiên bản, số dư và trạng thái cổng trước khi chuyển kết nối. Mỗi lần chạy kiểm tra tạo một database phục hồi mới rồi so nội dung mọi bảng `world_*`, gồm bang, chợ, nhật ký, danh tính và tài khoản. Bản sao chứa dữ liệu riêng của người chơi, cần giới hạn quyền đọc.
 - Đặt `HK_WORLD_BUNDLE` để chạy các bài trình duyệt trên một bản máy chủ khác, `HK_FEATURES=realm,classes` để chạy với đúng bộ cờ của trang thật, và `HK_PARTS` để chỉ chạy vài phần: `world-access` có `keys`, `pad`, `calm`, `warning`; `world-arts` có `lessons`, `sizes`; `world-pages` có `lacking`, `foot`; `world-compare` có `styles`, `released`, `fight`.
 - `node scripts/verify/world-compare.mjs` so màn hình với bản mới nhất trong `origin/deploy` và ghi kết quả vào `artifacts/world-compare/result.json`. Đặt `HK_RELEASED` để chọn bản khác. Thêm `HK_FEATURES=realm,classes` thì bài đi qua bảy nhân vật với bộ cờ của trang thật, bỏ qua các thay đổi đã duyệt, báo lỗi với mọi khác biệt còn lại và ghi `result-live.json`. Chế độ này so chữ, kiểu và vị trí ngang, không so chiều cao, nên vẫn cần xem ảnh để tìm chỗ đè nhau. Trang nào vừa có dòng mới "Thực chiến · …" thì chỉ được liệt kê, phải tự xem ảnh.
 - `pnpm verify:world:restore` dựng lại bản đang phát hành từ nhánh `deploy`, rồi mở dữ liệu của bản mới bằng bản đó, cả khi tắt lẫn bật phần mở rộng. Mỗi PR đổi thế giới mở đều chạy bài này.
@@ -540,7 +541,7 @@ DROP TABLE world_account_access, world_account_code, world_account_device, world
 <a id="thap"></a>
 ### Tháp trên tài khoản
 
-Tính năng `tower` giữ tiến trình Tháp Vô Hạn và cài đặt theo tài khoản, và đổi lượt chơi Tháp thành tro cho kiếm sĩ. **Hiện đang tắt ở cả hai phía:** máy chủ cần `tower` trong `WORLD_FEATURES`, trang cần cờ `tower` trong `src/flags.ts`. Bật một phía thì chưa có gì thay đổi với người chơi.
+Tính năng `tower` giữ tiến trình Tháp Vô Hạn và cài đặt theo tài khoản, và đổi lượt chơi Tháp thành tro cho kiếm sĩ. **Đã mở ở cả hai phía từ 31/12/2026:** máy chủ có `tower` trong `WORLD_FEATURES`, trang có cờ `tower` trong `src/flags.ts`. Chỉ một phía bật thì chưa có gì thay đổi với người chơi.
 
 - `tower` cần `account`, thiếu thì coi như tắt. `all` không gồm cả hai, muốn đủ thì ghi `all,account,tower`.
 - Chơi Tháp không cần kiếm sĩ, không hỏi mã mời và không chiếm chỗ trong vùng. Khách, người mất mạng và người chưa bật vẫn chơi bằng dữ liệu trên máy như trước.
@@ -551,7 +552,7 @@ Tính năng `tower` giữ tiến trình Tháp Vô Hạn và cài đặt theo tà
 - Mọi lượt khác có hạt giống riêng đi theo vé, và bảng điểm không phát hai vé cùng hạt giống khi vé trước còn hạn. Băng ghi của lượt này nộp với vé khác sẽ ra kết quả khác và bị từ chối.
 - Chỉ lượt do bảng điểm kiểm tra mới có phiếu, nên người chơi phải đặt tên trên bảng điểm. Lúc bảng điểm quá đông, lượt vẫn được tính điểm nhưng có thể không có phiếu.
 
-**CSDL lên phiên bản 7** ở lần khởi động đầu tiên có `account` trong `WORLD_FEATURES`, không phải khi phát hành. Trước đó máy chủ không thêm bảng nào, vì bước này phải chờ bản sao lưu ngoài máy chủ. Đã lên rồi thì các bảng ở lại và vẫn được dọn mỗi phút, dù tắt `account` hay `tower`. Năm bảng mới, không sửa bảng cũ. Hai chỉ mục mới trên `world_receipt` mất khoảng 2 giây với một triệu biên nhận, đo trên máy ngày 29/12/2026.
+**CSDL lên phiên bản 7** ở lần khởi động đầu tiên có `account` trong `WORLD_FEATURES`, không phải khi phát hành. Trước đó máy chủ không thêm bảng nào. Lúc đầu bước này phải chờ bản sao lưu ngoài máy chủ, ngày 30/12/2026 chủ dự án bỏ điều kiện đó. Đã lên rồi thì các bảng ở lại và vẫn được dọn mỗi phút, dù tắt `account` hay `tower`. Năm bảng mới, không sửa bảng cũ. Hai chỉ mục mới trên `world_receipt` mất khoảng 2 giây với một triệu biên nhận, đo trên máy ngày 29/12/2026.
 
 | Bảng | Giữ gì |
 | --- | --- |
@@ -601,7 +602,7 @@ kubectl -n indie-game-libraries exec deploy/soul-stealer-rpg -c board -- node -e
 3. Không trừ tro bằng SQL, vì sổ sẽ lệch. Ghi lại rồi để chủ dự án quyết định.
 
 <a id="thap-thu-tu"></a>
-**Thứ tự mở.** Làm lần lượt, mỗi bước xong mới sang bước sau. Ngày 30/12/2026 chủ dự án bỏ bước 1 và cho dữ liệu của thế giới mở bắt đầu lại từ đầu. Rủi ro ghi ở bước đó vẫn còn: mất CSDL là mất phần Tháp trên tài khoản.
+**Thứ tự mở.** Đã đi hết, cờ `tower` của trang bật từ 31/12/2026. Giữ lại để làm lại trên một máy chủ khác: làm lần lượt, mỗi bước xong mới sang bước sau. Ngày 30/12/2026 chủ dự án bỏ bước 1 và cho dữ liệu của thế giới mở bắt đầu lại từ đầu. Rủi ro ghi ở bước đó vẫn còn: mất CSDL là mất phần Tháp trên tài khoản.
 
 1. **Sao lưu ra ngoài máy chủ phải chạy trước**, theo lịch, và đã phục hồi thử từ chính bản đó. Từ lúc mở, mất CSDL là mất phần Tháp mà máy của người chơi không còn giữ. Kho mã chưa có lịch này: quy trình chép bảng điểm hằng đêm không gồm CSDL thế giới mở. Sao lưu phải có **trước khi bật `account`**, vì lần khởi động đó nâng CSDL lên phiên bản 7. Phát hành mà `account` còn tắt thì CSDL giữ nguyên.
 2. Đăng nhập Google và `account` đang mở và chạy ổn.

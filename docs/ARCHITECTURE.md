@@ -11,7 +11,9 @@ Hồn Kiếm is split into layers that only depend downwards. Each can be worked
 | Words | `src/i18n`, `src/modes.ts`, `src/flags.ts` | nothing | Every text of the page in Vietnamese and in English, the ids of the three modes, and what is not open to everybody yet. |
 | App | `src/engine` | all of the above | `GameApp` owns the renderer, the loop, input, and cleanup. |
 | Net | `src/net` | the HUD store, `server/protocol.ts` | `Ladder` keeps a ticket ready, hands runs in, loads the boards and looks after the player's own line. Every failure ends as a line of text in the HUD, never as an error. |
-| Board server | `server` | Node alone, and the rules of the game as one file | Plays every run again and keeps the best one of every player. |
+| Board server | `server`, but not `server/world` | Node alone, and the rules of the game as one file | Plays every run again and keeps the best one of every player. |
+| Open world | `src/world` | `src/game`, which it only draws from | Rules and protocol of the open world, which its server and the page share. |
+| World server | `server/world` | `src/world`, `src/tower`, PostgreSQL | Simulates the areas and the arena, and keeps characters and accounts. |
 | Assets | `scripts/blender`, `scripts/ronin`, `scripts/assets` | Blender 5.2, except for the ronin | Python models, and the ronin with his clips, exported to `public/assets/*.glb`. |
 
 ## Contracts
@@ -64,7 +66,11 @@ What the rules call things is English, and stays in `src/game/config.ts`, becaus
 
 ## Switches
 
-`src/flags.ts` lists what is built, and whether it is open to everybody. `?try=clips` in the address turns one on for this tab, `?try=clips,pseudo` two, and an empty `?try=` none. The name of one that has opened since does no harm there. `pseudo` only works under `pnpm dev`: it makes every line of the dictionaries a third longer, with more accents and in brackets, so that what does not fit or is still in the code shows.
+`src/flags.ts` lists what is built, and whether it is open to everybody. `?try=pseudo` in the address turns a closed one on for this tab, and `?try=-clips,-scenery` shuts two open ones, to see the game as it was before. The tab keeps what it was asked for across a reload, and an empty `?try=` forgets it. The name of one that has opened since does no harm there. All are read once. `pseudo` only works under `pnpm dev`: it makes every line of the dictionaries a third longer, with more accents and in brackets, so that what does not fit or is still in the code shows.
+
+Open to everybody are `languages`, `hub` (not in the desktop build), `footwork`, `scenery`, `clips`, `tower`, `keys`, `feel`, `layers`, `tower_classes` and `ordeal`. Closed is `pseudo`, a tool.
+
+The open world has switches of its own on the server: `WORLD_FEATURES`, read by `server/world/switches.ts`. Most name a feature of the fighter (`src/world/journey.ts`); `account`, `tower` and `season` are switches of the server, the last two need `account`, and `all` leaves all three out. A page shows what the server says is open, and a server that lacks a feature keeps what was saved under it.
 
 ## Frame
 
@@ -511,7 +517,7 @@ Which key does what is in `engine/keys.ts`: actions have a key of their own, whi
 
 `engine/commands.ts` has the one table of what he can ask for, for the tower and the open world, with the key and the button of each. The rest of the game asks it (`keymapOf`, `codesOf`, `ownKey`, `buttonsOf`) and knows only its commands: `q`, `e`, `r` and `f` are the four skills, and the open world has `book`, `map`, `party` and `interact` instead of borrowing `cycleTarget`, `wheel`, `myriad` and `formation`.
 
-- The switch `keys` (`?try=keys`) brings the new layout. Without it the table answers with the keys of `keys.ts`, so every hint and every press is as before.
+- The switch `keys`, which is open, brings the new layout. Without it (`?try=-keys`) the table answers with the keys of `keys.ts`, so every hint and every press is as before.
 - What somebody has chosen under the old names (`settings.keys`) is read and never written over. `carried` works it out for each hand, so his key for the one skill of every class follows that skill, whichever class he plays, and the usual keys make way for it. A choice made in the new layout is kept beside it, as `settings.binds`.
 - `ui/habits.ts` says in one line which keys have changed for him. The line comes with every start until it has stood long enough to be read, and then never again. Whoever has never played hears nothing.
 - `Hand` says where he fights, which slots have a skill there, and as which class. It is in the HUD store, so hints and buttons follow the class. `engine/hands.ts` has the one hand of each class.
@@ -613,6 +619,48 @@ Whatever stands over a fight has one place in every mode: his face, health and p
 - Under two thumbs the stick listens to the whole left half. The buttons of the HUD lie above it.
 - `pnpm verify:web --part places` measures it at ten sizes: nothing on top of anything else, 44 pixels for a thumb, every button within reach, how fast the news comes up, and how much of the picture is covered. On a floor that is at most 11 % at 1280 by 720 and 28 % at 667 by 375, before a lord 14 % and 31 %.
 
+## The servers of the open world
+
+`server/world/main.ts` only starts. With `--region <area>` it is a child process that simulates one place, with an order of the operator (`handover.ts`) it does that and ends, and otherwise it is the gateway: it opens the database (`store.ts`), the game (`game.ts`) and the door (`http.ts`, which answers HTTP and takes the sockets). `identity.ts` is signing in at a provider, `limits.ts` what is turned down for being too much.
+
+- A region (`region.ts`) runs a `Zone` (`src/world/zone.ts`) for each area. `host.ts` forks the process, watches its heartbeat and steps it at 60 Hz; `localRegion` runs the same without processes, for the tests.
+- Fights apart from the field have a room of their own in the region (`rooms.ts`): `HuntRoom`, or a `Trial` (`trial.ts`), which is an `Encounter` or a `LordRoom`.
+- The page draws the world from `src/render`. The set of the two areas is `render/shore`, put together by its `index.ts`, with one file for each part of it.
+
+### Accounts and characters
+
+An account says who somebody is, a character is what he plays, and an account can be without one: `world_account` holds it, and its sessions and codes are in tables of their own until there is a fighter (`server/world/accounts.ts`, `ownSchema`). `/world/session` says which of the two the page has. With an account that was moved by a recovery code, whoever had it before can undo that for three days (`undoDays`).
+
+### What the Tower and the board bring the world
+
+The board server and the world server share no database. A **receipt** (`server/receipt.ts`) carries what a run came to from the one to the other, by way of the page.
+
+1. The board has played the run again and signs with Ed25519 (`RECEIPT_KEY`). The page asks for it at `GET /api/receipts/<run>`.
+2. `TowerLink` (`src/net/tower.ts`) hands it to `/world/tower` (`server/world/towerRoute.ts`). The world has only the public halves (`WORLD_RECEIPT_KEYS`, two while a key is changed), so whoever gets into it cannot make one.
+3. `checkReceipt` (`server/world/tower.ts`) takes it for one account only and only while it is fresh. A character is paid ash for it once. An account without a character keeps what the run has proven.
+
+Ash from the Tower, the arena and the tasks of the day shares one limit, counted from the journal (`server/world/rewards.ts`). The one thing the board asks the world for is the calendar of the seasons (`server/almanac.ts`, `/world/terms`). Seasons stay closed until ranked matches open.
+
+## Skills of the open world
+
+With the feature `skills` there are four slots, Q, E, R and F (`src/slots.ts`), and the server speaks version 3 of the protocol (`src/world/protocol.ts`). Whoever has not been given it is still spoken to in version 2, with one button for all skills.
+
+- `src/world/skills.ts` says which skill of a calling stands in which slot and why one refuses, the same on the server and on the page.
+- `src/world/crafts` has what a calling has beyond the one skill that everybody starts with, behind `skills_sword`, `skills_fist` or `skills_seal`: a table that the page reads too (`sword.ts`, `fist.ts`, `seal.ts`) and rules for the region (`swordRules.ts`, `fistRules.ts`, `sealRules.ts`). Nothing in one of them knows of another calling.
+
+These are not the callings of the Tower (`src/game/callings`): the numbers agree where a test holds them together, the rules are written twice.
+
+## The arena
+
+It runs in a process of its own beside the regions (`server/world/arena.ts`), only with the feature `arena`, and only for a character with an account. It writes nothing but results, so when it stops, all it holds is void and everybody is told.
+
+- The gateway moves somebody there as between two regions. The place in the world is where he comes back to, and nobody keeps it free.
+- A match has a room from the count to the result (`arenaRoom.ts`), and a round of it is a `Spar` (`spar.ts`). `WORLD_ARENA_LIMIT` is how many there are at once, 8 unless said; the live server has 4 until somebody has measured what it takes.
+- `queue.ts` only decides who is brought together: within 5 hundredths of strength, 10 after 20 seconds (`searching` in `src/world/versus.ts`). Somebody further off can be offered, and both have to agree.
+- After 30 seconds without anybody a machine begins the match by itself (`machineFor` in `shadow.ts`): a random calling and blade, exactly as strong as the player, and called a machine everywhere. It begins as a beginner for whoever has fewer than three matches with real people, and otherwise practised; for the rest of the visit it plays one step better after each match the player wins, and one worse after each they lose. The search goes on behind it, somebody real calls the player away, and with the end of the match the search ends too. Nothing of it is written down.
+- A search for a match that counts never brings a machine. After 60 seconds it offers a shadow, the gear of a real fighter, to fight meanwhile.
+- Machines and shadows together take at most half of the rooms.
+
 ## Lords in the open world
 
 The dragon, the giant and the fox of the tower each hold a dungeon of the open world as well, for one to four people, behind the flag `lords`. None of the tower's rules run there: `src/game` is only drawn from.
@@ -688,7 +736,7 @@ Where the interface lies is asked of the page itself (`ui/panels.ts`), about twi
 ## Look
 
 - Lit materials go through `stylize()` in `src/render/stylized.ts`: rim light, stone grain, wet edges, snow cover, hit flash, dissolve.
-- What a season looks like is said once for both modes: its colours in `palette.ts`, and what follows from them in `season.ts`. That is the light from the whole sky as nine colours (spherical harmonics, reckoned once a season), the mist on the ground, the earth, and where a season begins in the open world (`seasonAt`). `Environment.season` holds what there is of it at the moment and is there only with the flag `scenery` (`?try=scenery`). Without it every shader is the one it was before.
+- What a season looks like is said once for both modes: its colours in `palette.ts`, and what follows from them in `season.ts`. That is the light from the whole sky as nine colours (spherical harmonics, reckoned once a season), the mist on the ground, the earth, and where a season begins in the open world (`seasonAt`). `Environment.season` holds what there is of it at the moment and is there only with the flag `scenery`, which is open (`?try=-scenery` shuts it). Without it every shader is the one it was before.
 - With that flag `grain.ts` goes over what `stylize()` has made: `dress` puts the light of the sky in the place of the hemisphere light and draws stone in dry strokes, wood in fibres, damp earth with a darker rim, and snow combed by the wind. Which of them a material is follows from its name (`grainOf` there). The banks of the Tower are rock and soil in one mesh, so `bank` tells them apart by the colour of the vertices and by the slope, and leaves the paved arena alone. The snow has no glints: single bright pixels flicker as soon as the camera moves. All of it comes from the one noise texture and stays under the limit of 0.96. The finest layer ends between 20 and 42 metres and is left out on low (`uFine`). On level ground the light of the sky is the plain one still, so a warning reads there as before. In the open world the share is added that the Tower gets from its map of the sky.
 - `Haze` (`haze.ts`) is fog that also knows height. The mist on the ground begins behind the point the camera looks at, so it lies in the upper third of the picture and never over the fight. How much of it a season has is `MIST` in `season.ts`. three has two numbers for its linear fog, which nothing here uses, and they carry density and mist into every shader. Its chunks are changed when the first `Haze` is made, so never without the flag.
 - The same flag gives each season plants of its own (`plants.ts`): shapes built when the set is, out of blades, leaves and the flowers and pads that are there, so there is no new file. In the open world `Meadow` (`shore/wilds.ts`) sets them in thickets where the plain grass has its tufts, never in water or on a trail. `Land.fights` lists where people fight, the stages of a hunt that have a place of their own among them: within 7 metres of the middle nothing grows at all, around that nothing is higher than a knee, and a tree that would stand before a fight is left out, also where it belongs to the next camp. The Tower has one mesh for each season (`world/garden.ts`), and so one draw for all that grows there. No plant, crown or drifting leaf has a hue of a warning or of the souls while it is as bright and full as they are, which is why the maples turn ochre (`ochre`) and the heart of the lotus is pale. `tests/plants.test.ts` looks at every colour.
@@ -734,7 +782,7 @@ Where the interface lies is asked of the page itself (`ui/panels.ts`), about twi
 - Stops are rationed, one in 0.28 seconds. In between, only one with more `weight` gets through: a kill after a critical blow, and always a parry or the end of a lord.
 - The settings have the last word: `stops` for stops and slow motion, `shake` for every shake, `looks` for all that takes the camera away from him. A request for less motion turns off the last two.
 
-The open world cannot stop its clock, for others stand in the same one. Behind the flag `feel` (`?try=feel`) a blow is felt there by poses alone. How long each blow holds, what is heard as it begins and how the view gives stands with the move itself (`Feel` in `src/world/frames.ts`).
+The open world cannot stop its clock, for others stand in the same one. Behind the flag `feel`, which is open (`?try=-feel` shuts it), a blow is felt there by poses alone. How long each blow holds, what is heard as it begins and how the view gives stands with the move itself (`Feel` in `src/world/frames.ts`).
 
 - `src/world/feel.ts` is plain arithmetic. `Blow` says how far a clip is shown behind or ahead of its move, and `reaches` whom it meets by the numbers of the region, so that one's own page need not wait for the answer to hold a pose. It decides nothing else: every hit is still the region's word.
 - `src/render/worldFeel.ts` follows everybody in sight, tells the view what to show, and takes what has been shown and heard out of the events of the region, whichever of the two was first. In a match the region announces a blow long before it lands. There everything keeps to the tick it has named, and a press that is only foreseen gets neither light nor sound.
@@ -771,7 +819,7 @@ In the game, `actors/motion.ts` blends one movement into the next. Into a loop t
 
 Everybody with the ronin's 33 bones is moved by `actors/figureMotion.ts`, which knows no class: legs and torso play clips of their own, the hips turn where he goes, the gait follows the metres he covers, and he leans against a start and a stop. What it is to show is in `actors/manners.ts`, one table for the tower and one for each calling of the open world: how long a state takes to take over (`fade`, `after` for one pair of states), whether the clock, the ground or the action sets its pace, whether the legs may run under it (`over`), whether it throws him about so that no foot is held (`tumbles`), and what stands in for it until its clip is made (`instead`). A new clip needs a line there and nothing else in the renderer. `actors/footing.ts` leaves a foot that stands where it is and lets him take a step when it is left behind; the tower does without it and looks as it always did (`tests/figureMotion.test.ts` holds its poses). A clip can also be shown in part, from one frame to another over a given time: `part` in `src/world/moves.ts` says which.
 
-In the open world all of this is behind the flag `footwork` (`?try=footwork`). With it other players also go evenly between two words of the region (`glide.ts`), and one's own fighter turns with the stick instead of after the region has answered. `LocalMotion` in `src/world/prediction.ts` remembers which command turned him last, so he stays turned after the stick is let go, and a foretold blow goes the same way, until the region has heard of that command. It also tells the legs whether he is on his way: his speed in a single picture does not, because every word of the region puts him right by a few centimetres. Without it only one's own fighter has legs and torso apart, and all others play one clip with the whole body. Whoever is more than 16 metres away is moved 15 times a second, on every quality: closer by it would show. `node scripts/verify/world-motion.mjs` measures it with the flag off and on in about two minutes: how far feet slide, whether he runs on while the stick is held, whether he turns round in one go, where a body faces after twenty dashes and cuts, how far a joint jumps at a change of state, and what twelve fighters cost on `low`. With `--sheets strike,dash,skill,hurt,turn,tap,cut,stop,fall,down,shaken,away,stroll,sprint,round` it writes rows of pictures instead, and `--try clips` turns another flag on for all of it.
+In the open world all of this is behind the flag `footwork`, which is open (`?try=-footwork` shuts it). With it other players also go evenly between two words of the region (`glide.ts`), and one's own fighter turns with the stick instead of after the region has answered. `LocalMotion` in `src/world/prediction.ts` remembers which command turned him last, so he stays turned after the stick is let go, and a foretold blow goes the same way, until the region has heard of that command. It also tells the legs whether he is on his way: his speed in a single picture does not, because every word of the region puts him right by a few centimetres. Without it only one's own fighter has legs and torso apart, and all others play one clip with the whole body. Whoever is more than 16 metres away is moved 15 times a second, on every quality: closer by it would show. `node scripts/verify/world-motion.mjs` measures it with the flag off and on in about two minutes: how far feet slide, whether he runs on while the stick is held, whether he turns round in one go, where a body faces after twenty dashes and cuts, how far a joint jumps at a change of state, and what twelve fighters cost on `low`. With `--sheets strike,dash,skill,hurt,turn,tap,cut,stop,fall,down,shaken,away,stroll,sprint,round` it writes rows of pictures instead, and `--try clips` turns another flag on for all of it.
 
 ## How models are packed
 

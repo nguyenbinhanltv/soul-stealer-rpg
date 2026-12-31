@@ -62,6 +62,7 @@ export function useRematch({ last, me, hero, view, device, level, send }: Terms)
     if (due) again ? accept() : barred ? want(false) : invite();
   }, [due]);
   const press = () => {
+    if (last.machine) return send(`vs:machine:${blade}${last.even ? ':even' : ''}${device}`);
     if (last.shade) return send(`vs:shade:${blade}:${level}${device}`);
     if (asks) return accept();
     if (out) return send('vs:decline');

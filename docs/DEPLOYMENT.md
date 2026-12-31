@@ -23,11 +23,11 @@ Do not change the game with `kubectl`. Argo CD puts back whatever the branch say
 
 ### Character data and invitations
 
-The ingress sends only `/world/` to `soul-stealer-rpg-world`. Keep `/metrics` and `/readyz` on the internal service. The original game and `/api/` still use the web pod and leaderboard volume. The current world runs a single gateway with two region processes, with an initial invitation limit of four players per region. This is a trial setting. [Load measurements](mmorpg/playtest.md) have not established safe capacity.
+The ingress sends only `/world/` to `soul-stealer-rpg-world`. Keep `/metrics` and `/readyz` on the internal service. The original game and `/api/` still use the web pod and leaderboard volume. The current world runs a single gateway with two region processes, with an initial invitation limit of four players per region and `WORLD_ARENA_LIMIT=4` matches at once. These are trial settings. [Load measurements](mmorpg/playtest.md) have not established safe capacity.
 
 The manifest provisions a dedicated single-instance PostgreSQL 18 cluster on 5 GiB of Longhorn storage. The operator supplies the [application connection URI](https://cloudnative-pg.io/docs/1.31/applications/) and the [server CA](https://cloudnative-pg.io/docs/1.31/ssl_connections/). The world pod mounts only the public CA certificate and verifies the server name. No database credentials or invitation code belong in Git. The gateway holds game state, so this build has no Redis dependency.
 
-The cluster and leaderboard claim are protected from Argo CD pruning. Rolling back to the previous two-image release removes world access but keeps the database. This single-node setup still needs an off-host backup and a tested restore before a wider launch. Keep the database when rotating invitations. Replace only the invitation Secret through the cluster's secret management process, then restart the world from Argo CD. Existing characters retain their sessions.
+The cluster and leaderboard claim are protected from Argo CD pruning. Rolling back to the previous two-image release removes world access but keeps the database. This single-node setup has no off-host backup of the database: the owner decided on 30 December 2026 that none is needed, so losing the node loses the characters and accounts for good. Until then a backup and a tested restore were a condition for a wider launch. Keep the database when rotating invitations. Replace only the invitation Secret through the cluster's secret management process, then restart the world from Argo CD. Existing characters retain their sessions.
 
 ### Sign-in with Google
 
@@ -42,7 +42,7 @@ The client file holds a secret. Never put it in this repository.
 
 ### Receipts for the Tower
 
-What a run in the Tower is worth in the open world is signed by the leaderboard and checked by the world. Each reads its half of an Ed25519 key from a Secret of its own, `soul-stealer-rpg-receipt` and `soul-stealer-rpg-world-receipts`. Both are optional, and without them nobody signs or believes anything. The feature that uses them, `tower`, is still off. [Keys, a leak, the order of opening and the way back](mmorpg/operations.md#thap).
+What a run in the Tower is worth in the open world is signed by the leaderboard and checked by the world. Each reads its half of an Ed25519 key from a Secret of its own, `soul-stealer-rpg-receipt` and `soul-stealer-rpg-world-receipts`. Both are optional, and without them nobody signs or believes anything. The feature that uses them, `tower`, is open since 31 December 2026; before that it was off. [Keys, a leak, the order of opening and the way back](mmorpg/operations.md#thap).
 
 ```sh
 bash scripts/k3s.sh receipts new      # makes the key, or changes it; what the one before has signed still counts

@@ -303,7 +303,53 @@ const ways = {
     await a.order('vs:leave');
     await until(() => players.every((p) => p.frame && !p.frame.duel), 'called off');
   },
-  /** Alone in the queue. The gear is that of the other one, whom nothing on the page names. */
+  /** Alone in the queue, until a machine comes by itself. It is called what it is from the first count to the result, after
+   * which nothing is looked for until the next press. One of them wants equal strength, so the two never meet each other. */
+  async machine() {
+    const alone = async (p, width, even) => {
+      if (!p.frame.arena) {
+        await p.order('arena:enter');
+        await until(() => p.frame?.arena && p.arena, 'arena');
+      }
+      await p.opens();
+      if (even) await p.press('Cân bằng');
+      await p.sees(/Quá \d+ giây chưa có ai thì bạn đấu với máy/);
+      await p.press('Tìm trận');
+      await p.sees(/Sau \d+ giây đấu với máy/);
+      await p.page.waitForTimeout(700);
+      await fits(p, '.hub-search', true);
+      await p.shot('rounds-machine-search' + width);
+      await until(() => p.frame.duel && p.arena.match?.machine, 'the machine', 20000);
+      assert.equal(p.arena.match.machine, 'new');
+      assert.equal(!!p.arena.match.even, even);
+      await p.sees('Đấu với máy');
+      await p.page.waitForTimeout(700);
+      await p.shot('rounds-machine-found' + width);
+      await until(() => !p.frame.duel.count, 'start');
+      await p.page.keyboard.press('Space', { delay: 80 });
+      await p.page.waitForTimeout(2500);
+      assert.ok([...p.slots.values()].some((x) => x.id === 'shade' && x.name === 'Máy'), 'It is not called a machine');
+      await p.shot('rounds-machine' + width);
+      await until(() => !p.frame.duel && p.arena.last?.machine, 'the end', 60000);
+      assert.ok(!p.arena.search && !p.arena.match, 'The search goes on behind the result');
+      await p.sees(/đấu với máy, tay nghề mới. Không ghi kết quả/);
+      await p.page.waitForTimeout(900);
+      await fits(p, '.result', true);
+      await p.shot('rounds-machine-over' + width);
+      await p.press('Đấu lại');
+      await until(() => p.frame.duel && p.arena.match?.machine && p.arena.search, 'another one', 20000);
+      assert.equal(!!p.arena.search.even, even);
+      await p.order('vs:leave');
+      await until(() => !p.frame.duel && !p.arena.match, 'given up');
+      assert.ok(!p.arena.search, 'Whoever gives up is still looking');
+    };
+    await Promise.all(players.map((p, i) => alone(p, i ? '-small' : '', !!i)));
+    assert.equal((await matches()).length, count);
+    // What is chosen on the page of the arena stays chosen for the matches after this one.
+    await players[1].opens();
+    await players[1].press('Sức thật');
+  },
+  /** The gear is that of the other one, whom nothing on the page names. */
   async shadow() {
     const [a] = players;
     if (!a.frame.arena) {
@@ -311,31 +357,24 @@ const ways = {
       await until(() => a.frame?.arena && a.arena, 'arena');
     }
     await a.opens();
-    await a.press('Tìm trận');
-    await a.page.keyboard.press('Escape');
-    await until(() => a.arena.search?.shade, 'shadow', 20000);
-    // With no page open it is said, and the button leads there.
-    await a.sees('Trong lúc chờ, hãy đấu với một cái bóng');
-    await a.shot('rounds-shadow-hud');
-    await a.press('Đấu bóng');
+    await a.page.getByRole('button', { name: 'Bóng', exact: true }).click();
     await a.page.waitForTimeout(1200);
-    await a.shot('rounds-shadow-offer');
-    assert.equal(a.arena.search.shade.name, '');
+    await a.shot('rounds-shadow-page');
     await a.press('Mới');
     await a.press('Đấu bóng');
     await until(() => a.frame.duel && a.arena.match?.shade, 'shadow fight');
+    assert.ok(!a.arena.match.machine);
+    assert.equal(a.arena.match.sides[1].name, '');
     await until(() => !a.frame.duel.count, 'start');
-    await stir();
+    await a.page.keyboard.press('Space', { delay: 80 });
     await a.page.waitForTimeout(3500);
     await a.shot('rounds-shadow');
     await until(() => !a.frame.duel && a.arena.last, 'the end', 60000);
-    assert.ok(a.arena.last.shade && a.arena.search, 'The search does not go on');
+    assert.ok(a.arena.last.shade);
     await a.shot('rounds-shadow-over');
     assert.equal((await matches()).length, count);
     // It was no match that is written down, and the page says so.
     await a.sees('Không ghi kết quả.');
-    await a.opens();
-    await a.press('Hủy tìm');
   },
   /** Nobody is near enough, but there is somebody. It takes both to agree, and both can read how far apart they are. */
   async wide() {

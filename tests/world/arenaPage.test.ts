@@ -13,7 +13,7 @@ import { WorldVersus } from '../../src/ui/WorldVersus';
 import { freshHero } from '../../src/world/build';
 import type { Calling } from '../../src/world/callings';
 import { features, unlock } from '../../src/world/journey';
-import type { Frame, Pose } from '../../src/world/protocol';
+import { HZ, type Frame, type Pose } from '../../src/world/protocol';
 import { places } from '../../src/world/shore';
 import { corner, newRecord, ringCenter, rival, type ArenaView, type Corner, type DuelView, type Outcome } from '../../src/world/versus';
 import { shown as line } from './spoken';
@@ -74,6 +74,24 @@ it('searches instead of raising a flag, and keeps the list of who is there while
   expect(waiting).not.toContain('[Tìm trận]');
   expect(shown({ peers, search: seeking }, { tab: 'invite' })).toContain('[Mời Liên ]');
   expect(page + list + waiting).not.toContain('cờ');
+});
+it('says before and during a search when a machine comes, and afterwards that it was one', () => {
+  const at = (since: number, more = {}) => search({ search: { since, might: 1000, reach: 5, ...more } });
+  expect(search({})).toContain('Quá 30 giây chưa có ai thì bạn đấu với máy.');
+  expect(at(0)).toMatch(/0:30 máy .*Chưa có ai khác đang tìm\. Sau 20 giây đấu với máy\./);
+  // Then only a room can be missing, or the answer to a question about somebody real.
+  expect(at(600 - 40 * HZ)).toContain('Sàn cho máy đang kín');
+  expect(at(600 - 40 * HZ, { wide: { ...son, might: 1100, until: 700 } })).not.toContain('máy đang kín');
+  // Nothing of it stands in a search for the place.
+  const ranked = at(0, { ranked: true });
+  expect(ranked).toContain('1:00 đấu bóng');
+  expect(ranked).not.toMatch(/máy/i);
+  const lost = { ...fallen, winner: 1 as const, score: [40, 100] as [number, number] },
+    foe = { ...pair()[1], id: 'shade', name: '' },
+    page = result({ id: 'm', shade: true, machine: 'used', sides: [pair()[0], foe], score: [0, 2], winner: 1, blades: ['slash', 'slash'], rounds: [lost, lost] });
+  expect(page).toContain('Võ Đài, đấu với máy, tay nghề quen. Không ghi kết quả.');
+  expect(page).toMatch(/Máy (hạ bạn|còn|thắng)/);
+  expect(page).not.toMatch(/bóng/i);
 });
 it('says of somebody further away what the difference goes by and how long the question stands', () => {
   const wide = { ...son, might: 1100, until: 600 + 14.5 * 60 };
@@ -191,6 +209,8 @@ it('asks for another match with the blade of the last one, also if no round of i
   expect(press({})).toBe('vs:invite:pierce:b:desk');
   expect(press({ from: lien })).toBe('vs:accept:pierce:b:desk');
   expect(press({}, { shade: true })).toBe('vs:shade:pierce:used:desk');
+  expect(press({}, { shade: true, machine: 'good' })).toBe('vs:machine:pierce:desk');
+  expect(press({}, { shade: true, machine: 'good', even: true })).toBe('vs:machine:pierce:even:desk');
 });
 it('keeps health and danger on the result of whoever is out in the open world again', () => {
   const last: Outcome = { id: 'm', sides: pair(), score: [0, 0], winner: null, rounds: [fallen], blades: ['slash', 'slash'], home: true };
