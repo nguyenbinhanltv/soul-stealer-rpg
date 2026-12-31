@@ -85,7 +85,7 @@ it('sends a useful cause on the fatal tick only to the fallen fighter and clears
   for (let i=0;i<200 && p.hp;i++) z.step();
   expect(p.hp).toBe(0);
   const f = new Interest().frame(z,p,0);
-  expect(f.fallen).toBe('Quét rộng · Lướt qua mép quạt');
+  expect(f.fallen).toBe('Thạch Vệ · Quét rộng · Lướt qua mép quạt');
   expect(w.warn).toBe(0);
   z.t = p.dead;
   expect(z.respawn(p,false)).toBe(true);

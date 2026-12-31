@@ -65,6 +65,7 @@ import {
   type Point,
 } from './shore';
 import type { LordKind } from './lords';
+import { say } from './say';
 import type { Slot } from '../slots';
 import { follow, guardAt, perfect } from './timing';
 import { threatened, windup } from './telegraph';
@@ -833,6 +834,7 @@ export class Zone {
           if (!alive(f) || !underBamboo(b, s.angle, f)) continue;
           f.combat = this.t + sec(5);
           this.hurt(f, 15);
+          if (!f.hp && !this.challenge) f.fallen = say('tidings.fellBamboo');
         }
     }
   }
@@ -1316,7 +1318,7 @@ export class Zone {
       this.spent(p);
       this.bufferedDash.delete(p);
       p.dead = this.t + sec(8);
-      if (this.areaPreview && cause && !this.challenge) p.fallen = fellTo(cause);
+      if (cause && !this.challenge) p.fallen = fellTo(cause);
       this.deaths++;
       p.souls = 0;
       this.halt(p);
