@@ -49,12 +49,12 @@ const circle: Effect = { type: 'cast', by: 'seal', skill: 'inscribe', amount: 1,
 describe('without the flag', () => {
   it('nothing of the new look is even compiled', () => {
     const { fx, scene } = play({}, false, 1, () => {}),
-      { material } = seen(scene, 'seals') as Mesh<Mesh['geometry'], ShaderMaterial>;
-    expect(material.defines).not.toHaveProperty('DEEP');
-    fx.layered = true;
-    expect(material.defines).toHaveProperty('DEEP');
-    fx.layered = false;
-    expect(material.defines).not.toHaveProperty('DEEP');
+      // The second is the mark on whoever stands open to Nhất Thiểm: a ring as it was, two threads with the flag.
+      defines = ['seals', 'issen'].map((name) => (seen(scene, name) as Mesh<Mesh['geometry'], ShaderMaterial>).material.defines);
+    for (const on of [false, true, false]) {
+      fx.layered = on;
+      for (const d of defines) expect('DEEP' in d).toBe(on);
+    }
   });
   it('a circle keeps its teeth', () => {
     const kinds = new Set<number>();

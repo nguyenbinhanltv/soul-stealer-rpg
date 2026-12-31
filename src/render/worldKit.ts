@@ -92,7 +92,7 @@ export class WorldKit {
     this.splinters = new Shards(ctx, uniforms);
     this.discs = new Discs(ctx, uniforms, brush, FIGHTERS, 0.45);
     this.shadows = new Phantoms(ctx, uniforms, { name: 'shadows', model: 'onesword', ...SHADOWS });
-    this.slits = new Slits(ctx, uniforms, 2 * FIGHTERS);
+    this.slits = new Slits(ctx, uniforms, 2 * FIGHTERS, this.depth);
     this.strokes = new Strokes(ctx, uniforms, brush);
     this.inks = new Inks(ctx, uniforms, brush);
     this.great = new GreatSword(ctx);

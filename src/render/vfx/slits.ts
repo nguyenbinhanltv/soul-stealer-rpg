@@ -2,6 +2,7 @@
 import { PlaneGeometry, type IUniform } from 'three';
 import type { RenderContext } from '../contracts';
 import { LiveBatch } from './batch';
+import type { Depth } from './depth';
 import { COLORS, effectMaterial, ORDER } from './shading';
 
 type Spot = Readonly<{ x: number; z: number }>;
@@ -65,11 +66,18 @@ void main() {
   float w = (0.03 + 0.075 * left) * x + 0.002;
   float slit = x * exp(-p.y * p.y / (w * w));
   float sheath = x * exp(-p.y * p.y / (w * w * 7.0));
+#ifdef DEEP
+  // Two threads along it, for no ring is a sword's. They burn down towards the middle, and what has burnt can still be told.
+  float rail = 1.0 - smoothstep(0.009, 0.009 + px * 1.5, abs(abs(p.y) - 0.21));
+  float ends = 1.0 - smoothstep(0.7, 0.86, abs(p.x));
+  float ring = rail * ends * mix(0.05, 1.0, 1.0 - smoothstep(0.86 * left - 0.05, 0.86 * left, abs(p.x)));
+#else
   // The ring round it burns down like a fuse, from both ends of the slit at once.
   float a = abs(atan(p.y, p.x)) / 3.14159;
   float quarter = 1.0 - abs(a * 2.0 - 1.0);
   float lit = smoothstep(1.0 - left - 0.04, 1.0 - left + 0.02, quarter);
   float ring = (1.0 - smoothstep(0.018, 0.018 + px * 1.5, abs(l - 0.66))) * lit;
+#endif
   float beat = 0.88 + 0.12 * sin(vState.z * 21.0 + vState.w * 6.0);
   vec3 light = hot * (slit * 2.6 * beat + ring * 0.8) + uTint * (sheath * 0.8 + ring * 0.9);
   paint(light * power, saturate(slit * 0.8 + sheath * 0.35 + ring * 0.6) * saturate(power));
@@ -80,11 +88,12 @@ export class Slits {
   private readonly batch: LiveBatch;
 
   /** `most`: how many slits and threads there may be at a time. */
-  constructor(ctx: Pick<RenderContext, 'scene'>, uniforms: Record<string, IUniform>, most: number) {
+  constructor(ctx: Pick<RenderContext, 'scene'>, uniforms: Record<string, IUniform>, most: number, depth?: Depth) {
+    const material = effectMaterial('issen', { uNoise: uniforms.uNoise, uTint: { value: COLORS.soul } }, VERTEX, FRAGMENT);
     this.batch = new LiveBatch(ctx.scene, {
       name: 'issen',
       shape: new PlaneGeometry(1, 1),
-      material: effectMaterial('issen', { uNoise: uniforms.uNoise, uTint: { value: COLORS.soul } }, VERTEX, FRAGMENT),
+      material: depth?.wears(material) ?? material,
       layout: { aFrom: 4, aTo: 4, aState: 4 },
       capacity: most,
       order: ORDER.glint,
