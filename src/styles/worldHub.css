@@ -271,6 +271,10 @@
   }
 }
 @media (--upright-tight) {
+  /* On the narrowest phone the third column of thumbs, empty or not, reaches under a row of three, so there they stand two by two. */
+  .world[data-touch='true'][data-keys] .hub-tools {
+    max-width: min(132px, 100vw - var(--edge) - var(--east) - 3 * (var(--thumb) + var(--thumb-gap)));
+  }
   .world[data-touch='true'] .hub-tools button:first-child {
     order: 2;
   }
@@ -278,12 +282,6 @@
     left: 0;
     bottom: 100%;
     max-width: 132px;
-  }
-}
-/* The third column of thumbs reaches under a row of three on the narrowest phone. */
-@media (orientation: portrait) and (max-width: 345px) {
-  .world[data-touch='true'][data-keys] .hub-tools {
-    max-width: 88px;
   }
 }
 /* Too narrow for the readout beside the hexagons, so it stands above them, and the warning above it as ever. */
