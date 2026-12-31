@@ -6,6 +6,7 @@ import { always, nudge, patient, phases, secondsOf, type Heard, type Move } from
 import { beyond, constrain, distance, offset, toward, type Point } from '../shore';
 import type { Slot } from '../../slots';
 import type { Ground, Needs, Reason } from './craft';
+import { spot } from './spot';
 
 export const skills = {
   /** Bày Trận. */
@@ -42,6 +43,20 @@ export const skills = {
       sparks: [16],
       sound: [{ at: 0, name: 'slash', rate: 1.45 }, { at: 8, name: 'dash', gain: 0.8 }, { at: 16, name: 'volley', rate: 1.6, gain: 0.6 }],
     },
+  },
+  /** Điểm Tinh: one dab of ink on the ground far from her, which stays there as a star. A line joins the circle next to it with it. */
+  star: {
+    button: 'q',
+    ...phases(18, 0, 12),
+    cancelFrom: always,
+    buffer: patient,
+    cooldown: 360,
+    clip: 'inscribe',
+    part: { from: 4, to: 30, takes: 23 },
+    rooted: true,
+    stays: true,
+    marks: { hits: [18], trail: [0, 14], sparks: [18], sound: [{ at: 0, name: 'slash', rate: 1.45 }, { at: 18, name: 'cleave', rate: 1.5, gain: 0.8 }] },
+    feel: { holds: [4], flies: true, push: { at: 18, ...nudge } },
   },
   /** Đại Trận: a second ring around the first, which the beats of her circles charge. The drum goes on until 24, faster and
    * faster, and then nothing is heard until the view steps back on 32. */
@@ -92,6 +107,12 @@ export const skills = {
 export type Circle = Point & { id: number; radius: number; left: number; of: readonly Family[] };
 /** From how far off she still has a hold on it. */
 export const reach = 12;
+/** Điểm Tinh. It falls on the nearest enemy within `far` metres, or `ahead` of her, and at her own feet as soon as one of them has come
+ * within its `radius`: then it drives the light ones so many metres away. It lasts so many ticks. The circle nearest to it, if that
+ * is within `joins`, strikes with each of its beats along the way there as well, so far to either side. `power` in first cuts. */
+export const star = { far: 9, ahead: 5, radius: 1.8, power: 0.45, lasts: 480, joins: 12, half: 0.6, push: { metres: 1.2, over: 8 } } as const;
+/** Its stages: it falls, a beat has run along the line, from the circle to it, and it is gone. */
+export const shines = { begins: 0, falls: 1, beats: 2, fades: 3 } as const;
 /** Di Trận: the first and the last frame in which she is on her way. On the first one the circle is where she stood. */
 export const glide = { from: skills.shift.startup, to: skills.shift.startup + skills.shift.active } as const;
 /** Đại Trận: how far the circle goes from then on, what its opening does to everybody in it and what each beat after that is
@@ -125,11 +146,12 @@ const frames: Record<Work, readonly (readonly [stage: number, frame: number])[]>
   unseal: [[0, 0], [1, 6], [2, skills.unseal.startup]],
 };
 /** The stages of a skill that her own page shows without waiting for the region, and in which frame. */
-export const led = (skill: string): (typeof frames)[Work] | undefined => (isWork(skill) ? frames[skill] : undefined);
+export const led = (skill: string): (typeof frames)[Work] | undefined => (isWork(skill) ? frames[skill] : skill === 'star' ? [[shines.begins, 0]] : undefined);
 /** Lightning cracks where wind blows and stone breaks. */
 const voices: Record<Family, Heard> = { slash: skills.unseal.marks.sound[1], pierce: { at: 14, name: 'bolt', rate: 0.6, gain: 2 }, crush: skills.unseal.marks.sound[2] };
 /** What is heard when a skill gets to one of its stages, which an event of the kind `act` tells. */
 export function heard(skill: string, stage = 0, family: Family = 'slash'): Heard | undefined {
+  if (skill === 'star') return skills.star.marks.sound[stage];
   if (skill === 'unseal') return stage === stages.unseal.bursts ? voices[family] : stage === stages.unseal.gathers ? skills.unseal.marks.sound[0] : undefined;
   return isWork(skill) ? skills[skill].marks.sound[stage] : undefined;
 }
@@ -151,9 +173,33 @@ export const fresh = () => ({
   work: undefined as { skill: 'grand' | 'unseal'; began: number; rings: readonly number[] } | undefined,
   /** Her circles that stand. */
   circles: [] as readonly Circle[],
+  /** The star she is about to dab, on whom, and the one that lies there. */
+  dab: undefined as { began: number; at: Point; foe: string } | undefined,
+  star: undefined as { began: number; at: Point; family: Family } | undefined,
+  /** Those that one at her feet drives away, from where, and the last tick in which it does. */
+  driven: undefined as { ids: string[]; from: Point; until: number } | undefined,
 });
-/** What her own page is told of it. */
-export type Seen = { charge: number; circles?: readonly Circle[] };
+/** Which of these circles the star is joined with. */
+export function joined<T extends Point>(at: Point, circles: Iterable<T>): T | undefined {
+  let best: T | undefined,
+    least: number = star.joins;
+  for (const c of circles) {
+    const d = distance(c, at);
+    if (d > least) continue;
+    best = c;
+    least = d;
+  }
+  return best;
+}
+/** Where she puts it: on somebody outside her circles if she can, for the line to him runs through nobody else's place, and on the
+ * nearest one otherwise. */
+export function starred<T extends Point>(from: Point, face: number, steers: boolean, foes: Iterable<T>, circles: readonly (Point & { radius: number })[]) {
+  const all = [...foes],
+    put = spot(from, face, steers, all.filter((f) => circles.every((c) => distance(c, f) > c.radius)), star);
+  return put.foe ? put : spot(from, face, steers, all, star);
+}
+/** What her own page is told of it. `star`: for how many ticks more it lies there. */
+export type Seen = { charge: number; circles?: readonly Circle[]; star?: Point & { left: number } };
 
 const share = (a: number, b: number, part: number) => a + (b - a) * part;
 /** So much of the way from one place to the other. */

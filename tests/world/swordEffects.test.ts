@@ -73,6 +73,7 @@ function play(f: Setup, skill: keyof typeof stages, remote?: true, each: (frame:
       issen: { 0: [s.begins, at, end], [flash.from]: [s.leaves, at, end], [flash.to]: [s.arrives, at, end], [skills.issen.startup]: [s.opens, at, end] },
       wheel: { 0: [s.begins, at], 36: [s.turns, at], 72: [s.turns, at], 100: [s.flies, at] },
       myriad: { 0: [s.begins, at, pt(0, 3)], 45: [s.rises, at, pt(0, 3)], 165: [s.gathers, at, pt(0, 3)], 192: [s.hangs, at, pt(0, 3)], [myriad]: [s.falls, at, pt(0, 3)] },
+      moon: { 0: [s.begins, at, offset(at, 0, 4)], 16: [s.opens, offset(at, 0, 4), offset(at, 0, 5)], 120: [s.called, offset(at, 0, 4), offset(at, 0, 5)], 132: [s.shuts, offset(at, 0, 4), offset(at, 0, 5)] },
     }[skill] as unknown as Record<number, [number, ReturnType<typeof pt>, ReturnType<typeof pt>?]>;
   for (let i = 0; i < 420; i++) {
     if (says[i]) {
@@ -86,10 +87,10 @@ function play(f: Setup, skill: keyof typeof stages, remote?: true, each: (frame:
 const all = Object.keys(stages) as (keyof typeof stages)[];
 
 it('keeps every skill within what the plan gives it, and those of others below that', () => {
-  const lights = { thrust: 12, wheel: 4, myriad: 9, issen: 6 },
-    marks = { thrust: 2, wheel: 1, myriad: 6, issen: 2 },
-    walls = { thrust: 0, wheel: 1, myriad: 2, issen: 1 },
-    drums = { thrust: 0, wheel: 1, myriad: 3, issen: 0 };
+  const lights = { thrust: 12, wheel: 4, myriad: 9, issen: 6, moon: 2 },
+    marks = { thrust: 2, wheel: 1, myriad: 6, issen: 2, moon: 2 },
+    walls = { thrust: 0, wheel: 1, myriad: 2, issen: 1, moon: 0 },
+    drums = { thrust: 0, wheel: 1, myriad: 3, issen: 0, moon: 0 };
   for (const skill of all) {
     const [his, others] = ([undefined, true] as const).map((remote) => {
       const f = field(),

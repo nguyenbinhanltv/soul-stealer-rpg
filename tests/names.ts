@@ -8,6 +8,7 @@ const names = `
   Tầm, Lâm, Vân
   Thạch Vệ, Thạch Quỷ, Hộ Hồn, Chủ đèn, Đôi quỷ, Tướng giữ chuông, Thạch tướng
   Nguyệt Đao, Kinh Lôi, Phá Sơn, Liên Kình, Điểm Kình, Băng Kình, Phong Trận, Lôi Trận, Thạch Trận
+  Huyền Nguyệt, Khép Nguyệt, Thốn Lôi, Điểm Tinh
   Phi Kiếm, Song Kình, Bày Trận, Phản Kiếm, Phản Quyền, Phản Phù, Lướt Kiếm, Lướt Quyền, Lướt Phù
   Lãng Khách, Hồn Chủ, Kiếm Khách, Kiếm Hào, Kiếm Thánh, Kiếm Ma, Quyền Khách, Quyền Hào, Quyền Thánh, Quyền Ma, Trận Khách, Trận Hào, Trận Thánh, Trận Ma
   Tĩnh Thủy, Lưu Thủy, Nhất Thiểm, Xuyên Vân, Vạn Kiếm Quy Tông, Vạn Kiếm, Kiếm Luân, Kiếm Trận, Phản Kiếm Liên Hoàn

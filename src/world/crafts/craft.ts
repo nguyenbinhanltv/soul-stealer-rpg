@@ -15,10 +15,13 @@ import * as sword from './sword';
  * lies too far off, `shut`, there is no way to it, and `beats`, too few of them have struck anybody. */
 export type Reason = 'rest' | 'far' | 'blades' | 'held' | 'away' | 'shut' | 'beats' | NonNullable<Move['needs']>;
 /** All that somebody may have, whatever he fights as. Without the feature of his calling he has none of it. */
-export type Own = ReturnType<typeof sword.fresh> & ReturnType<typeof fist.fresh> & ReturnType<typeof seal.fresh>;
-export const fresh = (): Own => ({ ...sword.fresh(), ...fist.fresh(), ...seal.fresh() });
+export type Own = ReturnType<typeof sword.fresh> & ReturnType<typeof fist.fresh> & ReturnType<typeof seal.fresh> & {
+  /** His Q is the one that keeps his feet where they are. Never in a match. */
+  still?: boolean;
+};
+export const fresh = (still = false): Own => ({ ...sword.fresh(), ...fist.fresh(), ...seal.fresh(), ...(still && { still }) });
 /** And what his page is told of it. That it is told anything means that he has all his skills. */
-export type Seen = Partial<sword.Seen & fist.Seen & seal.Seen>;
+export type Seen = Partial<sword.Seen & fist.Seen & seal.Seen & { still: boolean }>;
 /** Where one can walk: in this area, over its water in winter if the ice bears him, and in a match not beyond the rope. */
 export type Ground = readonly [area: Area, winter: boolean, iceOpen: boolean, rope?: Point & { radius: number }];
 /** The same of what a page is told. The rope is the end of it only where both have all their skills. */

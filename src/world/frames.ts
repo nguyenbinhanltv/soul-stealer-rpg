@@ -74,6 +74,8 @@ export type Move = {
   loops?: true;
   /** It keeps his feet where they are, or takes him along itself. */
   rooted?: true;
+  /** Only with the switch `skills_still`, where it takes the place of the one on the same key that carries him. */
+  stays?: true;
   marks: Marks;
   feel?: Feel;
   /** Frames until what it left on the ground strikes again. A circle goes on like that for as long as it lies. */

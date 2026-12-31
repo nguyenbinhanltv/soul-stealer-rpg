@@ -85,7 +85,8 @@ export function Training({ hero, frame, self, page, tab, open, track, plain }: P
     },
     ...(craft
       ? skillsOf(calling, craft).map(({ id, slot, move: { cooldown } }) => {
-          const { name, short, icon, says, takes, outside } = look[id]!,
+          const face = look[id]!,
+            { name, short, icon, says, takes, outside } = { ...face, ...(craft.still && face.still) },
             text = t(says) + (outside && !frame.duel && !frame.arena ? ' ' + t(outside) : ''),
             own = { name: t(short), whole: t(name), hint: <ActionHint action={slot} /> };
           return id === home

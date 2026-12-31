@@ -100,6 +100,7 @@ The rest of the open world opens in groups: `ground`, `story`, `people`, `runs`,
 | `world-fights.mjs` | All five guardians of the dungeons by keyboard, nothing skipped. `HK_FIGHT=kiln:1` takes one, and needs 2 to 4 min for it | 3 min |
 | `world-fist.mjs` | The fist fighter: figure, moves, what others see | 68 s |
 | `world-seal.mjs` | The array master, the same way | 35 s |
+| `world-still.mjs` | The Q of all three callings over the real server, with what the public one has open and without a database: nobody is carried away, and the moon, the thunder and the star strike | 40 s |
 | `world-arts.mjs` | The lessons of the three arts, with a real answer to a real blow | 3 min |
 | `world-depth.mjs` | One art through the realms, an own order, the second page on touch | 2 min |
 | `world-realms.mjs` | The trial of a realm, a second try, its page at six sizes | 45 s |
