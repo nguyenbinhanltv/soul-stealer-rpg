@@ -92,14 +92,16 @@ export function arrive({ clock, glints, marks }: Strip, { x, z, dirX, dirZ, powe
 
 /** The same in the Tower. */
 export function createLunge(kit: Kit): SceneSystem {
-  const whole = (e: Pick<Extract<GameEvent, { type: 'thrust' | 'hit' }>, 'x' | 'z' | 'dirX' | 'dirZ'>): Lunge => ({ x: e.x, z: e.z, dirX: e.dirX, dirZ: e.dirZ, power: 1, share: 1, sparkles: true });
+  const { deep } = kit;
+  const strip: Strip = deep ?? kit;
+  const whole = (e: Pick<Extract<GameEvent, { type: 'thrust' | 'hit' }>, 'x' | 'z' | 'dirX' | 'dirZ'>): Lunge => ({ x: e.x, z: e.z, dirX: e.dirX, dirZ: e.dirZ, power: 1, share: 1, sparkles: true, threads: !!deep });
   return {
     name: 'vfx.lunge',
     onEvent(event) {
-      if (event.type === 'thrust') drawBack(kit, whole(event));
-      else if (event.type === 'thrustLeave') leave(kit, whole(event));
-      else if (event.type === 'hit' && event.source === 'thrust') meet(kit, whole(event));
-      else if (event.type === 'thrustArrive') arrive(kit, { ...whole(event), x: event.fromX, z: event.fromZ }, Math.hypot(event.x - event.fromX, event.z - event.fromZ));
+      if (event.type === 'thrust') drawBack(strip, whole(event));
+      else if (event.type === 'thrustLeave') leave(strip, whole(event));
+      else if (event.type === 'hit' && event.source === 'thrust') meet(strip, whole(event));
+      else if (event.type === 'thrustArrive') arrive(strip, { ...whole(event), x: event.fromX, z: event.fromZ }, Math.hypot(event.x - event.fromX, event.z - event.fromZ));
     },
     update() {},
     dispose() {},

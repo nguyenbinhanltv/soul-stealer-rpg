@@ -127,6 +127,8 @@ export class CameraRig {
   shakeScale = 1;
   /** Whether it may leave him, for an entrance, a last stroke or a new season. */
   looks = true;
+  /** A share of its distance that it stands farther off for now, or below zero closer. */
+  apart = 0;
 
   private readonly shot: Shot = { ...TITLE };
   private readonly focus = new Vector3(0, TITLE.lift, 0);
@@ -398,7 +400,7 @@ export class CameraRig {
 
     const { camera, eye: focus, punch, recoil, view } = this;
     recoil.age += dt;
-    const far = view.distance * (1 + stepBack(recoil.age, this.looks ? this.shakeScale : 0, recoil));
+    const far = view.distance * (1 + this.apart + stepBack(recoil.age, this.looks ? this.shakeScale : 0, recoil));
     const flat = Math.cos(view.pitch) * far;
     camera.position.set(focus.x + Math.sin(view.yaw) * flat, focus.y + Math.sin(view.pitch) * far, focus.z + Math.cos(view.yaw) * flat);
     camera.position.x += wobble(1) * shake * 0.45 + punch.x * this.shakeScale;

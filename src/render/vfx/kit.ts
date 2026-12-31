@@ -11,6 +11,7 @@ import { Clock } from './clock';
 import { Debris, Scraps } from './debris';
 import { Glints } from './glints';
 import { Inks } from './inks';
+import { createDeep, type Deep } from './layered';
 import { Marks } from './marks';
 import { Phantoms } from './phantoms';
 import { Ribbons } from './ribbons';
@@ -48,6 +49,8 @@ export interface Kit {
   readonly blades: BladePoses;
   /** Those of the ronin's reflection. */
   readonly fangs: BladePoses;
+  /** What his own blows and skills are drawn with, if they are drawn in layers. */
+  readonly deep?: Deep;
 }
 
 export function createKit(ctx: RenderContext): Kit {
@@ -63,7 +66,7 @@ export function createKit(ctx: RenderContext): Kit {
     uHemi: { value: new Color() },
   };
   const brush = readBrush(ctx.assets);
-  return {
+  const kit: Kit = {
     ctx,
     clock: new Clock(),
     uniforms,
@@ -87,6 +90,7 @@ export function createKit(ctx: RenderContext): Kit {
     blades: new BladePoses(ctx.assets, ctx.stages.own, MAX_BLADES),
     fangs: new BladePoses(ctx.assets, ctx.stages.rival, RIVAL.blades[1]),
   };
+  return ctx.lens ? { ...kit, deep: createDeep(ctx, kit) } : kit;
 }
 
 const NONE: readonly BladeState[] = [];
@@ -96,7 +100,7 @@ const LEFTOVERS = 8;
 
 /** Runs before every other effect: moves the clock and the shared uniforms. */
 export function createOpening(kit: Kit): SceneSystem {
-  const { ctx, clear, clock, stamps, uniforms, sparks, shards, rubble, scraps, debris, blades, fangs } = kit;
+  const { ctx, clear, clock, deep, stamps, uniforms, sparks, shards, rubble, scraps, debris, blades, fangs } = kit;
   const { palette } = ctx.env;
   const pixels = new Vector2();
   const particles = [sparks, shards, rubble, scraps, debris];
@@ -109,6 +113,8 @@ export function createOpening(kit: Kit): SceneSystem {
     update(frame: FrameInfo, sim) {
       clock.advance(frame);
       uniforms.uNow.value = clock.now;
+      if (ctx.lens) ctx.lens.now = clock.now;
+      deep?.depth.feet(ctx.anchors.root.x, ctx.anchors.root.z);
       ctx.renderer.getDrawingBufferSize(pixels);
       uniforms.uPixel.value = (2 * Math.tan((ctx.camera.fov * Math.PI) / 360)) / Math.max(1, pixels.y);
       // The light a plain diffuse surface would get, as three computes it.
@@ -126,8 +132,8 @@ export function createOpening(kit: Kit): SceneSystem {
 
 /** Runs after every other effect: hands what they wrote to the graphics card. */
 export function createClosing(kit: Kit): SceneSystem {
-  const { clear, clock, ctx, stamps, arcs, walls, marks, glints, seals, phantoms, ribbons, strokes, inks, sparks, shards, rubble, scraps, debris } = kit;
-  const pools = [arcs, walls, marks, glints, seals, phantoms];
+  const { clear, clock, ctx, deep, stamps, arcs, walls, marks, glints, seals, phantoms, ribbons, strokes, inks, sparks, shards, rubble, scraps, debris } = kit;
+  const pools = [arcs, walls, marks, glints, seals, phantoms, ...(deep ? [deep.arcs, deep.walls, deep.marks, deep.glints, deep.seals] : [])];
   const streams = [ribbons, strokes, inks, sparks, shards, rubble, scraps, debris];
   return {
     name: 'vfx.close',

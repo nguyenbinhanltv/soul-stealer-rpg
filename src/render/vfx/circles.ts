@@ -4,9 +4,14 @@
  */
 import type { Vector3 } from 'three';
 import { SEAL, STAGES } from '../../game/sealTable';
-import type { CutForm, GameEvent, SealSkill, SimState } from '../../game/types';
+import type { Blow } from '../../game/callings/calling';
+import { isHittable } from '../../game/enemies/common';
+import { within } from '../../game/forms';
+import { turnBetween } from '../../game/math';
+import type { CutForm, DamageSource, GameEvent, SealSkill, SimState } from '../../game/types';
+import type { Enemy } from '../../game/world';
 import type { Effect } from '../../world/protocol';
-import { offset, toward, type Point } from '../../world/shore';
+import { distance, offset, toward, type Point } from '../../world/shore';
 import type { SceneSystem } from '../contracts';
 import { ascend } from '../worldFists';
 import { inkFor } from '../worldInk';
@@ -14,6 +19,7 @@ import { JADE, WorldSeals } from '../worldSeals';
 import { SealSkills } from '../worldSealSkills';
 import { Arcs } from './arcs';
 import type { Kit } from './kit';
+import { bendsOf, Layered, piecesOf } from './layered';
 import { Marks } from './marks';
 import { ORDER } from './shading';
 
@@ -28,14 +34,33 @@ const FORMS: Partial<Record<CutForm, Effect['form']>> = { thrust: 'narrow', whir
 /** The last stage of each, after which nothing can break it off. */
 const LAST: Record<Work, number> = { shift: STAGES.shift.arrives, grand: STAGES.grand.strikes, unseal: STAGES.unseal.bursts };
 
+/** What whoever is hit by the end of each is hit by. */
+const SOURCES: Partial<Record<Work, DamageSource>> = { grand: 'grand', unseal: 'unseal' };
+
+/** A stroke goes as far as the first one in its way, see `firstOf` in player.ts, unless it goes through all of them. */
+const meets = ({ enemies }: Readonly<SimState>, at: Point, facing: number, blow: Blow) => {
+  if (blow.bursts === undefined) return blow.range;
+  let first = Infinity;
+  let far = blow.range;
+  for (const enemy of enemies) {
+    const away = distance(at, enemy);
+    if (away - enemy.radius >= first || !isHittable(enemy as Enemy) || !within(blow, away, turnBetween(facing, toward(at, enemy)), enemy.radius)) continue;
+    first = away - enemy.radius;
+    far = Math.max(0.5, away);
+  }
+  return far;
+};
+
 export function createCircles(kit: Kit): SceneSystem {
-  const { arcs, clock, ctx, glints, shards, sparks, uniforms } = kit;
+  const { arcs, clock, ctx, deep, glints, shards, sparks, uniforms } = kit;
   const { anchors, env } = ctx;
   // What burns on the ground for seconds lies beneath every warning, unlike the other marks of the Tower.
-  const marks = new Marks(ctx, uniforms, ORDER.seal);
-  const gusts = new Arcs(ctx, uniforms, true);
-  const pools = [marks, gusts];
-  const pieces = {
+  const marks = deep?.marks ?? new Marks(ctx, uniforms, ORDER.seal);
+  const gusts = new Arcs(ctx, uniforms, true, deep?.depth);
+  // Those of the layers are drawn with everything else, see kit.ts.
+  const pools = deep ? [gusts] : [marks, gusts];
+  const layers = deep && piecesOf(kit, deep);
+  const pieces = layers ? Object.assign(layers, { gusts, dangers: marks }) : {
     ...{ arcs, gusts, marks, sparks, dangers: marks, lights: glints, faces: kit.seals, splinters: shards },
     get now() {
       return clock.now;
@@ -60,8 +85,11 @@ export function createCircles(kit: Kit): SceneSystem {
     systems: () => ['slash', 'pierce'] as const,
     // How it feels is the business of engine/feel.ts.
     shaken: () => {},
+    ...bendsOf(ctx),
   };
   const seals = new WorldSeals(pieces, light);
+  const layered = layers && new Layered(kit, layers, light, field, meets);
+  seals.layers = layered?.blows;
   const skills = new SealSkills(pieces, light, seals, { field });
 
   /** The circle that lies there by its number in the rules, and the one she draws. Here each has a number from its first stroke on. */
@@ -79,7 +107,9 @@ export function createCircles(kit: Kit): SceneSystem {
     const at = { x: toX, z: toZ };
     if (stage === STAGES.inscribe.begins) {
       drawn = ++last;
-      seals.place({ type: 'cast', x, z, to: at, family, ring: drawn, amount: tier }, clock.now, 1);
+      const cast: Effect = { type: 'cast', by: 'seal', x, z, to: at, family, ring: drawn, amount: tier };
+      layered?.tell(cast);
+      seals.place(cast, clock.now, 1);
     } else if (stage === STAGES.inscribe.gone) {
       // Without a circle of the rules it is the one that she has not closed.
       const ring = circle ? lies?.ring : drawn;
@@ -98,7 +128,11 @@ export function createCircles(kit: Kit): SceneSystem {
       if (sim.blessings.gather) seals.ripple({}, clock.now, 0.4, at, circle.radius, 0.5, 0.12, JADE, 0.9 * light.flash, 0.3);
     }
   };
-  const beat = (e: Point & Partial<Effect>) => seals.pulse({ type: 'pulse', ...e }, clock.now, 1);
+  const beat = (of: Point & Partial<Effect>) => {
+    const e: Effect = { type: 'pulse', by: 'seal', ...of };
+    layered?.tell(e, 'circle');
+    seals.pulse(e, clock.now, 1);
+  };
 
   const act = (event: Act, sim: Readonly<SimState>) => {
     const { skill, stage, x, z, toX, toZ, family, circle, count } = event;
@@ -114,7 +148,9 @@ export function createCircles(kit: Kit): SceneSystem {
     const ring = work?.lent || lies?.ring;
     if (!ring) return;
     const [at, to] = skill === 'shift' ? [{ x, z }, { x: toX, z: toZ }] : [{ x: toX, z: toZ }, { x, z }];
-    skills.act({ type: 'act', skill, amount: stage, ...at, to, family, ring, radius: circle?.radius ?? SEAL.circle.radius }, clock.now, 1);
+    const e: Effect = { type: 'act', by: 'seal', skill, amount: stage, ...at, to, family, ring, radius: circle?.radius ?? SEAL.circle.radius };
+    layered?.tell(e, SOURCES[skill]);
+    skills.act(e, clock.now, 1);
     // Song Trận strikes on the way, where she leaves and where she comes out.
     if (skill === 'shift' && count) seals.ripple({}, clock.now, 0.45, stage === STAGES.shift.leaves ? at : to, 0.4, SEAL.circle.radius, 0.16, inkFor({ type: 'act', family }), 1.2 * light.flash, 0.4);
     if (stage !== LAST[skill]) return;
@@ -125,7 +161,7 @@ export function createCircles(kit: Kit): SceneSystem {
   const strike = ({ combo, form, x, z, toX, toZ }: Stroke) => {
     const to = { x: toX, z: toZ };
     const shape = combo === 2 ? FORMS[form] : undefined;
-    seals.strike({ type: 'swing', x, z, to, amount: combo + 1, ...(shape && { form: shape }), ...(clock.now - dashed < SLIDES && { chained: true }) }, clock.now, 1);
+    if (!layered) seals.strike({ type: 'swing', x, z, to, amount: combo + 1, ...(shape && { form: shape }), ...(clock.now - dashed < SLIDES && { chained: true }) }, clock.now, 1);
     if (combo !== 2 || form !== 'rise') return;
     // Whoever she lifts goes up with three strokes.
     const side = toward({ x, z }, to) + Math.PI / 2;
@@ -139,7 +175,9 @@ export function createCircles(kit: Kit): SceneSystem {
   const giveUp = () => {
     if (!work) return;
     const { skill, lent } = work;
-    skills.broken({ type: 'broken', skill, x: anchors.root.x, z: anchors.root.z }, clock.now);
+    const e: Effect = { type: 'broken', by: 'seal', skill, x: anchors.root.x, z: anchors.root.z };
+    layered?.depths.broken(e);
+    skills.broken(e, clock.now);
     if (lent) for (const { x, z } of seals.of(lent)) seals.fade({ type: 'fade', x, z, ring: lent }, clock.now, 1);
     seals.spill({ type: 'broken', x: anchors.root.x, z: anchors.root.z }, clock.now, 1);
     work = null;
@@ -148,6 +186,7 @@ export function createCircles(kit: Kit): SceneSystem {
   return {
     name: 'seal effects',
     onEvent(event, sim) {
+      layered?.hear(event, sim);
       if (event.type === 'act') act(event, sim);
       else if (event.type === 'stroke') strike(event);
       else if (event.type === 'hit') {
@@ -174,6 +213,8 @@ export function createCircles(kit: Kit): SceneSystem {
       const { blessings, player, seal } = sim;
       if (player.action === 'dash') dashed = clock.now;
       if (work && player.action !== work.skill) giveUp();
+      const told = layered?.due(sim);
+      if (told) seals.strike(clock.now - dashed < SLIDES ? { ...told, chained: true } : told, clock.now, 1);
       const circle = seal?.circle;
       // A replay that is wound on lands in the middle of one.
       if (circle && lies?.id !== circle.id) {
@@ -181,6 +222,7 @@ export function createCircles(kit: Kit): SceneSystem {
         beat({ x: circle.x, z: circle.z, ring: last, family: circle.family, radius: circle.radius, amount: left(sim) });
       }
       skills.draw(clock.now, env.glareScale === 0);
+      layered?.land();
       const { x, z } = anchors.root;
       // Trận Nhãn holds her as well, for as long as she stands in it.
       if (blessings.eye && circle && Math.hypot(circle.x - x, circle.z - z) <= circle.radius) marks.circle(x, z, 0.6, 0.08, 0.2, JADE, 0.9, 0.35);

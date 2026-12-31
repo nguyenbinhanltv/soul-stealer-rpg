@@ -3,11 +3,14 @@ import { SOUL_COLOR } from '../palette';
 import type { CutForm, GameEvent, SimState } from '../../game/types';
 import { cuts } from '../bladed';
 import type { SceneSystem } from '../contracts';
+import type { Arc } from './arcs';
+import { HAND } from './hands';
 import type { Kit } from './kit';
 import { PIERCED, thrustNeedle } from './needles';
 import { COLORS, INK } from './shading';
 import type { SparkRecipe } from './sparks';
 import { SWINGS, shapeSwing, swingOf } from './swings';
+import { bundle } from './threads';
 
 const SPRAY: SparkRecipe = {
   kind: 'drop', life: [0.28, 0.5], size: [0.025, 0.05], speed: [1.5, 4], spread: 0.55, lift: [1.4, 3.2], scatter: 0.15, drag: 0.6, gravity: 12, glow: 0.9, cover: 0.4,
@@ -31,8 +34,14 @@ const SCOOPED: SparkRecipe = {
 const BREATH = { first: 1.1, every: 1.5 };
 
 export function createSlashes(kit: Kit): SceneSystem {
-  const { arcs, walls, marks, glints, sparks, debris, clock, ctx } = kit;
+  const { deep, walls, sparks, debris, clock, ctx } = kit;
+  /** What is his own is drawn with these. Whoever fights him has those of the kit. */
+  const { arcs, glints, marks } = deep ?? kit;
   const { anchors } = ctx;
+  /** In layers a blade is a line, and what it pulls after it are threads. */
+  const pulls = (arc: Arc) => {
+    if (deep) Object.assign(arc, { hand: HAND.threads, width: arc.width * 1.25, thick: 0.34, fade: arc.fade + 0.09 });
+  };
 
   /** One stroke from hip to hip that hangs in the air after he has stopped, with a thin one ahead of it. */
   const draw = (e: Extract<GameEvent, { type: 'slash' }>) => {
@@ -55,6 +64,7 @@ export function createSlashes(kit: Kit): SceneSystem {
       arc.thick = i ? 0.08 : 0.2;
       arc.power = [1.7, 1, 1.3][i]!;
       arc.tint.copy(SOUL_COLOR);
+      if (i < 2) pulls(arc);
     }
     const { sheath } = anchors;
     const gleam = glints.add('star', clock.now, 0.22, sheath.x, sheath.y, sheath.z, 0.8);
@@ -84,6 +94,11 @@ export function createSlashes(kit: Kit): SceneSystem {
     star.tint.copy(COLORS.soul);
     star.power = 1.3;
     star.pull = 1;
+    if (deep) {
+      // No ring is a sword's: from both sides threads run home with it.
+      for (const side of [-1.1, 1.1]) bundle(glints, { x: sheath.x + side, z: sheath.z + 0.3 }, 0.7, sheath, sheath.y, 0.22, 0.4, COLORS.soul, 0.7, 0.95, clock.now);
+      return;
+    }
     const ring = marks.add('ring', clock.now, 0.9, e.x, e.z, 2.1);
     ring.from = 0.3;
     ring.line = 0.07;
@@ -98,7 +113,7 @@ export function createSlashes(kit: Kit): SceneSystem {
     const delay = e.duration * start;
     const dx = Math.sin(e.facing);
     const dz = Math.cos(e.facing);
-    thrustNeedle(glints, marks, clock.now, { x: e.x, y: 1, z: e.z, facing: e.facing, range: e.range, delay, travel: e.duration * travel, follow: anchors.root, tint: SOUL_COLOR, power: 1 });
+    thrustNeedle(glints, marks, clock.now, { x: e.x, y: 1, z: e.z, facing: e.facing, range: e.range, delay, travel: e.duration * travel, follow: anchors.root, tint: SOUL_COLOR, power: 1, threads: !!deep });
     const when = e.duration * (start + travel);
     sparks.burst(PIERCED, e.burst ? 14 : 10, e.x + dx * 2.2, 1, e.z + dz * 2.2, dx, 0.02, dz, COLORS.soul, 1, when);
     sparks.burst(SPRAY, 8, e.x + dx * 2, 0.08, e.z + dz * 2, dx, 0.3, dz, COLORS.slash, 1, when);
@@ -125,14 +140,17 @@ export function createSlashes(kit: Kit): SceneSystem {
       arc.thick = i ? 0.08 : 0.2;
       arc.power = [e.burst ? 1.4 : 1.15, 0.7, 0.9][i]!;
       arc.tint.copy(SOUL_COLOR);
+      if (i < 2) pulls(arc);
     }
-    const ring = marks.add('ring', clock.now, 0.5, e.x, e.z, e.range * 1.1);
-    ring.born += delay + sweep * 0.3;
-    ring.from = 0.5;
-    ring.line = 0.12;
-    ring.tint.copy(SOUL_COLOR);
-    ring.power = 0.55;
-    ring.cover = 0.2;
+    if (!deep) {
+      const ring = marks.add('ring', clock.now, 0.5, e.x, e.z, e.range * 1.1);
+      ring.born += delay + sweep * 0.3;
+      ring.from = 0.5;
+      ring.line = 0.12;
+      ring.tint.copy(SOUL_COLOR);
+      ring.power = 0.55;
+      ring.cover = 0.2;
+    }
     for (let i = 0; i < 8; i++) {
       const angle = e.facing - 1.62 + (5.57 * (i + 0.5)) / 8;
       const x = Math.sin(angle);
@@ -162,19 +180,22 @@ export function createSlashes(kit: Kit): SceneSystem {
       arc.thick = 0.22;
       arc.power = (e.burst ? 1.3 : 1.1) * (i ? 0.6 : 1);
       arc.tint.copy(SOUL_COLOR);
+      pulls(arc);
     }
     const x = e.x + Math.sin(e.facing) * 1.3;
     const z = e.z + Math.cos(e.facing) * 1.3;
     const when = delay + sweep * 0.3;
-    const crown = walls.add('crown', clock.now, 0.46, x, 0, z);
-    crown.born += when;
-    crown.from = 0.14;
-    crown.to = 0.62;
-    crown.height = 1.25;
-    crown.lean = 0.3;
-    crown.tint.copy(SOUL_COLOR);
-    crown.power = 0.8;
-    crown.cover = 0.35;
+    if (!deep) {
+      const crown = walls.add('crown', clock.now, 0.46, x, 0, z);
+      crown.born += when;
+      crown.from = 0.14;
+      crown.to = 0.62;
+      crown.height = 1.25;
+      crown.lean = 0.3;
+      crown.tint.copy(SOUL_COLOR);
+      crown.power = 0.8;
+      crown.cover = 0.35;
+    }
     sparks.burst(SCOOPED, e.burst ? 18 : 13, x, 0.1, z, Math.sin(e.facing), 0.6, Math.cos(e.facing), COLORS.slash, 1, when);
   };
 
@@ -213,6 +234,7 @@ export function createSlashes(kit: Kit): SceneSystem {
       arc.facing = e.facing;
       shapeSwing(arc, e.combo, e.range, e.halfAngle, e.burst, echo);
       arc.tint.copy(SOUL_COLOR);
+      pulls(arc);
     }
     if (e.combo === 2) land(e, e.duration * (start + travel * 0.9));
   };
@@ -221,15 +243,17 @@ export function createSlashes(kit: Kit): SceneSystem {
   const land = (e: Extract<GameEvent, { type: 'slash' }>, delay: number) => {
     const x = e.x + Math.sin(e.facing) * e.range * 0.86;
     const z = e.z + Math.cos(e.facing) * e.range * 0.86;
-    const crown = walls.add('crown', clock.now, 0.34, x, 0, z);
-    crown.born += delay;
-    crown.from = 0.12;
-    crown.to = e.burst ? 0.75 : 0.55;
-    crown.height = e.burst ? 0.75 : 0.55;
-    crown.lean = 0.7;
-    crown.tint.copy(SOUL_COLOR);
-    crown.power = 0.7;
-    crown.cover = 0.35;
+    if (!deep) {
+      const crown = walls.add('crown', clock.now, 0.34, x, 0, z);
+      crown.born += delay;
+      crown.from = 0.12;
+      crown.to = e.burst ? 0.75 : 0.55;
+      crown.height = e.burst ? 0.75 : 0.55;
+      crown.lean = 0.7;
+      crown.tint.copy(SOUL_COLOR);
+      crown.power = 0.7;
+      crown.cover = 0.35;
+    }
     sparks.burst(SPRAY, e.burst ? 9 : 6, x, 0.1, z, Math.sin(e.facing), 0.4, Math.cos(e.facing), COLORS.slash, 1, delay);
     debris.burst(3, x, z, 0.4, 3, delay);
   };
@@ -239,7 +263,7 @@ export function createSlashes(kit: Kit): SceneSystem {
     if (!foe) return;
     if (e.attack === 'claw') {
       for (let i = 0; i < 3; i++) {
-        const arc = arcs.add(clock.now, 0.09, 0.15);
+        const arc = kit.arcs.add(clock.now, 0.09, 0.15);
         arc.born += i * 0.012;
         arc.at.set(foe.x, foe.height * (0.42 + i * 0.11), foe.z);
         arc.facing = foe.facing;
@@ -255,7 +279,7 @@ export function createSlashes(kit: Kit): SceneSystem {
     } else if (e.attack === 'cleave') {
       const warning = sim.telegraphs.find((t) => t.ownerId === e.enemyId && t.shape === 'sector');
       const half = warning?.halfAngle ?? 1.1;
-      const arc = arcs.add(clock.now, 0.17, 0.3);
+      const arc = kit.arcs.add(clock.now, 0.17, 0.3);
       arc.at.set(foe.x, 1.05, foe.z);
       arc.facing = warning?.facing ?? foe.facing;
       const way = foe.encore ? -1 : 1;
@@ -270,7 +294,7 @@ export function createSlashes(kit: Kit): SceneSystem {
     } else if (e.attack === 'cut' && sim.rival) {
       // The same three as the ronin's, seen from the other side.
       const { combo } = sim.rival;
-      const arc = arcs.add(clock.now, 0.1, combo === 2 ? 0.28 : 0.24);
+      const arc = kit.arcs.add(clock.now, 0.1, combo === 2 ? 0.28 : 0.24);
       const warning = sim.telegraphs.find((t) => t.ownerId === e.enemyId);
       const way = combo === 0 ? 1 : -1;
       const half = warning?.halfAngle ?? 1.2;
@@ -299,7 +323,7 @@ export function createSlashes(kit: Kit): SceneSystem {
     gleam.tint.copy(COLORS.soul);
     gleam.power = 0.8;
     gleam.pull = 1;
-    if (player.action !== 'idle') return;
+    if (deep || player.action !== 'idle') return;
     const ring = marks.add('ring', clock.now, 1.5, anchors.root.x, anchors.root.z, 1.35);
     ring.from = 0.45;
     ring.line = 0.05;

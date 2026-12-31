@@ -56,6 +56,7 @@ import { PostPipeline } from '../render/post';
 import { pressure,defaultQuality, freeStepsOf, Governor, QUALITY, settingsFor, stepsOf } from '../render/quality';
 import { Stage } from '../render/stage';
 import { Stillness } from '../render/stillness';
+import { TowerLens } from '../render/towerLens';
 import { createVfxSystems } from '../render/vfx';
 import { createWorldSystems } from '../render/world';
 import { TowerLink, type TowerState } from '../net/tower';
@@ -434,7 +435,8 @@ export class GameApp implements GameCommands {
       }
       this.assets = assets;
       const { renderer, scene, camera, env, anchors } = this;
-      const ctx: RenderContext = { renderer, scene, camera, env, anchors, dragon: { present: false, mouth: new Vector3(), spine: [] }, giant: { present: false, mouth: new Vector3(), brow: new Vector3(), heart: new Vector3(), palms: [new Vector3(), new Vector3()], splashes: [] }, fox: foxAnchors(), stages: { own: new Stage(), rival: new Stage() }, meter: this.meter, panels: [], assets, quality: settingsFor(this.settings.quality, window.devicePixelRatio, this.governor.given) };
+      const ctx: RenderContext = { renderer, scene, camera, env, anchors, dragon: { present: false, mouth: new Vector3(), spine: [] }, giant: { present: false, mouth: new Vector3(), brow: new Vector3(), heart: new Vector3(), palms: [new Vector3(), new Vector3()], splashes: [] }, fox: foxAnchors(), stages: { own: new Stage(), rival: new Stage() }, meter: this.meter, panels: [], assets, quality: settingsFor(this.settings.quality, window.devicePixelRatio, this.governor.given), ...(flags.tower_layers && { lens: new TowerLens() }) };
+      this.post.slips = !!ctx.lens;
       ctx.waitingFor = name => {
         const { state } = this.sim;
         return name.startsWith('guardian') ? !!state.guard.guardian : this.scheduler.needed(state) === family(name);
@@ -1620,11 +1622,16 @@ export class GameApp implements GameCommands {
       system.update(frame, state);
       if (start) this.profiler.add(system.name,performance.now()-start);
     }
+    // Before a great blow the view goes a little farther off, and comes back with it.
+    const lens = this.ctx?.lens;
+    const moves = this.rig.looks && !this.rig.presenting ? this.rig.shakeScale : 0;
+    this.rig.apart = lens?.far(moves) ?? 0;
     this.rig.update(frame, state, this.anchors);
     if (this.hud.get().entrance && !this.rig.presenting) this.hud.set({ entrance: false });
     if (state.offer) this.lotuses = this.placesOf(state.offer);
     for (let i = 0; i < this.labels.length; i++) this.placeLabel(i);
     this.stillness.show(this.post.feedback, this.camera, this.settings.looks ? 1 : 0.15);
+    lens?.show(dt, this.post, this.camera, moves, state.telegraphs.length > 0, this.motion.matches);
 
     const { feedback } = this.post;
     if (this.inkLeft > 0 && this.env.finisher && state.phase === 'playing') {

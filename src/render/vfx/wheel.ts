@@ -7,6 +7,7 @@ import { lerp, rand } from './math';
 import { COLORS } from './shading';
 import type { SparkRecipe } from './sparks';
 import { Discs } from './discs';
+import { bundle, RIM, Spin } from './threads';
 
 type Event<T extends GameEvent['type']> = Extract<GameEvent, { type: T }>;
 
@@ -23,15 +24,18 @@ const SPRAY = 46;
 const PROMISE = 9;
 
 export function createWheel(kit: Kit): SceneSystem {
-  const { brush, ctx, clock, uniforms, walls, marks, glints, seals, sparks, debris } = kit;
+  const { brush, ctx, clock, deep, uniforms, walls, marks, glints, seals, sparks, debris } = kit;
   const { anchors, env } = ctx;
   const discs = new Discs(ctx, uniforms, brush, 1);
+  const spin = new Spin();
   let owed = 0;
   /** Blades counted when it formed or last had any, so the strokes do not jump as they leave one by one. */
   let arms = 1;
   let flash = 0;
 
   const groundRing = (x: number, z: number, from: number, to: number, life: number, line: number, power: number) => {
+    // In layers no ring is a blade's, see threads.ts.
+    if (deep) return;
     const ring = marks.add('ring', clock.now, life, x, z, to);
     ring.from = from;
     ring.line = line;
@@ -41,6 +45,7 @@ export function createWheel(kit: Kit): SceneSystem {
   };
 
   const swell = (x: number, z: number, from: number, to: number, height: number, life: number, power: number) => {
+    if (deep) return;
     const wall = walls.add('ripple', clock.now, life, x, 0, z);
     wall.from = from;
     wall.to = to;
@@ -52,6 +57,7 @@ export function createWheel(kit: Kit): SceneSystem {
   };
 
   const circle = (radius: number, start: number, life: number, line: number, power: number) => {
+    if (deep) return;
     const ring = glints.add('ring', clock.now, life, 0, 0, 0, radius);
     ring.follow = anchors.chest;
     ring.start = start;
@@ -64,6 +70,11 @@ export function createWheel(kit: Kit): SceneSystem {
 
   const promise = () => {
     circle(1.05, 0.5, 0.5, 0.08, 0.95);
+    if (deep)
+      for (let i = 0; i < 5; i++) {
+        const { x, y, z } = anchors.back;
+        bundle(deep.glints, { x: x + Math.sin(i * 1.257) * 1.2, z: z + Math.cos(i * 1.257) * 1.2 }, 0.2, { x, z }, y + 0.3, 0.2, 0.45, COLORS.soul, 0.8, 0.95, clock.now + 0.02 * i);
+      }
     sparks.burst(MOTES, 10, anchors.back.x, anchors.back.y, anchors.back.z, 0, 0.5, 0, COLORS.soul);
   };
 
@@ -134,8 +145,9 @@ export function createWheel(kit: Kit): SceneSystem {
       const z = lerp(wheel.pz, wheel.z, frame.alpha);
       if (wheel.presence > 0) {
         const angle = lerp(wheel.pangle, wheel.angle, frame.alpha);
-        seals.show(x, 0.052, z, DRUM.radius, 0, Math.PI / 2, angle * DRUM.turn, wheel.presence, COLORS.soul, DRUM.power * wheel.presence * (1 + flash), DRUM.cover * wheel.presence);
-        discs.show(0, x, z, 1, wheel.presence, angle, arms, 1 + 0.9 * flash);
+        if (!deep) seals.show(x, 0.052, z, DRUM.radius, 0, Math.PI / 2, angle * DRUM.turn, wheel.presence, COLORS.soul, DRUM.power * wheel.presence * (1 + flash), DRUM.cover * wheel.presence);
+        discs.show(0, x, z, 1, wheel.presence, angle, arms, (1 + 0.9 * flash) * (deep ? RIM : 1));
+        if (deep && turning && env.glareScale) spin.draw(deep.arcs, clock.now, { x, z }, angle, arms, COLORS.soul, 0.8 * wheel.presence, ctx.quality.level === 'low');
       }
       discs.flush();
 

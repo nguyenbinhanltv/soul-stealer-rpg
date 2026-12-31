@@ -24,6 +24,7 @@ import { createIceEffects } from './ice';
 import { createImpacts } from './impacts';
 import { createClosing, createKit, createOpening } from './kit';
 import { createIssen } from './issen';
+import { createSwordLayers } from './layered';
 import { createLunge } from './lunge';
 import { createLightning } from './lightning';
 import { createLockOn } from './lockon';
@@ -83,6 +84,7 @@ export function createVfxSystems(ctx: RenderContext) {
     createCrescents(kit),
     createWheel(kit),
     createImpacts(kit),
+    ...(kit.deep ? [createSwordLayers(kit, kit.deep)] : []),
     createScars(kit),
     createSevered(kit),
     createLastStroke(kit),

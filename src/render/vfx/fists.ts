@@ -3,14 +3,17 @@
  * with the pieces of the Tower. All that is done here is to tell them of it in the words of the open world.
  */
 import { Vector3 } from 'three';
-import type { CutForm, GameEvent, SimState } from '../../game/types';
+import { STAGES } from '../../game/fistTable';
+import type { CutForm, DamageSource, GameEvent, SimState } from '../../game/types';
 import { stages } from '../../world/crafts/fist';
 import type { Effect } from '../../world/protocol';
 import type { SceneSystem } from '../contracts';
-import { ascend, Run, WorldFists } from '../worldFists';
+import { ascend, MIST, Run, WorldFists } from '../worldFists';
 import { FistSkills } from '../worldFistSkills';
 import { Arcs } from './arcs';
+import type { Glint } from './glints';
 import type { Kit } from './kit';
+import { bendsOf, Layered, piecesOf } from './layered';
 import { Marks } from './marks';
 import { COLORS, ORDER } from './shading';
 
@@ -22,17 +25,27 @@ const WORD = 30;
 const SLIDES = 0.3;
 /** The two forms of the last blow that the open world has as well. The one that lifts them is drawn here. */
 const FORMS: Partial<Record<CutForm, Effect['form']>> = { thrust: 'narrow', whirl: 'wide' };
+/** The stages of Song Kình, and what whoever is hit by a skill is hit by. */
+const { rush: rushes } = STAGES;
+const SOURCES: Partial<Record<Act['skill'], DamageSource>> = { ward_out: 'burst', quake: 'quake', chain_thrust: 'chain', chain_push: 'chain', chain_whirl: 'chain' };
+/** Ink with white cracks in it. */
+const glintOf = (bloom: Glint) => {
+  bloom.tint.copy(MIST);
+  return Object.assign(bloom, { cover: 1, heat: 1.2, pull: 0, power: 1 });
+};
 /** Answers of the ground from the same spot belong together. */
 const nameOf = (x: number, z: number) => Math.round(x * 50) * 1e5 + Math.round(z * 50);
 
 export function createFists(kit: Kit): SceneSystem {
-  const { arcs, clock, ctx, glints, shards, sparks, uniforms, walls } = kit;
+  const { arcs, clock, ctx, deep, glints, shards, sparks, uniforms, walls } = kit;
   const { anchors, env } = ctx;
   // His cracks and teeth stay for a while, so unlike all other marks of the Tower they lie beneath every warning.
-  const marks = new Marks(ctx, uniforms, ORDER.seal);
-  const gusts = new Arcs(ctx, uniforms, true);
-  const pools = [marks, gusts];
-  const pieces = {
+  const marks = deep?.marks ?? new Marks(ctx, uniforms, ORDER.seal);
+  const gusts = new Arcs(ctx, uniforms, true, deep?.depth);
+  // Those of the layers are drawn with everything else, see kit.ts.
+  const pools = deep ? [gusts] : [marks, gusts];
+  const layers = deep && piecesOf(kit, deep);
+  const pieces = layers ? Object.assign(layers, { gusts, dangers: marks }) : {
     ...{ arcs, gusts, marks, sparks, walls, dangers: marks, lights: glints, splinters: shards },
     get now() {
       return clock.now;
@@ -57,9 +70,12 @@ export function createFists(kit: Kit): SceneSystem {
     systems: () => ['pierce', 'crush'] as const,
     // How it feels is the business of engine/feel.ts.
     shaken: () => {},
+    ...bendsOf(ctx),
   };
   const fists = new WorldFists(pieces, light);
   fists.dusty = true;
+  const layered = layers && new Layered(kit, layers, light, field);
+  fists.layers = layered?.blows;
   const skills = new FistSkills(pieces, light, fists, { field });
   const run = new Run();
   let landed = -1;
@@ -69,13 +85,20 @@ export function createFists(kit: Kit): SceneSystem {
   const act = (event: Act) => {
     const { x, z, toX, toZ, facing, family, skill, stage } = event;
     const reach = Math.max(0.02, Math.hypot(toX - x, toZ - z));
-    const e: Effect = { type: 'act', skill, amount: stage, x, z, family, to: { x: x + Math.sin(facing) * reach, z: z + Math.cos(facing) * reach } };
+    const e: Effect = { type: 'act', by: 'fist', skill, amount: stage, x, z, family, to: { x: x + Math.sin(facing) * reach, z: z + Math.cos(facing) * reach } };
     if (skill === 'rush') {
-      if (stage === 0) fists.rush(e, clock.now, 1);
-      else fists.palm({ ...e, type: 'palm', amount: tier }, clock.now, 1);
+      if (stage === 0) {
+        layered?.tell({ ...e, type: 'rush' });
+        fists.rush(e, clock.now, 1);
+      } else {
+        const palm: Effect = { ...e, type: 'palm', amount: tier };
+        layered?.tell({ ...palm, chained: stage === rushes.second || undefined }, 'rush');
+        fists.palm(palm, clock.now, 1);
+      }
       return;
     }
     if (skill === 'quake' && stage > 0) e.began = nameOf(x, z);
+    layered?.tell(e, SOURCES[skill]);
     skills.act(e, clock.now, 1);
   };
   /** The more his own strength has grown, the larger what his palms leave. */
@@ -86,7 +109,7 @@ export function createFists(kit: Kit): SceneSystem {
     const { facing, range, x, z } = contact;
     const e: Effect = { type: 'swing', x, z, to: { x: x + Math.sin(facing) * range, z: z + Math.cos(facing) * range }, amount: player.combo + 1, ...(clock.now - dashed < SLIDES && { chained: true }) };
     const form = player.combo === 2 ? FORMS[player.form] : undefined;
-    fists.strike(form ? { ...e, form } : e, clock.now, 1);
+    if (!layered) fists.strike(form ? { ...e, form } : e, clock.now, 1);
     if (player.combo !== 2 || player.form !== 'rise') return;
     const spot = { x: x + Math.sin(facing) * range * 0.7, z: z + Math.cos(facing) * range * 0.7 };
     for (const side of [-0.25, 0, 0.25]) {
@@ -98,13 +121,15 @@ export function createFists(kit: Kit): SceneSystem {
   return {
     name: 'fist effects',
     onEvent(event, sim) {
+      layered?.hear(event, sim);
       if (event.type === 'act') act(event);
       else if (event.type === 'force') {
         tier = Math.min(3, 1 + Math.floor(event.force / 2));
         ascend({ type: 'ascend', x: event.x, z: event.z, amount: 1 }, clock.now, 1, pieces, light.flash);
       } else if (event.type === 'blowsFull') {
-        const ring = fists.ring(clock.now, 0.4, { x: 0, z: 0 }, 0, 0.22, COLORS.soul, 1.1 * light.flash, 1.5);
-        ring.follow = anchors.bladeBase;
+        // In layers ink breaks open round his fist, for no ring is his.
+        const full = deep ? glintOf(deep.glints.add('bloom', clock.now, 0.6, 0, 0, 0, 0.7)) : fists.ring(clock.now, 0.4, { x: 0, z: 0 }, 0, 0.22, COLORS.soul, 1.1 * light.flash, 1.5);
+        full.follow = anchors.bladeBase;
       } else if (event.type === 'runStart') {
         skills.clear();
         landed = sim.contact.tick;
@@ -114,6 +139,8 @@ export function createFists(kit: Kit): SceneSystem {
     update(_frame, sim) {
       const { contact, fist, player, tick } = sim;
       face = player.facing;
+      const told = layered?.due(sim);
+      if (told) fists.strike(clock.now - dashed < SLIDES ? { ...told, chained: true } : told, clock.now, 1);
       if (contact.tick !== landed) {
         if (player.action === 'slash' && tick - contact.tick < 6) strike(sim);
         landed = contact.tick;
@@ -129,6 +156,7 @@ export function createFists(kit: Kit): SceneSystem {
       }
       if (tick < word) word = tick;
       skills.draw(clock.now, env.glareScale === 0);
+      layered?.land();
       for (const pool of pools) pool.flush(clock.now);
     },
     dispose() {

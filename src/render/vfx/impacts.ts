@@ -7,6 +7,7 @@ import type { SceneSystem } from '../contracts';
 import { FAMILY_COLORS, TIER_GLOW } from '../palette';
 import { groundAt } from './ground';
 import type { Kit } from './kit';
+import { isDeep } from './layered';
 import { rand } from './math';
 import { COLORS, INK } from './shading';
 import type { ShardRecipe } from './shards';
@@ -99,6 +100,7 @@ export function createImpacts(kit: Kit): SceneSystem {
       if (e.crit && e.warded) critical(e);
       return spill(e, 0.6);
     }
+    if (isDeep(kit, e)) return;
     switch (e.source) {
       case 'katana':
         if (!armed) {
@@ -224,7 +226,7 @@ export function createImpacts(kit: Kit): SceneSystem {
    * The ground gives way: stone cracks and throws dust and chips, the open pond leaps up in a crown. With `written` the crown,
    * the ring and the cracks are strokes of the brush, see sweeps.ts, and only what flies about is left to do here.
    */
-  const quake = (x: number, z: number, radius: number, color: Color, glow: number, amount: number, written = false) => {
+  const quake = (x: number, z: number, radius: number, color: Color, glow: number, amount: number, written = false, dark = false) => {
     const { now } = clock;
     const ground = groundAt(x, z, env.biome, env.uniforms.uWaterLevel.value > 0);
     if (!written) {
@@ -247,7 +249,7 @@ export function createImpacts(kit: Kit): SceneSystem {
       shards.burst(CHIPS, 12 * amount, x, 0.1, z, 0, 0.5, 0, ground === 'ice' ? ICE : STONE);
     }
     sparks.burst(DROPS, (ground === 'water' ? 20 : 9) * amount, x, 0.1, z, 0, 0.6, 0, COLORS.slash);
-    sparks.burst(EMBERS, 7 * amount, x, 0.2, z, 0, 0.4, 0, color);
+    if (!dark) sparks.burst(EMBERS, 7 * amount, x, 0.2, z, 0, 0.4, 0, color);
     debris.burst(9 * amount, x, z, radius * 0.6, 4.6);
   };
 
@@ -294,9 +296,11 @@ export function createImpacts(kit: Kit): SceneSystem {
   /** The simulation reports a landing crush blade as ground impact too; `landed` has already seen to that one. */
   const strikeGround = (e: Event<'groundImpact'>, armed: boolean) => {
     if (!e.hostile && crushedAt === clock.now) return;
+    // In layers a fist and a drum give hardly any light of their own.
+    const dark = !!kit.deep && !e.hostile && !armed;
     // The cracks of Địa Chấn have a shape of their own, and stay.
-    quake(e.x, e.z, e.radius, e.hostile ? COLORS.hostile : COLORS.soul, 1.4, Math.min(2, 0.7 + e.radius * 0.22), !e.hostile && !armed);
-    env.flash(e.x, 0.8, e.z, e.hostile ? COLORS.hostile : COLORS.soul, 1.6, 0.4, 3 + e.radius);
+    quake(e.x, e.z, e.radius, e.hostile ? COLORS.hostile : COLORS.soul, 1.4, Math.min(2, 0.7 + e.radius * 0.22), !e.hostile && !armed, dark);
+    env.flash(e.x, 0.8, e.z, e.hostile ? COLORS.hostile : COLORS.soul, dark ? 0.6 : 1.6, 0.4, 3 + e.radius);
   };
 
   return {

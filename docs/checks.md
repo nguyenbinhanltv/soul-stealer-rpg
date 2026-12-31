@@ -299,6 +299,15 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 | Whoever has turned shaking off sees nothing bent | `tests/world/lens.test.ts` |
 | No skill flashes more than twice a second | `world-flashes.mjs` |
 
+**`tower_layers`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| Each blow is told of once, before it lands and where it does, also when it is fast and when frames are long | `tests/layered.test.ts` |
+| At most five of those whom a blow strikes are marked, the nearest first | `tests/layered.test.ts` |
+| The desktop build still knows its own drawing code | `python3 -m unittest discover -s scripts/ue5` |
+| Every skill and the last blow on a lord, with what they cost to draw | `tower-callings.mjs` for fists and seals |
+
 **`tower`, with `account` and `tower` on the server**
 
 | What has to hold | What shows it |

@@ -14,6 +14,7 @@ import { Phantoms } from './phantoms';
 import { COLORS } from './shading';
 import { scaledCount, type SparkRecipe } from './sparks';
 import { STROKE } from './strokes';
+import { focus, pillar, RESTS, runsOut, starred } from './threads';
 import { beats, crown, dropped, GREAT, greatAt, inkFall, newBearing, OVER, STARTS, SwordRain } from './swordRain';
 
 type Event<T extends GameEvent['type']> = Extract<GameEvent, { type: T }>;
@@ -31,7 +32,7 @@ const NEEDLES: SparkRecipe = { kind: 'spark', life: [0.25, 0.6], size: [0.08, 0.
 const MOTES: SparkRecipe = { kind: 'mote', life: [0.8, 1.9], size: [0.05, 0.11], speed: [0.4, 2.6], spread: 1, lift: [0.8, 3.6], scatter: 1, drag: 1.2, gravity: -0.8, glow: 2.2, cover: 0.4 };
 
 export function createMyriad(kit: Kit): SceneSystem {
-  const { clear, ctx, clock, uniforms, walls, marks, glints, seals, sparks, stamps, strokes, debris } = kit;
+  const { clear, ctx, clock, deep, uniforms, walls, marks, glints, seals, sparks, stamps, strokes, debris } = kit;
   const { camera, env, quality } = ctx;
   const count = scaledCount(PER_BEAT, 0.4 + 0.6 * quality.particles) * beats;
   const host = new Phantoms(ctx, uniforms, { name: 'myriad', model: 'onesword', left: 1, shown: count });
@@ -49,18 +50,23 @@ export function createMyriad(kit: Kit): SceneSystem {
   const begin = ({ x, z }: Event<'myriad'>) => {
     began = clock.now;
     rain.begin(x, z);
-    const ring = marks.add('ring', clock.now, 0.7, x, z, 6.4);
-    ring.from = 0.4;
-    ring.line = 0.16;
-    ring.tint.copy(COLORS.soul);
-    ring.power = 0.8;
-    ring.cover = 0.25;
+    if (!deep) {
+      const ring = marks.add('ring', clock.now, 0.7, x, z, 6.4);
+      ring.from = 0.4;
+      ring.line = 0.16;
+      ring.tint.copy(COLORS.soul);
+      ring.power = 0.8;
+      ring.cover = 0.25;
+    }
     env.flash(x, 1.2, z, COLORS.soul, 1.6, 0.7, 7);
   };
 
   const rise = ({ x, z }: Event<'myriadRise'>) => {
-    crown(walls, clock.now, x, z, 1.4, 1.5, 0.6, 0);
-    crown(walls, clock.now, x, z, 4.6, 1.1, 0.8, 0.05);
+    if (deep) pillar(deep.glints, clock.now, { x, z }, COLORS.soul, 1, quality.level === 'low');
+    else {
+      crown(walls, clock.now, x, z, 1.4, 1.5, 0.6, 0);
+      crown(walls, clock.now, x, z, 4.6, 1.1, 0.8, 0.05);
+    }
     const star = glints.add('star', clock.now, 0.45, x, 2.75, z, 2.6);
     star.tint.copy(COLORS.soul);
     star.power = 1.5;
@@ -70,28 +76,33 @@ export function createMyriad(kit: Kit): SceneSystem {
 
   const fall = ({ x, z, radius }: Event<'myriadFall'>) => {
     const { now } = clock;
-    const ring = marks.add('ring', now, 0.95, x, z, radius * 1.9);
-    ring.from = 0.8;
-    ring.line = 0.16;
-    ring.tint.copy(COLORS.soul);
-    ring.power = 0.9;
-    ring.cover = 0.35;
-    const stamp = seals.stamp(now, 1.9, x, z, radius * 1.25);
-    stamp.tint.copy(COLORS.soul);
-    stamp.power = 0.8;
-    stamp.cover = 0.4;
-    inkFall(stamps, now, x, z, radius);
+    if (deep) starred(deep.seals, now, { x, z }, radius, 1, 1);
+    else {
+      const ring = marks.add('ring', now, 0.95, x, z, radius * 1.9);
+      ring.from = 0.8;
+      ring.line = 0.16;
+      ring.tint.copy(COLORS.soul);
+      ring.power = 0.9;
+      ring.cover = 0.35;
+      const stamp = seals.stamp(now, 1.9, x, z, radius * 1.25);
+      stamp.tint.copy(COLORS.soul);
+      stamp.power = 0.8;
+      stamp.cover = 0.4;
+    }
+    inkFall(stamps, now, x, z, radius, 1, !deep);
     // The blow runs through the pond in every direction.
     const first = rand(0, TAU);
     for (let k = 0; k < 7; k++) {
       const facing = first + ((k + rand(-0.25, 0.25)) / 7) * TAU;
-      longCut(kit, { x: x + Math.sin(facing) * 0.6, z: z + Math.cos(facing) * 0.6, facing, length: radius * rand(0.8, 1.3), delay: 0.02 * k, weight: 0.8, tint: COLORS.soul });
+      if (deep) {
+        if (k < 5) runsOut(deep.glints, now + 0.02 * k, { x, z }, facing, radius, 1);
+      } else longCut(kit, { x: x + Math.sin(facing) * 0.6, z: z + Math.cos(facing) * 0.6, facing, length: radius * rand(0.8, 1.3), delay: 0.02 * k, weight: 0.8, tint: COLORS.soul });
     }
     sparks.burst(FOUNTAIN, 90, x, 0.1, z, 0, 1, 0, COLORS.slash);
-    sparks.burst(NEEDLES, 60, x, 0.4, z, 0, 0.6, 0, COLORS.soul);
+    sparks.burst(NEEDLES, deep ? 40 : 60, x, 0.4, z, 0, 0.6, 0, COLORS.soul);
     sparks.burst(MOTES, 40, x, 0.6, z, 0, 0.8, 0, COLORS.soul, 1.2, 0.05);
     debris.burst(26, x, z, radius * 0.7, 8);
-    env.flash(x, 2.2, z, COLORS.soul, 3, 0.9, 15);
+    env.flash(x, 2.2, z, COLORS.soul, deep ? 1.1 : 3, 0.9, 15);
   };
 
   /** Whom a beat strikes. */
@@ -144,15 +155,17 @@ export function createMyriad(kit: Kit): SceneSystem {
       const { myriad } = sim;
       const since = clock.now - began;
       if (since < OVER) {
-        if (myriad.active && myriad.time >= MYRIAD.gathers) place.set(myriad.x, 0, myriad.z);
+        // In layers the place is there before the swords leave their prey, so it wanders over to where they come down.
+        if (myriad.active && myriad.time >= MYRIAD.gathers) place.lerp(next.set(myriad.x, 0, myriad.z), deep ? 1 - Math.exp(-10 * clock.dt) : 1);
         rain.aim(since, (beat) => preyOf(beat, sim), LONE);
-        rain.draw(since, camera.position);
+        rain.draw(since, camera.position, 1, deep ? RESTS : 1);
         const { ends, falls, gathers, great: blow, rises } = MYRIAD;
-        if (since < ends) {
+        if (deep) focus(deep.seals, deep.marks, place, since, 1, 1, env.glareScale === 0);
+        else if (since < ends) {
           const open = smooth(0.05, rises, since) + smooth(gathers, gathers + 0.7, since);
           seals.show(heart.x, 0.05, heart.z, 6.1, 0, Math.PI / 2, since * 0.55, open, COLORS.soul, 0.78 - 0.33 * smooth(STARTS, STARTS + 0.4, since), 0.22);
         }
-        if (since > gathers && since < falls) {
+        if (!deep && since > gathers && since < falls) {
           const open = smooth(gathers, falls - 0.25, since);
           seals.show(place.x, 0.06, place.z, blow.radius, 0, Math.PI / 2, -since * 1.4, open, COLORS.soul, 0.9 + 0.5 * open, 0.4);
         }

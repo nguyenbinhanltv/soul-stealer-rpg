@@ -10,6 +10,7 @@ import { clamp01, hash, lerp, rand } from './math';
 import { COLORS, INK } from './shading';
 import { Slits } from './slits';
 import type { SparkRecipe } from './sparks';
+import { bundle } from './threads';
 
 type Event<T extends GameEvent['type']> = Extract<GameEvent, { type: T }>;
 
@@ -36,31 +37,39 @@ interface Sign {
 }
 
 export function createIssen(kit: Kit): SceneSystem {
-  const { ctx, clock, uniforms, glints, marks, sparks, walls, debris } = kit;
+  const { ctx, clock, deep, uniforms, sparks, walls, debris } = kit;
+  const { glints, marks } = deep ?? kit;
   const { anchors, env } = ctx;
-  const slits = new Slits(ctx, uniforms, MAX_SIGNS + 1);
+  const slits = new Slits(ctx, uniforms, MAX_SIGNS + 1, deep?.depth);
   const signs = new Map<number, Sign>();
   const thread = { power: 0, x: 0, z: 0 };
   /** Where he set off. */
   const from = new Vector3();
+  /** Somebody has been cut in two by this one. */
+  let halved = false;
 
   const setOff = (e: Event<'issen'>) => {
     from.set(e.x, 0, e.z);
+    halved = false;
     const { sheath } = anchors;
     // The guard clears the mouth of the sheath.
     const gleam = glints.add('star', clock.now, 0.2, sheath.x, sheath.y, sheath.z, 0.95);
     gleam.tint.copy(COLORS.soul);
     gleam.power = 1.5;
     gleam.pull = 1;
-    const splash = walls.add('crown', clock.now, 0.4, e.x, 0, e.z);
-    splash.born += ISSEN.draw;
-    splash.from = 0.26;
-    splash.to = 0.75;
-    splash.height = 0.85;
-    splash.lean = 0.5;
-    splash.tint.copy(COLORS.slash);
-    splash.power = 0.9;
-    splash.cover = 0.45;
+    // Where he stood there are only threads left, and they point after him.
+    if (deep) bundle(glints, { x: e.x - e.dirX * 1.3, z: e.z - e.dirZ * 1.3 }, 0.35, { x: e.x + e.dirX * 1.4, z: e.z + e.dirZ * 1.4 }, 1.05, 0.55, 0.5, COLORS.soul, 1, 0.9, clock.now + ISSEN.draw);
+    else {
+      const splash = walls.add('crown', clock.now, 0.4, e.x, 0, e.z);
+      splash.born += ISSEN.draw;
+      splash.from = 0.26;
+      splash.to = 0.75;
+      splash.height = 0.85;
+      splash.lean = 0.5;
+      splash.tint.copy(COLORS.slash);
+      splash.power = 0.9;
+      splash.cover = 0.45;
+    }
     sparks.burst(SPRAY, 16, e.x, 0.05, e.z, -e.dirX, 0.35, -e.dirZ, COLORS.slash, 1, ISSEN.draw);
     debris.burst(6, e.x, e.z, 0.5, 4, ISSEN.draw);
     // All that is seen of him on the way: a hair of light at the height of the sword.
@@ -78,13 +87,15 @@ export function createIssen(kit: Kit): SceneSystem {
     const x = from.x - e.dirX * 0.4;
     const z = from.z - e.dirZ * 0.4;
     const length = Math.hypot(e.x - x, e.z - z) + ahead;
-    longCut(kit, { x, z, facing: Math.atan2(e.x - x, e.z - z), length, delay: 0, weight: 1.5, tint: COLORS.soul });
-    const ring = marks.add('ring', clock.now, 0.6, e.x, e.z, 2.6);
-    ring.from = 0.4;
-    ring.line = 0.16;
-    ring.tint.copy(COLORS.soul);
-    ring.power = 0.7;
-    ring.cover = 0.25;
+    longCut({ ...kit, glints, marks }, { x, z, facing: Math.atan2(e.x - x, e.z - z), length, delay: 0, weight: 1.5, tint: COLORS.soul });
+    if (!deep) {
+      const ring = marks.add('ring', clock.now, 0.6, e.x, e.z, 2.6);
+      ring.from = 0.4;
+      ring.line = 0.16;
+      ring.tint.copy(COLORS.soul);
+      ring.power = 0.7;
+      ring.cover = 0.25;
+    }
     // The guard clicks home.
     const { sheath } = anchors;
     const click = glints.add('star', clock.now, 0.24, sheath.x, sheath.y, sheath.z, 0.8);
@@ -96,6 +107,9 @@ export function createIssen(kit: Kit): SceneSystem {
   /** Two halves that no longer fit. */
   const open = (e: Event<'hit'>) => {
     const { x, y, z, dirX, dirZ } = e;
+    // In layers everybody has a line of his own, and the first of them this as well.
+    if (deep && halved) return;
+    halved = true;
     for (const [turn, size, delay] of [[0.32, 2.5, 0], [-0.75, 1.5, 0.03]]) {
       const star = glints.add('star', clock.now, 0.34, x, y, z, size);
       star.born += delay;
