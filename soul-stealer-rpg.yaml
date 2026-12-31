@@ -1,4 +1,4 @@
-# scripts/k3s.sh writes this file to the branch `deploy`, with a commit id in place of 4b78f482f1ff98edaa3086b5705d84d419e69d82.
+# scripts/k3s.sh writes this file to the branch `deploy`, with a commit id in place of 31a02f5bd5a83e5b76b897e6025a6540a8810fba.
 #
 # The leaderboard. Argo CD never removes it, not even when it returns to a version without one.
 apiVersion: v1
@@ -44,7 +44,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: web
-          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:4b78f482f1ff98edaa3086b5705d84d419e69d82
+          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:31a02f5bd5a83e5b76b897e6025a6540a8810fba
           ports:
             - { name: http, containerPort: 8080 }
           securityContext:
@@ -69,7 +69,7 @@ spec:
             - { name: tmp, mountPath: /tmp }
         # It has no readiness probe on purpose: while the leaderboard is down, the game goes on.
         - name: board
-          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:4b78f482f1ff98edaa3086b5705d84d419e69d82-board
+          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:31a02f5bd5a83e5b76b897e6025a6540a8810fba-board
           ports:
             - { name: board, containerPort: 8081 }
           env:
@@ -238,7 +238,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: world
-          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:4b78f482f1ff98edaa3086b5705d84d419e69d82-world
+          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:31a02f5bd5a83e5b76b897e6025a6540a8810fba-world
           ports:
             - { name: world, containerPort: 8092 }
           env:
@@ -252,9 +252,11 @@ spec:
                 secretKeyRef: { name: soul-stealer-rpg-world-access, key: WORLD_INVITE }
             - { name: WORLD_ORIGIN, value: "https://soul-stealer.alandev.io.vn" }
             - { name: WORLD_LIMIT, value: "4" }
+            # Matches at the same time in the arena, half of what the code allows: nobody has measured yet what this server can take.
+            - { name: WORLD_ARENA_LIMIT, value: "4" }
             # Open to everybody: the three classes, the ten realms they need, accounts, which are signed in to without a
             # fighter, and what the Tower keeps on them. The page has a switch of its own for that (src/flags.ts).
-            - { name: WORLD_FEATURES, value: "realm,classes,account,tower,gear,jobs,stature,relics" }
+            - { name: WORLD_FEATURES, value: "realm,classes,account,tower,gear,jobs,stature,relics,arena" }
             # Sign-in stays hidden until somebody has stored the client: scripts/k3s.sh google <file>
             - { name: WORLD_OIDC_ISSUER, value: "https://accounts.google.com" }
             - { name: WORLD_OIDC_LABEL, value: Google }
