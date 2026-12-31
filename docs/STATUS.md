@@ -43,6 +43,7 @@ The groups from `arena_skills` on opened one after the other from 31 December 20
 | page | `footwork` | Legs and torso apart and feet that stay on the ground, for everybody in the Open World | open | 31 December 2026 |
 | page | `clips` | Ways of their own for the Brawler and the Seal Master to guard, dash, call, die and greet, and for all three to stand, walk and turn | open | 31 December 2026 |
 | page | `scenery` | Light from the sky of the season, mist on the ground, and stone, wood, earth and snow drawn as such | open | 31 December 2026 |
+| page | `layers` | One's own blows and skills drawn in layers, in a hand of its own for each calling | open | 31 December 2026 |
 | page | `ordeal` | Tầng Kiếp: one to three hard rules for a run in the Tower, with boards of their own for everybody and for each calling | open | 31 December 2026 |
 | page | `pseudo` | Longer words with more accents, to see what does not fit. Does nothing in a build | closed | never: it is a tool |
 | server | `realm` | Ten realms and the three doors between them | open | 28 December 2026 |

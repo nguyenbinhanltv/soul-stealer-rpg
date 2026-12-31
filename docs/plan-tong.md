@@ -286,7 +286,7 @@ flowchart LR
 
 **Mở** là người chơi đang có. **Đóng** là đã có trong code, chưa bật. Số ở cột PR là pull request của repo, đều merge từ 29 tới 31/12/2026.
 
-Mở cho người chơi: chọn lớp trong Tháp #293, ngôn ngữ và Hub #297, tài khoản #298, hồ sơ Tháp #299, trang bị, nghề và chỉ số #300, áo và ngọc #301, Võ Đài #302, bốn chiêu cùng phím, động tác, cảm giác đòn và cảnh vật #304, bốn chiêu trong Võ Đài #305. Ngày 31/12/2026, từng nhóm của Thế Giới Mở ([cách mở và cách đóng](mmorpg/operations.md#mo-nhom)): truyện #306, truyền dạy và bến nhà #307, phụ bản #308, sở trường #309, thú và tự săn #310, ải săn cùng cổng Tháp #311. Sau đó là Tầng Kiếp #312 và phần Tháp trên tài khoản #313.
+Mở cho người chơi: chọn lớp trong Tháp #293, ngôn ngữ và Hub #297, tài khoản #298, hồ sơ Tháp #299, trang bị, nghề và chỉ số #300, áo và ngọc #301, Võ Đài #302, bốn chiêu cùng phím, động tác, cảm giác đòn và cảnh vật #304, bốn chiêu trong Võ Đài #305. Ngày 31/12/2026, từng nhóm của Thế Giới Mở ([cách mở và cách đóng](mmorpg/operations.md#mo-nhom)): truyện #306, truyền dạy và bến nhà #307, phụ bản #308, sở trường #309, thú và tự săn #310, ải săn cùng cổng Tháp #311. Sau đó là Tầng Kiếp #312, hiệu ứng mới của đòn và chiêu #313 và phần Tháp trên tài khoản #314.
 
 **Đợt 1: Nền chung**
 

@@ -291,6 +291,14 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 | Scenery that is drawn at once is the same scenery, with its shadows | `tests/world/scenery.test.ts` |
 | Loading, frames and memory of graphics | `profile.mjs` with `budgets.mjs`, `world-profile.mjs`, `world-memory.mjs` |
 
+**`layers`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| Each calling has a hand of its own, none has the colour of a warning, and a rival is drawn as before | `tests/world/hands.test.ts`, `tests/world/blows.test.ts`, `tests/world/depths.test.ts` |
+| Whoever has turned shaking off sees nothing bent | `tests/world/lens.test.ts` |
+| No skill flashes more than twice a second | `world-flashes.mjs` |
+
 **`tower`, with `account` and `tower` on the server**
 
 | What has to hold | What shows it |
