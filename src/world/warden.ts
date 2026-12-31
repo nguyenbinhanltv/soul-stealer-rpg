@@ -1,5 +1,5 @@
 import { HZ, wardenLimit, type Pose } from './protocol';
-import type { PlainCode } from './say';
+import { say, thing, type PlainCode, type Saying } from './say';
 
 export type Pattern = {
   entrants: number;
@@ -26,12 +26,16 @@ export function endMove(plan: Pattern, t: number) {
 }
 export const quake = (p: Pose) => p.kind === 'warden' && p.anim === attacks.ring.anim;
 
-export function fellTo(m: Pose): PlainCode | undefined {
-  switch (m.kind) {
-    case 'warden': return quake(m) ? attacks.ring.tip : attacks.fan.tip;
-    case 'gate': return 'tidings.fellGate';
-    case 'wisp': return 'tidings.fellWisp';
-    case 'brute': return 'tidings.fellBrute';
-    case 'husk': return 'tidings.fellHusk';
+/** What somebody fell to: whose blow it was, which one, and the way out of it. */
+export function fellTo(m: Pose): Saying | undefined {
+  const { kind } = m,
+    of = (who: 'warden' | 'wisp' | 'brute' | 'husk', how: PlainCode) => say('tidings.fellBy', { who: thing(who), how: say(how) });
+  switch (kind) {
+    case 'warden': return of(kind, quake(m) ? attacks.ring.tip : attacks.fan.tip);
+    // Its line has the name in it.
+    case 'gate': return say('tidings.fellGate');
+    case 'wisp': return of(kind, 'tidings.fellWisp');
+    case 'brute': return of(kind, 'tidings.fellBrute');
+    case 'husk': return of(kind, 'tidings.fellHusk');
   }
 }
