@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { surpasses } from '../../engine/record';
 import { flags } from '../../flags';
+import type { EnemyKind } from '../../game/types';
 import { useT } from '../../i18n/useT';
 import { clock, countIn, percent, pointed, rankAt, rankIn, times } from '../format';
 import { useFocusWhen } from '../hooks';
@@ -11,10 +12,10 @@ import { Lords } from '../parts/Lords';
 import { Signature } from '../parts/Signature';
 import { useHud, type GameCommands } from '../store';
 import { cameByGate, leaveByGate } from '../towerGate';
-import { useVoice } from '../voice';
+import { fighting, useVoice } from '../voice';
 import { PracticeResult } from './Sandbox';
 import { Menu, type MenuScreenProps } from './Menu';
-import { calledOf } from './pages';
+import { calledOf, calledWithin, PAGES } from './pages';
 
 /** The last blow often lands mid-mash, so the buttons wait until the result has been seen. */
 const ARM_MS = 1100;
@@ -90,6 +91,29 @@ function RunFigures() {
   );
 }
 
+/** How to get away from what has felled him. In a duel everybody is the swordsman, so he alone is offered one with whoever dealt the blow. */
+function Escape({ game, armed, alone }: { game: GameCommands; armed: boolean; alone: boolean }) {
+  const t = useT('tower');
+  const blow = useHud((s) => s.blow);
+  const by = useHud((s) => s.downfall?.by);
+  const own = useHud((s) => fighting(s.hand.calling) === 'sword');
+  if (!flags.escapes || !blow || !by) return null;
+  const foe = Object.hasOwn(PAGES, by) ? (by as EnemyKind) : null;
+  return (
+    <div className="fallen__escape" inert={!armed}>
+      <p>
+        <b>{t('run.escape')}</b> {t(`escapes.${blow}`)}
+      </p>
+      {alone && own && foe && (
+        <Button onClick={() => game.duel(foe)}>
+          <span className="fallen__whom">{t('run.faceAlone', { foe: calledWithin(t, foe) })}</span>
+          <span className="fallen__briefly">{t('record.duel')}</span>
+        </Button>
+      )}
+    </div>
+  );
+}
+
 export function Fallen({ game, open, touch }: MenuScreenProps<GameCommands>) {
   const t = useT('tower');
   const root = useRef<HTMLElement>(null);
@@ -116,6 +140,7 @@ export function Fallen({ game, open, touch }: MenuScreenProps<GameCommands>) {
       </h2>
       <WaveReached />
       <RunFigures />
+      <Escape game={game} armed={armed} alone={!drill && !offline && !practice} />
       <div className="fallen__entry" inert={!armed}>
         {drill ? t('run.rehearsalOver') : offline ? t('run.offlineOver') : practice ? <PracticeResult game={game} /> : (
           <>

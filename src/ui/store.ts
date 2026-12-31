@@ -7,6 +7,7 @@ import type { DuelRecord, Verdict } from '../engine/duels';
 import { TOWER, type Hand } from '../engine/commands';
 import type { PadBrand } from '../engine/gamepad';
 import type { HudSkill } from '../engine/fighters';
+import type { Blow } from '../engine/blow';
 import type { Downfall, Windup } from '../engine/ledger';
 import type { RunRecord } from '../engine/record';
 import { settingsOf, type Chosen, type Settings } from '../engine/settings';
@@ -245,6 +246,8 @@ export interface HudState {
   banner: HudBanner | null;
   /** What brought him down in the last run. */
   downfall: Downfall | null;
+  /** And with which blow, as far as it could be told. */
+  blow: Blow | null;
   /** The inspector is open. `fight` is null as long as it is not. */
   debug: boolean;
   perf: PerfSample;
@@ -368,6 +371,7 @@ export const INITIAL_HUD: HudState = {
   renewed: false,
   banner: null,
   downfall: null,
+  blow: null,
   debug: false,
   perf: { fps: 0, frameMs: 0, scriptMs: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, gpuMemory: { textures: 0, targets: 0, geometry: 0, total: 0, pixels: 0 }, programs: 0, dpr: 1, passes: null },
   fight: null,
