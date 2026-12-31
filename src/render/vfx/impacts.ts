@@ -244,11 +244,12 @@ export function createImpacts(kit: Kit): SceneSystem {
         crack.cover = 0.85;
       }
     }
-    if (ground !== 'water') {
+    const heavy = dark && kit.deep?.heavy?.ready;
+    if (ground !== 'water' && !heavy) {
       around(SKIRT, 9 + 3 * amount, x, 0.25, z, radius * 0.42, DUST_COLOR, 0.7 + radius * 0.16);
       shards.burst(CHIPS, 12 * amount, x, 0.1, z, 0, 0.5, 0, ground === 'ice' ? ICE : STONE);
     }
-    sparks.burst(DROPS, (ground === 'water' ? 20 : 9) * amount, x, 0.1, z, 0, 0.6, 0, COLORS.slash);
+    if (ground === 'water' || !heavy) sparks.burst(DROPS, (ground === 'water' ? 20 : 9) * amount, x, 0.1, z, 0, 0.6, 0, COLORS.slash);
     if (!dark) sparks.burst(EMBERS, 7 * amount, x, 0.2, z, 0, 0.4, 0, color);
     debris.burst(9 * amount, x, z, radius * 0.6, 4.6);
   };

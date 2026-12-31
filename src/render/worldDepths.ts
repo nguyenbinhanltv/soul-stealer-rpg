@@ -17,6 +17,7 @@ import { GOLD } from './palette';
 import { COLORS, INK } from './vfx/shading';
 import type { Stamp } from './vfx/stamps';
 import { AIR, CHEST, DUST, MIST } from './worldFists';
+import { HeavyFists } from './worldHeavy';
 import { inkFor } from './worldInk';
 import { blots, boulders, chips, clouds, frames, FULL, GREY, HAZE, Layers, LOOKS, motes, plumes, slabs, slivers, STONE, stones, TAU } from './worldLayers';
 import { JADE } from './worldSeals';
@@ -44,6 +45,7 @@ const STEEL = new Color('#8fb3bd');
 export class WorldDepths extends Layers {
   /** What was drawn last. A circle with two systems tells of everything twice in one frame. */
   private last = '';
+  private readonly heavy = new HeavyFists(this.kit, this.light, this.ctx, this.known, this.glare);
   /** The calling of his that he has last done something with, and where that is going on. */
   private look = LOOKS.sword;
   private middle?: Point;
@@ -70,10 +72,14 @@ export class WorldDepths extends Layers {
     if (name === this.last && e.type !== 'palm') return;
     this.last = name;
     this.look = LOOKS[e.by ?? 'sword'];
+    const heavy = (e.by === 'fist' || e.type === 'rush' || e.type === 'palm') && this.kit.heavy?.ready;
     const dark = e.type === 'act' && HUSH[skill ?? '']?.[stage];
     if (dark) this.known.field.hush?.(dark);
     this.middle = skill === 'wheel' && stage < swords.wheel.flies ? e : skill === 'myriad' && stage < swords.myriad.falls ? to : undefined;
-    if (e.type === 'rush') this.rush(e, to, face, now);
+    if (heavy && e.type === 'rush') this.heavy.rush(e, to, face, now);
+    else if (heavy && e.type === 'palm') this.heavy.palm(e, to, face, now);
+    else if (heavy) this.heavy.act(e, face, now);
+    else if (e.type === 'rush') this.rush(e, to, face, now);
     else if (e.type === 'palm') this.palm(e, to, face, now);
     else if (e.type === 'cast' && e.by === 'seal') this.closes(e, to, now);
     else if (e.type === 'act' && e.by === 'fist') this.fist(e, face, now);
@@ -98,6 +104,8 @@ export class WorldDepths extends Layers {
     this.known.field.lit?.(hit, look.light);
     // A circle beats on for seconds. Only its first beat is a blow.
     if (type === 'pulse' && !cut.chained) return;
+    // What a fist does to him comes out behind him already.
+    if (this.kit.heavy?.ready && (by === 'fist' || type === 'palm')) return;
     const pierced = skill === 'thrust' || skill === 'issen';
     // Under the great ones of the seal the ground itself opens, and they have no way of their own.
     const opens = skill === 'grand' || skill === 'unseal';

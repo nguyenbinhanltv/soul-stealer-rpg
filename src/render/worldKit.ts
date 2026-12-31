@@ -8,6 +8,7 @@ import { Clear } from './vfx/clear';
 import { Depth } from './vfx/depth';
 import { Discs } from './vfx/discs';
 import { Glints } from './vfx/glints';
+import { createHeavy, type Heavy } from './vfx/heavy';
 import { Inks } from './vfx/inks';
 import { Marks } from './vfx/marks';
 import { Phantoms } from './vfx/phantoms';
@@ -59,6 +60,8 @@ export class WorldKit {
   readonly clear = new Clear();
   /** Whether everything has a body and edges instead of one flat colour. */
   readonly depth = new Depth();
+  /** What his own fists move, if it is to have weight. */
+  readonly heavy?: Heavy;
   private readonly great: GreatSword;
   private readonly particles: readonly { setTime(now: number): void }[];
   private readonly pools: readonly { flush(now: number): void; dispose(): void }[];
@@ -96,11 +99,14 @@ export class WorldKit {
     this.strokes = new Strokes(ctx, uniforms, brush);
     this.inks = new Inks(ctx, uniforms, brush);
     this.great = new GreatSword(ctx);
+    this.heavy = createHeavy(ctx, uniforms);
+    // Out here it is dark earth.
+    if (this.heavy) this.heavy.pale = 0.52;
     // Its shaders are those of the swords that fly, but its picture takes 12 MB: they are only spent once somebody calls it.
     this.great.hide();
-    this.particles = [this.sparks, this.splinters];
+    this.particles = [this.sparks, this.splinters, ...(this.heavy ? [this.heavy] : [])];
     this.pools = [this.arcs, this.gusts, this.walls, this.marks, this.dangers, this.lights, this.faces, this.shadows];
-    this.streams = [this.ribbons, this.strokes, this.inks, this.sparks, this.splinters, this.discs, this.slits];
+    this.streams = [this.ribbons, this.strokes, this.inks, this.sparks, this.splinters, this.discs, this.slits, ...(this.heavy ? [this.heavy] : [])];
   }
 
   /** On a weak machine there are no walls of dust, no splinters and few ghosts: whatever says no more than something else does. */

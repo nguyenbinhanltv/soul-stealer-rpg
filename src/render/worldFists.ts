@@ -113,9 +113,13 @@ export class WorldFists {
   /** With depth he gives no light and leaves no rings. Whatever he moves is a brush that has nearly run dry, see vfx/hands.ts. */
   dry = false;
   constructor(
-    private readonly kit: Pick<WorldKit, 'arcs' | 'lights' | 'sparks' | 'marks' | 'dangers'> & Partial<Pick<WorldKit, 'depth'>>,
+    private readonly kit: Pick<WorldKit, 'arcs' | 'lights' | 'sparks' | 'marks' | 'dangers'> & Partial<Pick<WorldKit, 'depth' | 'heavy'>>,
     private readonly light: { readonly flash: number },
   ) {}
+  /** Whether all of this is dust and stone with weight in it, see worldHeavy.ts, so that nothing of it is drawn here. */
+  weighs({ hostile }: Pick<Effect, 'hostile'>) {
+    return !!this.kit.heavy?.ready && whose.own && !hostile;
+  }
   /** Says whose it is that is drawn from now on. What a rival does stays as bright as it was. */
   drawn({ hostile }: Pick<Effect, 'hostile'>) {
     return (this.dry = !!this.kit.depth?.on && !hostile);
@@ -187,7 +191,7 @@ export class WorldFists {
       { lands = 0 } = e,
       met = now + lands;
     // Straight out of a dash both feet still slide: two lines close to the ground run into the blow.
-    if (e.chained)
+    if (e.chained && !this.weighs(e))
       for (const side of [-0.3, 0.3]) {
         this.streak('comet', now, 0.3, beside(e, face, -1.7, side), beside(e, face, reach * 0.7, side * 0.4), 0.13, AIR, 1.1 * power, 0.35, 1);
         const wake = this.kit.marks.add('wake', now, 0.5, e.x - dx * 0.4, e.z - dz * 0.4, 0.34);
@@ -261,8 +265,8 @@ export class WorldFists {
 
   /** Song Kình on its way: both fists drawn behind him and the dust he kicks up. */
   rush(e: Effect, now: number, share: number) {
-    if (!e.to) return;
     this.drawn(e);
+    if (!e.to || this.weighs(e)) return;
     const face = toward(e, e.to),
       far = distance(e, e.to),
       power = share * (0.5 + 0.5 * this.light.flash);
@@ -302,6 +306,7 @@ export class WorldFists {
 
   /** Where one of its two blows lands: crossed edges, a needle or a weight, by the system it comes from. */
   palm(e: Effect, now: number, share: number) {
+    if (this.weighs(e)) return void this.drawn(e);
     const dry = this.drawn(e),
       at = e.to ?? e,
       family = e.family ?? 'slash',

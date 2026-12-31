@@ -10,6 +10,7 @@ import type { Effect } from '../world/protocol';
 import { distance, offset, toward, type Point } from '../world/shore';
 import { HAND } from './vfx/hands';
 import { COLORS, INK } from './vfx/shading';
+import { HeavyFists } from './worldHeavy';
 import { AIR, CHEST, DUST, MIST, puffs } from './worldFists';
 import { blots, boulders, chips, clouds, frames, FULL, gusts, HAZE, Layers, LOOKS, motes, plumes, slivers, STONE, stones, TAU } from './worldLayers';
 import { JADE } from './worldSeals';
@@ -28,6 +29,7 @@ export type Told = Effect & { rises?: true };
 
 export class WorldBlows extends Layers {
   private wounds: Wound[] = [];
+  private readonly heavy = new HeavyFists(this.kit, this.light, this.ctx, this.known, this.glare);
 
   clear() {
     this.wounds = [];
@@ -97,6 +99,7 @@ export class WorldBlows extends Layers {
       heel = offset(offset(e, face, -0.35), face + Math.PI / 2, -side),
       [x, z] = [Math.sin(face), Math.cos(face)],
       { sparks } = this.kit;
+    if (this.kit.heavy?.ready) return this.heavy.swing(e, to, face, met);
     if (wait)
       for (const turn of [2.2, -2.2]) {
         const from = offset(heel, face + turn, 0.75);
@@ -249,7 +252,9 @@ export class WorldBlows extends Layers {
   }
 
   /** Ink breaks open behind him and dust goes along. Beneath him the ground gives a little, and under the last blow all around. */
-  private punched(p: Point, { amount = 1, form }: Effect, face: number, whole: boolean, first: boolean, now: number) {
+  private punched(p: Point, e: Effect, face: number, whole: boolean, first: boolean, now: number) {
+    if (this.kit.heavy?.ready) return this.heavy.punched(p, e, face, whole, first, now);
+    const { amount = 1, form } = e;
     const { sparks, splinters } = this.kit,
       last = amount === 3,
       way = form === 'wide' ? face + 0.7 : face,

@@ -23,13 +23,15 @@ const PER_METRE = { water: 16, stone: 6 };
 const CHEST = 0.85;
 
 export function createHurls(kit: Kit): SceneSystem {
-  const { ctx, clock, walls, marks, glints, sparks, debris } = kit;
+  const { ctx, clock, deep, walls, marks, glints, sparks, debris } = kit;
   const { env } = ctx;
   /** Those in flight, and what the last frame still owes them in drops. */
   const flying = new Map<number, number>();
 
   /** One long streak on the ground, and two in the air that run after the body. */
   const launch = ({ pushX, pushZ, radius, height }: EnemyState, x: number, z: number, speed: number) => {
+    // Those whom a heavy fist drives back are driven through dust, see worldHeavy.ts.
+    if (deep?.heavy?.ready) return;
     const { now } = clock;
     const dx = pushX / speed;
     const dz = pushZ / speed;

@@ -150,6 +150,7 @@ export class FistSkills {
     if (seen || !e.to) return;
     const face = toward(e, e.to);
     if (!e.remote) this.feel(skill, stage, face, distance(e, e.to));
+    if (this.fists.weighs(e)) return;
     if (skill === 'ward_out' && stage === stages.ward_out.opens) this.burst(e, face, notchesOf(distance(e, e.to)), now, share);
     else if (isChain(skill)) this.link(skill, stage, e, face, now, share);
   }
@@ -211,6 +212,7 @@ export class FistSkills {
   }
   /** Air that goes down with both hands. */
   private breathe(w: Ward, now: number) {
+    if (this.fists.weighs(w)) return;
     const [from, to] = skills.ward.marks.trail,
       follow = this.place(w);
     for (const side of [-1, 1])
@@ -221,6 +223,7 @@ export class FistSkills {
       few = w.share < 1;
     this.place(w);
     w.stood = now;
+    if (this.fists.weighs(w)) return;
     this.cross(w, now, 0.26, 1.5);
     for (let i = 0, many = few ? 3 : 6; i < many; i++) {
       const a = w.face + (i / many) * TAU,
@@ -238,6 +241,7 @@ export class FistSkills {
   }
   /** One blow taken: the ring closes on his forearms, and what it was worth runs up both of them. */
   private take(w: Ward, now: number) {
+    if (this.fists.weighs(w)) return;
     const { lights, sparks } = this.kit,
       { face, notches, share, tint } = w,
       power = this.power(share),
@@ -276,6 +280,7 @@ export class FistSkills {
       left = Math.max(0, 1 - stood / whole),
       radius = RING.radius * (1 - 0.7 * goes);
     const dry = this.fists.drawn(w);
+    const weighs = this.fists.weighs(w);
     // Strokes that point at him and go out one after the other say the same as a ring that empties.
     if (dry) marks.teeth(at.x, at.z, 0, radius + 0.12, STROKES.long, STROKES.count, AIR, 0.8 * power, 0.75 * share * here, left, 'dabs');
     else marks.circle(at.x, at.z, radius, RING.line, RING.seed, AIR, 0.95 * power, 0.4 * share * here, Math.max(0.02, left));
@@ -289,10 +294,12 @@ export class FistSkills {
         p = offset(at, yaw, radius - RING.long);
       marks.streak(p.x, p.z, yaw, 0.09, RING.long, 0, AIR, 1.1 * power, 0.45 * share);
     }
-    for (let i = 0; i < notches; i++) {
+    for (let i = 0; i < (weighs ? 0 : notches); i++) {
       const p = offset(at, face + BAR.apart[i], radius + BAR.far);
       marks.streak(p.x, p.z, face + BAR.apart[i], 0.1, BAR.long, 0, tint, 1.5 * power, 0.55 * share);
     }
+    // The ground says how much he has taken, and his arms are there to be seen.
+    if (weighs) return true;
     // It breathes, faintly, and does not for eyes that bear no motion.
     const breath = this.calm ? 1 : 0.85 + 0.15 * Math.cos(stood * (TAU / 0.4));
     spot.addVectors(at, w.arms);
@@ -389,6 +396,7 @@ export class FistSkills {
   }
   /** Air closes into his fist, and the dust goes with it. */
   private gather(q: Quake, now: number) {
+    if (this.fists.weighs(q)) return;
     const { at, face, share } = q,
       many = share < 1 ? 3 : 8;
     if (this.fists.dry)
@@ -428,6 +436,7 @@ export class FistSkills {
       power = this.power(share),
       few = share < 1;
     q.struck = now;
+    if (this.fists.weighs(q)) return;
     this.crack(q, quake.reach, 0.6, 1.2, now);
     this.ring(at, 0.3, quake.reach, 0.4, 0.3, airOf(q), 1.1 * power, share, now);
     this.ring(at, 0.2, quake.reach * 0.75, 0.46, 0.2, tint, 0.9 * power, share, now + 0.04);
@@ -478,6 +487,7 @@ export class FistSkills {
       power = this.power(share),
       few = share < 1;
     q.answered = now;
+    if (this.fists.weighs(q)) return;
     this.crack(q, quake.again, 0.9, 1.5, now);
     this.ring(at, 0.6, quake.again, 0.55, 0.34, tint, 1.25 * power, share, now);
     this.ring(at, 0.4, quake.again * 0.9, 0.5, 0.14, airOf(q), 0.9 * power, share, now + 0.05);
@@ -493,6 +503,7 @@ export class FistSkills {
   private drawQuake(q: Quake, now: number) {
     const { at, face, share, tint, turn } = q,
       dry = this.fists.drawn(q),
+      weighs = this.fists.weighs(q),
       { lights, marks } = this.kit,
       passed = now - q.born,
       frame = passed * 60;
@@ -504,11 +515,11 @@ export class FistSkills {
       // As far as it will reach, and hardly more than that: everything else keeps quiet before the blow. With depth the ground begins to give.
       if (dry) marks.cracks(at.x, at.z, turn, quake.reach * (0.3 + 0.7 * smooth(0, 14, frame)), 0.05, WET, 0, 0.8 * share * goes);
       else marks.circle(at.x, at.z, quake.reach, 0.035, 0, airOf(q), 0.7 * power, 0.25 * share * goes, smooth(0, 8, frame));
-      const lit = smooth(4, 12, frame) * (1 - smooth(16, 20, frame)),
+      const lit = weighs ? 0 : smooth(4, 12, frame) * (1 - smooth(16, 20, frame)),
         near = beside(at, face, 0.05, -0.18),
         fist = this.known.field.hands(q.id)?.[1] ?? spot.set(near.x, 1.9, near.z);
       if (lit > 0) lights.draw('halo', fist, dry ? 0.2 : 0.32, 0, tint, 1.7 * lit * power, 0.2 * share, 0.4);
-      if (!q.fell && q.gone === undefined && frame >= skills.quake.marks.trail[0]) {
+      if (!weighs && !q.fell && q.gone === undefined && frame >= skills.quake.marks.trail[0]) {
         q.fell = true;
         const [from, to] = skills.quake.marks.trail;
         this.fists.streak('comet', now, secondsOf(to - from), fist, offset(at, face, 0.45), 0.14, airOf(q), 1.3 * power, fist.y, 0.15);
@@ -519,14 +530,14 @@ export class FistSkills {
     const beat = q.beat ? (0.55 + 0.25 * q.beat.nth) * Math.exp(-6 * (now - q.beat.at)) : 0,
       cools = q.answered === undefined ? (q.gone === undefined ? 1 : goes) : 1 - Math.min(1, (now - q.answered) / COOLS);
     if (cools <= 0 || now - q.struck > secondsOf(skills.quake.echo) + COOLS + PATIENT) return false;
-    marks.cracks(at.x, at.z, turn, quake.reach, 0.055, tint, (0.9 + 2.4 * beat) * this.power(share) * cools, 0.55 * share * cools);
+    if (!weighs) marks.cracks(at.x, at.z, turn, quake.reach, 0.055, tint, (0.9 + 2.4 * beat) * this.power(share) * cools, 0.55 * share * cools);
     if (goes <= 0) return true;
     const left = Math.max(0, 1 - (now - q.struck) / secondsOf(skills.quake.echo)),
       opens = Math.min(1, (now - q.struck) / 0.1);
     // A rival's stays as it was: it is a warning.
     if (dry) marks.teeth(at.x, at.z, 0, quake.again, DABS.long, DABS.count, tint, 1.2 * power * opens, 0.75 * share * opens * goes, left, 'dabs');
     else marks.teeth(at.x, at.z, 0, quake.again, TEETH.long, TEETH.count, tint, 0.8 * power * opens, 0.42 * share * opens * goes, left);
-    if (beat > 0.02) marks.glow(at.x, at.z, quake.reach * 0.8, tint, 0.35 * beat * power, 0.12 * share * goes);
+    if (beat > 0.02 && !weighs) marks.glow(at.x, at.z, quake.reach * 0.8, tint, 0.35 * beat * power, 0.12 * share * goes);
     return true;
   }
 
