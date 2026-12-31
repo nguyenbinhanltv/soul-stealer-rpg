@@ -1,5 +1,6 @@
 /** Tầng Kiếp: what holds from the first wave on, how it is written down, who may swear it, and what the pages say of it. */
 import { act, createElement as h } from 'react';
+import type { Standing } from '../server/protocol.ts';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { checkpoint, saveCheckpoint } from '../src/engine/checkpoint';
 import { opensVows, readVows, turned, writeVows } from '../src/engine/vows';
@@ -18,6 +19,7 @@ import { TODAY } from '../src/storage/compat';
 import { slots } from '../src/storage/database';
 import { Gifts } from '../src/ui/parts/Gifts';
 import { Outdated } from '../src/ui/parts/Outdated';
+import { Signature } from '../src/ui/parts/Signature';
 import { VowsButton } from '../src/ui/parts/VowsButton';
 import { Ladder } from '../src/ui/screens/Ladder';
 import { Vows } from '../src/ui/screens/Vows';
@@ -251,9 +253,39 @@ describe('on the page', () => {
     expect(said).toEqual([['openLadder', 'sworn-2']]);
     await show({ ladder: { span: 'sworn-2', calling: null, state: 'ready', board: null, opened: 1 } });
     expect(page.text()).toContain('Nobody has set out with 2 rules yet');
-    expect(page.text()).not.toContain('Everybody');
     await page.press('3 rules');
     expect(said.at(-1)).toEqual(['openLadder', 'sworn-3']);
+    // Of each number of rules there is one for each calling as well, as of the usual ones.
+    const pressed = () => page.each('BUTTON').filter((one) => one.attributes['aria-pressed'] === 'true').map((one) => page.text(one).trim());
+    expect(pressed()).toEqual(['Tribulation', '2 rules', 'Everybody']);
+    await page.press('Brawler');
+    expect(said.at(-1)).toEqual(['turnLadder', 'fist']);
+    await show({ ladder: { span: 'sworn-2', calling: 'fist', state: 'ready', board: null, opened: 2 } });
+    expect(pressed()).toEqual(['Tribulation', '2 rules', 'Brawler']);
+    expect(page.text()).toContain('No Brawler has set out with 2 rules yet');
+    // The server of the release before has them for everybody alone.
+    await show({ swornMixed: true, ladder: { span: 'sworn-2', calling: null, state: 'ready', board: null, opened: 3 } });
+    expect([page.button('Everybody'), page.button('3 rules')]).toEqual([undefined, expect.anything()]);
+    await show({ ladder: { span: 'all', calling: null, state: 'ready', board: null, opened: 4 } });
+    expect(page.button('Everybody')).toBeDefined();
+    await page.leave();
+  });
+
+  it('tells his place among his own calling first, and then among everybody', async () => {
+    const { game } = told();
+    const page = await stage(() => h(Signature, { game }));
+    const place = (place: number, total: number) => ({ place, total }), none = place(0, 40);
+    const own = { calling: 'fist', ...place(2, 11) } as const;
+    const placed = (sworn: Standing['sworn']) => show({ entry: { state: 'placed', run: 'x', standing: { state: 'placed', all: none, week: none, ahead: null, sworn } } });
+    await placed({ rules: 2, ...place(7, 30), own });
+    expect(page.text()).toContain('As a Brawler: 2nd of 11 players in Tribulation with 2 rules' + 'All classes: 7th of 30 players');
+    // From the server of the release before.
+    await placed({ rules: 1, ...place(7, 30) });
+    expect(page.text()).toContain('7th of 30 players in Tribulation with 1 rule');
+    expect(page.text()).not.toContain('All classes');
+    Object.assign(flags, { tower_classes: false });
+    await placed({ rules: 2, ...place(7, 30), own });
+    expect(page.text()).not.toContain('Brawler');
     await page.leave();
   });
 });

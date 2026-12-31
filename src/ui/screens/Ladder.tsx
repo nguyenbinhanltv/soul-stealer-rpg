@@ -229,9 +229,8 @@ function Callings({ game }: { game: Shelf }) {
   const t = useT('tower');
   const taken = useHud((s) => s.taken);
   const calling = useHud((s) => s.ladder.calling);
-  const vowed = useHud((s) => isOfVows(s.ladder.span));
-  if (vowed) return <Rules game={game} />;
-  if (!flags.tower_classes || !taken || taken.length < 2) return null;
+  const mixed = useHud((s) => isOfVows(s.ladder.span) && s.swornMixed);
+  if (!flags.tower_classes || !taken || taken.length < 2 || mixed) return null;
   const everybody = t('board.everybody');
   const options = taken.map((value) => {
     const name = t(`glossary.${value}`);
@@ -254,17 +253,33 @@ function Callings({ game }: { game: Shelf }) {
   );
 }
 
+/** Which board of its span it is: by the number of rules in Tầng Kiếp, and by calling. */
+function Choices({ game }: { game: Shelf }) {
+  const vowed = useHud((s) => isOfVows(s.ladder.span));
+  return (
+    <>
+      {vowed && <Rules game={game} />}
+      <Callings game={game} />
+    </>
+  );
+}
+
 /** For a page that begins at its top. */
 export const Contents = ({ game }: { game: Shelf }) => (
   <>
-    <Callings game={game} />
+    <Choices game={game} />
     <Listed game={game} />
   </>
 );
 
 function Listed({ game }: { game: Shelf }) {
   const t = useT('tower');
-  const { span, state, board, opened } = useHud((s) => s.ladder);
+  const { span, calling, state, board, opened } = useHud((s) => s.ladder);
+  const nobody = () => {
+    if (!isOfVows(span)) return t(nobodyOn(span, board));
+    const rules = t('vows.rules', { n: +span.slice(-1) });
+    return calling ? t('board.nobodyVowedAs', { name: t(`glossary.${calling}`), rules }) : t('board.nobodyVowed', { rules });
+  };
   const failed = state === 'failed' && (
     <div className="ladder__note">
       <p>{t('board.away')}</p>
@@ -279,7 +294,7 @@ function Listed({ game }: { game: Shelf }) {
       </>
     );
   }
-  return failed || <p className="ladder__note">{state === 'loading' ? t('carried.loading') : isOfVows(span) ? t('board.nobodyVowed', { rules: t('vows.rules', { n: +span.slice(-1) }) }) : t(nobodyOn(span, board))}</p>;
+  return failed || <p className="ladder__note">{state === 'loading' ? t('carried.loading') : nobody()}</p>;
 }
 
 type Way = { label: string; go?: () => void };
@@ -374,7 +389,7 @@ export function Ladder({ game, open, touch }: MenuScreenProps<GameCommands>) {
             <>
               <SpanChoice onChange={(span) => game.openLadder(span)} />
               {/* Not in the list, which opens on his own line, however far down that is. */}
-              <Callings game={game} />
+              <Choices game={game} />
               <Turns game={game} />
               <p className="ladder__total menu__label">{total > 0 && t('board.players', { n: total })}</p>
               {span === 'day' && <DailyTrial game={game} />}

@@ -8,7 +8,7 @@ export default areaLike<typeof english>()({
   shutShort: 'cần vượt tầng {floor}',
   open: 'luật khắc nghiệt',
   rules: { other: '{n} luật' },
-  counts: `Có bảng xếp hạng riêng theo số luật, không tính vào bảng thường hay mùa. Nhiệm vụ ngày, ${names.book} và ${names.ash} vẫn tính như thường.`,
+  counts: `Có bảng xếp hạng riêng theo lớp và số luật, không tính vào bảng thường hay mùa. Nhiệm vụ ngày, ${names.book} và ${names.ash} vẫn tính như thường.`,
   none: 'Chưa chọn luật nào thì bạn vào Tháp như thường.',
   boards: 'Bảng xếp hạng riêng',
 });
