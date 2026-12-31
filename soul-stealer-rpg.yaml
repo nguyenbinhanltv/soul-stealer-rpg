@@ -1,4 +1,4 @@
-# scripts/k3s.sh writes this file to the branch `deploy`, with a commit id in place of e416dbfe8ef3ca440e0c61cb9599eaef146c3b62.
+# scripts/k3s.sh writes this file to the branch `deploy`, with a commit id in place of 9dd3894b9a5963cf15396e211f051b7e037d1da3.
 #
 # The leaderboard. Argo CD never removes it, not even when it returns to a version without one.
 apiVersion: v1
@@ -44,7 +44,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: web
-          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:e416dbfe8ef3ca440e0c61cb9599eaef146c3b62
+          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:9dd3894b9a5963cf15396e211f051b7e037d1da3
           ports:
             - { name: http, containerPort: 8080 }
           securityContext:
@@ -69,7 +69,7 @@ spec:
             - { name: tmp, mountPath: /tmp }
         # It has no readiness probe on purpose: while the leaderboard is down, the game goes on.
         - name: board
-          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:e416dbfe8ef3ca440e0c61cb9599eaef146c3b62-board
+          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:9dd3894b9a5963cf15396e211f051b7e037d1da3-board
           ports:
             - { name: board, containerPort: 8081 }
           env:
@@ -238,7 +238,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: world
-          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:e416dbfe8ef3ca440e0c61cb9599eaef146c3b62-world
+          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:9dd3894b9a5963cf15396e211f051b7e037d1da3-world
           ports:
             - { name: world, containerPort: 8092 }
           env:
@@ -256,7 +256,7 @@ spec:
             - { name: WORLD_ARENA_LIMIT, value: "4" }
             # Open to everybody: the three classes, the ten realms they need, accounts, which are signed in to without a
             # fighter, and what the Tower keeps on them. The page has a switch of its own for that (src/flags.ts).
-            - { name: WORLD_FEATURES, value: "realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,skills_fist,skills_seal,falls,arena_skills,story,routes,teaching,home,echoes,runs,arts,body_art,sword_bond,formations,pets,auto" }
+            - { name: WORLD_FEATURES, value: "realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,skills_fist,skills_seal,falls,arena_skills,story,routes,teaching,home,echoes,runs,arts,body_art,sword_bond,formations,pets,auto,hunts,lords,rift,boards,daily_tasks,tower_gate" }
             # Sign-in stays hidden until somebody has stored the client: scripts/k3s.sh google <file>
             - { name: WORLD_OIDC_ISSUER, value: "https://accounts.google.com" }
             - { name: WORLD_OIDC_LABEL, value: Google }
