@@ -62,6 +62,7 @@ describe('a heavy blow', () => {
 
   it('sounds like what is drawn on the ground for it', () => {
     const drawn = new Map<string, Set<string>>();
+    // Several strips that go out from one foe, as the tails of the fox do, are a fan.
     const marks: Record<TelegraphState['shape'], SoundName> = { circle: 'quake', line: 'draft', sector: 'steel' };
     for (const [i, calling] of (['sword', 'fist', 'seal'] as CallingId[]).entries()) {
       playRun({
@@ -69,9 +70,9 @@ describe('a heavy blow', () => {
         onTick({ state }, events) {
           for (const event of events) {
             if (event.type !== 'enemyWindup') continue;
-            const sound = cueFor(event)?.sound, foe = state.enemies.find(({ id }) => id === event.enemyId);
-            if (!TELLS.some((name) => name === sound) || !foe?.warning) continue;
-            (drawn.get(event.attack) ?? drawn.set(event.attack, new Set()).get(event.attack)!).add(`${marks[foe.warning.shape]}, heard ${sound}`);
+            const sound = cueFor(event)?.sound, own = state.telegraphs.filter(({ ownerId }) => ownerId === event.enemyId), mark = own.at(-1);
+            if (!TELLS.some((name) => name === sound) || !mark) continue;
+            (drawn.get(event.attack) ?? drawn.set(event.attack, new Set()).get(event.attack)!).add(`${marks[own.length > 2 ? 'sector' : mark.shape]}, heard ${sound}`);
           }
         },
       });
