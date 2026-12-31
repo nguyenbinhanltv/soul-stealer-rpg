@@ -136,6 +136,7 @@ export default areaLike<typeof english>()({
   lessonDone: '{door} · Đã qua bài',
   formSaved: '{door} · Đã lưu thế {n}',
   classChanged: 'Đã đổi lớp · {calling}',
+  bodyChanged: 'Đã đổi dáng người · {body}',
 
   // The specialities
   artLesson: '{art} · {done}/{all}',

@@ -23,7 +23,7 @@ import { Zone } from '../../src/world/zone';
 import { Interest } from '../../server/world/interest';
 import { Spar } from '../../server/world/spar';
 import { WorldLink } from '../../src/net/world';
-import { assetsOf } from '../figures';
+import { assetsOf, FIGURES } from '../figures';
 
 const me = { id: 'me', kind: 'ronin', x: 0, z: 0, hp: 100, max: 100, face: 0, anim: 'idle', until: 0, name: '', style: '', warn: 0, radius: 0 } as Pose;
 const felt = callings.flatMap((calling) =>
@@ -401,13 +401,13 @@ describe('falling', () => {
 let assets: Awaited<ReturnType<typeof assetsOf>>, M: Record<string, unknown>;
 beforeAll(async () => {
   vi.stubGlobal('window', new EventTarget());
-  assets = await assetsOf('ronin', 'vophu', 'transu', 'husk');
+  assets = await assetsOf(...FIGURES, 'husk');
   M = await gather((file: string) => import(/* @vite-ignore */ '../..' + file), modules);
 });
 afterAll(() => void vi.unstubAllGlobals());
 type Link = { frame: Frame; actors: Map<string, Pose> };
 /** Hair and cloth hang after him and swing on while he stands still. */
-const HANGS = /^(tail|lock|hem|sash|tassel|scarf)_/;
+const HANGS = /^(tail|lock|hair|fringe|hem|knee|sash|sleeve|tassel|scarf)_/;
 /** Degrees by which the bone of somebody has turned that has turned most since he was last asked about. */
 function turning() {
   let before: Quaternion[] = [];

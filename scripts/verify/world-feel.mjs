@@ -65,7 +65,7 @@ async function open(browser, feel) {
       const [{ WorldView }, { LoadedAssets }, { settingsOf }, { worldCue, silent }] = await Promise.all(['src/render/worldView', 'src/render/assets', 'src/engine/settings', 'src/audio/worldCues'].map((file) => load('/' + file + '.ts')));
       const never = new AbortController().signal;
       const assets = await LoadedAssets.load('/', () => {}, never);
-      await assets.loadLate(never, () => {}, ['vophu', 'transu', 'bearing']);
+      await assets.loadLate(never, () => {}, [...(await load('/src/render/figures.ts')).FIGURES].filter((name) => !assets.has(name)));
       const settings = settingsOf({ quality, adaptive: false, looks: !still, weather: false, ...set }, { quality, calm: still });
       const view = await WorldView.start(document.getElementById('host'), assets, never, () => {}, settings);
       const M = await gather(load, wanted);

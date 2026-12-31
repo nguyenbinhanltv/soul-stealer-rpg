@@ -1,8 +1,10 @@
 import { freshHero, type Hero } from './build';
+import type { BodyId } from './bodies';
 import type { Calling } from './callings';
 import { unlock } from './journey';
 import type { Fighter } from './hits';
 import { HZ, key, neutral, pack, type Frame, type Intent, type Reply } from './protocol';
+import { lookOf } from './looks';
 import { distance, offset, places, toward, type Point } from './shore';
 import { apart } from './stage';
 import { Zone, type Mob } from './zone';
@@ -26,12 +28,13 @@ export class Rehearsal {
     callings: readonly Calling[],
     private readonly tell: (msg: Reply) => void,
     readonly stage = callings.length > 1,
+    body?: BodyId,
   ) {
     const { zone } = this;
     zone.mobs.clear();
     const middle: Point = { x: places.dummy.x, z: places.dummy.z };
     callings.forEach((calling, i) => {
-      const h = freshHero(' ', calling);
+      const h = freshHero(' ', calling, body);
       unlock(h, ['realm', 'classes'], 0);
       const home = this.stage ? { x: middle.x + (i - (callings.length - 1) / 2) * apart, z: middle.z } : offset(middle, 0, 2.1);
       const p = zone.join('try-' + calling, h, home);
@@ -93,7 +96,7 @@ export class Rehearsal {
   private frame(): Frame {
     const { zone, me: p } = this,
       { t } = zone,
-      actors = [...zone.people.values(), ...zone.mobs.values()].map((a) => pack(a));
+      actors = [...[...zone.people.values()].map((a) => pack(a, lookOf(a.hero))), ...[...zone.mobs.values()].map((a) => pack(a))];
     // Everybody on the stage is worth looking at.
     const events = zone.effectsFor(p).map(({ remote, ...e }) => (remote && !this.stage ? { ...e, remote } : e));
     zone.events.length = 0;

@@ -1,5 +1,6 @@
 import { SLASH } from '../game/config';
 import type { Family, Hero, Preset } from './build';
+import { bodyOf, isBody } from './bodies';
 import { enabled } from './journey';
 import type { Art, Loadout } from './arts';
 import { behind, ward } from './crafts/fist';
@@ -179,6 +180,14 @@ export function changeWait(h: Hero, now: number) {
 /** What a swordsman was called at first, and is in every receipt from before the codes. Whoever shows one says it in
  * today's words (`voice.ts`). */
 export const FORMER_NAME = 'Kiếm tu';
+/** It is only seen, so it costs nothing and rests for no time. Whoever has never chosen keeps what his calling was before. */
+export function changeBody(h: Hero, to: string): Saying {
+  requireRule(isBody(to), 'refusals.unknown');
+  const said = say(`glossary.${to}`);
+  requireRule(to !== bodyOf(callingOf(h), h.body), say('refusals.bodySame', { body: said }));
+  h.body = to;
+  return say('receipts.bodyChanged', { body: said });
+}
 export function changeCalling(h: Hero, to: string, now: number, choices = opened): Saying {
   requireRule(enabled(h, 'classes') && choices.includes(to as Calling), 'refusals.classClosed');
   requireRule(to !== callingOf(h), say('refusals.classSame', { calling: callingSaid(callingOf(h)) }));

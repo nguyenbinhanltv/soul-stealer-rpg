@@ -1,5 +1,6 @@
 import { guardTicks, heavy, palm, settles, terms, uniform, vigor, type Numbers } from '../../src/world/bouts';
 import { freshHero, type Family } from '../../src/world/build';
+import type { BodyId } from '../../src/world/bodies';
 import { craftsmen, rush, stride, type Calling } from '../../src/world/callings';
 import { fresh, gaitOf, lackOf } from '../../src/world/crafts/craft';
 import { sign } from '../../src/world/crafts/common';
@@ -61,6 +62,8 @@ export type Entrant = {
   name: string;
   blade: Family;
   calling?: Calling;
+  /** Seen, and nothing else. */
+  body?: BodyId;
   weapon?: Fighter['weapon'];
   touch?: boolean;
   auto: boolean;
@@ -148,7 +151,7 @@ export class Spar {
     this.starters = members.map((a, i) => this.enter(a, i < (banner ? 2 : 1) ? 0 : 1, banner ? i % 2 : 0));
   }
   private enter(a: Entrant, side: Side, k: number) {
-    const h = freshHero(a.name);
+    const h = freshHero(a.name, undefined, a.body);
     h.presets[0].pair = [a.blade, 'slash'];
     const p = this.z.join(a.id, h, this.spawn(side, k));
     const own = a.numbers ?? uniform(a.calling ?? 'sword');

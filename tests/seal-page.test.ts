@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { cueFor } from '../src/audio/cues';
 import { SOUNDS } from '../src/audio/sounds';
-import { AssetScheduler, family, groups } from '../src/engine/AssetScheduler';
+import { AssetScheduler, comesWith } from '../src/engine/AssetScheduler';
 import { HANDS, codesOf, keymapOf } from '../src/engine/commands';
 import { Feeling } from '../src/engine/feel';
 import { canEnd, craftIn, feelOf, isResting, skillsIn } from '../src/engine/fighters';
@@ -15,7 +15,7 @@ import type { BondId, CallingId, GameEvent, LordKind } from '../src/game/types';
 import { load, speakers } from '../src/i18n';
 import english from '../src/i18n/en';
 import vietnamese from '../src/i18n/vi';
-import { OWN_MODELS } from '../src/render/late';
+import { figureOf, reflectionOf } from '../src/render/figures';
 import { looks } from '../src/ui/crafts';
 import { halvesOf } from '../src/ui/format';
 import { Hints, inWords } from '../src/ui/notices';
@@ -143,12 +143,12 @@ describe('what is fetched for her', () => {
   };
 
   it('is her own figure, and the ronin only when his reflection is the next lord', () => {
-    const plan = (kind: LordKind) => new AssetScheduler('seal').next(before('seal', kind).state);
-    expect(plan('rival')).toBe('sword');
-    expect(plan('dragon')).not.toBe('sword');
-    const other = new AssetScheduler('fist');
-    expect(other.needed(before('seal', 'dragon').state)).toBe('seal');
-    for (const name of ['seal figure', 'seal effects']) expect(groups[family(name) as keyof typeof groups]).toBe(OWN_MODELS.seal);
+    const plan = (kind: LordKind) => new AssetScheduler(figureOf('seal')).next(before('seal', kind).state);
+    expect(plan('rival')).toBe(reflectionOf('seal'));
+    expect(plan('dragon')).not.toBe(reflectionOf('seal'));
+    const other = new AssetScheduler(figureOf('fist'));
+    expect(other.needed(before('seal', 'dragon').state)).toBe(figureOf('seal'));
+    for (const name of ['seal effects', `${figureOf('seal')} figure`]) expect(comesWith(name, figureOf('seal'))).toBe(true);
   });
 });
 

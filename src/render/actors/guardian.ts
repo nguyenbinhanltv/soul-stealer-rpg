@@ -7,6 +7,7 @@ import { Color, MathUtils, Vector3 } from 'three';
 import { DRAGON, FOX, GUARD } from '../../game/config';
 import type { GameEvent, GuardianState, LordKind } from '../../game/types';
 import type { FrameInfo, RenderContext, SceneSystem, TailFire } from '../contracts';
+import { STAND_IN, type Figure } from '../figures';
 import { SOUL_COLOR } from '../palette';
 import { Afterimages, type GhostStyle, type Pose } from './afterimages';
 import { Body, type Shape } from './body';
@@ -143,11 +144,11 @@ const RUSH = { copies: 4, life: 0.32 };
 /** Metres apart, or two of them would be one. */
 const LEAST = 0.9;
 
-function createDouble(ctx: RenderContext, shape: Shape): Soul {
+function createDouble(ctx: RenderContext, shape: Shape, figure: Figure): Soul {
   const { assets, scene } = ctx;
   const body = new Body(ctx, shape);
-  const motion = new RoninMotion(body, assets.clips('ronin'));
-  const ghosts = new Afterimages(body, shape, assets.parts('ronin', HAT), TAMED);
+  const motion = new RoninMotion(body, assets.clips(figure));
+  const ghosts = new Afterimages(body, shape, assets.parts(figure, HAT), TAMED);
   const act: Act = { clip: 'title', legs: null, progress: 0, duration: 1, steady: false, again: true, vx: 0, vz: 0, gait: 'prowl', gaze: 0 };
   const poseOf = (clip: Clip, progress: number): Pose => {
     Object.assign(act, { clip, progress });
@@ -479,12 +480,12 @@ function createVixenSoul(ctx: RenderContext, shape: Shape): Soul {
   };
 }
 
-/** The shapes belong to those who wear them while they are his enemies. */
-/** Those of them whose models are given. Whoever begins without the ronin may never meet his reflection, nor its soul. */
-export function createGuardians(ctx: RenderContext, shapes: Readonly<Partial<Record<LordKind, Shape>>>): SceneSystem {
+/** Those of them whose shapes are given, which belong to those who wear them while they are his enemies. Whoever begins without the
+ * swordsman may never meet his reflection, nor its soul. `figure`: what the reflection is drawn with. */
+export function createGuardians(ctx: RenderContext, shapes: Readonly<Partial<Record<LordKind, Shape>>>, figure: Figure = STAND_IN): SceneSystem {
   const makers: Record<LordKind, (ctx: RenderContext, shape: Shape) => Soul> = {
     warden: createSwordsman,
-    rival: createDouble,
+    rival: (its, shape) => createDouble(its, shape, figure),
     dragon: createSerpentSoul,
     giant: createColossalSoul,
     fox: createVixenSoul,

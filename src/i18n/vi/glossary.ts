@@ -10,6 +10,9 @@ export default areaLike<typeof english>()({
   sword: 'Kiếm Sĩ',
   fist: 'Võ phu',
   seal: 'Trận sư',
+  figure: 'Dáng người',
+  male: 'Nam',
+  female: 'Nữ',
   martialWay: 'Võ đạo',
   innerWay: 'Luyện khí',
 

@@ -2,7 +2,9 @@ import { useRef, useState, type FormEvent } from 'react';
 import { leaveLandscape } from '../engine/landscape';
 import { useT } from '../i18n/useT';
 import { answered, askSession } from '../net/account';
+import { bodyOf, type BodyId } from '../world/bodies';
 import type { Calling } from '../world/callings';
+import { BodyChoice } from './parts/BodyChoice';
 import { Button, KeyHint } from './parts/Button';
 import { Menu } from './screens/Menu';
 import { endTry, exit, tryId, type Newcomer } from './WorldEntry';
@@ -12,14 +14,19 @@ import { endTry, exit, tryId, type Newcomer } from './WorldEntry';
 export function Choosing({
   newcomer,
   calling,
+  body,
   pick,
+  turn,
   rehearse,
   enter,
   touch,
 }: {
   newcomer: Newcomer;
   calling?: Calling;
+  /** Missing until it is touched: then each stands there as he always has. */
+  body?: BodyId;
   pick: (calling: Calling) => void;
+  turn: (body: BodyId) => void;
   rehearse: () => void;
   enter: () => void;
   touch: boolean;
@@ -41,6 +48,7 @@ export function Choosing({
       const { ok, data } = await askSession({
         ...Object.fromEntries(new FormData(e.currentTarget)),
         calling,
+        body: bodyOf(calling, body),
         action: newcomer.confirm ? 'confirm' : undefined,
         attempt: tryId(),
       });
@@ -110,6 +118,7 @@ export function Choosing({
             ))}
           </ul>
           <div className="world-callings__next" role="group" aria-label={t('entry.chosen')}>
+            <BodyChoice t={t} value={bodyOf(calling, body)} onChange={turn} />
             <Button disabled={!calling} onClick={rehearse}>
               {t('entry.rehearse')}
             </Button>

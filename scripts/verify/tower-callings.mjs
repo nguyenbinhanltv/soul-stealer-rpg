@@ -31,7 +31,7 @@ const parts = values.parts.split(','),
 /** What the title may weigh, as in budgets.mjs. */
 const PAYLOAD = 13750000;
 /** The models that only one calling is drawn with, see src/render/late.ts. */
-const OWN = { sword: ['ronin', 'onesword'], fist: ['vophu'], seal: ['transu'] };
+const OWN = { sword: ['sword-m', 'onesword'], fist: ['fist-m'], seal: ['seal-f'] };
 /** What the buttons on the title call them. */
 /** The file with the code of each. The swordsman is in what everybody has. What they all share can be named after one of them
  * too, but only what is his alone is asked for by itself. */
@@ -370,7 +370,7 @@ async function lords() {
   console.table(rows);
   const { held } = await measured(page);
   console.log('graphics memory at', values.quality, graphics(values.quality, held));
-  if (calling !== 'sword' && rows.rival) assert.ok(await page.evaluate(() => window.__HON_KIEM__.app.assets.has('ronin')), 'The reflection came without his model');
+  if (calling !== 'sword' && rows.rival) assert.ok(await page.evaluate(() => window.__HON_KIEM__.app.assets.has('sword-m')), 'The reflection came without his model');
   await page.context().close();
 }
 

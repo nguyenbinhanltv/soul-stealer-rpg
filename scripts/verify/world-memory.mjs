@@ -58,7 +58,7 @@ async function dock() {
         }
         const { page } = (last = await guest(f, quality, size)),
           [width, height, scale = 1] = size;
-        await about(page, 'ronin', 'vophu', 'transu');
+        await about(page, ...usual);
         // Its picture goes to the card when somebody first calls it, and stays there.
         await page.evaluate(() => {
           const { assets, canvas } = window.__HON_KIEM__.world;
@@ -81,12 +81,12 @@ async function dock() {
       full = await report(page);
     for (const bot of bots.splice(0)) bot.ws.terminate();
     // The region keeps a place for them for half a minute.
-    await page.waitForFunction(() => ![...window.__HON_KIEM__.world.actors.values()].some((a) => a.actor.model !== 'ronin' && a.target.kind === 'ronin'), null, { timeout: 60000 });
+    await page.waitForFunction(() => ![...window.__HON_KIEM__.world.actors.values()].some((a) => !a.actor.model.startsWith('sword') && a.target.kind === 'ronin'), null, { timeout: 60000 });
     await page.evaluate(() => {
       const { metAt } = window.__HON_KIEM__.world;
       for (const figure of metAt.keys()) metAt.set(figure, -Infinity);
     });
-    await page.waitForFunction(() => !['vophu', 'transu'].some((name) => window.__HON_KIEM__.world.assets.has(name)));
+    await page.waitForFunction(() => !['fist-m', 'seal-f'].some((name) => window.__HON_KIEM__.world.assets.has(name)));
     await page.waitForTimeout(500);
     const left = await report(page);
     assert(left.textures < full.textures - 40 * 2 ** 20 && left.geometry < full.geometry);
@@ -97,6 +97,8 @@ async function dock() {
     await f.stop();
   }
 }
+/** Whoever has never chosen between man and woman. */
+const usual = ['sword-m', 'fist-m', 'seal-f'];
 /** Seconds of his fight that are looked at. */
 const looks = 40;
 /** Bytes of the shapes in his model. It has no pictures of its own. */
@@ -121,7 +123,7 @@ async function lord(kind) {
     });
     const { p, step } = guests,
       { page } = p;
-    await about(page, 'ronin', 'vophu', 'transu');
+    await about(page, ...usual);
     let most;
     for (const end = Date.now() + looks * 1000; Date.now() < end && p.frame.run; ) {
       for (let i = 0; i < 20; i++) await step();
