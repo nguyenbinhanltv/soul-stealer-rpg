@@ -10,7 +10,7 @@ A guest plays the Tower without an account, and what he reaches stays in his bro
 | --- | --- |
 | Models | Twenty-eight GLB files, 25.6 MB in total, checked against `scripts/assets/contract.json`. Twenty-four are built by Blender scripts, among them nine flying weapons in three families and the strokes of a brush; the ronin comes from the workshop of AAA Studio, and the Brawler and the Seal Master are put together like him in `scripts/vophu` and `scripts/transu`; the last file holds how the three stand, walk and turn |
 | Callings | Swordsman, Brawler and Seal Master (Kiếm Sĩ, Võ phu, Trận sư), each with four skills on Q, E, R and F, in every mode. In the Tower the Swordsman keeps what he had there: three of the keys, One Flash in the dash, formations and ten thousand swords. [classes.md](mmorpg/classes.md) has the rules and the numbers |
-| Open World | Two areas, Bến Đèn and Băng Hồ, with ten realms, a story in six chapters, dungeons, hunts, rifts, gear, trades, animals and a path of mastery for each calling. A server decides every blow. [operations.md](mmorpg/operations.md) |
+| Open World | Two areas, Bến Đèn and Băng Hồ, with ten realms, a story in six chapters, dungeons, hunts, rifts, gear, trades, animals and a path of mastery for each calling. A server decides every blow, and whoever falls in the field reads whose it was and the way out of it. [operations.md](mmorpg/operations.md) |
 | Arena | One against one, best of three rounds, with one's own gear or at equal strength, against somebody of about the same Might, a friend or a shadow. After 30 seconds without an opponent a machine of the same Might steps in, and that match is not recorded. No match counts for a rank yet |
 | Account | Sign-in with Google. It carries the character, what was reached in the Tower, the language, the keys and accessibility to every device, and turns floors of the Tower into Ash for the character. A code brings a lost account back |
 | Languages | English and Vietnamese, taken from the browser and chosen again in the lobby or the settings, in the middle of a fight as well |
@@ -48,6 +48,7 @@ The groups from `arena_skills` on opened one after the other from 31 December 20
 | page | `fist_real` | The Brawler's own blows and skills as simulated dust, broken stone and breath, wherever they are drawn in layers | open | 31 December 2026 |
 | page | `seal_real` | The Seal Master's own circles cut into the ground, standing stones and flowing ink, wherever they are drawn in layers | open | 31 December 2026 |
 | page | `figures` | Six new figures, a man and a woman for each calling, and the choice between them in every mode | open | 1 January 2027 |
+| page | `felled` | Whoever is felled in the Open World is seen to fall and to burn away. That a small foe flinches when it is struck comes from the server and has no switch | open | 1 January 2027 |
 | page | `ordeal` | Tầng Kiếp: one to three hard rules for a run in the Tower, with boards of their own for everybody and for each calling | open | 31 December 2026 |
 | page | `pseudo` | Longer words with more accents, to see what does not fit. Does nothing in a build | closed | never: it is a tool |
 | server | `realm` | Ten realms and the three doors between them | open | 28 December 2026 |

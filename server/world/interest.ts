@@ -10,7 +10,7 @@ import { HZ, pack, type Compact, type Frame, type Effect, type Signal } from '..
 import { lookOf } from '../../src/world/looks';
 import { camps, distance } from '../../src/world/shore';
 import type { Fighter } from '../../src/world/hits';
-import { say, textOf } from '../../src/world/say';
+import { textOf } from '../../src/world/say';
 
 /** A region replaces a hero and never changes one, so each needs to be read only once, and once more when he is lent another calling. */
 const worn = new WeakMap<Hero, { calling: Fighter['calling']; look: number }>();
@@ -110,12 +110,10 @@ export class Interest {
       if (zone.areaPreview && 'respawn' in unit) {
         if (zone.grounds?.captains.has(unit.id)) packed[10] = 'leader';
         else if (zone.guarded(unit)) packed[10] = 'covered';
-        const reaction = zone.reactions.at(unit, t);
-        if (reaction) {
-          packed[7] = reaction.anim;
-          packed[8] = reaction.until;
-        }
       }
+      // Nobody is taken out of what he is busy with only to flinch: he strikes, lies there or gets up as before.
+      const reaction = 'respawn' in unit ? zone.reactions.at(unit, t) : undefined;
+      if (reaction && (reaction.anim === 'stagger' || unit.until <= t)) [packed[7], packed[8]] = [reaction.anim, reaction.until];
       // His own page knows it from `craft`, and goes on walking by the pose he is really in.
       const pose = 'hero' in unit && unit !== p ? ask('pose', zone, unit) : undefined;
       if (pose) [packed[7], packed[8]] = [pose.anim, pose.until];
@@ -184,7 +182,7 @@ export class Interest {
           ? { x: p.artState.ward.x, z: p.artState.ward.z, left: p.artState.ward.until - t }
           : undefined,
       dead: p.dead ? Math.max(1, p.dead - t) : 0,
-      ...(zone.areaPreview && p.dead && p.fallen && { fallen: textOf(say(p.fallen)), fell: say(p.fallen) }),
+      ...(p.dead && p.fallen && { fallen: textOf(p.fallen), fell: p.fallen }),
       combat: p.combat > t,
       guard: p.focus,
       still: Math.max(0, p.still - t),

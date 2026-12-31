@@ -1,6 +1,7 @@
 import type { Area } from './build';
 import type { Hit } from './hits';
 import { constrain, distance, offset, safe, toward, type Point } from './shore';
+import type { Kind } from './protocol';
 import type { Mob } from './zone';
 
 /** Ticks for which a third cut takes somebody along. For any longer it drives those at the edge of a wide sweep out of the reach of the
@@ -80,9 +81,13 @@ export function separate(mobs: Mob[], people: Point[], area: Area, winter: boole
   }
 }
 
-export function fallen(seconds: number, calm: boolean) {
-  const duration = calm ? 0.24 : 0.65;
-  const t = seconds / duration;
+/** Seconds for which whoever was felled is still seen. The heavy ones take longer to go down. A small one that stayed for longer would be
+ * struck once more by whoever takes it for a foe. */
+const FALLS: Partial<Record<Kind, number>> = { brute: 0.9, warden: 1.8 };
+export const fallTime = (kind: Kind, calm: boolean) => (calm ? 0.24 : (FALLS[kind] ?? 0.65));
+/** How far he has burnt away by then, or nothing once he is gone. */
+export function fallen(seconds: number, kind: Kind, calm: boolean) {
+  const t = seconds / fallTime(kind, calm);
   if (t >= 1) return;
-  return { duration, dissolve: Math.max(0, (t - 0.36) / 0.64) };
+  return { dissolve: Math.max(0, (t - 0.36) / 0.64) };
 }

@@ -65,6 +65,7 @@ import {
   type Point,
 } from './shore';
 import type { LordKind } from './lords';
+import { say } from './say';
 import type { Slot } from '../slots';
 import { follow, guardAt, perfect } from './timing';
 import { threatened, windup } from './telegraph';
@@ -474,6 +475,10 @@ export class Zone {
     this.mobs.set(id, mob);
     return mob;
   }
+  /** Says who it was, so that a page can show him fall: he is gone from the region in this very tick. */
+  felled(m: Mob) {
+    this.emit('death', m, Number(m.id.slice(1)));
+  }
   private source(m: Mob) {
     return this.epoch + '/' + this.area + '/' + m.id + '/' + m.born;
   }
@@ -829,6 +834,7 @@ export class Zone {
           if (!alive(f) || !underBamboo(b, s.angle, f)) continue;
           f.combat = this.t + sec(5);
           this.hurt(f, 15);
+          if (!f.hp && !this.challenge) f.fallen = say('tidings.fellBamboo');
         }
     }
   }
@@ -1313,7 +1319,7 @@ export class Zone {
       this.spent(p);
       this.bufferedDash.delete(p);
       p.dead = this.t + sec(8);
-      if (this.areaPreview && cause && !this.challenge) p.fallen = fellTo(cause);
+      if (cause && !this.challenge) p.fallen = fellTo(cause);
       this.deaths++;
       p.souls = 0;
       this.halt(p);
@@ -1732,8 +1738,9 @@ export class Zone {
       this.shaken(m, hits, damage);
       if (m.hp <= 0) {
         m.warn = 0;
-        this.emit('death', m, this.areaPreview ? Number(m.id.slice(1)) : undefined);
-      }
+        this.felled(m);
+        // No blow is heavy here: it is only seen that he was struck.
+      } else if (damage > 0) this.reactions.contact(m, [], this.t);
       return;
     }
     // The end of a rift has taken it back in this very tick, after the blow.
@@ -1793,10 +1800,10 @@ export class Zone {
       return;
     }
     if (m.hp) {
-      if (this.areaPreview && damage > 0) this.reactions.contact(m, hits, t);
+      if (damage > 0) this.reactions.contact(m, hits, t);
       return;
     }
-    this.emit('death', m, this.areaPreview ? Number(m.id.slice(1)) : undefined);
+    this.felled(m);
     if (m.child) {
       g.shards = Math.min(12, g.shards + 1);
       this.mobs.delete(m.id);
