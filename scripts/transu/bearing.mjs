@@ -79,7 +79,7 @@ const WALK = upright({
   curl: still(0.35),
 });
 
-/** Even now her back is straight. The brush lies level behind her, and the robe flies. */
+/** Even now her back is straight. The brush lies level beside her, its head behind, on a bent elbow: with the arm drawn back it broke the wrist and swept through the thigh at every stop. The robe flies. */
 const SPRINT = upright({
   ...legs(shorter(DART, 0.88), 0.066, 4),
   hips: twice([0, -0.02, -0.13], [0, -0.02, -0.06]),
@@ -89,8 +89,9 @@ const SPRINT = upright({
   look: swap([7, 0, 0], [0, 0, -1], 0.06),
   shoulder_L: swap([-0.004, -0.012, 0.004], [0, 0.014, 0]),
   shoulder_R: still([0, 0.036, 0]),
-  sword: swap([-150, -30, 0.93], [2, 2, 0.005], 0.08),
-  blade: swap([-172, 4], [2.5, 3], 0.16),
+  sword: swap([-80, -8, 0.685], [2, 2, 0.005], 0.08),
+  blade: swap([-163, -1], [2.5, 3], 0.16),
+  elbow_R: still(-47),
   hand: swap([20, -26, 0.8], [14, 5, 0.03], 0.1),
   fingers: swap([4, 10, 40], [8, 5, 4], 0.14),
 });
