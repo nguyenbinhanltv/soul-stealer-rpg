@@ -161,9 +161,9 @@ const SPRINT = {
   foot_R: steps(FLEET, -0.075, -5, 0),
   foot_L: steps(FLEET, 0.075, 5, 0.5),
   curl: still(0.8),
-  // The brush leans past the shoulder with its end out to the side: held lower it swept through the thigh at every stop and start.
-  sword: [[0.02, [-82, 6, 0.622]], [0.27, [-91, 8, 0.561]], [0.52, [-87, 17, 0.643]], [0.77, [-81, 14, 0.825]]],
-  blade: [[0.02, [64, 36]], [0.27, [69, 36]], [0.52, [58, 31]], [0.77, [64, 35]]],
+  // The brush leans up past the shoulder, clear of the face, with its end out to the side: held lower it swept through the thigh at every stop and start, and through the robe on the way to the guard.
+  sword: [[0.02, [-99, 18, 0.581]], [0.27, [-106, 18, 0.616]], [0.52, [-114, 27, 0.631]], [0.77, [-108, 22, 0.791]]],
+  blade: [[0.02, [71, 27]], [0.27, [69, 27]], [0.52, [69, 17]], [0.77, [74, 9]]],
   // The free hand comes past the hip at the waist: in the first strides after a walk the knee under it is up sooner than here.
   hand: [[0.02, [64, -23, 0.58]], [0.27, [122, -26, 0.798]], [0.52, [64, -37, 0.687]], [0.77, [24, -15, 0.753]]],
   elbow_L: still(-5),
