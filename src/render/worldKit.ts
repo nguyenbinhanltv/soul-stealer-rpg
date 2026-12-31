@@ -80,14 +80,14 @@ export class WorldKit {
         uKeyDir: { value: env.palette.keyDirection },
       }),
       brush = readBrush(assets);
-    this.arcs = new Arcs(ctx, uniforms);
-    this.gusts = new Arcs(ctx, uniforms, true);
-    this.lights = new Glints(ctx, uniforms, true);
+    this.arcs = new Arcs(ctx, uniforms, false, this.depth);
+    this.gusts = new Arcs(ctx, uniforms, true, this.depth);
+    this.lights = new Glints(ctx, uniforms, true, this.depth);
     this.sparks = new Sparks(ctx, uniforms);
     this.ribbons = new Ribbons(ctx, uniforms);
     this.marks = new Marks(ctx, uniforms, ORDER.seal);
     this.dangers = new Marks(ctx, uniforms, ORDER.telegraph - 0.1);
-    this.walls = new Walls(ctx, uniforms);
+    this.walls = new Walls(ctx, uniforms, this.depth);
     this.faces = new Seals(ctx, uniforms, this.depth);
     this.splinters = new Shards(ctx, uniforms);
     this.discs = new Discs(ctx, uniforms, brush, FIGHTERS, 0.45);

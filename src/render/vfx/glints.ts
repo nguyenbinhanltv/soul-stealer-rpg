@@ -2,9 +2,11 @@
 import { Color, PlaneGeometry, Vector3, type IUniform } from 'three';
 import type { RenderContext } from '../contracts';
 import { LiveBatch } from './batch';
+import type { Depth } from './depth';
+import { BUNDLES, BUNDLES_GLSL } from './hands';
 import { clamp01, easeOut, lerp, smooth } from './math';
 import { Pool, progress, type Timed } from './pool';
-import { BRUSH_GLSL, effectMaterial, ORDER } from './shading';
+import { BRUSH_GLSL, effectMaterial, ORDER, WET_GLSL } from './shading';
 
 /**
  * star   a long ray crossed by a short one
@@ -17,8 +19,10 @@ import { BRUSH_GLSL, effectMaterial, ORDER } from './shading';
  * brushed  a cut whose edges are ink, so it reads on snow as well as at night
  * drum     the star of a bronze drum with sawteeth around it, in ink and light
  * loop     a ring whose edges are ink
+ *
+ * and what has depth, see hands.ts: sheaf, dry, burst and bloom
  */
-const KIND = { loop: -2, drum: -1, star: 0, halo: 1, ring: 2, comet: 3, cut: 4, brushed: 5 } as const;
+const KIND = { loop: -2, drum: -1, star: 0, halo: 1, ring: 2, comet: 3, cut: 4, brushed: 5, ...BUNDLES } as const;
 export type GlintKind = keyof typeof KIND;
 
 const VERTEX = /* glsl */ `
@@ -111,10 +115,6 @@ void main() {
 }
 `;
 
-/** Wet ink, darker than anything it is written on, so it reads on snow and on wet stone alike. */
-export const WET = new Color('#10191a');
-export const WET_GLSL = `vec3(${WET.toArray().map((v) => v.toFixed(4)).join()})`;
-
 /** Ink takes no light from its power: it covers as much as it is told to, and is still there when the light is spent. */
 const INKED = /* glsl */ `
 ${FRAGMENT.replace('void main()', 'void lightOnly()')}
@@ -129,7 +129,22 @@ float drum(vec2 p) {
   float saw = min((1.0 - (l - 0.70) / 0.18 - tooth) * 0.1571 * l, l - 0.70);
   return max(max(star, saw), 0.015 - min(abs(l - 0.63), abs(l - 0.95)));
 }
+#ifdef DEEP
+${BUNDLES_GLSL}
+#endif
 void main() {
+#ifdef DEEP
+  if (vKind > 5.5) {
+    if (vKind > 6.5) dragged();
+    else sheaf();
+    return;
+  }
+  if (vKind < -2.5) {
+    if (vKind < -3.5) bloom();
+    else burst();
+    return;
+  }
+#endif
   if (vKind > -0.5 && vKind < 4.5) {
     lightOnly();
     return;
@@ -203,12 +218,13 @@ export class Glints {
     born: 0, life: 1, kind: 0, from: new Vector3(), to: new Vector3(), follow: null, size: 1, start: 0, line: 0.03, stroke: 0.4, heat: 1, turn: 0, power: 1, cover: 0.3, pull: 0.5, tint: new Color(), seed: 0,
   }));
 
-  /** `inked`: the kinds that are drawn in ink are wanted as well. */
-  constructor(ctx: Pick<RenderContext, 'scene'>, uniforms: Record<string, IUniform>, inked = false) {
+  /** `inked`: the kinds that are drawn in ink are wanted as well. `depth`: and those that need it. */
+  constructor(ctx: Pick<RenderContext, 'scene'>, uniforms: Record<string, IUniform>, inked = false, depth?: Depth) {
+    const material = effectMaterial('glints', { uNoise: uniforms.uNoise }, VERTEX, inked ? INKED : FRAGMENT);
     this.batch = new LiveBatch(ctx.scene, {
       name: 'glints',
       shape: new PlaneGeometry(1, 1),
-      material: effectMaterial('glints', { uNoise: uniforms.uNoise }, VERTEX, inked ? INKED : FRAGMENT),
+      material: depth?.wears(material) ?? material,
       layout: LAYOUT,
       capacity: this.pool.items.length + 12,
       kept: this.pool.items.length + 4,
@@ -260,6 +276,8 @@ export class Glints {
       if (g.kind === KIND.star) size *= 0.5 + 0.5 * easeOut(t * 3.5);
       else if (g.kind === KIND.halo) size *= 0.85 + 0.3 * t;
       else if (g.kind === KIND.drum) size *= 0.8 + 0.2 * easeOut(t * 5);
+      // Both of these come and go by themselves.
+      else if (g.kind === KIND.burst || g.kind === KIND.bloom) power = g.power;
       else if (g.kind === KIND.ring || g.kind === KIND.loop) {
         const closing = g.start > g.size;
         const radius = lerp(g.start, g.size, closing ? t * t : easeOut(t, 2.8));

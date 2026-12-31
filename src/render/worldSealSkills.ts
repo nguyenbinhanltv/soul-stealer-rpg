@@ -5,10 +5,10 @@ import { felt, glide, grand, isWork, led, skills, stages, strokesOf, unseal, typ
 import { secondsOf } from '../world/frames';
 import type { Effect } from '../world/protocol';
 import { distance, offset, toward, type Point } from '../world/shore';
-import { WET as INK } from './vfx/glints';
+import { DIAL_CLOSES } from './vfx/hands';
 import { lerp, smooth } from './vfx/math';
 import { whose } from './vfx/pool';
-import { COLORS } from './vfx/shading';
+import { COLORS, WET as INK } from './vfx/shading';
 import { AIR } from './worldFists';
 import { stones, STONE } from './worldFistSkills';
 import { inkFor } from './worldInk';
@@ -17,6 +17,8 @@ import { ash, chips, drops, JADE, type WorldSeals } from './worldSeals';
 import type { Field } from './worldSword';
 
 const TAU = Math.PI * 2;
+/** What a dial has to be told so that this side of it is the higher one, see vfx/hands.ts. */
+const leans = (up: number) => (((Math.PI / 2 - up) / TAU) % 1 + 1) % 1;
 const CHEST = 1.25;
 /** So long her own page shows what the region has not said yet. */
 const PATIENT = 0.6;
@@ -34,6 +36,9 @@ const OPENED = [24, 28] as const;
 /** And how much of its light is left once she has let it go. */
 const RESTS = 0.6;
 const STROKES = 12;
+/** What hangs over a circle that is about to grow: how high its lowest ring is and how far they are apart, in how many frames they come down,
+ * and for how many more they are seen on the ground. */
+const PRESSES = { tiers: 3, high: 2.7, apart: 0.8, power: 0.65, falls: 3, stays: 9 } as const;
 /** Khai Trận: the rim falls in until this frame, and then there is one dark drop with a light on it. */
 const FALLS = 10;
 
@@ -77,10 +82,11 @@ export class SealSkills {
   /** What each of them did in this frame. For several circles she still does it once. */
   private readonly did = new Map<string, number>();
   private readonly drop = new Vector3();
+  private still = false;
 
   constructor(
     /** That of the open world, or the pieces of the Tower that stand for it: see vfx/circles.ts. */
-    private readonly kit: Pick<WorldKit, 'arcs' | 'gusts' | 'lights' | 'plain' | 'sparks' | 'splinters'>,
+    private readonly kit: Pick<WorldKit, 'arcs' | 'gusts' | 'lights' | 'plain' | 'sparks' | 'splinters'> & Partial<Pick<WorldKit, 'depth' | 'now' | 'walls'>>,
     private readonly light: { readonly flash: number },
     private readonly seals: WorldSeals,
     private readonly known: { readonly field: Field },
@@ -157,6 +163,19 @@ export class SealSkills {
     }
   }
 
+  /** With depth her light is rings of strokes and dots, at more than one height. A rival's never are: those warn. */
+  private deep({ hostile }: Act) {
+    return !hostile && !!this.kit.depth?.on && !!this.kit.walls;
+  }
+  /** `count`: how many strokes. `turns`: how often it goes round in a second. `tilt`: metres that the side which lies `up` is higher. */
+  private dial(a: Act, { x, z }: Point, y: number, [from, to]: readonly [number, number], width: number, count: number, turns: number, tint: Color, power: number, life: number, now: number, tilt = 0, up = 0) {
+    const dial = this.kit.walls!.add('dial', now, life, x, y, z);
+    dial.tint.copy(tint);
+    Object.assign(dial, { from, to, width, height: tilt, lean: this.runs(count, turns), power: power * this.power(a.share), cover: 0.3 * a.share, seed: leans(up) });
+  }
+  private runs(count: number, turns: number) {
+    return (turns < 0 ? -1 : 1) * (count + (this.still ? 0 : Math.abs(turns)));
+  }
   private lightOf = ({ hostile }: Act) => (hostile ? COLORS.hostile : JADE);
   private ring(a: Act, at: Point, from: number, to: number, life: number, line: number, tint: Color, power: number, cover: number, now: number) {
     this.seals.ripple(a, now, life, at, from, to, line, tint, power * this.power(a.share), cover * a.share);
@@ -189,7 +208,8 @@ export class SealSkills {
     if (stage === s.begins) {
       for (const at of [from, a.at]) {
         this.ring(a, at, 1.5, 0.55, 0.22, 0.3, INK, 0, 0.95, now + secondsOf(1));
-        this.ring(a, at, 1.4, 0.5, 0.2, 0.1, this.lightOf(a), 1.1, 0.3, now + secondsOf(1));
+        if (this.deep(a)) this.dial(a, at, 0.5, [1.6, 0.5], 0.3, 20, at === from ? 0.8 : -0.8, this.lightOf(a), 1.3, 0.34, now + secondsOf(1), 0.3, toward(from, a.to) + Math.PI / 2);
+        else this.ring(a, at, 1.4, 0.5, 0.2, 0.1, this.lightOf(a), 1.1, 0.3, now + secondsOf(1));
       }
       return;
     }
@@ -212,8 +232,16 @@ export class SealSkills {
       return;
     }
     this.ring(a, to, 0.3, 1.3, 0.4, 0.3, INK, 0, 0.95, now);
-    this.ring(a, to, 0.3, 1.25, 0.34, 0.09, this.lightOf(a), 1.1, 0.3, now);
     this.spray(a, to, 0.4, 7);
+    if (this.deep(a)) {
+      // Both ends open like a lock, and the wall of strokes over them is gone as soon as it has been seen.
+      this.dial(a, to, 0.15, [0.4, 1.35], 0.4, 24, 0.5, this.lightOf(a), 1.4, 0.5, now);
+      this.dial(a, from, 0.15, [0.8, a.radius * 0.86], 0.5, 36, -0.3, tint, 1.1, 0.55, now);
+      this.seals.curtain(to, 0.75, 2.3, 0.4, this.lightOf(a), 1.5 * this.power(a.share), now);
+      this.seals.curtain(from, 1.2, 1.5, 0.5, tint, this.power(a.share), now, a.radius);
+      return;
+    }
+    this.ring(a, to, 0.3, 1.25, 0.34, 0.09, this.lightOf(a), 1.1, 0.3, now);
     this.ring(a, from, 1.2, a.radius, 0.45, 0.2, tint, 1.2, 0.35, now);
   }
   /** The stroke that both are the ends of. */
@@ -233,19 +261,26 @@ export class SealSkills {
       s = stages.grand,
       few = share < 1,
       power = this.power(share);
-    if (stage === s.begins && once) {
+    if (stage === s.begins && once && this.deep(a)) {
+      // Two rings that cross, tilted to either side, with her in the middle.
+      const face = toward(from, at);
+      for (const side of [-1, 1]) this.dial(a, from, 1.15, [0.7, 1.25], 0.22, 22, 0.35 * side, this.lightOf(a), 1.3, 0.62, now + secondsOf(side < 0 ? 2 : 6), 0.55, face + (side * Math.PI) / 2);
+    } else if (stage === s.begins && once) {
       this.sweep(a, 2.25, 1, 0.3, INK, 0.3 * share, 0.2, now + secondsOf(2));
       this.sweep(a, 2.27, 1, 0.14, this.lightOf(a), 1.1 * power, 0.16, now + secondsOf(3));
     }
     if (stage === s.first && once) {
       const face = toward(from, at),
         later = now + secondsOf(3);
-      this.sweep(a, 0.12, 1.5, 0.4, this.lightOf(a), 0.9 * power, 0.3, later);
+      if (this.deep(a)) this.dial(a, from, 0.1, [0.5, 1.5], 0.4, 24, 0.4, this.lightOf(a), 1.1, 0.5, later);
+      else this.sweep(a, 0.12, 1.5, 0.4, this.lightOf(a), 0.9 * power, 0.3, later);
       this.wake(a, offset(from, face, 0.9), offset(from, face, 2.2), 0.6, 0.8, INK, 0, 1, 0.26, later);
     }
     if (stage !== s.strikes) return;
     this.seals.grow(a.ring, grand.radius, now, !a.sure);
-    this.ring(a, at, array.radius, grand.radius + 0.2, 0.5, 0.22, tint, 1.1, 0.35, now);
+    if (this.deep(a)) {
+      this.seals.curtain(at, grand.radius, 2.6, 0.65, tint, 1.2 * power, now);
+    } else this.ring(a, at, array.radius, grand.radius + 0.2, 0.5, 0.22, tint, 1.1, 0.35, now);
     this.spray(a, at, grand.radius, 16);
     const many = few ? STROKES / 2 : STROKES;
     for (let i = 0; i < many; i++) {
@@ -306,7 +341,13 @@ export class SealSkills {
       power = this.power(share),
       few = share < 1;
     this.ring(a, at, 0.6, radius * 1.05, 0.42, 0.5, INK, 0, 0.95, now);
-    this.ring(a, at, 0.6, radius * 1.08, 0.36, 0.16, tint, 1.3, 0.4, now + secondsOf(1));
+    if (this.deep(a)) {
+      // All of its rings at once, each at another height, and none of them comes back.
+      for (let i = 0; i < (few ? 1 : 3); i++) this.dial(a, at, 0.12 + 0.6 * i, [0.4, radius * (1.08 - 0.2 * i)], 0.7 - 0.12 * i, 40 - 10 * i, i % 2 ? -0.35 : 0.35, i % 2 ? this.lightOf(a) : tint, 1.5, 0.55, now + secondsOf(1 + i));
+      this.seals.curtain(at, 0.5, 2, 0.6, tint, 1.6 * power, now + secondsOf(1), radius);
+      // Where it has been a column stands for a moment.
+      this.seals.curtain(at, 0.45, 3.6, 0.4, this.lightOf(a), 1.6 * power, now + secondsOf(1));
+    } else this.ring(a, at, 0.6, radius * 1.08, 0.36, 0.16, tint, 1.3, 0.4, now + secondsOf(1));
     this.spray(a, at, 1.4, 12);
     this.kit.sparks.burst(chips, few ? 4 : 16, at.x, 0.5, at.z, 0, 1, 0, tint, power);
     for (let i = 0, many = few ? 4 : 12; i < many; i++) {
@@ -332,7 +373,7 @@ export class SealSkills {
       size = radius / array.radius;
     for (const [i, way] of this.around(a, many, second)) {
       const p = offset(at, way, 0.35);
-      if (i < 6) {
+      if (i < 6 && !this.deep(a)) {
         const arc = (a.hostile ? this.kit.arcs : this.kit.gusts).add(now + 0.006 * i, 0.07, 0.26);
         arc.at.set(p.x, 0.35 + 0.12 * (i % 3), p.z);
         arc.facing = way;
@@ -407,16 +448,39 @@ export class SealSkills {
       c.opens = Math.max(0, Math.min(1, (frame - OPENED[0]) / (OPENED[1] - OPENED[0]))) * here;
       c.glow = lerp(1, RESTS, smooth(skills.grand.cancelFrom, skills.grand.total, frame));
     }
+    if (this.deep(a)) this.presses(a, frame, here);
     this.wet(a, frame < frameOf('grand', stages.grand.opens) ? 1.2 * here : 0);
   }
-  private falling(a: Act, frame: number, back: number) {
+  /** Over the circle rings close, one above the other, each of them turning against the next. They sink a little, hold, and in the frame
+   * of the blow they are pressed into the ground. Of somebody else's there is one. */
+  private presses(a: Act, frame: number, here: number) {
     const { at, share, tint } = a,
+      strikes = frameOf('grand', stages.grand.strikes),
+      down = smooth(0, PRESSES.falls, frame - strikes),
+      after = Math.max(0, frame - strikes - PRESSES.falls) / PRESSES.stays;
+    if (after >= 1 || here <= 0) return;
+    for (let i = 0; i < (share < 1 ? 1 : PRESSES.tiers); i++) {
+      const closes = smooth(3 + 5 * i, 16 + 4 * i, frame);
+      if (closes <= 0) continue;
+      const high = (PRESSES.high - 0.5 * smooth(0, 26, frame) + PRESSES.apart * i) * (1 - down) + 0.06 + 0.03 * i,
+        radius = grand.radius * lerp(0.92 - 0.25 * i, 1 - 0.27 * i, down),
+        t = down < 1 ? closes * DIAL_CLOSES : lerp(0.5, 1, after);
+      this.kit.walls!.draw('dial', at.x, high, at.z, radius, 0.62 - 0.1 * i, 0, this.runs(Math.round(radius * 9), (i % 2 ? -1 : 1) * 0.06 * (1 + i)), i % 2 ? this.lightOf(a) : tint, 0.3 * share, (PRESSES.power + 0.7 * down * (1 - after)) * this.power(share) * here, t, 0.2 * i, this.kit.now ?? 0);
+    }
+  }
+  private falling(a: Act, frame: number, back: number) {
+    const { at, radius, share, tint } = a,
       from = frameOf('unseal', stages.unseal.gathers),
       bursts = a.stage === stages.unseal.bursts,
       size = frame < from ? 1 : Math.max(0, 1 - ((frame - from) / (FALLS - from)) * 0.92);
     for (const c of this.seals.of(a.ring)) {
       c.size = frame < FALLS ? lerp(size, 1, back) : back;
       c.lit = lerp(1 + 0.4 * smooth(0, from, frame), 1, back);
+    }
+    if (this.deep(a) && !bursts && !back && frame > 1 && frame < FALLS) {
+      // It gathers itself into two rings that cross, and they fall in with the rim.
+      const near = radius * size;
+      for (const side of [-1, 1]) this.kit.walls!.draw('dial', at.x, 0.35 + near * 0.32, at.z, near * 0.8, 0.3 + 0.2 * size, near * 0.3, this.runs(26, side * 0.5), side < 0 ? tint : this.lightOf(a), 0.3 * share, 1.1 * this.power(share), smooth(0, 6, frame) * DIAL_CLOSES, leans(toward(a.from, at) + (side * Math.PI) / 2), this.kit.now ?? 0);
     }
     if (bursts || back || frame < FALLS) return;
     this.seals.ground(a).circle(at.x, at.z, 0.3, 0.42, 0.1, INK, 0, 0.92 * share);
@@ -429,6 +493,7 @@ export class SealSkills {
   }
   /** For every frame. `still`: for eyes that bear no motion the drum does not turn. */
   draw(now: number, still: boolean) {
+    this.still = still;
     // Her own first: what does not fit is left out.
     for (const own of [true, false]) {
       whose.own = own;

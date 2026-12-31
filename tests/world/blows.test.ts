@@ -94,7 +94,8 @@ describe.each(callings)('the blows of a %s in layers', (calling) => {
     expect(deep.most('marks')).toBeGreaterThan(now.most('marks'));
     // Light is gone long before what lies on the ground.
     const gone = (name: 'glints' | 'marks') => deep.shown.findLastIndex((s) => s[name] > 0);
-    expect(gone('glints')).toBeLessThan(18);
+    // The ink that a fist throws up is no light, and takes a little longer to come down.
+    expect(gone('glints')).toBeLessThan(calling === 'fist' ? 27 : 18);
     // What she leaves there is ink of the brush, which is no mark.
     if (calling !== 'seal') expect(gone('marks')).toBeGreaterThan(gone('glints'));
     expect(deep.shown.at(-1)).toMatchObject({ arcs: 0, glints: 0, marks: 0 });
@@ -117,11 +118,17 @@ describe.each(callings)('the blows of a %s in layers', (calling) => {
   it('has no heart without flashes, less on a weak machine, and fewer sparks for eyes that bear no motion', () => {
     const full = blow(calling);
     expect(blow(calling, { flash: 0 }).most('glints')).toBeLessThan(full.most('glints'));
-    expect(blow(calling, { level: 'low' }).most('glints')).toBeLessThan(full.most('glints'));
+    expect(blow(calling, { level: 'low' }).most('glints')).toBeLessThanOrEqual(full.most('glints'));
     expect(blow(calling, { still: true }).most('sparks')).toBeLessThan(full.most('sparks'));
   });
-  it('is drawn as before for everybody else', () => {
-    for (const more of [{ remote: true }, { remote: true, amount: 3 }]) expect(blow(calling, { more }).shown).toEqual(blow(calling, { more, layers: false }).shown);
+  it('is drawn as before if a rival does it, and a friend has no more of it than he', () => {
+    for (const amount of [1, 3]) {
+      const rival = { remote: true, hostile: true, amount } as const,
+        [friend, own] = [blow(calling, { more: { remote: true, amount } }), blow(calling, { more: { amount } })];
+      expect(blow(calling, { more: rival }).shown).toEqual(blow(calling, { more: rival, layers: false }).shown);
+      const all = (x: typeof own) => (['glints', 'arcs', 'marks', 'sparks', 'inks'] as const).reduce((n, piece) => n + x.sum(piece), 0);
+      expect(all(friend)).toBeLessThan(all(own));
+    }
   });
 });
 

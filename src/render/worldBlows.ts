@@ -8,8 +8,9 @@
 import { SLASH } from '../game/config';
 import type { Effect } from '../world/protocol';
 import { distance, offset, toward, type Point } from '../world/shore';
+import { HAND } from './vfx/hands';
 import { COLORS, INK } from './vfx/shading';
-import { AIR, CHEST, DUST, puffs } from './worldFists';
+import { AIR, CHEST, DUST, MIST, puffs } from './worldFists';
 import { blots, boulders, chips, clouds, frames, FULL, gusts, HAZE, Layers, LOOKS, motes, plumes, slivers, STONE, stones, TAU } from './worldLayers';
 import { JADE } from './worldSeals';
 
@@ -53,8 +54,8 @@ export class WorldBlows extends Layers {
       tip = this.known.field.tip?.('');
     if (wait && tip) this.streak('comet', met - frames(4), frames(4), { x: (e.x + tip.x) / 2, z: (e.z + tip.z) / 2 }, (1 + tip.y) / 2, tip, tip.y, 0.05, COLORS.soul, 1.4).pull = 0.3;
     if (form === 'narrow') {
-      // The air gives way in three rings, each smaller than the last.
-      for (let i = 0; i < 3; i++) this.hoop(met + frames(i - 1), 0.18, offset(e, face, reach * (0.42 + 0.27 * i)), 1, face, 0.52 - 0.13 * i, 1.1, COLORS.soul);
+      // The air is torn off on both sides of the point, and nothing goes round it.
+      for (const side of [-1, 1]) this.sheaf('sheaf', met, 0.3, offset(e, face, reach), 1, offset(offset(e, face, reach * 0.2), face + Math.PI / 2, side * 0.7), 1, 0.3, COLORS.soul, 0.9, -0.96);
       this.furrow(met, 0.8, offset(e, face, 0.7), offset(e, face, reach + 0.6), 0.12, INK, 0.7);
       return true;
     }
@@ -63,15 +64,13 @@ export class WorldBlows extends Layers {
       : amount === 3 ? { from: 2.35, to: -0.36, roll: 1.22 }
       : amount === 2 ? { from: SLASH.halfAngle, to: -SLASH.halfAngle, roll: -0.4 }
       : { from: -SLASH.halfAngle, to: SLASH.halfAngle, roll: -0.15 };
-    Object.assign(this.arc(sets + 0.005, 0.1, 0.3, e, 1.02, face, INK, 0), span, { reach: reach * 0.97, width: reach * 0.5, thick: 0.1, gather: 0.2 });
-    if (form === 'wide') {
-      this.around(e, reach * 0.8, 9, wait);
-      Object.assign(this.mark('ring', met, 0.45, e, reach + 0.1, COLORS.soul, 0.45, 0.2), { from: 0.5, line: 0.07 });
-    }
+    // A thin line of ink under the edge, and nothing between the threads behind it.
+    Object.assign(this.arc(sets + 0.005, 0.1, 0.26, e, 1.05, face, INK, 0), span, { reach: reach * 0.985, width: reach * 0.13, thick: 0.05, gather: 0.2 });
+    if (form === 'wide') this.around(e, reach * 0.8, 9, wait);
     if (this.kit.plain) return true;
-    const threads = form === 'wide' ? [[1.04, 0.05, 0.012, 1.4, 0.26], [0.84, 0.045, 0.03, 1.1, -0.26]] : [[1.05, 0.05, 0.012, 1.5, 0], [0.86, 0.045, 0.03, 1.2, 0], [0.7, 0.04, 0.045, 0.9, 0]];
-    for (const [far, wide, late, power, lean] of threads)
-      Object.assign(this.arc(sets + late, 0.1, 0.18 + late, e, 1.08 + late, face, COLORS.soul, power), span, { roll: span.roll + late * 3 + lean, reach: reach * far, width: reach * wide, thick: 0.03, gather: 0.2 });
+    // More of them above and below, each a little later: together they have a body.
+    for (const [far, wide, late, power, lean] of [[1.02, 0.46, 0.02, 0.7, 0.2]])
+      Object.assign(this.arc(sets + late, 0.1, 0.36 + late, e, 1.08, face, COLORS.soul, power), span, { hand: HAND.threads, roll: span.roll + lean, reach: reach * far, width: reach * wide, thick: 0.24, gather: 0.24 });
     return true;
   }
 
@@ -84,7 +83,8 @@ export class WorldBlows extends Layers {
     }
   }
 
-  /** Dust is drawn in to his heel, the hips turn, and rings of wind run ahead of his fist: one, two, and two broad ones from both palms. */
+  /** Dust is drawn in to his heel, the hips turn, and a brush that has nearly run dry is dragged into his fist: from one shoulder, from the
+   * other, and from both at once. */
   private fist(e: Effect, to: Point, face: number, met: number, wait: number) {
     const { amount = 1, form } = e,
       reach = distance(e, to),
@@ -100,31 +100,29 @@ export class WorldBlows extends Layers {
         sparks.burst({ ...puffs, life: [0.1, 0.18], speed: [4, 5.5], spread: 0.1, lift: [0, 0.1], scatter: 0.12 }, this.few(3), from.x, 0.12, from.z, -Math.sin(face + turn), 0, -Math.cos(face + turn), DUST, 1);
       }
     if (form === 'wide') {
-      // A column of dust that turns with him.
-      for (let i = 0; i < 3; i++) this.hoop(met + frames(2 * i), 0.24, e, 0.2 + 0.45 * i, face + i * 0.9, reach * (0.72 - 0.12 * i), 0.8 - 0.15 * i, AIR, true);
+      // Three broad strokes that turn with him, each at another height and tilted another way. None of them closes.
+      for (const [i, roll] of [0.05, -0.12, 0.16].entries())
+        Object.assign(this.arc(met + frames(2 * i - 3), 0.15, 0.34, e, 0.35 + 0.42 * i, face + i * 2.1, MIST, 1), { hand: HAND.dry, roll, from: -1.6, to: 2.3, reach: reach * (1.02 - 0.1 * i), width: reach * 0.5, thick: 0.2, gather: 0.15 });
       this.around(e, reach * 0.62, 10, wait, HAZE);
       this.around(e, reach * 0.9, 8, wait + frames(3), HAZE);
-      Object.assign(this.mark('ring', met + frames(1), 0.8, e, reach * 0.75, INK, 0, 0.55), { from: 0.8, line: 0.09 });
-      return false;
+      return true;
     }
     if (form === 'narrow') {
-      // The wind turns as it bores in: every ring is smaller and begins a little further round.
-      for (let i = 0; i < 4; i++) this.hoop(met + frames(i - 1), 0.17, offset(e, face, reach * (0.35 + 0.21 * i)), CHEST - 0.05, face, 0.56 - 0.11 * i, 1.2, AIR, false, 0.35 + i * 0.8);
+      // Everything behind him runs together into the one fist.
+      for (const [late, half, back, end] of [[-3, 0.72, 0.9, 0], [-1, 0.3, 0.2, 0.35]]) this.sheaf('dry', met + frames(late), 0.42, offset(e, face, -back), CHEST - 0.1, offset(e, face, reach + end), CHEST - 0.05, half, MIST, 1, 0.95);
       this.furrow(met, 0.9, offset(e, face, 0.5), offset(e, face, reach + 0.7), 0.16, INK, 0.7);
       for (let i = 0; i < 5; i++) {
         const p = offset(e, face, reach * (0.25 + 0.17 * i));
         sparks.burst(clouds, this.few(3), p.x, 0.12, p.z, x, 0.25, z, HAZE, 0.8, wait + frames(i));
       }
-      return false;
+      return true;
     }
     for (const from of last ? [-0.17, 0.17] : [side]) {
       const shoulder = offset(e, face + Math.PI / 2, from);
-      this.streak('comet', met - frames(3), last ? 0.24 : 0.2, shoulder, CHEST - 0.05, offset(shoulder, face, far), CHEST - 0.1, last ? 0.15 : 0.17, AIR, 1.4);
+      this.sheaf('dry', met - frames(3), last ? 0.42 : 0.34, offset(shoulder, face, -0.45), CHEST - 0.25, offset(shoulder, face, far), CHEST - 0.1, last ? 0.46 : 0.38, MIST, 1, 0.9);
+      // The one thing on him that is white is the fist itself.
+      this.streak('comet', met - frames(2), 0.13, offset(shoulder, face, far * 0.4), CHEST - 0.08, offset(shoulder, face, far), CHEST - 0.1, 0.07, AIR, 1.1);
     }
-    const line = offset(e, face + Math.PI / 2, side),
-      size = last ? 1.7 : amount === 2 ? 1.2 : 1;
-    this.hoop(met - frames(2), 0.13, offset(line, face, far * 0.62), CHEST - 0.08, face, 0.3 * size, 0.8);
-    this.hoop(met - frames(1), 0.15, offset(line, face, far * 0.88), CHEST - 0.08, face, 0.45 * size, 1.1);
     sparks.burst(clouds, this.few(last ? 9 : 4), heel.x, 0.1, heel.z, -x, 0.2, -z, DUST, 0.7, Math.max(0, wait - frames(2)));
     this.furrow(met - frames(2), last ? 0.9 : 0.6, offset(heel, face, 0.1), offset(heel, face, last ? 1.2 : 0.75), 0.12, DUST, 0.5, 0.05);
     return true;
@@ -235,7 +233,7 @@ export class WorldBlows extends Layers {
       // It has come out on the other side.
       const out = offset(p, way, 0.85);
       this.star(now + frames(1), 0.16, out, 1, 0.55, COLORS.soul, 1.8, 0);
-      this.hoop(now + frames(1), 0.16, out, 1, way, 0.36, 1.2, COLORS.soul);
+      this.sheaf('sheaf', now + frames(1), 0.3, out, 1, offset(out, way, 1.7), 1, 0.34, COLORS.soul, 1.2, -0.95);
     }
     sparks.burst(chips, this.few(24 * many), p.x, 1, p.z, x, 0.12, z, COLORS.soul, 1);
     sparks.burst(chips, this.few(8), p.x, 1, p.z, -x, falls ? 0.9 : 0.12, -z, COLORS.soul, 1);
@@ -247,23 +245,19 @@ export class WorldBlows extends Layers {
     Object.assign(drops, { faces: false, cover: 0.85, starts: 0.5, grows: 0.08 });
   }
 
-  /** Rings come out behind him and take the dust along. Beneath him the ground gives a little, and under the last blow all around. */
+  /** Ink breaks open behind him and dust goes along. Beneath him the ground gives a little, and under the last blow all around. */
   private punched(p: Point, { amount = 1, form }: Effect, face: number, whole: boolean, first: boolean, now: number) {
     const { sparks, splinters } = this.kit,
       last = amount === 3,
       way = form === 'wide' ? face + 0.7 : face,
       [x, z] = [Math.sin(way), Math.cos(way)],
       back = offset(p, way, 0.45),
-      many = last ? 1.7 : amount === 2 ? 1.4 : 1,
-      rings = last && !form ? [0.9, 1.25] : amount === 2 ? [0.6, 0.85] : [0.7];
+      many = last ? 1.7 : amount === 2 ? 1.4 : 1;
     this.burn(p, way, LOOKS.fist, { at: now, whole, size: last ? 1.3 : amount === 2 ? 1.1 : 1, holds: last ? 3 : 0, long: form === 'narrow' ? 2 : last ? 1.3 : 1 });
-    for (const [i, radius] of rings.entries())
-      if (!i || (whole && first)) this.hoop(now + frames(2 * i), 0.18 + 0.03 * i, offset(p, way, 0.5 + 0.5 * i), 1.05, way, radius, 1.4 - 0.5 * i);
     Object.assign(this.mark('crack', now, last ? 1.3 : 0.7, p, last && !form ? 1.35 : 0.7 * many, INK, 0, 0.7), { line: last ? 0.09 : 0.06 });
     if (!whole) return;
-    if (first && amount === 1) this.hoop(now + frames(2), 0.2, offset(p, way, 0.95), 1.05, way, 0.9, 0.55);
     if (last && !form && first) {
-      Object.assign(this.mark('ring', now + frames(1), 0.5, p, 1.9, HAZE, 0.14, 0.4), { from: 0.3, line: 0.2 });
+      this.bank(now + frames(1), 0.8, p, 0.45, 1.75, 0.42);
       for (let i = 0; i < 9; i++) {
         const a = (i / 9) * TAU,
           from = offset(p, a, 0.5);
@@ -274,7 +268,7 @@ export class WorldBlows extends Layers {
     }
     sparks.burst(clouds, this.few(20 * many), back.x, 0.8, back.z, x, 0.08, z, HAZE, 1.05);
     sparks.burst(clouds, this.few(5), p.x, 0.12, p.z, x, 0.1, z, DUST, 0.8);
-    sparks.burst(gusts, this.few(14 * many), p.x, 1, p.z, x, 0.02, z, AIR, 1);
+    sparks.burst(gusts, this.few(6 * many), p.x, 1, p.z, x, 0.02, z, AIR, 1);
     sparks.burst(chips, this.few(9), p.x, 1, p.z, x, 0.1, z, AIR, 1);
     splinters.burst(stones, this.few(7 * many), p.x, 0.1, p.z, x, 0.5, z, STONE, 0.9);
   }
@@ -287,7 +281,8 @@ export class WorldBlows extends Layers {
       from = upper ? -0.25 : Math.PI - 0.25,
       rim = { roll: Math.PI / 2, from, to: from + Math.PI + 0.5, gather: 0 };
     Object.assign(this.arc(at, 0.07, 0.42 * (0.5 + share / 2), front, 1.05, eye - Math.PI / 2, INK, 0), rim, { reach: 0.92, width: 0.3 * share, thick: 0.04 });
-    Object.assign(this.arc(at + frames(2), 0.07, 0.3, front, 1.05, eye - Math.PI / 2, JADE, 1.1 * share), rim, { reach: 0.94, width: 0.07, thick: 0.02 });
+    // The jade that locks it is a ring round him, tilted to the one side and then to the other: after the second they cross.
+    this.dial(at + frames(2), frames(26), p, 0.98, [1.25, 0.98], 0.2, 20, JADE, 1.2 * share, { tilt: 0.42, up: eye + (upper ? -1 : 1) * Math.PI / 2, turns: upper ? -0.3 : 0.3 });
   }
   /** Ink bursts on him the way of the stroke, and only then there is light in it. The first writes the lower half of the rim, the second
    * the upper one, and the third stamps the star of the drum into the middle, and all of it flies apart. */
@@ -299,16 +294,19 @@ export class WorldBlows extends Layers {
       front = offset(p, this.eye(p), 0.45),
       [x, z] = [Math.sin(way), Math.cos(way)],
       before = this.wound(p, way, amount, now);
-    this.burn(p, way, LOOKS.seal, { at: now + frames(LOOKS.seal.after), whole, size: last ? 1.25 : 1, holds: last ? 2 : 0, ...(stamped && { long: 0.12, high: [2.45, 0] }) });
+    this.burn(p, way, LOOKS.seal, { at: now + frames(LOOKS.seal.after), whole, size: last ? 1.25 : 1, holds: last ? 2 : 0, long: form ? 1 : 0 });
     if (!last) {
       this.half(p, amount === 2, now, 1);
       if (before.length) this.half(p, false, now, 0.4);
-    } else if (before.length && !form) for (const w of before) this.half(p, w.nth === 2, now, 0.7);
+    } else if (before.length && !form) this.half(p, before.at(-1)!.nth === 2, now, 0.6);
     if (!whole) return;
     if (stamped) {
       const star = lights.add('drum', now + frames(1), frames(11), front.x, 1.1, front.z, 0.8);
       star.tint.copy(JADE);
-      Object.assign(star, { start: 0.7, line: 0.09, stroke: 0.6, power: 0.75, cover: 0.3 });
+      Object.assign(star, { start: 0.7, line: 0.09, stroke: 0.6, power: 0.6, cover: 0.3 });
+      // The third closes what the two before have begun: a level ring falls in on him, and strokes climb where it stops.
+      this.dial(now + frames(1), frames(30), p, 0.12, [2.3, 1.15], 0.42, 28, JADE, 1.3, { turns: 0.2 });
+      this.curtain(now + frames(3), 0.5, p, [1.1, 1.15], 1.9, 6, JADE, 1.4);
       this.pool(now + frames(2), p, 1.9, 1.2);
       for (const side of [-1, 1] as const) this.vein(now + frames(2), p, face + side * 1.9, 1.3, 1.2, side);
     }

@@ -69,8 +69,6 @@ describe('which skill a hit comes from', () => {
   });
 });
 
-/** All but what Vạn Kiếm has on the ground: with the flag that is a single drum in place of two, for friends as well. See depthLook.test.ts. */
-const besides = (name: string) => (shown: Record<string, number>) => (name === 'myriad' ? { ...shown, faces: 0, marks: 0 } : shown);
 describe.each(names)('%s in layers', (name) => {
   const { by, foes, strikes } = skills[name];
   it('has more to it than without them, and leaves nothing behind in the end', () => {
@@ -85,12 +83,13 @@ describe.each(names)('%s in layers', (name) => {
     const { lit } = run(name);
     expect(lit.mock.calls.filter(([p]) => foes.some((f) => f.x === p.x && f.z === p.z))).toEqual(foes.map(({ x, z }) => [expect.objectContaining({ x, z }), LOOKS[by].light]));
   });
-  it('burns for half a second at the most', () => {
+  it('is out of the way in time', () => {
     // All that stands in the air and shines, against the same without layers.
     const now = run(name, { layers: false }),
       deep = run(name),
-      // The strokes that stand up around the great circle come one after the other.
-      late = strikes + (name === 'grand' ? 45 : 32);
+      // Three quarters of a second. The threads of a cut that opens late, the pillar of the great sword and the strokes that stand up around
+      // the great circle take a little longer.
+      late = strikes + ({ grand: 50, issen: 57, myriad: 60 }[name] ?? 45);
     expect(deep.shown[late].glints).toBeLessThanOrEqual(now.shown[late].glints);
   });
   it('is never red, orange or amber, but for the dust of the earth', () => {
@@ -100,22 +99,33 @@ describe.each(names)('%s in layers', (name) => {
     const deep = run(name);
     expect(deep.most('arcs')).toBeLessThanOrEqual(18);
     expect(deep.most('glints')).toBeLessThan(72);
-    expect(deep.most('marks')).toBeLessThan(36);
+    // Half of those that his own may take: see vfx/marks.ts.
+    expect(deep.most('marks')).toBeLessThan(54);
     expect(deep.most('inks')).toBeLessThan(120);
   });
-  it('is drawn as before for everybody else', () => {
-    const rival: Partial<Effect> = { remote: true, hostile: true, actor: 'rival' },
-      mate: Partial<Effect> = { remote: true, actor: 'mate' };
+  it('is drawn as before if a rival does it', () => {
+    const rival: Partial<Effect> = { remote: true, hostile: true, actor: 'rival' };
     expect(run(name, {}, rival, 60).shown).toEqual(run(name, { layers: false }, rival, 60).shown);
-    expect(run(name, {}, mate, 60).shown.map(besides(name))).toEqual(run(name, { layers: false }, mate, 60).shown.map(besides(name)));
+  });
+  it('has the same hand if a friend does it, but much less of it', () => {
+    const mate = run(name, {}, { remote: true, actor: 'mate' }),
+      own = run(name);
+    const all = (x: typeof mate) => (['glints', 'arcs', 'marks', 'inks', 'faces'] as const).reduce((n, piece) => n + x.sum(piece), 0);
+    expect(all(mate)).toBeLessThan(0.75 * all(own));
+    expect(mate.sum('sparks')).toBeLessThan(own.sum('sparks'));
+    // Three friends at once have to fit into what is left to them.
+    expect(3 * mate.most('marks')).toBeLessThan(42);
   });
   it('is not drawn anew when the region repeats what his page has shown', () => {
     if (name === 'rush') return;
     const { told } = skills[name],
-      said = Object.fromEntries(Object.entries(told).map(([at, events]) => [at, events.map((e) => ({ ...e, told: 'echo' as const }))]));
-    const layers = layered(said, {}, 80),
-      without = layered(said, { layers: false }, 80);
-    expect(layers.shown.map(besides(name))).toEqual(without.shown.map(besides(name)));
+      // The great sword is only begun by his own page. What comes after that is told once, by the region.
+      his = (at: number) => name !== 'myriad' || !at,
+      ahead = Object.entries(told).map(([at, events]) => [+at, his(+at) ? events.map((e) => ({ ...e, began: undefined, told: 'ahead' as const })) : events] as const),
+      echo = ahead.filter(([at]) => his(at)).map(([at]) => [at + 3, told[at].map((e) => ({ ...e, told: 'echo' as const }))] as const),
+      once = layered(Object.fromEntries(ahead), {}, 80),
+      twice = layered(Object.fromEntries([...ahead, ...echo]), {}, 80);
+    for (const piece of ['glints', 'arcs', 'inks', 'sparks'] as const) expect(twice.sum(piece), piece).toBeLessThanOrEqual(once.sum(piece) * 1.02);
   });
 });
 

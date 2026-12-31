@@ -7,10 +7,11 @@ import { layered } from '../world/feel';
 import { HZ, type Effect } from '../world/protocol';
 import { distance, offset, toward, type Point } from '../world/shore';
 import { FAMILY_COLORS, HOSTILE_COLOR } from './palette';
-import { WET as INK, type GlintKind } from './vfx/glints';
-import { lerp } from './vfx/math';
+import type { GlintKind } from './vfx/glints';
+import { DIAL_CLOSES } from './vfx/hands';
+import { lerp, smooth } from './vfx/math';
 import { whose } from './vfx/pool';
-import { COLORS } from './vfx/shading';
+import { COLORS, WET as INK } from './vfx/shading';
 import type { SparkRecipe } from './vfx/sparks';
 import { inkFor } from './worldInk';
 import type { WorldKit } from './worldKit';
@@ -46,6 +47,8 @@ export const chips: SparkRecipe = {
 /** Burnt paper that rises when a circle goes out. */
 export const ash: SparkRecipe = { ...chips, kind: 'mote', life: [0.7, 1.5], speed: [0.2, 0.7], lift: [0.6, 1.5], gravity: -0.1, glow: 0.8 };
 const CHEST = 1.2;
+/** The rim that floats over a circle: how high, how soon it is there, how bright it is between two beats, and how fast it goes round. */
+const FLOATS = { high: 0.85, after: 0.28, rests: 0.3, turns: 0.04 } as const;
 /** Seconds the brush takes to close a circle: as long as it is before it goes off. */
 const DRAWN = array.first;
 /** Seconds that ink is ahead of the jade in a rim that has depth. The jade closes in the very frame in which the circle does. */
@@ -108,7 +111,7 @@ export class WorldSeals {
   /** Those that have burst, and when. The region may still speak of them. */
   private readonly spent = new Map<number, number>();
   constructor(
-    private readonly kit: Pick<WorldKit, 'arcs' | 'gusts' | 'lights' | 'sparks' | 'marks' | 'dangers' | 'faces'> & Partial<Pick<WorldKit, 'depth'>>,
+    private readonly kit: Pick<WorldKit, 'arcs' | 'gusts' | 'lights' | 'sparks' | 'marks' | 'dangers' | 'faces'> & Partial<Pick<WorldKit, 'depth' | 'plain' | 'walls'>>,
     private readonly light: { readonly flash: number },
   ) {}
   /** A rival's circle never has the new look: a warning is neither late nor thin. */
@@ -323,23 +326,32 @@ export class WorldSeals {
     // Its rim has fallen in, or it is on its way to another place.
     if ((circle.size ?? 1) < 0.5) return;
     this.ripple(e, now, opening ? 0.55 : 0.4, e, circle.inner ? 0.1 : 0.4, radius * size, deep ? 0.09 : opening ? 0.24 : 0.1, tint, (deep ? 0.8 : 1.2) * power);
+    if (deep && !few && !circle.inner) this.curtain(e, radius * size, opening ? 1.5 : 0.7, opening ? 0.7 : 0.45, tint, (opening ? 1.2 : 1.6) * power, now);
     if (few && !opening) return;
     if (family === 'slash') {
       // Phong Trận: wind that goes round, close above the ground.
-      for (let i = 0; i < (opening ? 3 : 1); i++) {
-        const arc = (e.hostile ? this.kit.arcs : this.kit.gusts).add(now + 0.04 * i, 0.24, 0.3);
-        arc.at.set(e.x, 0.35 + 0.4 * i, e.z);
-        arc.facing = circle.beat * 2.3 + i * 2.1;
-        arc.from = 0;
-        arc.to = 4.4;
-        arc.reach = radius * size * (1 - 0.16 * i);
-        // With depth it is a thin gust: what stands in the circle is worth more than the wind.
-        arc.width = deep ? 0.3 : 0.75;
-        arc.gather = 0.1;
-        arc.thick = deep ? 0.04 : 0.1;
-        arc.tint.copy(tint);
-        arc.power = (deep ? 0.6 : 1.1) * power;
-      }
+      const { walls } = this.kit;
+      // With depth it is one of her rings that goes round, for a crescent is the trace of a blade.
+      if (deep && walls)
+        for (let i = 0; i < (opening ? 2 : 1); i++) {
+          const dial = walls.add('dial', now + 0.04 * i, 0.5, e.x, 0.3 + 0.35 * i, e.z);
+          dial.tint.copy(tint);
+          Object.assign(dial, { from: radius * size * (0.35 - 0.05 * i), to: radius * size * (0.92 - 0.16 * i), width: 0.5, height: 0, lean: (i % 2 ? -1 : 1) * (18.6 - 4 * i), power: (opening ? 1.1 : 0.8) * power, cover: 0.25 });
+        }
+      else
+        for (let i = 0; i < (opening ? 3 : 1); i++) {
+          const arc = (e.hostile ? this.kit.arcs : this.kit.gusts).add(now + 0.04 * i, 0.24, 0.3);
+          arc.at.set(e.x, 0.35 + 0.4 * i, e.z);
+          arc.facing = circle.beat * 2.3 + i * 2.1;
+          arc.from = 0;
+          arc.to = 4.4;
+          arc.reach = radius * size * (1 - 0.16 * i);
+          arc.width = 0.75;
+          arc.gather = 0.1;
+          arc.thick = 0.1;
+          arc.tint.copy(tint);
+          arc.power = 1.1 * power;
+        }
     } else if (family === 'pierce') {
       // Lôi Trận: bolts that come down in broken pieces.
       this.storm(e, opening ? 4 : 1, now, tint, power * (opening ? 1.2 : 1.8), share);
@@ -358,6 +370,14 @@ export class WorldSeals {
         this.kit.sparks.burst(chips, 2, at.x, 0.1, at.z, 0, 1, 0, tint, power, 0.02 * i);
       }
     }
+  }
+  /** Short strokes that climb where its rim is. */
+  curtain({ x, z }: Point, radius: number, height: number, life: number, tint: Color, power: number, now: number, to = radius) {
+    const { plain, walls } = this.kit;
+    if (plain || !walls) return;
+    const curtain = walls.add('curtain', now, life, x, 0.02, z);
+    curtain.tint.copy(tint);
+    Object.assign(curtain, { from: radius, to, width: 5, height, lean: 0.04, power, cover: 0.2 });
   }
   /** So many bolts inside a circle, one soon after the other. Of somebody else's there are half as many. */
   storm(e: Effect, bolts: number, now: number, tint: Color, power: number, share: number) {
@@ -501,6 +521,7 @@ export class WorldSeals {
       this.rim(c, radius, tint, power * locks, left, ink, outer < 0.99);
       if (outer > 0.01) this.widened(c, size, outer, tint, power, left, beat, still ? 0 : now * BAND.turns);
     }
+    if (deep && !c.inner && c.share === 1) this.rises(c, radius, tint, power, beat, age, jade, still ? 0 : now);
     if (written < 1) return;
     const reach = (c.inner ? 1.25 : 2.35) * size;
     if (c.share < 1) {
@@ -530,6 +551,16 @@ export class WorldSeals {
           p = offset(c, a, half);
         marks.streak(p.x, p.z, a + Math.PI / 2, j % 2 ? 0.07 : 0.12, half, now, tint, power * (j % 2 ? 0.6 : 1), 0.4);
       }
+  }
+  /** What has only lain on the ground until then lifts off it as soon as it closes: a second rim of strokes and dots in the air, which stays
+   * faint, so that everybody inside is seen, and burns up with every beat. */
+  private rises(c: Circle, radius: number, tint: Color, power: number, beat: number, age: number, jade: number, turns: number) {
+    const { walls } = this.kit;
+    if (!walls) return;
+    const up = smooth(0, FLOATS.after, age - DRAWN),
+      closed = Math.min(1, jade) * DIAL_CLOSES,
+      strong = power * lerp(1.1, FLOATS.rests + 0.75 * beat, up);
+    walls.draw('dial', c.x, lerp(0.08, FLOATS.high, up), c.z, radius * 0.98, 0.42, 0, Math.round(radius * 11) + FLOATS.turns, tint, 0.25, strong, closed, 0, turns);
   }
   /** A thick ring of ink. The outermost one has teeth, which tell how long it still burns. */
   private rim(c: Circle, radius: number, tint: Color, power: number, left: number, written: number, outermost: boolean) {

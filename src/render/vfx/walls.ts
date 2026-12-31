@@ -2,6 +2,8 @@
 import { BufferGeometry, Color, Float32BufferAttribute, type IUniform, type Vector3 } from 'three';
 import type { RenderContext } from '../contracts';
 import { LiveBatch } from './batch';
+import type { Depth } from './depth';
+import { RINGS, RINGS_GLSL, RINGS_VERTEX } from './hands';
 import { easeOut, lerp } from './math';
 import { Pool, progress, type Timed } from './pool';
 import { effectMaterial, ORDER } from './shading';
@@ -11,8 +13,10 @@ import { effectMaterial, ORDER } from './shading';
  * crown   water thrown up in pointed jets that thin out and tear
  * pillar  a quiet shaft of light
  * ripple  a low smooth swell with a bright crest
+ *
+ * and what has depth, see hands.ts: dust, dial and curtain
  */
-const KIND = { wave: 0, crown: 1, pillar: 2, ripple: 3 } as const;
+const KIND = { wave: 0, crown: 1, pillar: 2, ripple: 3, ...RINGS } as const;
 export type WallKind = keyof typeof KIND;
 
 const VERTEX = /* glsl */ `
@@ -60,6 +64,12 @@ void main() {
     normal = vec3(dir.x * (v - 0.5), 0.4, dir.y * (v - 0.5));
   }
   vWall = vec4(turn, v, rise, abs(dot(normalize(normal), normalize(cameraPosition - world))));
+#ifdef DEEP
+  if (kind > 3.5) {
+    world = aPlace.xyz;
+    ${RINGS_VERTEX}
+  }
+#endif
   vTint = aTint;
   vPhase = aPhase;
   vKind = kind;
@@ -98,8 +108,20 @@ float jets(float turn, float v, float seed) {
   }
   return found;
 }
+#ifdef DEEP
+${RINGS_GLSL}
+#endif
 
 void main() {
+#ifdef DEEP
+  if (vKind > 3.5) {
+    float across = saturate(vWall.y);
+    if (vKind > 5.5) curtain(vWall.x, across, vWall.z, vWall.w);
+    else if (vKind > 4.5) dial(vWall.x, across, vWall.z, vWall.w);
+    else bank(vWall.x, across, saturate(vWall.z), vWall.w);
+    return;
+  }
+#endif
   float turn = vWall.x;
   float v = saturate(vWall.y);
   float rise = saturate(vWall.z);
@@ -198,11 +220,12 @@ export class Walls {
     born: 0, life: 1, kind: 0, x: 0, y: 0, z: 0, follow: null, from: 0, to: 1, width: 0.4, height: 0.5, lean: 0, power: 1, cover: 0.5, tint: new Color(), seed: 0,
   }));
 
-  constructor(ctx: Pick<RenderContext, 'scene'>, uniforms: Record<string, IUniform>) {
+  constructor(ctx: Pick<RenderContext, 'scene'>, { uNoise, uKey, uHemi }: Record<string, IUniform>, depth?: Depth) {
+    const material = effectMaterial('walls', depth ? { uNoise, uKey, uHemi } : { uNoise }, VERTEX, FRAGMENT);
     this.batch = new LiveBatch(ctx.scene, {
       name: 'walls',
       shape: ringShape(),
-      material: effectMaterial('walls', { uNoise: uniforms.uNoise }, VERTEX, FRAGMENT),
+      material: depth?.wears(material) ?? material,
       layout: LAYOUT,
       capacity: this.pool.items.length + 16,
       kept: this.pool.items.length + 6,

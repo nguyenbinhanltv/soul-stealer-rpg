@@ -8,6 +8,7 @@ import { layered } from '../world/feel';
 import { combos } from '../world/moves';
 import { HZ, type Effect } from '../world/protocol';
 import { distance, offset, toward, type Point } from '../world/shore';
+import { HAND } from './vfx/hands';
 import { PIERCED, thrustNeedle } from './vfx/needles';
 import { whose } from './vfx/pool';
 import { COLORS, INK } from './vfx/shading';
@@ -290,7 +291,8 @@ export class WorldEffects {
   }
   /** The light in the air of a blade that has just struck. It is drawn from the moment the blade set off. */
   private cut(e: Effect, to: Point, power: number, near: number) {
-    const { now, arcs, lights, marks, sparks } = this.kit,
+    const { kit } = this,
+      { now, arcs, lights, marks, sparks } = kit,
       combo = e.amount === 3 ? 2 : e.amount === 2 ? 1 : 0,
       { seconds, lands } = combos.sword[combo],
       form: CutForm = e.form === 'narrow' ? 'thrust' : 'fall',
@@ -299,11 +301,13 @@ export class WorldEffects {
       delay = e.lands === undefined ? seconds * (start - lands) : e.lands - AHEAD,
       facing = toward(e, to),
       range = reachOf(e, to),
-      tint = inkFor(e);
+      tint = inkFor(e),
+      // A blade is a line, and what it pulls after it are threads: his own, and those of his friends.
+      threads = !!kit.depth?.on && !e.hostile;
     if (layered(e)) this.blows?.swing(e, now);
     if (combo === 2 && form === 'thrust') {
       const { x, z } = e;
-      thrustNeedle(lights, marks, now, { x, y: 1, z, facing, range, delay, travel: seconds * travel, follow: null, tint, power });
+      thrustNeedle(lights, marks, now, { x, y: 1, z, facing, range, delay, travel: seconds * travel, follow: null, tint, power, threads });
       const tip = offset(e, facing, 2.2);
       sparks.burst(PIERCED, e.remote ? 3 : 10, tip.x, 1, tip.z, Math.sin(facing), 0.02, Math.cos(facing), tint, power, e.lands);
       return;
@@ -315,6 +319,7 @@ export class WorldEffects {
     arc.facing = facing;
     arc.tint.copy(tint);
     arc.power *= power * near;
+    if (threads) Object.assign(arc, { hand: HAND.threads, width: arc.width * 1.25, thick: 0.34, fade: arc.fade + 0.09 });
   }
   /** Metres around him in which a warning ends the stroke of ink. */
   get inked() {

@@ -1,13 +1,13 @@
 import type { InterleavedBufferAttribute, Mesh, Scene, ShaderMaterial } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { whose } from '../../src/render/vfx/pool';
-import { WARNS } from '../../src/render/vfx/seals';
+import { STAR, WARNS } from '../../src/render/vfx/seals';
 import { WorldEffects } from '../../src/render/worldEffects';
 import { frames, Glare } from '../../src/render/worldLayers';
 import { MYRIAD } from '../../src/game/config';
 import { array } from '../../src/world/callings';
 import { quake, stages as fists } from '../../src/world/crafts/fist';
-import { myriad, stages as swords } from '../../src/world/crafts/sword';
+import { stages as swords } from '../../src/world/crafts/sword';
 import type { Effect } from '../../src/world/protocol';
 import { pt } from '../../src/world/shore';
 import { stage } from './backdrop';
@@ -19,7 +19,7 @@ afterEach(() => {
 });
 
 const HOME = pt(0, 0);
-const TEETH = 4, LINKS = 5, COMB = 6;
+const TEETH = 4, LINKS = 5, DABS = 6, WAKE = 3;
 const seen = (scene: Scene, name: string) => scene.children.find((o) => o.name === 'vfx.' + name) as Mesh;
 /** Every mark on the ground of the last frame. */
 const marks = (scene: Scene) => {
@@ -95,8 +95,10 @@ it('the ground that answers has short strokes round it that go out until it does
   play({ 0: [act(fists.quake.begins)], 24: [act(fists.quake.strikes)] }, true, 100, (scene) => {
     const all = marks(scene);
     expect(all.some(({ kind }) => kind === TEETH)).toBe(false);
-    const comb = all.find(({ kind }) => kind === COMB);
-    if (comb) left.push(comb.left), expect(comb.radius).toBeCloseTo(quake.again);
+    // All of them are one mark: with one for each, the fists of four players would take all the room there is.
+    const [dabs, ...more] = all.filter(({ kind }) => kind === DABS);
+    expect(more).toEqual([]);
+    if (dabs) left.push(dabs.left), expect(dabs.radius).toBeCloseTo(quake.again);
   });
   expect(left.length).toBeGreaterThan(40);
   for (let i = 1; i < left.length; i++) expect(left[i]).toBeLessThanOrEqual(left[i - 1]);
@@ -130,14 +132,16 @@ describe('what a rival does', () => {
   it('is not of dark bronze either', () => {
     const from = (more: Partial<Effect>) => {
       const all = new Set<number>();
-      play({ 0: [{ type: 'act', skill: 'myriad', amount: 0, began: 100, ...HOME, to: pt(0, 3), ...more }] }, true, 230, (scene) => {
+      play({ 0: [{ type: 'act', skill: 'myriad', amount: 0, began: 100, ...HOME, to: pt(0, 3), ...more }] }, true, 230, (scene, frame) => {
+        // The first picture has a blank one, so that it is compiled in time.
+        if (!frame && !more.hostile) return;
         const { geometry } = seen(scene, 'seals');
         for (let i = 0; i < faces(scene); i++) all.add((geometry.getAttribute('aFrom') as InterleavedBufferAttribute).getX(i));
       });
       return [...all];
     };
     expect(from(rival)).toEqual([WARNS]);
-    expect(from({ actor: 'me' })).toEqual([0]);
+    expect(from({ actor: 'me' })).toEqual([STAR]);
   });
 });
 
@@ -145,6 +149,8 @@ describe('Vạn Kiếm', () => {
   const act = (amount: number): Effect => ({ type: 'act', skill: 'myriad', amount, began: 100, actor: 'me', ...HOME, to: pt(0, 3) }),
     at = (seconds: number) => Math.round(seconds * 60),
     told = { 0: [act(0)], [at(MYRIAD.rises)]: [act(1)], [at(MYRIAD.gathers)]: [act(2)], [at(MYRIAD.settles)]: [act(3)] };
+  /** How far from the middle its rays are, the farthest first. */
+  const rays = (scene: Scene) => marks(scene).filter(({ kind, power }) => kind === WAKE && power > 0).map(({ x, z }) => Math.hypot(x, z - 3)).sort((a, b) => b - a);
   it('never lies on two drums at a time', () => {
     const many = (layers: boolean) => {
       let most = 0;
@@ -164,20 +170,26 @@ describe('Vạn Kiếm', () => {
     expect(most({ remote: true, actor: 'mate' })).toBe(0);
   });
   it('runs together where it comes down, for much longer than the four frames that a warning takes', () => {
-    const radii: number[] = [];
+    const far: number[] = [];
     play(told, true, at(MYRIAD.falls) - 2, (scene, i) => {
-      if (i <= at(MYRIAD.gathers) + 2) return;
-      const ring = marks(scene).filter(({ kind, line, power, x, z }) => kind === 0 && power > 0 && Math.abs(line - 0.07) < 1e-3 && Math.abs(x) < 0.5 && Math.abs(z - 3) < 0.5);
-      if (ring.length) radii.push(ring[0].radius);
+      if (i > at(MYRIAD.gathers) + 2) far.push(...rays(scene).slice(0, 1));
     });
-    expect(radii.length).toBeGreaterThan(20);
-    for (let i = 1; i < radii.length; i++) expect(radii[i]).toBeLessThanOrEqual(radii[i - 1]);
-    expect(radii.at(-1)).toBeLessThan(myriad.radius / 2);
+    expect(far.length).toBeGreaterThan(20);
+    for (let i = 1; i < far.length; i++) expect(far[i]).toBeLessThan(far[i - 1] + 0.02);
+    expect(far.at(-1)).toBeLessThan(far[0] / 2);
   });
   it('stands still for eyes that bear no motion', () => {
-    const radii = new Set<string>();
-    play(told, true, at(MYRIAD.falls) - 2, (scene) => marks(scene).forEach(({ kind, line, power, radius, z }) => kind === 0 && power > 0 && Math.abs(line - 0.07) < 1e-3 && Math.abs(z - 3) < 0.5 && radii.add(radius.toFixed(2))), true);
-    expect([...radii]).toEqual([myriad.radius.toFixed(2)]);
+    // Nothing runs anywhere, and the star that says where it comes down does not turn.
+    const turns = new Set<string>();
+    play(told, true, at(MYRIAD.falls) - 2, (scene, i) => {
+      if (i <= at(MYRIAD.gathers) + 2) return;
+      expect(rays(scene)).toEqual([]);
+      turns.add((seen(scene, 'seals').geometry.getAttribute('aFacing') as InterleavedBufferAttribute).getZ(0).toFixed(3));
+    }, true);
+    expect(turns.size).toBe(1);
+  });
+  it('has no ring that closes, which is what an array master does', () => {
+    play(told, true, at(MYRIAD.falls) - 2, (scene, i) => i > at(MYRIAD.gathers) + 2 && expect(marks(scene).filter(({ kind, power, line, z }) => kind === 0 && power > 0 && line < 0.08 && Math.abs(z - 3) < 0.5 )).toEqual([]));
   });
   it('is over as the region says', () => expect(swords.myriad.falls).toBe(4));
 });

@@ -23,9 +23,11 @@ export interface Needle {
   follow: Vector3 | null;
   tint: Color;
   power: number;
+  /** Threads that run together into its point instead of the rings, see hands.ts. */
+  threads?: boolean;
 }
 
-export function thrustNeedle(glints: Pick<Glints, 'add'>, marks: Pick<Marks, 'add'>, now: number, { x, y, z, facing, range, delay, travel, follow, tint, power }: Needle): void {
+export function thrustNeedle(glints: Pick<Glints, 'add'>, marks: Pick<Marks, 'add'>, now: number, { x, y, z, facing, range, delay, travel, follow, tint, power, threads }: Needle): void {
   const dx = Math.sin(facing);
   const dz = Math.cos(facing);
   // What follows somebody is placed beside him.
@@ -41,7 +43,17 @@ export function thrustNeedle(glints: Pick<Glints, 'add'>, marks: Pick<Marks, 'ad
     line.cover = i ? 0.2 : 0.55;
     line.pull = 0.6;
   }
-  for (let i = 0; i < 3; i++) {
+  if (threads)
+    for (let i = 0; i < 2; i++) {
+      const bundle = glints.add('sheaf', now, i ? 0.4 : 0.26, fromX - dx * 0.5, y + (i ? 0.06 : 0), fromZ - dz * 0.5, i ? 0.62 : 0.3);
+      bundle.born += delay;
+      bundle.follow = follow;
+      bundle.to.set(fromX + dx * range, y, fromZ + dz * range);
+      bundle.turn = 0.97;
+      bundle.tint.copy(tint);
+      bundle.power = (i ? 0.8 : 1.3) * power;
+    }
+  else for (let i = 0; i < 3; i++) {
     const along = range * (0.42 + 0.22 * i);
     const ring = glints.add('ring', now, 0.3 - 0.04 * i, fromX + dx * along, y, fromZ + dz * along, 0.56 - 0.13 * i);
     ring.born += delay + travel * (0.45 + 0.3 * i);

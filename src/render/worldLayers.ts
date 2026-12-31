@@ -15,13 +15,15 @@ import type { MarkKind } from './vfx/marks';
 import { COLORS } from './vfx/shading';
 import type { ShardRecipe } from './vfx/shards';
 import type { SparkRecipe } from './vfx/sparks';
-import { AIR, DUST, puffs } from './worldFists';
+import { AIR, DUST, MIST, puffs } from './worldFists';
 import type { WorldKit } from './worldKit';
 import { JADE } from './worldSeals';
 import type { Field } from './worldSword';
 
 export const WHITE = new Color('#f4fbff');
 export const STONE = new Color('#5c5a56');
+/** Dust that has the weight of the ground in it. */
+export const GREY = new Color('#9fa6a6');
 /** Dust with the light of the blow in it. */
 export const HAZE = DUST.clone().lerp(AIR, 0.4);
 export const frames = (n: number) => n / HZ;
@@ -42,11 +44,13 @@ export type Look = {
   line: readonly [before: number, behind: number, half: number];
   /** How bright all of it is. */
   power: number;
+  /** What breaks open where it strikes, if it is not a glow: threads that fly apart, ink, or a ring that closes on him. */
+  opens?: Extract<GlintKind, 'burst' | 'bloom'> | 'dial';
 };
 export const LOOKS: Record<Calling, Look> = {
-  sword: { light: COLORS.soul, kind: 'cut', heart: 0.7, haze: 1.4, burns: 6, after: 0, line: [1.5, 1.9, 0.13], power: 1 },
-  fist: { light: AIR, kind: 'cut', heart: 0.65, haze: 1.05, burns: 5, after: 0, line: [0.25, 0.95, 0.1], power: 0.85 },
-  seal: { light: JADE, kind: 'brushed', heart: 0.6, haze: 1.3, burns: 5, after: 2, line: [0.95, 1.05, 0.12], power: 0.6 },
+  sword: { light: COLORS.soul, kind: 'cut', heart: 0.7, haze: 1.4, burns: 6, after: 0, line: [1.5, 1.9, 0.13], power: 1, opens: 'burst' },
+  fist: { light: AIR, kind: 'cut', heart: 0.65, haze: 1.05, burns: 5, after: 0, line: [0.25, 0.95, 0.1], power: 0.85, opens: 'bloom' },
+  seal: { light: JADE, kind: 'brushed', heart: 0.6, haze: 1.3, burns: 5, after: 2, line: [0.95, 1.05, 0.12], power: 0.6, opens: 'dial' },
 };
 /** What one blow makes of the look of its calling. */
 export type Burn = {
@@ -115,13 +119,59 @@ export class Layers {
     return toward(p, { x, z });
   }
 
-  protected streak(kind: 'cut' | 'comet' | 'brushed', at: number, life: number, from: Point, y: number, to: Point, end: number, width: number, tint: Color, power: number, cover = 0.35) {
+  protected streak(kind: 'cut' | 'comet' | 'brushed' | 'sheaf' | 'dry', at: number, life: number, from: Point, y: number, to: Point, end: number, width: number, tint: Color, power: number, cover = 0.35) {
     const line = this.kit.lights.add(kind, at, life, from.x, y, from.z, width);
     line.to.set(to.x, end, to.z);
     line.tint.copy(tint);
     line.power = power;
     line.cover = cover;
     return line;
+  }
+  /** Many hairs instead of one stroke, of light or of a brush that has nearly run dry. `runs`: how far they run together into where they
+   * go, or, below zero, how far they come out of one point. */
+  protected sheaf(kind: 'sheaf' | 'dry', at: number, life: number, from: Point, y: number, to: Point, end: number, half: number, tint: Color, power: number, runs: number, cover = kind === 'dry' ? 1 : 0.3) {
+    return Object.assign(this.streak(kind, at, life, from, y, to, end, half, tint, power, cover), { turn: runs });
+  }
+  /** How something that goes this way along the ground lies in the picture. */
+  private slant(p: Point, way: number) {
+    const { x, y, z } = this.ctx.camera.position,
+      turn = way - this.eye(p);
+    return Math.atan2((-Math.cos(turn) * y) / Math.hypot(x - p.x, y, z - p.z), Math.sin(turn));
+  }
+  /** Threads that fly apart from here, most of them that way and back. */
+  protected burst(at: number, life: number, p: Point, y: number, size: number, tint: Color, power: number, way = this.eye(p) + Math.PI / 2) {
+    if (!this.light.flash) return;
+    const burst = this.kit.lights.add('burst', at, life, p.x, y, p.z, size);
+    burst.tint.copy(tint);
+    Object.assign(burst, { power: power * this.light.flash, cover: 0.3, pull: 0.8, turn: this.slant(p, way) });
+  }
+  /** Ink that breaks open behind whoever stands here, so that he is seen before it. `heat`: of the white cracks in it. */
+  protected bloom(at: number, life: number, p: Point, y: number, size: number, heat: number, power = 1) {
+    const { x, z } = offset(p, this.eye(p) + Math.PI, 0.55),
+      bloom = this.kit.lights.add('bloom', at, life, x, y, z, size);
+    bloom.tint.copy(MIST);
+    return Object.assign(bloom, { power, cover: 1, pull: 0, heat, turn: Math.random() * TAU });
+  }
+  /** Dust that stands up all around, runs out, and falls. */
+  protected bank(at: number, life: number, { x, z }: Point, from: number, to: number, height: number, tint = GREY) {
+    if (this.kit.plain) return;
+    const bank = this.kit.walls.add('dust', at, life, x, 0, z);
+    bank.tint.copy(tint);
+    Object.assign(bank, { from, to, height, width: height * 1.7, lean: 0.35, power: 1, cover: 0.85 });
+  }
+  /** Strokes and dots that stand in a ring and light up one after the other: nobody but an array master has those. `tilt`: metres that one
+   * side of it is higher, the one that lies `up`. `turns`: how often it goes round in a second, and below zero the other way. */
+  protected dial(at: number, life: number, { x, z }: Point, y: number, [from, to]: readonly [number, number], width: number, count: number, tint: Color, power: number, { tilt = 0, up = 0, turns = 0.05 } = {}) {
+    const dial = this.kit.walls.add('dial', at, life, x, y, z);
+    dial.tint.copy(tint);
+    return Object.assign(dial, { from, to, width, height: tilt, lean: (turns < 0 ? -1 : 1) * (count + (this.kit.stamps.still ? 0 : Math.min(0.99, Math.abs(turns)))), power, cover: 0.3, seed: (((Math.PI / 2 - up) / TAU) % 1 + 1) % 1 });
+  }
+  /** Short strokes that climb all around, as a wall does that one can look through. */
+  protected curtain(at: number, life: number, { x, z }: Point, [from, to]: readonly [number, number], height: number, dense: number, tint: Color, power: number) {
+    if (this.kit.plain) return;
+    const curtain = this.kit.walls.add('curtain', at, life, x, 0.02, z);
+    curtain.tint.copy(tint);
+    Object.assign(curtain, { from, to, height, width: dense, lean: 0.04, power, cover: 0.25 });
   }
   protected arc(at: number, sweep: number, fade: number, { x, z }: Point, y: number, facing: number, tint: Color, power: number) {
     const arc = this.kit.arcs.add(at, sweep, fade);
@@ -182,15 +232,24 @@ export class Layers {
       burns = look.burns + holds,
       ink = kind === 'brushed',
       [from, to] = high ?? (ink ? [1.45, 0.6] : [1.15, 0.8]);
-    if (long) this.streak(kind, at, frames(burns + 7), offset(p, way, -before * long), from, offset(p, way, behind * long), to, half * Math.sqrt(size), light, 2.6 * Math.max(power, 0.7), ink ? 0.95 : 0.35).pull = 1;
+    if (long && look.opens === 'bloom') this.sheaf('dry', at, frames(burns + 14), offset(p, way, -before * long), from, offset(p, way, (behind + 0.5) * long), to, 0.42 * Math.sqrt(size), MIST, 1, -0.88);
+    else if (long && look.opens === 'dial') this.dial(at, frames(burns + 19), p, 0.95, [1.35 * Math.sqrt(size), 0.8 * Math.sqrt(size)], 0.24, 16, light, 1, { turns: 0.35 });
+    else if (long) this.streak(kind, at, frames(burns + 7), offset(p, way, -before * long), from, offset(p, way, behind * long), to, half * Math.sqrt(size), light, 2.6 * Math.max(power, 0.7), ink ? 0.95 : 0.35).pull = 1;
     if (!whole || !flash || !this.glare.may(at)) return;
     // For eyes that bear no motion a third of it is enough, as for those that asked for soft flashes.
     const strength = power * flash * (kit.stamps.still ? 0.36 : 1),
-      // White for two frames and gone after six, however heavy the blow is. What lasts longer is the colour round it.
-      core = kit.lights.add('halo', at, frames(6), p.x, y, p.z, Math.min(WIDEST.heart, heart * size) * (kit.plain ? 0.75 : 1));
+      { opens } = look;
+    // A fist gives no light: ink breaks open behind him, and only its cracks are white.
+    if (opens === 'bloom') {
+      this.bloom(at, frames(burns + 19), p, y, 1.25 * size * (kit.plain ? 0.8 : 1), strength);
+      return;
+    }
+    // White for two frames and gone after six, however heavy the blow is. What lasts longer is the colour round it.
+    const core = kit.lights.add('halo', at, frames(6), p.x, y, p.z, Math.min(WIDEST.heart, heart * size) * (kit.plain ? 0.75 : 1));
     core.tint.copy(WHITE);
     Object.assign(core, { power: 2.2 * strength, cover: 0.22, pull: 1 });
-    if (!kit.plain) {
+    if (opens === 'burst') this.burst(at, frames(burns + 12), p, y, Math.min(WIDEST.haze, haze * size) * (kit.plain ? 0.8 : 1.05), light, strength, way);
+    else if (!kit.plain) {
       const round = kit.lights.add('halo', at, frames(burns + 9), p.x, y - 0.05, p.z, Math.min(WIDEST.haze, haze * size));
       round.tint.copy(light);
       Object.assign(round, { power: 0.3 * strength, cover: 0.08, pull: 0.9 });

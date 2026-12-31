@@ -4,8 +4,7 @@ import type { RenderContext } from '../contracts';
 import { LiveBatch } from './batch';
 import { easeOut, lerp } from './math';
 import { Pool, progress, type Timed } from './pool';
-import { WET_GLSL } from './glints';
-import { BRUSH_GLSL, effectMaterial, ORDER } from './shading';
+import { BRUSH_GLSL, effectMaterial, ORDER, WET_GLSL } from './shading';
 
 /**
  * ring   a circle painted with one brush stroke while it runs outwards
@@ -16,13 +15,11 @@ import { BRUSH_GLSL, effectMaterial, ORDER } from './shading';
  * and for one frame at a time, a whole ring of sawteeth. Each tooth used to be a mark of its own.
  *
  * links  the same ring in thin lines, for what has depth: circles with a point in them, each joined to the next, as on the drums
- * comb   and one of short strokes that stand side by side between two lines, in groups that go out one by one
+ * dabs   and one of single short strokes that point to the middle, with nothing to join them
  */
-const KIND = { ring: 0, crack: 1, glow: 2, wake: 3, teeth: 4, links: 5, comb: 6 } as const;
-export type Band = 'teeth' | 'links' | 'comb';
+const KIND = { ring: 0, crack: 1, glow: 2, wake: 3, teeth: 4, links: 5, dabs: 6 } as const;
+export type Band = 'teeth' | 'links' | 'dabs';
 export type MarkKind = Exclude<keyof typeof KIND, Band>;
-/** Strokes in every group of a comb. */
-const STROKES = 6;
 
 /** The share of its life after which a crack has run all the way out. A third of its heat is left by then. */
 const OPEN = 0.07;
@@ -136,10 +133,13 @@ void main() {
       float join = 1.0 - smoothstep(thin * 0.6, thin * 0.6 + px, abs(q.y + q.x * slope) / sqrt(1.0 + slope * slope));
       inside = max(inside, join * smoothstep(r - px, r + px, o));
     } else {
-      float s = fract(turn) * ${(STROKES + 1).toFixed(1)};
-      float gap = wide / ${(STROKES + 1).toFixed(1)};
-      // The last place of a group stays empty.
-      inside = (1.0 - smoothstep(thin, thin + px, abs(fract(s) - 0.5) * gap)) * step(s, ${STROKES.toFixed(1)}) * step(abs(p.y), half_);
+      // Pressed down outside and drawn inwards until nothing is left on the brush.
+      float u = p.y / half_;
+      float broad = 0.075 * smoothstep(-1.0, 0.3, u) * (1.0 - smoothstep(0.7, 1.0, u));
+      float dab = (1.0 - smoothstep(broad, broad + px, abs(p.x))) * step(0.004, broad);
+      float burnt = (1.0 - smoothstep(broad * 0.4, broad * 0.4 + px, abs(p.x))) * step(0.004, broad) * saturate(t * vSize.w - floor(turn));
+      paint(mix(tint, hot, 0.4 * burnt) * burnt * power + ${WET_GLSL} * dab * vTint.a * 0.5, dab * vTint.a);
+      return;
     }
     // They go out one after the other, and what is left is ink.
     float burns = saturate(t * vSize.w - floor(turn));

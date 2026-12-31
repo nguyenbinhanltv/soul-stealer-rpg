@@ -292,20 +292,22 @@ export function crown(walls: Pick<Walls, 'add'>, now: number, x: number, z: numb
   wall.cover = 0.5 * power;
 }
 
-/** Ink runs round the place, light breaks out of the cracks, and the ground stands up in crowns. */
-export function inkFall(stamps: Pick<Stamps, 'add'>, now: number, x: number, z: number, radius: number, share = 1): void {
+/** Ink runs round the place, light breaks out of the cracks, and the ground stands up in crowns. Without `rings` nothing runs round it. */
+export function inkFall(stamps: Pick<Stamps, 'add'>, now: number, x: number, z: number, radius: number, share = 1, rings = true): void {
   const turn = rand(0, TAU);
-  const swirl = stamps.add('swirl', now, 1.5, x, 0.05, z, radius * INKED.swirl);
-  swirl.faces = false;
-  swirl.print.flat = true;
-  swirl.print.way.set(Math.cos(turn), 0, Math.sin(turn));
-  swirl.starts = 0.4;
-  swirl.grows = 0.22;
-  swirl.wears = 0.4;
-  swirl.cover *= share;
-  swirl.seams = share;
-  swirl.near = 0.5;
-  swirl.print.tint.copy(COLORS.soul);
+  if (rings) {
+    const swirl = stamps.add('swirl', now, 1.5, x, 0.05, z, radius * INKED.swirl);
+    swirl.faces = false;
+    swirl.print.flat = true;
+    swirl.print.way.set(Math.cos(turn), 0, Math.sin(turn));
+    swirl.starts = 0.4;
+    swirl.grows = 0.22;
+    swirl.wears = 0.4;
+    swirl.cover *= share;
+    swirl.seams = share;
+    swirl.near = 0.5;
+    swirl.print.tint.copy(COLORS.soul);
+  }
   for (let i = 0; i < INKED.veins; i++) {
     const angle = turn + ((i + rand(-0.3, 0.3)) / INKED.veins) * TAU;
     const vein = stamps.add('vein', now, 1.3, x, 0.055, z, radius * rand(INKED.reach[0], INKED.reach[1]));

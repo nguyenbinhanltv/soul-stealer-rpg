@@ -12,7 +12,8 @@ import { arrive, drawBack, leave, meet, type Lunge } from './vfx/lunge';
 import { clamp01, easeOut, hash, lerp, rand, smooth } from './vfx/math';
 import { Pen } from './vfx/pens';
 import { whose } from './vfx/pool';
-import { WARNS } from './vfx/seals';
+import { STAR, WARNS } from './vfx/seals';
+import { HAND } from './vfx/hands';
 import { COLORS, INK } from './vfx/shading';
 import type { SparkRecipe } from './vfx/sparks';
 import { STROKE } from './vfx/strokes';
@@ -80,7 +81,11 @@ const COLUMN = { from: 13, width: 1.5, life: 0.75 };
 /** With depth: how much light a sword has that waits for its turn, and the strokes that run together where it all comes down, from and to
  * which share of the radius. */
 const RESTS = 0.28;
-const FOCUS = { rays: 8, from: 1.05, to: 0.1 } as const;
+const FOCUS = { rays: 12, from: 1.35, to: 0.1 } as const;
+/** With depth: how large the drum would be of which only the star is seen. */
+const STARS = 2.9;
+/** With depth: how much of its light the disc of a wheel keeps. */
+const RIM = 0.34;
 /** Broken off, all of them are gone after so many seconds. */
 const SPILLS = 0.35;
 
@@ -110,6 +115,9 @@ interface Wheel {
   flies?: number;
   gone?: number;
   owed: number;
+  /** When the next bundle of threads sets off, and how many there have been. */
+  spins?: number;
+  nth?: number;
 }
 interface Rain {
   id: string;
@@ -153,6 +161,8 @@ const down = new Vector3(0, -1, 0);
 export class WorldSword {
   /** What is being drawn now: the light and the water of his own side, or the colour of danger. */
   private hue: { readonly soul: Color; readonly slash: Color } = COLORS;
+  /** With depth a blade leaves threads behind, and no rings and no swells: those belong to arrays. See vfx/hands.ts. */
+  private threads = false;
   private readonly wheels: Wheel[] = [];
   private readonly rains: Rain[] = [];
   private readonly signs = new Map<string, Sign>();
@@ -194,6 +204,7 @@ export class WorldSword {
   act(e: Effect, now: number, share: number) {
     const { skill, amount: stage = 0 } = e;
     this.hue = hueOf(e);
+    this.threads = this.deep(e);
     if (skill === 'thrust' || skill === 'issen') {
       if (e.told === 'echo') return;
       if (!e.remote) this.feel(skill, stage, toward(e, e.to ?? e));
@@ -211,7 +222,7 @@ export class WorldSword {
   private thrust(stage: number, from: Point, to: Point, share: number) {
     const { begins, leaves, meets, arrives } = stages.thrust,
       face = toward(from, to),
-      lunge: Lunge = { x: from.x, z: from.z, dirX: Math.sin(face), dirZ: Math.cos(face), power: this.power(share), share, sparkles: this.light.flash > 0, hue: this.hue };
+      lunge: Lunge = { x: from.x, z: from.z, dirX: Math.sin(face), dirZ: Math.cos(face), power: this.power(share), share, sparkles: this.light.flash > 0, hue: this.hue, threads: this.threads };
     if (stage === begins) drawBack(this.strip, lunge);
     else if (stage === leaves) leave(this.strip, lunge);
     else if (stage === meets) meet(this.strip, lunge);
@@ -220,7 +231,7 @@ export class WorldSword {
 
   /** Nhất Thiểm: a star at the mouth of the sheath, a hair of light, nothing at all, and then the cut that opens along all of it. */
   private issen(stage: number, from: Point, to: Point, share: number, now: number) {
-    const { lights, marks, plain, sparks, walls } = this.kit,
+    const { lights, plain, sparks, walls } = this.kit,
       { begins, leaves, opens } = stages.issen,
       face = toward(from, to),
       dx = Math.sin(face),
@@ -236,7 +247,9 @@ export class WorldSword {
     };
     if (stage === begins) gleam(from, 0.95, 0.2);
     else if (stage === leaves) {
-      if (!plain) {
+      // Where he stood there are only threads left, and they point after him.
+      if (this.threads) this.bundle(offset(from, face, -1.3), 0.35, offset(from, face, 1.4), 1.05, 0.55, 0.5, power, 0.9, now);
+      else if (!plain) {
         const splash = walls.add('crown', now, 0.4, from.x, 0, from.z);
         splash.from = 0.26;
         splash.to = 0.75;
@@ -256,12 +269,7 @@ export class WorldSword {
     } else if (stage === opens) {
       const { x, z } = offset(from, face, -0.4);
       longCut(this.strip, { x, z, facing: face, length: distance(from, to) + 2, delay: 0, weight: 1.5, tint: this.hue.soul, power });
-      const ring = marks.add('ring', now, 0.6, to.x, to.z, 2.6);
-      ring.from = 0.4;
-      ring.line = 0.16;
-      ring.tint.copy(this.hue.soul);
-      ring.power = 0.7 * power;
-      ring.cover = 0.25 * share;
+      this.ring(to, 0.4, 2.6, 0.6, 0.16, 0.7 * power, now, 0.25 * share);
       gleam(to, 0.8, 0.24);
       // Whoever stood open is as far behind him as the rules have it.
       this.halve(offset(to, face, -flash.beyond), dx, dz, now, share);
@@ -289,16 +297,25 @@ export class WorldSword {
     this.flare({ x, z }, CHEST, 1.8, 0.45, 7);
   }
 
-  private ring(at: Point, from: number, to: number, life: number, line: number, power: number, now: number) {
+  /** Many threads instead of one stroke. `runs`: how far they run together at the end, or, below zero, come out of one point. */
+  private bundle(from: Point, y: number, to: Point, end: number, half: number, life: number, power: number, runs: number, now: number) {
+    const bundle = this.kit.lights.add('sheaf', now, life, from.x, y, from.z, half);
+    bundle.to.set(to.x, end, to.z);
+    bundle.tint.copy(this.hue.soul);
+    bundle.turn = runs;
+    bundle.power = power;
+  }
+  private ring(at: Point, from: number, to: number, life: number, line: number, power: number, now: number, cover = 0.35 * Math.min(1, power)) {
+    if (this.threads) return;
     const ring = this.kit.marks.add('ring', now, life, at.x, at.z, to);
     ring.from = from;
     ring.line = line;
     ring.tint.copy(this.hue.soul);
     ring.power = power;
-    ring.cover = 0.35 * Math.min(1, power);
+    ring.cover = cover;
   }
   private swell(at: Point, from: number, to: number, height: number, power: number, now: number) {
-    if (this.kit.plain) return;
+    if (this.kit.plain || this.threads) return;
     const wall = this.kit.walls.add('ripple', now, 0.6, at.x, 0, at.z);
     wall.from = from;
     wall.to = to;
@@ -338,13 +355,15 @@ export class WorldSword {
       if (own) this.feel('wheel', flies);
       this.ring(e, WHEEL.reach * 0.9, wheel.out, 0.55, 0.3, power, now);
       this.swell(e, WHEEL.reach * 0.8, wheel.out * 0.95, 0.7, power, now);
-      const circle = this.kit.lights.add('ring', now, 0.4, e.x, CHEST, e.z, 2.1);
-      circle.start = 0.8;
-      circle.line = 0.13;
-      circle.stroke = 0.45;
-      circle.tint.copy(this.hue.soul);
-      circle.power = 1.1 * power;
-      circle.cover = 0.4 * share;
+      if (!this.threads) {
+        const circle = this.kit.lights.add('ring', now, 0.4, e.x, CHEST, e.z, 2.1);
+        circle.start = 0.8;
+        circle.line = 0.13;
+        circle.stroke = 0.45;
+        circle.tint.copy(this.hue.soul);
+        circle.power = 1.1 * power;
+        circle.cover = 0.4 * share;
+      }
       const start = rand(0, TAU),
         many = own ? 18 : 6;
       for (let i = 0; i < many; i++) {
@@ -356,6 +375,7 @@ export class WorldSword {
   }
   private drawWheel(w: Wheel, now: number, dt: number, still: boolean) {
     this.hue = hueOf(w);
+    const threads = (this.threads = this.deep(w));
     const { faces, discs } = this.kit,
       { at, share } = w,
       age = now - w.born,
@@ -367,13 +387,27 @@ export class WorldSword {
     w.angle += lerp(TURN.from, WHEEL.spin, smooth(0, TURN.over, age)) * dt;
     if (here > 0) {
       const power = this.power(share) * here * (1 + 0.9 * Math.exp(-5 * age));
-      faces.show(at.x, 0.052, at.z, WHEEL.radius * 0.82, 0, Math.PI / 2, still ? 0 : w.angle * TURN.drum, here, this.hue.soul, 0.2 * power, 0.1 * here * share, w.hostile && WARNS);
+      // No drum under a blade, and the disc only says how far the edges cut.
+      if (!threads) faces.show(at.x, 0.052, at.z, WHEEL.radius * 0.82, 0, Math.PI / 2, still ? 0 : w.angle * TURN.drum, here, this.hue.soul, 0.2 * power, 0.1 * here * share, w.hostile && WARNS);
       const pair = w.own ? this.known.field.pair() : [];
       for (let i = 0; i < TURN.arms; i++) discs.wear(w.disc, i, w.hostile ? this.hue.soul : (pair[i % 2] ?? (i % 2 ? 'pierce' : 'slash')));
-      discs.show(w.disc, at.x, at.z, 1, here, w.angle, TURN.arms, power / Math.max(0.01, share * here), share, this.hue.soul);
+      discs.show(w.disc, at.x, at.z, 1, here, w.angle, TURN.arms, (threads ? RIM : 1) * power / Math.max(0.01, share * here), share, this.hue.soul);
       if (over === undefined) this.sprinkle(w, here, dt);
+      if (over === undefined && threads && !still) this.spin(w, now, power);
     }
     this.ride(w, now, here);
+  }
+  /** What the blades of a wheel pull after them: long threads, one bundle after the other, each at a height of its own. */
+  private spin(w: Wheel, now: number, power: number) {
+    if (now < (w.spins ?? 0)) return;
+    const nth = (w.nth = (w.nth ?? 0) + 1),
+      arc = this.kit.arcs.add(now, 0.16, 0.34);
+    w.spins = now + (this.kit.plain ? 0.17 : 0.1);
+    arc.at.set(w.at.x, TURN.high + [0, 0.28, -0.32][nth % 3], w.at.z);
+    // It sets off from behind one of the swords.
+    arc.facing = w.angle + ((nth * 5) % TURN.arms) * (TAU / TURN.arms) - 0.4;
+    Object.assign(arc, { hand: HAND.threads, from: 0, to: 2.7, reach: WHEEL.reach * (0.98 - 0.06 * (nth % 3)), width: 0.85, thick: 0.2, gather: 0.12, roll: [-0.04, 0.09, -0.12][nth % 3], power: 0.8 * power });
+    arc.tint.copy(this.hue.soul);
   }
   /** Water off the rim, flying the way the blades go. */
   private sprinkle(w: Wheel, here: number, dt: number) {
@@ -468,7 +502,11 @@ export class WorldSword {
       power = this.power(share);
     // There is no pond here to stand up around them, but light.
     this.swell(at, 0.8, 5.2, 0.8, 0.8 * power, now);
-    if (!plain && share === 1) crown(walls, now, at.x, at.z, 1.4, 0.8, 0.45, 0, 0.7 * power);
+    // With depth it is one pillar, no wider than he is, and he stands very small in it.
+    if (this.threads) {
+      this.bundle(at, 0, at, 9, 0.5, 1.1, 1.2 * power, 0.55, now);
+      for (let i = 0; i < (plain ? 3 : 6); i++) this.bundle(offset(at, (i / 6) * TAU + 0.3, 2.3), 0.1, at, 2.6, 0.24, 0.7, 0.8 * power, 0.95, now + 0.02 * i);
+    } else if (!plain && share === 1) crown(walls, now, at.x, at.z, 1.4, 0.8, 0.45, 0, 0.7 * power);
     if (this.light.flash) {
       const star = lights.add('star', now, 0.45, at.x, 2.75, at.z, 2.6);
       star.tint.copy(COLORS.soul);
@@ -484,13 +522,16 @@ export class WorldSword {
       power = this.power(share),
       own = share === 1,
       deep = this.deep(by);
+    this.threads = deep;
     this.ring(at, 0.8, radius * 1.9, 0.95, 0.16, 0.9 * power, now);
     const face = faces.stamp(now, 1.9, at.x, at.z, radius * 1.25);
     face.tint.copy(COLORS.soul);
     face.power = (deep ? 0.5 : 0.8) * power;
     face.cover = (deep ? 0.85 : 0.4) * share;
     if (by.hostile) face.from = WARNS;
-    inkFall(stamps, now, at.x, at.z, radius, share);
+    // With depth it is the star of the drum alone, and its points run out as far as the blow does.
+    if (deep) Object.assign(face, { from: STAR, radius: radius * STARS, turn: 0 });
+    inkFall(stamps, now, at.x, at.z, radius, share, !deep);
     const first = rand(0, TAU),
       ways = own ? 5 : 2;
     for (let k = 0; k < ways; k++) {
@@ -550,11 +591,9 @@ export class WorldSword {
     if (since < STARTS - 0.4 || since >= falls) return;
     const open = 0.36 * smooth(STARTS - 0.4, STARTS + 0.3, since) + 0.64 * smooth(gathers, falls - 0.2, since),
       runs = clamp01((since - gathers) / (falls - gathers));
-    faces.show(x, 0.05, z, myriad.radius, 0, Math.PI / 2, still ? 0 : since * 0.35 + runs * runs * 1.6, open, COLORS.soul, (1.5 - 0.3 * smooth(0, 0.3, runs)) * power, 0.85 * share);
+    faces.show(x, 0.05, z, myriad.radius * STARS * (0.55 + 0.45 * open), 0, Math.PI / 2, still ? 0 : since * 0.35 + runs * runs * 1.6, 0.5, COLORS.soul, (0.6 + 0.9 * open) * power, 0.85 * share, STAR);
     if (runs <= 0) return;
-    // For eyes that bear no motion the ring stands where the blow ends.
-    marks.circle(x, z, myriad.radius * (still ? 1 : lerp(1.3, 0.16, runs * runs)), 0.07, 0.3, COLORS.soul, (0.5 + 1.2 * runs) * power, 0.4 * share);
-    // Four of them at once would be a tangle, so a friend's has the ring alone.
+    // Four of them at once would be a tangle, so a friend's has the drum alone. For eyes that bear no motion nothing runs.
     if (still || share < 1) return;
     for (let i = 0; i < FOCUS.rays; i++) {
       const a = (i / FOCUS.rays) * TAU + 0.26,

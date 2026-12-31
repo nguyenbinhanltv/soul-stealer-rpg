@@ -2,6 +2,10 @@ import { Color, Vector3 } from 'three';
 import { layered } from '../world/feel';
 import type { Effect } from '../world/protocol';
 import { distance, offset, toward, type Point } from '../world/shore';
+import type { Arc } from './vfx/arcs';
+import type { Glint } from './vfx/glints';
+import { HAND } from './vfx/hands';
+import { whose } from './vfx/pool';
 import { COLORS } from './vfx/shading';
 import type { SparkRecipe } from './vfx/sparks';
 import { inkFor } from './worldInk';
@@ -10,6 +14,8 @@ import type { WorldKit } from './worldKit';
 /** Pale beside the light of a blade: what a fist moves is mostly air and dust. */
 export const AIR = new Color('#cbf8ff');
 export const DUST = new Color('#cbb596');
+/** Beaten air, which is the paper that he writes on. */
+export const MIST = new Color('#b7c1c2');
 export const puffs: SparkRecipe = {
   kind: 'puff',
   life: [0.35, 0.7],
@@ -104,10 +110,16 @@ export class WorldFists {
   dusty = false;
   /** Draws his blows in layers, see worldBlows.ts, and says whether that is all of it. */
   layers?: { swing(e: Effect, now: number): boolean };
+  /** With depth he gives no light and leaves no rings. Whatever he moves is a brush that has nearly run dry, see vfx/hands.ts. */
+  dry = false;
   constructor(
-    private readonly kit: Pick<WorldKit, 'arcs' | 'lights' | 'sparks' | 'marks' | 'dangers'>,
+    private readonly kit: Pick<WorldKit, 'arcs' | 'lights' | 'sparks' | 'marks' | 'dangers'> & Partial<Pick<WorldKit, 'depth'>>,
     private readonly light: { readonly flash: number },
   ) {}
+  /** Says whose it is that is drawn from now on. What a rival does stays as bright as it was. */
+  drawn({ hostile }: Pick<Effect, 'hostile'>) {
+    return (this.dry = !!this.kit.depth?.on && !hostile);
+  }
   /** What a rival leaves on the ground is a warning. Everything else lies beneath those. */
   private ground(e: Effect) {
     return e.hostile ? this.kit.dangers : this.kit.marks;
@@ -125,6 +137,12 @@ export class WorldFists {
     y = CHEST,
     end = y,
   ) {
+    if (this.dry) {
+      const brush = this.kit.lights.add('dry', now, life + 0.18, from.x, y, from.z, Math.max(0.22, width * 2.8));
+      brush.to.set(to.x, end, to.z);
+      brush.tint.copy(MIST);
+      return Object.assign(brush, { turn: 0.85, power: Math.min(1, power), cover: 1 });
+    }
     const line = this.kit.lights.add(kind, now, life, from.x, y, from.z, width);
     line.to.set(to.x, end, to.z);
     line.tint.copy(tint);
@@ -133,7 +151,20 @@ export class WorldFists {
     return line;
   }
 
-  ring(now: number, life: number, at: Point, y: number, size: number, tint: Color, power: number, start = 0.06) {
+  /** The same stroke of wind with a brush. */
+  brush(arc: Arc) {
+    arc.tint.copy(MIST);
+    return Object.assign(arc, { hand: HAND.dry, width: arc.width * 1.5, fade: arc.fade + 0.14, power: Math.min(1, arc.power) });
+  }
+
+  ring(now: number, life: number, at: Point, y: number, size: number, tint: Color, power: number, start = 0.06): Pick<Glint, 'follow' | 'line'> {
+    // His own have an ink that breaks open there already, see WorldLayers.burn.
+    if (this.dry && whose.own) return { follow: null, line: 0 };
+    if (this.dry) {
+      const bloom = this.kit.lights.add('bloom', now, life + 0.25, at.x, y, at.z, Math.max(size, start) * 1.6);
+      bloom.tint.copy(MIST);
+      return Object.assign(bloom, { cover: 1, heat: 0.7 * power, pull: 0, power: 1 });
+    }
     const ring = this.kit.lights.add('ring', now, life, at.x, y, at.z, size);
     ring.start = start;
     ring.line = 0.05;
@@ -146,7 +177,8 @@ export class WorldFists {
   /** The three blows and the two shapes of the last one. */
   strike(e: Effect, now: number, share: number) {
     if (!e.to) return;
-    const face = toward(e, e.to),
+    const dry = this.drawn(e),
+      face = toward(e, e.to),
       reach = distance(e, e.to),
       dx = Math.sin(face),
       dz = Math.cos(face),
@@ -181,13 +213,16 @@ export class WorldFists {
         arc.thick = i ? 0.08 : 0.18;
         arc.tint.copy(AIR);
         arc.power = (i ? 0.6 : 0.95) * power;
+        if (dry) this.brush(arc);
       }
-      const rim = this.kit.marks.add('ring', met, 0.5, e.x, e.z, reach + 0.2);
-      rim.from = 0.5;
-      rim.line = 0.1;
-      rim.tint.copy(AIR);
-      rim.power = 0.5 * power;
-      rim.cover = 0.2;
+      if (!dry) {
+        const rim = this.kit.marks.add('ring', met, 0.5, e.x, e.z, reach + 0.2);
+        rim.from = 0.5;
+        rim.line = 0.1;
+        rim.tint.copy(AIR);
+        rim.power = 0.5 * power;
+        rim.cover = 0.2;
+      }
       for (let i = 0; i < 6; i++) {
         const a = face + (i * Math.PI) / 3,
           p = offset(e, a, reach * 0.8);
@@ -227,6 +262,7 @@ export class WorldFists {
   /** Song Kình on its way: both fists drawn behind him and the dust he kicks up. */
   rush(e: Effect, now: number, share: number) {
     if (!e.to) return;
+    this.drawn(e);
     const face = toward(e, e.to),
       far = distance(e, e.to),
       power = share * (0.5 + 0.5 * this.light.flash);
@@ -251,6 +287,7 @@ export class WorldFists {
    * his feet, which rises where he has been. */
   dash(run: Run, at: Vector3, face: number, now: number, share: number) {
     const power = share * (0.5 + 0.5 * this.light.flash);
+    this.dry = false;
     run.go(at, face, now);
     for (; run.past(at) >= STEP; run.step(now)) {
       const p = beside(run.spot, face, 0, run.side);
@@ -265,7 +302,8 @@ export class WorldFists {
 
   /** Where one of its two blows lands: crossed edges, a needle or a weight, by the system it comes from. */
   palm(e: Effect, now: number, share: number) {
-    const at = e.to ?? e,
+    const dry = this.drawn(e),
+      at = e.to ?? e,
       family = e.family ?? 'slash',
       tint = inkFor({ ...e, family }),
       tier = Math.min(3, Math.max(1, e.amount ?? 1)),
@@ -288,20 +326,24 @@ export class WorldFists {
       // Điểm Kình: one finger's breadth, right through and out behind.
       this.streak('cut', now, 0.3, beside(at, face, -0.8), beside(at, face, 1.5 * size), 0.08, tint, 2 * power);
       for (let i = 0; i < 2; i++) this.ring(now + 0.03 * i, 0.22, beside(at, face, 0.3 + 0.5 * i), CHEST, (0.36 - 0.12 * i) * size, tint, power);
-      const star = this.kit.lights.add('star', now, 0.24, at.x, CHEST, at.z, 0.7 * size);
-      star.tint.copy(tint);
-      star.power = 1.3 * power;
-      star.pull = 1;
+      if (!dry) {
+        const star = this.kit.lights.add('star', now, 0.24, at.x, CHEST, at.z, 0.7 * size);
+        star.tint.copy(tint);
+        star.power = 1.3 * power;
+        star.pull = 1;
+      }
       this.kit.sparks.burst(chips, few ? 2 : 8, at.x + dx * 0.5, CHEST, at.z + dz * 0.5, dx, 0.05, dz, tint, power);
     } else {
       // Băng Kình: a weight that goes down through whoever stands there and breaks the ground.
       this.ring(now, 0.34, at, CHEST - 0.2, 0.82 * size, tint, 1.2 * power).line = 0.12;
-      const ground = this.ground(e).add('ring', now + 0.03, 0.55, at.x, at.z, 1.35 * size);
-      ground.from = 0.25;
-      ground.line = 0.16;
-      ground.tint.copy(tint);
-      ground.power = 0.8 * power;
-      ground.cover = 0.3;
+      if (!dry) {
+        const ground = this.ground(e).add('ring', now + 0.03, 0.55, at.x, at.z, 1.35 * size);
+        ground.from = 0.25;
+        ground.line = 0.16;
+        ground.tint.copy(tint);
+        ground.power = 0.8 * power;
+        ground.cover = 0.3;
+      }
       if (!few) {
         const crack = this.ground(e).add('crack', now + 0.03, 1.1, at.x, at.z, 0.95 * size);
         crack.line = 0.05;
@@ -316,6 +358,7 @@ export class WorldFists {
 
   /** Forearms crossed before the chest. A clean one closes a ring around it: the root of those who wait. */
   block(e: Effect, now: number, share: number) {
+    this.drawn(e);
     const power = share * (0.35 + 0.65 * this.light.flash),
       half = 0.36;
     for (const lean of [-1, 1])
@@ -325,6 +368,7 @@ export class WorldFists {
 
   /** What a clean block gives back runs up both arms. */
   mend(e: Effect, now: number) {
+    this.dry = false;
     for (const side of [-1, 1])
       this.streak('comet', now, 0.4, { x: e.x + side * 0.62, z: e.z + 0.3 }, { x: e.x + side * 0.05, z: e.z + 0.2 }, 0.09, COLORS.soul, 1.1, 0.85, 1.35);
   }

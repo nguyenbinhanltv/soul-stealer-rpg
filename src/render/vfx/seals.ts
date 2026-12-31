@@ -46,6 +46,10 @@ void main() {
   vBehind = smoothstep(0.05, 0.55, -dot(facing, normalize(cameraPosition - aPlace.xyz)));
   gl_Position = projectionMatrix * viewMatrix * vec4(aPlace.xyz + right * p.x + cross(facing, right) * p.y, 1.0);
 #ifdef DEEP
+  // The star alone, without a ring round it.
+  if (aFrom > 1.5) {
+    if (piece > 0.5) gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
+  }
   // Only a face that lies flat gives way to feet.
   vGround = aFacing.y > 1.5 ? (aPlace.xyz + right * p.x + cross(facing, right) * p.y).xz : vec2(1e4);
 #endif
@@ -79,11 +83,34 @@ void cast_(float mark, float left_) {
   float cover = line * vTint.a;
   paint((${INK_GLSL} * cover + vTint.rgb * line * 0.045 * vTint.a + light) * left_, cover * left_);
 }
+/** Fourteen blades with their points outwards, as many as the star in the middle of the drum has: a dark body, bright edges, and a ridge. */
+void blades() {
+  float l = length(vAt) * 2.9;
+  float a = atan(vAt.y, vAt.x) / 6.28318 * 14.0;
+  float off = abs(fract(a) - 0.5) * 6.28318 / 14.0 * l;
+  float reach = mod(floor(a), 2.0) < 0.5 ? 1.0 : 0.7;
+  float x = l / reach;
+  if (x >= 1.0) discard;
+  float body = 0.062 * smoothstep(0.02, 0.30, x) * pow(1.0 - x, 0.65) - off;
+  float px = max(fwidth(l), 1e-4);
+  float inside = smoothstep(0.0, px, body);
+  float edge = inside * (1.0 - smoothstep(px, px * 2.2 + 0.004, body));
+  float ridge = inside * (1.0 - smoothstep(px * 0.4, px * 1.4, off));
+  float n = spread(texture2D(uNoise, vAt * 1.7 + vec2(uNow * 0.05, 0.0)).r);
+  float left_ = vHere.x * groundLeft(vGround) * inkLeft(vHere.y, n);
+  float cover = inside * vTint.a;
+  vec3 light = mix(vTint.rgb, uCoreColor * max(vTint.g, vTint.b), 0.45 * x) * (edge * (0.55 + 0.6 * n) + ridge * 0.45);
+  paint((${INK_GLSL} * cover + light) * left_, cover * left_);
+}
 #endif
 void main() {
   float mark = texture2D(uPicture, vUv).r;
   if (vFrom > 0.0) mark *= smoothstep(vFrom - 0.02, vFrom + 0.005, length(vAt));
 #ifdef DEEP
+  if (vFrom > 1.5) {
+    blades();
+    return;
+  }
   if (vFrom > -0.5) {
     cast_(mark, vHere.x * mix(1.0, 0.12 + 0.88 * smoothstep(0.60, 0.74, length(vAt)), vBehind));
     return;
@@ -102,6 +129,8 @@ void main() {
 
 /** In place of `from`: the whole face, and in plain light even where others are of bronze. That of a rival is a warning. */
 export const WARNS = -1;
+/** In place of `from`, and only with depth: the star in the middle as fourteen blades, and nothing round it. A drum with its rings belongs to arrays. */
+export const STAR = 2;
 
 export interface Stamp extends Timed {
   x: number;
@@ -115,7 +144,7 @@ export interface Stamp extends Timed {
   turn: number;
   power: number;
   cover: number;
-  /** Only what lies beyond this share of its radius is drawn: 0 is the whole face, 0.6 the birds and the sawteeth. Or `WARNS`. */
+  /** Only what lies beyond this share of its radius is drawn: 0 is the whole face, 0.6 the birds and the sawteeth. Or `WARNS` or `STAR`. */
   from: number;
   own: boolean;
   readonly tint: Color;
