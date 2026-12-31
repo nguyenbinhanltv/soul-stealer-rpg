@@ -53,6 +53,8 @@ export const DEFAULTS = {
   ordeal: true,
   /** The end of a run in the Tower says how to get away from the blow that felled him, and the swordsman may cross swords with whoever dealt it. */
   escapes: true,
+  /** In the Tower a heavy blow is heard by what is drawn on the ground for it, and is loudest as it lands. Without it they all share one sound. */
+  tells: true,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;
