@@ -128,8 +128,13 @@ const parts = {
         await until(() => !p.frame.auto, 'The automatic cut goes on');
       }
       for (const [name, own, old] of [['slash', 'KeyH', 'KeyJ'], ['dash', 'KeyG', 'Space'], ['cast', 'KeyF', 'KeyK']]) {
-        // The second key of the volley stays where it is. The first of each other action is free now.
+        // The second key of the volley stays where it is. The first of each other action is free now, or opens the page
+        // that has changed places with it.
         if (name !== 'cast') assert.equal(await press(old), 0, old + ' still means ' + name);
+        if (await panel.count()) {
+          await page.keyboard.press('Escape');
+          await gone(panel);
+        }
         const acted = moves(p)[name];
         let seen = false;
         const watch = acted && setInterval(() => (seen ||= acted()), 5);
@@ -271,7 +276,7 @@ const parts = {
     }
     // With four skills on it the gamepad has one button for the last page and one for the menu, and he goes on from there.
     const four = (await page.locator('.ui.world').getAttribute('data-keys')) !== null;
-    const pages = four ? { select: 'Ghi chép', start: 'Thế Giới Mở' } : { north: 'Bến Đèn', l1: 'Kiếm phổ', l2: 'Đồng hành', start: 'Thế Giới Mở' };
+    const pages = four ? { select: 'Nhân vật', start: 'Thế Giới Mở' } : { north: 'Bến Đèn', l1: 'Kiếm phổ', l2: 'Đồng hành', start: 'Thế Giới Mở' };
     for (const [name, title] of Object.entries(pages)) {
       await press(name, 200);
       await titled(p, title);

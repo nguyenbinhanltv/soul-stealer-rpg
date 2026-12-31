@@ -182,7 +182,7 @@ try {
     for (let i = 0; i < 20; i++) {
       if (touch) await role(page.locator('.hub-tools'), 'Kiếm phổ').tap();
       else if (i % 2) await p.ask('book');
-      else await role(page.locator('.hub-keys'), 'Kiếm phổ').click();
+      else await role(page.locator(':is(.hub-keys, .hub-tools)'), 'Kiếm phổ').click();
       await sheet.waitFor();
       if (i % 2) await page.keyboard.press('Escape');
       else await role(sheet, 'Về trận').click();

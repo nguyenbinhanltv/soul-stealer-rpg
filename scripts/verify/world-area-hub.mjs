@@ -89,7 +89,8 @@ try {
         covered: others.filter((q) => [...document.querySelectorAll('.world ' + q)].some((e) => on(box(e)))),
         inside: group.left >= 0 && group.top >= 0 && group.right <= innerWidth && group.bottom <= innerHeight,
         rows: [...document.querySelectorAll('.hub-team button')].map((e) => Math.round(box(e).height)),
-        combat: document.querySelectorAll('.touch__buttons button').length,
+        // The circle at the top has taken the place of the one for the map, where every skill has a button.
+        combat: document.querySelectorAll('.touch__buttons button').length + document.querySelectorAll('.world[data-keys] .hub-map button').length,
       };
     });
     assert.deepEqual({...positions, rows: positions.rows.filter((height) => height < 44)},

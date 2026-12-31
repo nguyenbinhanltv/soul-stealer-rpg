@@ -38,7 +38,8 @@ async function enter(name, at, size, change = () => {}) {
     await p.tap(name);
     await wait(350);
   };
-  /** Nothing may be wider than the page, and what is tapped has to be large enough for a finger. */
+  /** Nothing may be wider than the page, but for the strip of groups, which scrolls and fades out where more follow.
+   * What is tapped has to be large enough for a finger. */
   p.fits = async () => {
     const bad = await p.page.evaluate(() => {
       const panel = document.querySelector('.world-panel'),
@@ -47,7 +48,8 @@ async function enter(name, at, size, change = () => {}) {
         const r = e.getBoundingClientRect();
         if (!r.width) return [];
         const low = e.tagName !== 'P' && r.height < 38;
-        return r.right > right + 1 || low ? [e.textContent.slice(0, 40) + ' ' + Math.round(r.height)] : [];
+        const wide = r.right > right + 1 && !e.closest('.hub-groups[data-beyond~="right"]');
+        return wide || low ? [e.textContent.slice(0, 40) + ' ' + Math.round(r.height)] : [];
       });
     });
     assert.deepEqual(bad, []);
@@ -241,13 +243,13 @@ try {
     });
   const choices = [
     ['Mai', 'V', (page) => page.keyboard.press('KeyV')],
-    ['Lan', 'View', (page) => press(page, 8)],
+    ['Lan', 'pad', (page, four) => (four ? press(page, 1, 700) : press(page, 8))],
   ];
-  const press = async (page, button) => {
+  const press = async (page, button, ms = 120) => {
     for (const on of [true, false]) {
       const state = { pressed: on, value: +on };
       await page.evaluate(([i, state]) => (window.pad.buttons[i] = state), [button, state]);
-      await wait(120);
+      await wait(ms);
     }
   };
   for (const [name, hint, choose] of choices) {
@@ -259,16 +261,19 @@ try {
     await g.button('Luyện sở trường').click();
     await g.button('Mượn bộ và lên cầu').click();
     await until(() => g.frame.practice?.scene?.acts?.length === 2, 'no pair is offered');
-    if (hint === 'View') {
+    // Where all four skills have a button, the second is the first one held.
+    const four = (await g.page.locator('.world').getAttribute('data-keys')) !== null;
+    if (hint === 'pad') {
       await g.page.evaluate(() => (window.usePad = true));
       await press(g.page, 12);
     }
     const second = g.page.locator('.world-actions button').nth(1);
-    await until(async () => (await second.innerText()).endsWith(hint), 'The second choice does not say ' + hint);
+    const says = hint !== 'pad' ? hint : four ? 'B' : 'View';
+    await until(async () => (await second.innerText()).endsWith(says), 'The second choice does not say ' + says);
     const [, wanted] = g.frame.practice.scene.acts[1];
     assert.match(wanted, /Đầu nam$/);
     await g.shoot('second-' + hint.toLowerCase());
-    await choose(g.page);
+    await choose(g.page, four);
     await until(() => g.frame.ward, 'No mark was set by ' + hint, 4000);
     assert.equal(g.frame.ward.z, places.bridge.z + 4, 'Not the south end');
     console.log(hint, 'takes', wanted, g.frame.ward);

@@ -4,8 +4,8 @@
  * a picture costs with twelve fighters on the quality `low`. Fighters are seen as their own page draws them and as another
  * page does, 75 ms from the region either way. It takes about two minutes.
  * With --sheets it writes rows of pictures to artifacts/world-motion instead, the flag off above and on below:
- * --try clips turns other switches of src/flags.ts on for all of it.
- *   node scripts/verify/world-motion.mjs [--try clips]
+ * --try turns other switches of src/flags.ts on for all of it, or off with a minus.
+ *   node scripts/verify/world-motion.mjs [--try=-clips]
  *     [--sheets strike,dash,skill,hurt,turn,tap,cut,stop,fall,down,shaken,away,stroll,sprint,round] [--callings sword,fist,seal] [--who p1,me] */
 import { strict as assert } from 'node:assert';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -114,7 +114,7 @@ function steady(G, assets, footwork) {
     rows[`stick at ${x}, ${fps} fps`] = row;
     if (!footwork) continue;
     // With clips of his own for it he also begins to sprint once.
-    const sprints = values.try.split(',').includes('clips') && x === 1;
+    const sprints = G.flags.clips && x === 1;
     limit(`Changes of clip on the way, stick at ${x}, ${fps} fps`, changes, callings.length * (sprints ? 2 : 1));
     limit(`A foot slides, stick at ${x}, ${fps} fps, in cm`, row['most cm'], 2);
   }
@@ -479,7 +479,7 @@ try {
     const G = await gather(load, {
       ...modules,
       ...drawn, WorldActor: 'src/render/worldActor', CORE: 'src/render/actors/manners',
-      assetsOf: 'tests/figures', solesOf: 'tests/figures', Slides: 'tests/figures',
+      flags: 'src/flags', assetsOf: 'tests/figures', solesOf: 'tests/figures', Slides: 'tests/figures',
     });
     const assets = await G.assetsOf('ronin', 'vophu', 'transu', 'bearing');
     const report = {};
