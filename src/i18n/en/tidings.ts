@@ -109,12 +109,14 @@ export default area({
   foxCamp: 'Bamboo Fox · Foes left at {place}',
 
   // What somebody fell to
+  fellBy: '{who} · {how}',
   fellSweep: 'A wide sweep · Dash past the edge of the fan',
   fellQuake: 'The ground shook · Get out of the ring',
   fellGate: 'A lane from Quỷ Môn (Demon Gate) · Dash sideways past its edge',
   fellWisp: 'A soul shot · Dash as the ring closes',
   fellBrute: 'A ground slam · Get behind it',
   fellHusk: 'A claw · Parry as the fan closes',
+  fellBamboo: 'Falling bamboo · Dash sideways',
 
   // Of the last visit
   lastKept: 'Last saved',
