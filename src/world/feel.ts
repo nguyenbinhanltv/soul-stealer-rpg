@@ -182,5 +182,24 @@ export function heldBy(hit: Point, events: readonly Effect[]): number | undefine
   const all = events.map((e) => told(e, hit)).filter((n) => n !== undefined);
   return all.length ? Math.max(...all) : undefined;
 }
+/** Whether a cut is drawn in layers, see worldBlows.ts: those of the player himself. */
+export const layered = (e: Effect | undefined) => e?.type === 'swing' && !!e.amount && !e.remote && !e.hostile;
+/** Whether a cut that the region tells of has struck whoever is hit here. */
+function struck(cut: Effect, hit: Point) {
+  const { by, form, to = cut } = cut;
+  // A stroke of the brush ends on whoever it was written on. The others go out in front.
+  if (by === 'seal' && !form) return distance(to, hit) < SLACK;
+  return told(cut, hit) !== undefined && (form === 'wide' || distance(cut, hit) < SLACK || Math.cos(toward(cut, hit) - toward(cut, to)) > Math.cos(SLASH.halfAngle) - 0.1);
+}
+/** The same events, and with each hit of the viewer's own the cut it comes from. The region does not say so, but it tells of both at once. */
+export function withCuts(events: readonly Effect[]): Effect[] {
+  const cuts = events.filter((e) => e.type === 'swing' && !e.remote && e.to),
+    // Skills come after those: whoever stands close is within reach of nearly any of them.
+    skills = events.filter((e) => (e.type === 'act' || e.type === 'palm' || e.type === 'pulse') && !e.remote);
+  return events.map((e) => {
+    const cut = e.type === 'hit' && !e.remote && !e.hurt && e.amount ? (cuts.find((c) => struck(c, e)) ?? skills.find((s) => told(s, e) !== undefined)) : undefined;
+    return cut ? { ...e, cut } : e;
+  });
+}
 /** That of a blade that was thrown a while ago. */
 export const thrown = sword.cast.feel.holds[0];

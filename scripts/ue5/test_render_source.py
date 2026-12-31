@@ -4,6 +4,7 @@ from unittest.mock import patch
 import coils
 import digits
 import flame
+import grade
 import grove
 import ink
 import light
@@ -94,6 +95,27 @@ class SharedRendererTests(unittest.TestCase):
                 self.assertFalse(render_source.matches(name, source + '// drift', pins[name]))
         for text in ink.source('telegraphs'), ink.source('clear'):
             self.assertNotIn('band', text)
+
+    def test_the_layers_of_the_open_world_do_not_reach_the_pond(self):
+        pins = {'post': grade.POST, 'vfx/arcs': ink.HASHES['arcs'], 'vfx/glints': ink.HASHES['glints'], 'vfx/shading': ink.HASHES['shading']}
+        for name, before, after in [
+                ('post', '  #else\n  c += vec3(0.16', '  #endif\n  c += vec3(0.16'),
+                ('post', 'edge) * 0.62 * uFrame', 'edge) * 0.63 * uFrame'),
+                ('post', '#ifdef SLIPS\nuniform', 'uniform'),
+                ('vfx/arcs', '#ifdef DEEP\n  if (vHand', '#ifndef DEEP\n  if (vHand'),
+                ('vfx/arcs', 'hand: HAND.sheet,', 'hand: HAND.threads,'),
+                ('vfx/glints', '...BUNDLES }', '...BUNDLES, star: 1 }'),
+                ('vfx/shading', "new Color('#10191a')", "new Color('#10191b')")]:
+            with self.subTest(name=name, change=before):
+                source = (stage.ROOT / 'src/render' / (name + '.ts')).read_text(encoding='utf-8')
+                changed = source.replace(before, after)
+                self.assertNotEqual(source, changed)
+                self.assertTrue(render_source.matches(name, source, pins[name]))
+                self.assertFalse(render_source.matches(name, changed, pins[name]))
+                self.assertFalse(render_source.matches(name, source + '// drift', pins[name]))
+        for text in ink.source('arcs'), ink.source('glints'), ink.source('shading'), grade.code():
+            for word in '#ifdef DEEP', 'SLIPS', 'uSlip', './hands':
+                self.assertNotIn(word, text)
 
     def test_the_other_callings_of_the_tower_do_not_reach_the_pond(self):
         pins = {'palette': light.PINS['palette'], 'emblems': lotus.EMBLEMS, 'vfx/lotuses': lotus.LOTUS, 'vfx/numbers': digits.NUMBERS}

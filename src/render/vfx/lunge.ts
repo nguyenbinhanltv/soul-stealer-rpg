@@ -30,9 +30,27 @@ export interface Lunge {
   sparkles: boolean;
   /** The light and the water, if not those of the player's own side. */
   hue?: { readonly soul: Color; readonly slash: Color };
+  /** Threads instead of rings, see hands.ts. */
+  threads?: boolean;
 }
 
-export function drawBack({ clock, glints }: Strip, { x, z, dirX, dirZ, power, hue = COLORS }: Lunge): void {
+export function drawBack({ clock, glints }: Strip, { x, z, dirX, dirZ, power, hue = COLORS, threads }: Lunge): void {
+  if (threads) {
+    // They come from all sides and run together where the hilt is.
+    for (let i = 0; i < 5; i++) {
+      const turn = 1.1 + i * 1.02;
+      const cos = Math.cos(turn);
+      const sin = Math.sin(turn);
+      const hipX = x - dirX * HIP.back - dirZ * HIP.right;
+      const hipZ = z - dirZ * HIP.back + dirX * HIP.right;
+      const bundle = glints.add('sheaf', clock.now + 0.012 * i, THRUST.leaves + 0.05, hipX + (dirX * cos + dirZ * sin) * 1.5, 0.5 + 0.35 * (i % 3), hipZ + (dirZ * cos - dirX * sin) * 1.5, 0.2);
+      bundle.to.set(hipX, 1, hipZ);
+      bundle.turn = 0.95;
+      bundle.tint.copy(hue.soul);
+      bundle.power = 0.8 * power;
+    }
+    return;
+  }
   const ring = glints.add('ring', clock.now, THRUST.leaves, x - dirX * HIP.back - dirZ * HIP.right, 1, z - dirZ * HIP.back + dirX * HIP.right, 0.12);
   ring.start = 0.55;
   ring.line = 0.03;
@@ -40,8 +58,8 @@ export function drawBack({ clock, glints }: Strip, { x, z, dirX, dirZ, power, hu
   ring.power = 1.2 * power;
 }
 
-export function leave({ clock, glints, marks, sparks }: Strip, { x, z, dirX, dirZ, power, share, hue = COLORS }: Lunge): void {
-  thrustNeedle(glints, marks, clock.now, { x, y: 1, z, facing: Math.atan2(dirX, dirZ), range: THRUST.length, delay: 0, travel: THRUST.arrives - THRUST.leaves + TICK, follow: null, tint: hue.soul, power });
+export function leave({ clock, glints, marks, sparks }: Strip, { x, z, dirX, dirZ, power, share, hue = COLORS, threads }: Lunge): void {
+  thrustNeedle(glints, marks, clock.now, { x, y: 1, z, facing: Math.atan2(dirX, dirZ), range: THRUST.length, delay: 0, travel: THRUST.arrives - THRUST.leaves + TICK, follow: null, tint: hue.soul, power, threads });
   sparks.burst(PIERCED, share < 1 ? 3 : 10, x + dirX * 2.2, 1, z + dirZ * 2.2, dirX, 0.02, dirZ, hue.soul);
   if (share === 1) sparks.burst(SPRAY, 8, x, 0.05, z, -dirX, 0.35, -dirZ, hue.slash);
 }

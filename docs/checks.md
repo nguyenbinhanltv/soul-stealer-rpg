@@ -17,7 +17,7 @@
 
 **Several at once.** Do not. On a machine that is busy with something else a region that gets no turn for five seconds is given up by the gateway: `World stopped on startup`, `No server` or a fight that ends in "Vùng đang khôi phục" then say nothing about the game. Run what failed once more by itself before you believe it.
 
-**Switches of the page.** `HK_TRY=pseudo` opens switches of `src/flags.ts` in every page of a check, and a minus shuts one that is open, so that one build shows before and after: `HK_TRY=-keys,-feel,-footwork,-clips,-scenery` is the page as it was before those five. By hand it is `?try=-keys` in the address. The features of the server are `HK_FEATURES`, where a check does not have a set of its own.
+**Switches of the page.** `HK_TRY=pseudo` opens switches of `src/flags.ts` in every page of a check, and a minus shuts one that is open, so that one build shows before and after: `HK_TRY=-keys,-feel,-footwork,-clips,-scenery,-layers` is the page as it was before those six. By hand it is `?try=-keys` in the address. The features of the server are `HK_FEATURES`, where a check does not have a set of its own.
 
 **Keys.** A check never names a letter for a command of the open world. `player.ask('map')` presses the key that this page has for it, with whatever was chosen in its settings, and `keyOf(page, 'second', 'fist')` of `world-browser.mjs` only says which one it is. `second` is the skill that everybody of a calling has.
 
