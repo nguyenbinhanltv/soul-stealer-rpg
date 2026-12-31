@@ -1,10 +1,14 @@
+import { randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
+import { Encounter } from '../../server/world/encounter';
+import { HuntRoom } from '../../server/world/huntRoom';
 import { Interest } from '../../server/world/interest';
 import { freshHero } from '../../src/world/build';
-import { key, unpack } from '../../src/world/protocol';
+import { HZ, key, unpack } from '../../src/world/protocol';
 import { camps, distance, origin, safe, stones } from '../../src/world/shore';
-import { Zone } from '../../src/world/zone';
-import { Reactions, separate, fallen } from '../../src/world/reactions';
+import type { Fighter } from '../../src/world/hits';
+import { Zone, type Mob } from '../../src/world/zone';
+import { Reactions, separate, fallen, fallTime } from '../../src/world/reactions';
 
 function fight(enabled = true) {
   const z = new Zone('shore', 'field', enabled);
@@ -16,12 +20,15 @@ function fight(enabled = true) {
   return { z, m, p };
 }
 
-it.each([false, true])('only shows light contact in a selected area and does not freeze the AI (%s)', enabled => {
+/** What the page of this one is told about that foe. */
+const shown = (z: Zone, p: Fighter, m: Mob) => new Interest().frame(z, p, 0).actors.map(unpack).find(a => a.id === m.id);
+const felled = (z: Zone) => z.events.filter(e => e.type === 'death').map(e => e.amount);
+
+it.each([false, true])('shows light contact in every area and does not freeze the AI (%s)', enabled => {
   const { z, m, p } = fight(enabled);
   for (let i = 0; i < 50 && m.hp === m.max; ++i) z.step();
   expect(m.hp).toBeLessThan(m.max);
-  const foe = new Interest().frame(z, p, 0).actors.map(unpack).find(a => a.id === m.id)!;
-  expect(foe.anim === 'hurt').toBe(enabled);
+  expect(shown(z, p, m)?.anim).toBe('hurt');
   expect(m.until).toBeLessThanOrEqual(z.t);
   m.next = z.t;
   z.step();
@@ -94,14 +101,96 @@ it('separates a pile deterministically, keeping rocks and the refuge solid', () 
   expect(run(false)).toEqual(run(true));
 });
 
-it('retires a kill once without delaying rewards, never animating a despawn as a kill', () => {
-  const {z,m}=fight();
+it.each([false, true])('retires a kill once without delaying rewards, never animating a despawn as a kill (%s)', enabled => {
+  const {z,m}=fight(enabled);
   m.hp=1;
   for(let i=0;i<50&&m.hp;i++)z.step();
   expect(z.visible(m)).toBe(false);
-  expect(z.events.filter(e=>e.type==='death').map(e=>e.amount)).toEqual([Number(m.id.slice(1))]);
+  expect(felled(z)).toEqual([Number(m.id.slice(1))]);
   expect(z.settlements).toHaveLength(1);
-  expect(fallen(0.3,false)?.dissolve).toBeGreaterThan(0);
-  expect(fallen(0.3,true)).toBeUndefined();
-  expect(fallen(0.65,false)).toBeUndefined();
+});
+
+it('burns away without coming back, sooner with less motion, and stays for no longer than a second unless he is a guardian', () => {
+  for (const kind of ['husk','wisp','brute','warden'] as const)
+    for (const calm of [false,true]) {
+      const all = Array.from({length:180}, (_,i) => fallen(i/60,kind,calm)?.dissolve ?? 1);
+      expect(all[0]).toBe(0);
+      expect(all.every((d,i) => !i || d >= all[i-1])).toBe(true);
+      expect(fallen(fallTime(kind,calm),kind,calm)).toBeUndefined();
+      expect(fallTime(kind,calm)).toBeLessThanOrEqual(calm ? 0.25 : kind === 'warden' ? 2 : 1);
+    }
+});
+
+it('lets nothing in the region depend on a flinch', () => {
+  const run = (flinches: boolean) => {
+    const {z,m,p} = fight(false);
+    let seen = 0;
+    if (!flinches) z.reactions.contact = () => undefined;
+    Object.assign(m,{hp:4000,max:4000});
+    const all = Array.from({length:20*HZ}, () => {
+      Object.assign(p,{hp:p.max,lastInput:z.t});
+      z.step();
+      if (shown(z,p,m)?.anim === 'hurt') seen++;
+      return [m.x,m.z,m.hp,m.anim,m.until,m.warn,m.next,m.target,p.x,p.z,p.hp,p.anim,p.until];
+    });
+    return {all,seen};
+  };
+  const [with_,without] = [run(true),run(false)];
+  expect(with_.all).toEqual(without.all);
+  expect(with_.seen).toBeGreaterThan(0);
+  expect(without.seen).toBe(0);
+  // However fast he is struck, he looks like himself for most of the time.
+  expect(with_.seen / (20*HZ)).toBeLessThan(0.2);
+});
+
+it('never takes a foe out of what he is busy with to show that he was struck', () => {
+  const {z,m,p} = fight(false);
+  for (const anim of ['fall','get_up','stagger','spawn','cleave']) {
+    const fresh = z.spawn('husk', m);
+    Object.assign(fresh,{anim,until:z.t+30});
+    expect(z.reactions.contact(fresh,[{from:p,power:1}],z.t)?.anim).toBe('hurt');
+    expect(shown(z,p,fresh)).toMatchObject({anim,until:z.t+30});
+  }
+  z.reactions.contact(m,[{from:p,power:1}],z.t);
+  expect(shown(z,p,m)?.anim).toBe('hurt');
+  Object.assign(m,{anim:'cleave_windup',warn:z.t+30,until:z.t+30});
+  expect(shown(z,p,m)).toMatchObject({anim:'cleave_windup',warn:z.t+30});
+});
+
+it('tells everybody who sees it once who fell, and nobody that a foe fell who did not', () => {
+  const {z,m,p} = fight(false);
+  const other = z.join('b', freshHero('Lan'), { x: m.x + 2, z: m.z - 1.1 });
+  const pages = [p,other].map(who => ({ who, page: new Interest(), told: [] as unknown[] }));
+  m.hp = 1;
+  for (let i = 0; i < 90; i++) {
+    z.events.length = 0;
+    z.step();
+    for (const { who, page, told } of pages) told.push(...page.frame(z, who, 0).events.filter(e => e.type === 'death').map(e => e.amount));
+  }
+  for (const { told } of pages) expect(told).toEqual([Number(m.id.slice(1))]);
+});
+
+it('shows it in a dungeon and on a hunt as well, where no blow makes a small foe reel', () => {
+  const members = ['a'];
+  const rooms = [
+    new Encounter({ id: randomUUID(), seed: 4, v: 1, kind: 'kiln', step: 0, hard: false, members, expires: Date.now() + 1e8 }, 0),
+    new HuntRoom({ id: randomUUID(), grade: 1, number: 1, members }, 0),
+  ];
+  for (const { zone: z } of rooms) {
+    // Nothing stands under the shield of a guardian here.
+    z.challenge!.damage = (m, hits) => Math.min(m.hp, hits.reduce((sum, h) => sum + h.power, 0));
+    const p = z.join('a', freshHero('An'));
+    z.step();
+    const m = z.spawn('husk', { x: p.x, z: p.z + 1 });
+    Object.assign(m,{hp:60,max:60,anim:'idle',until:0,warn:0});
+    z.hit(m,p,5,'crush',false,undefined,true);
+    z['resolve'](m,z.hits.get(m)!);
+    expect(m.hp).toBe(55);
+    expect(shown(z,p,m)?.anim).toBe('hurt');
+    expect(z.reactions.stunned(m,z.t,z.area,z.winter,z.iceOpen)).toBe(false);
+    z.events.length = 0;
+    z.hit(m,p,500);
+    z['resolve'](m,z.hits.get(m)!);
+    expect(felled(z)).toEqual([Number(m.id.slice(1))]);
+  }
 });
