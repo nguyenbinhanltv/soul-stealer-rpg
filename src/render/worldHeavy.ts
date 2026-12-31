@@ -81,7 +81,7 @@ export class HeavyFists extends Layers {
       hand = amount === 2 ? -0.15 : amount === 1 ? 0.15 : 0,
       heel = side(offset(e, face, last ? 0.42 : 0.3), face, -hand);
     if (last) this.known.field.hush?.(0.35);
-    this.stamp(met - frames(2), form === 'wide' ? e : heel, face, last ? 1.7 : 0.8);
+    this.stamp(met - frames(2), form === 'wide' ? e : heel, face, last ? 1.7 : 1.05);
     if (form === 'wide') this.turns(met, e, face, distance(e, to), 0.8);
     else if (form === 'narrow') {
       this.breaks('rift', met, offset(e, face, 0.5), face, (distance(e, to) + 0.6) / 3.3, 2);
@@ -98,14 +98,15 @@ export class HeavyFists extends Layers {
     const last = amount === 3,
       goes = form === 'wide' ? face + 0.7 : face;
     if (!last) {
-      const size = amount === 2 ? 0.82 : 0.7;
-      this.through('jab', now, offset(p, goes, 0.08), goes, whole ? size : size * 0.7, 0.46, { ink: 0.35, heat: 0.75 });
+      const size = amount === 2 ? 0.56 : 0.46;
+      this.through('strike', now, offset(p, goes, 0.05), goes, whole ? size : size * 0.7, 0.62, { ink: 0.75, heat: 0.75 });
       if (!whole) return;
-      this.throws(grit, 5 + 2 * amount, now, offset(p, goes, 0.1), goes, 0.5, 0.8, 0.2, 2);
+      this.throws(grit, 7 + 3 * amount, now, offset(p, goes, 0.1), goes, 0.6, 0.95, 0.25, 3);
+      if (first) this.breaks('press', now, offset(p, goes, 0.1), goes, 0.26 + 0.05 * amount, 1.6);
       return;
     }
     this.known.field.hush?.(0);
-    this.through('strike', now, offset(p, goes, 0.05), goes, whole ? 0.76 : 0.5, 0.95);
+    this.through('strike', now, offset(p, goes, 0.05), goes, whole ? 0.86 : 0.55, 1);
     if (!whole) return;
     if (first && !form) {
       this.breaks('rift', now, offset(p, goes, -0.35), goes, 0.78, 3);
