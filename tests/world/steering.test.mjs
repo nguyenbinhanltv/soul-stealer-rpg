@@ -3,12 +3,12 @@ import { expect, it, vi } from 'vitest';
 import { between, Blind, drawn, TURNED, Turning, turns } from '../../scripts/verify/world-motion-blind.mjs';
 import { gather, modules, Stage } from '../../scripts/verify/world-motion-stage.mjs';
 import { key } from '../../src/world/protocol';
-import { assetsOf, FIGHTERS } from '../figures';
+import { assetsOf, FIGURES } from '../figures';
 
 // Half of the game is loaded here, which no limit of a test should have to wait for.
 vi.stubGlobal('window', new EventTarget());
 const G = await gather((file) => import(/* @vite-ignore */ '../..' + file), { ...modules, ...drawn });
-const assets = await assetsOf(...FIGHTERS);
+const assets = await assetsOf(...FIGURES);
 /** Goes through a script picture by picture. */
 function play({ footwork = true, fps = 60, seconds, ...rest }, look) {
   const page = new Blind(G, assets, footwork);
@@ -41,12 +41,12 @@ it('foretells a cut the way in which the region will throw it', () => {
   for (const { face } of seen) expect(Math.abs(between(face, -Math.PI / 2))).toBeLessThan(DEGREE);
 });
 
-it.each([[0.16, 144], [0.5, 165], [1, 165], [0.2, 60], [1, 30]])('lets him run while the stick is held at %f, and stand once it is let go, with %i pictures a second', (x, fps) => {
+it.each([['walk', 0.16, 144], ['run', 0.5, 165], ['run', 1, 165], ['walk', 0.2, 60], ['run', 1, 30]])('lets him %s while the stick is held at %f, and stand once it is let go, with %i pictures a second', (gait, x, fps) => {
   const shown = [];
   const script = (t) => (t > 0.3 && t < 1.7 ? { x } : {});
   play({ callings: ['sword'], script, fps, seconds: 2.4, jitter: 30 }, ({ actor }) => {
     const { torso } = actor.figure;
     if (torso !== shown.at(-1)) shown.push(torso);
   });
-  expect(shown).toEqual(['idle', 'run', 'idle']);
+  expect(shown).toEqual(['idle', gait, 'idle']);
 });

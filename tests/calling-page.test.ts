@@ -22,6 +22,7 @@ import { Contents, Ladder } from '../src/ui/screens/Ladder';
 import { Record as Book } from '../src/ui/screens/Record';
 import { PAGES } from '../src/ui/screens/pages';
 import { hud, INITIAL_HUD, type GameCommands, type HudState } from '../src/ui/store';
+import { bodies } from '../src/world/bodies';
 import { FistBot } from './bot';
 import { stage } from './world/stage';
 
@@ -86,7 +87,7 @@ describe('the choice', () => {
       const t = speakers[language];
       const { game, said } = told();
       const page = await stage(() => h(CallingChoice, { game, className: 'x' }));
-      expect(page.each('BUTTON').map((one) => page.text(one).trim())).toEqual(CALLING_ORDER.map((id) => t(`glossary.${id}`)));
+      expect(page.each('BUTTON').map((one) => page.text(one).trim())).toEqual([...CALLING_ORDER, ...bodies].map((id) => t(`glossary.${id}`)));
       const lines = new Set<string>();
       for (const id of CALLING_ORDER) {
         await page.press(t(`glossary.${id}`));
@@ -100,6 +101,21 @@ describe('the choice', () => {
       vi.unstubAllGlobals();
       vi.stubGlobal('localStorage', new Drawer());
     }
+  });
+
+  it('has a man and a woman for each of them, and nobody chooses where there is only one', async () => {
+    const { game, said } = told();
+    const page = await stage(() => h(CallingChoice, { game, className: 'x' }));
+    const pressed = () => page.each('BUTTON').filter((one) => one.attributes['aria-pressed'] === 'true').map((one) => page.text(one).trim());
+    await show({ calling: 'seal', body: 'female' });
+    expect(pressed()).toEqual(['Seal Master', 'Female']);
+    await page.press('Male');
+    expect(said).toEqual([['setBody', 'male']]);
+    await page.leave();
+    Object.assign(flags, { figures: false });
+    const before = await stage(() => h(CallingChoice, { game, className: 'x' }));
+    expect(before.each('BUTTON')).toHaveLength(CALLING_ORDER.length);
+    await before.leave();
   });
 
   it('says before a run that whoever is not the swordsman needs the new version for the board', async () => {
@@ -126,12 +142,12 @@ describe('the choice', () => {
 
   it('knows what his fighter in the open world is, and is not there without the switch', async () => {
     const { game, said } = told();
-    const page = await stage(() => h(CallingChoice, { game, className: 'x', own: 'seal' }));
-    expect(said).toEqual([['ownCalling', 'seal']]);
-    expect(page.each('BUTTON').map((one) => one.attributes['aria-label'])).toEqual(['Swordsman', 'Brawler', 'Seal Master, like your fighter']);
+    const page = await stage(() => h(CallingChoice, { game, className: 'x', own: 'seal', ownBody: 'male' }));
+    expect(said).toEqual([['ownCalling', 'seal', 'male']]);
+    expect(page.each('BUTTON').map((one) => one.attributes['aria-label'])).toEqual(['Swordsman', 'Brawler', 'Seal Master, like your fighter', 'Male', 'Female']);
     await page.leave();
     Object.assign(flags, { tower_classes: false });
-    const none = await stage(() => h(CallingChoice, { game, className: 'x', own: 'seal' }));
+    const none = await stage(() => h(CallingChoice, { game, className: 'x', own: 'seal', ownBody: 'male' }));
     expect([none.text(), said.length]).toEqual(['', 1]);
     await none.leave();
   });

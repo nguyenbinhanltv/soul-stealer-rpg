@@ -3,6 +3,7 @@ import { flags } from '../flags';
 import { CALLINGS } from '../game/callings';
 import { CALLING_ORDER } from '../game/config';
 import type { CallingId } from '../game/types';
+import { isBody, type BodyId } from '../world/bodies';
 
 /** Only then has he arms to choose from. */
 export const carriesBlades = (calling: CallingId): boolean => CALLINGS[calling].blades;
@@ -22,6 +23,26 @@ export function readCalling(): CallingId {
 export function writeCalling(calling: CallingId): void {
   try {
     localStorage.setItem(KEPT, calling);
+  } catch {
+    // It then lasts for this visit only.
+  }
+}
+
+const LOOKS = 'hon-kiem.body';
+/** Whether he sets out as a man or a woman. Nothing until he has chosen: then he is what each calling was before. */
+export function readBody(): BodyId | undefined {
+  if (!flags.figures) return undefined;
+  try {
+    const kept = localStorage.getItem(LOOKS);
+    return isBody(kept) ? kept : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function writeBody(body: BodyId): void {
+  try {
+    localStorage.setItem(LOOKS, body);
   } catch {
     // It then lasts for this visit only.
   }

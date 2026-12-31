@@ -224,7 +224,7 @@ export class Afterimages {
 }
 
 /** Bones of the head and of the hair on it. */
-const HEAD = /^(head|neck|tail_\d|lock_[LR]_\d)$/;
+const HEAD = /^(head|neck|tail_\d|lock_[LR]_\d|hair_\w+|fringe_\w+)$/;
 
 /**
  * The ronin's own geometry with two changes. The brim of the hat is marked, and

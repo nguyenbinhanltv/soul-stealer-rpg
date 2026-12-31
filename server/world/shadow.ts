@@ -328,7 +328,7 @@ export function fielded(id: string, h: Hero, { blade: chosen, touch }: Arms, eve
     { pair, weapon } = current(hero),
     blade = set === h.active ? chosen : pair[0];
   return {
-    ...{ id, name: h.name, blade, touch, calling: callingOf(hero), weapon: weapon as Weapon },
+    ...{ id, name: h.name, blade, touch, calling: callingOf(hero), body: h.body, weapon: weapon as Weapon },
     numbers: numbersOf(hero, even),
     corner: corner(id, hero, blade, even),
   };

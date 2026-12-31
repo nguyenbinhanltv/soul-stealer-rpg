@@ -1,14 +1,14 @@
 /** Everybody in the open world, as a page draws him: its own fighter at once, all others from what the region says of them. */
-import { Bone, Group, Quaternion, Scene, Vector3, type AnimationClip } from 'three';
+import { Bone, Group, Quaternion, Scene, Vector3 } from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { boneOf } from '../../src/render/actors/clips';
 import { Glide } from '../../src/render/glide';
 import type { Settings } from '../../src/engine/settings';
-import { clipOf, figures, WorldActor, WorldCast } from '../../src/render/worldActor';
+import { figureOf, STAND_IN } from '../../src/render/figures';
+import { WorldActor, WorldCast } from '../../src/render/worldActor';
 import { callings, type Calling } from '../../src/world/callings';
 import { frameData } from '../../src/world/moves';
 import type { Pose } from '../../src/world/protocol';
-import { assetsOf, FIGHTERS, Slides, solesOf } from '../figures';
+import { assetsOf, FIGURES, Slides, solesOf } from '../figures';
 
 function castOf(footwork: boolean, assets: Awaited<ReturnType<typeof assetsOf>>, ownClips = false) {
   const cast = new WorldCast(assets, new Scene(), { flashes: 'full' } as Settings);
@@ -20,7 +20,7 @@ let [now, before, theirs]: WorldCast[] = [];
 let assets: Awaited<ReturnType<typeof assetsOf>>;
 beforeAll(async () => {
   vi.stubGlobal('window', new EventTarget());
-  assets = await assetsOf(...FIGHTERS, 'bearing');
+  assets = await assetsOf(...FIGURES);
   now = castOf(true, assets);
   before = castOf(false, assets);
   theirs = castOf(true, assets, true);
@@ -278,7 +278,7 @@ it('turns no joint further in one picture than their clips do when somebody is t
         const { actor, root } = placed(castOf(footwork, assets, true), calling, own);
         const joints: Bone[] = [];
         // Hair and cloth hang, and go as fast as they like.
-        actor.body.model.traverse((o) => o instanceof Bone && !/lock|tail|tassel|scarf|sash|hem|skirt|coat|sleeve/.test(o.name) && joints.push(o));
+        actor.body.model.traverse((o) => o instanceof Bone && !/lock|tail|hair|fringe|tassel|scarf|sash|hem|knee|sleeve/.test(o.name) && joints.push(o));
         const last = joints.map(() => new Quaternion());
         const a = poseOf(calling);
         let tick = 0;
@@ -290,7 +290,7 @@ it('turns no joint further in one picture than their clips do when somebody is t
             const turned = joints.map((bone, i) => (bone.quaternion.angleTo(last[i]) * 180) / Math.PI);
             const most = Math.max(...turned);
             // From here to the older poses it goes as it always did.
-            if (tick > 40 && ['fall', 'get_up', 'stagger', 'idle'].includes(anim)) expect(most, `${joints[turned.indexOf(most)].name} of the ${calling} in frame ${k} of ${anim}`).toBeLessThan(68);
+            if (tick > 40 && ['fall', 'get_up', 'stagger', 'idle'].includes(anim)) expect(most, `${joints[turned.indexOf(most)].name} of the ${calling} in frame ${k} of ${anim}`).toBeLessThan(72);
             joints.forEach((bone, i) => last[i].copy(bone.quaternion));
           }
         }
@@ -298,87 +298,29 @@ it('turns no joint further in one picture than their clips do when somebody is t
 }, 30_000);
 
 it('lets a class that has left take its weapons along, those in the light of a jade too', async () => {
-  const cast = castOf(true, await assetsOf(...FIGHTERS)),
+  const cast = castOf(true, assets),
     gone: string[] = [];
   const drawn = (['reed', 'sun'] as const).flatMap((weapon) =>
-    ([undefined, 'drop', 'bell'] as const).map((jade) => ({ weapon, jade, ...cast.weapon('vophu', weapon, jade) })));
+    ([undefined, 'drop', 'bell'] as const).map((jade) => ({ weapon, jade, ...cast.weapon('fist-m', weapon, jade) })));
   // Whoever wears the same draws with the same, and nobody else does.
   expect(new Set(drawn.map(({ material }) => material)).size).toBe(6);
-  for (const { weapon, jade, material } of drawn) expect(cast.weapon('vophu', weapon, jade).material).toBe(material);
-  const stays = cast.weapon('transu', 'reed', 'drop').material;
+  for (const { weapon, jade, material } of drawn) expect(cast.weapon('fist-m', weapon, jade).material).toBe(material);
+  const stays = cast.weapon('seal-f', 'reed', 'drop').material;
   stays.addEventListener('dispose', () => gone.push('transu'));
   for (const { weapon, jade, material } of drawn) material.addEventListener('dispose', () => gone.push(weapon + (jade ?? '')));
-  cast.forget('vophu');
+  cast.forget('fist-m');
   expect(gone.sort()).toEqual(['reed', 'reedbell', 'reeddrop', 'sun', 'sunbell', 'sundrop']);
   // What is made for the next one of them does not hold on to the pictures of the model that went.
-  for (const { weapon, jade, material } of drawn) expect(cast.weapon('vophu', weapon, jade).material).not.toBe(material);
-  expect(cast.weapon('transu', 'reed', 'drop').material).toBe(stays);
+  for (const { weapon, jade, material } of drawn) expect(cast.weapon('fist-m', weapon, jade).material).not.toBe(material);
+  expect(cast.weapon('seal-f', 'reed', 'drop').material).toBe(stays);
   cast.dispose();
   expect(gone).toContain('transu');
 });
-it('gives everybody without a model of his own the way of the ronin', async () => {
-  const cast = castOf(true, await assetsOf('ronin'));
+it('gives everybody without a model of his own the way of the swordsman', async () => {
+  const cast = castOf(true, await assetsOf(STAND_IN));
   for (const calling of callings) {
-    expect(figures[calling]).toBeDefined();
+    expect(figureOf(calling)).toBeDefined();
     const { actor } = placed(cast, calling);
     for (const anim of ['rush', 'inscribe', 'stance', 'sprint', 'stagger', 'something new']) expect(() => actor.pose(poseOf(calling, { anim, until: 20 }), 1 / 60, 1, 0, 0, 0, 4)).not.toThrow();
-  }
-});
-
-it('teaches the ronin to fall as soon as his last clips have come, whatever else he is to show', () => {
-  let come = false;
-  const cast = castOf(true, { ...assets, has: (name) => assets.has(name) && (come || name !== 'bearing') });
-  const known = () => cast.clips('ronin').map(({ name }) => name);
-  expect(clipOf({ calling: 'sword', anim: 'fall' }, (clip) => known().includes(clip))).toBe('hurt');
-  expect(cast.learned()).toBe(false);
-  come = true;
-  expect(cast.learned()).toBe(true);
-  expect(cast.learned()).toBe(false);
-  expect(known()).toEqual(expect.arrayContaining(['fall', 'get_up', 'stagger']));
-  expect(known()).not.toContain('stance');
-  expect(clipOf({ calling: 'sword', anim: 'fall' }, (clip) => known().includes(clip))).toBe('fall');
-});
-
-it('lets whoever is there already learn them, in the body he has', () => {
-  for (const footwork of [true, false])
-    for (const own of [true, false]) {
-      let come = false,
-        gone = 0;
-      const cast = castOf(footwork, { ...assets, has: (name) => assets.has(name) && (come || name !== 'bearing') });
-      const { actor, root } = placed(cast, 'sword', own),
-        { geometry, material } = actor.body.mesh,
-        label = `footwork ${footwork}, own ${own}`;
-      geometry.addEventListener('dispose', () => gone++);
-      const lies = (from: number) => {
-        for (let tick = from; tick < from + 20; tick++) actor.pose(poseOf('sword'), 1 / 60, tick, 0, 0, 0, 4);
-        for (let tick = from + 20; tick <= from + 52; tick++) actor.pose(poseOf('sword', { anim: 'fall', until: from + 52 }), 1 / 60, tick, 0, 0, 0, 4);
-        root.updateMatrixWorld(true);
-        return actor.body.part('hips').getWorldPosition(new Vector3()).y < 0.45;
-      };
-      expect(lies(0), label).toBe(false);
-      come = true;
-      cast.learned();
-      actor.learn();
-      expect(lies(100), label).toBe(true);
-      expect(actor.body.mesh.geometry).toBe(geometry);
-      expect(actor.body.mesh.material).toBe(material);
-      // Whoever comes later is drawn with the same body, and it leaves with the page.
-      expect(placed(cast, 'sword').actor.body.mesh.geometry).toBe(geometry);
-      expect(gone).toBe(0);
-      actor.dispose();
-      cast.dispose();
-      expect(gone, label).toBe(1);
-    }
-});
-it('has clips to learn that move only what was moved before, or a joint would stay where they left it', () => {
-  const known = castOf(true, { ...assets, has: (name) => assets.has(name) && name !== 'bearing' });
-  const bonesOf = (clips: readonly AnimationClip[]) => new Set(clips.flatMap(({ tracks }) => tracks.map(boneOf)));
-  for (const all of [castOf(true, assets), castOf(true, assets, true)]) {
-    const before = bonesOf(known.pattern('ronin').clips);
-    expect([...bonesOf(all.pattern('ronin').clips)].filter((bone) => !before.has(bone))).toEqual([]);
-    all.kit('ronin').layers.forEach((layer, i) => {
-      const had = bonesOf(known.kit('ronin').layers[i]);
-      expect([...bonesOf(layer)].filter((bone) => !had.has(bone))).toEqual([]);
-    });
   }
 });

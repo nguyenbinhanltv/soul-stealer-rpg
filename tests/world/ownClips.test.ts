@@ -9,6 +9,12 @@ import { BORROWED, WorldActor, WorldCast } from '../../src/render/worldActor';
 import { greetingClip, greetingTicks, type Pose } from '../../src/world/protocol';
 import { assetsOf, FIGHTERS, rigOf, Slides, solesOf, type Rig } from '../figures';
 
+// These are about the three who were there first. The six who took their places have everything from the start.
+vi.mock('../../src/flags', async (original) => {
+  const all = await original<typeof import('../../src/flags')>();
+  return { ...all, flags: { ...all.flags, figures: false } };
+});
+
 const TWO = ['vophu', 'transu'] as const;
 const LOOPS = ['prowl', 'title'];
 const FPS = 60;

@@ -6,8 +6,10 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { FigureMotion } from '../src/render/actors/figureMotion';
 import type { AssetLibrary, AssetName } from '../src/render/contracts';
 
+/** One for each calling as they were at first, and the six who took their places. */
 export const FIGHTERS = ['ronin', 'vophu', 'transu'] as const;
-export type Fighter = (typeof FIGHTERS)[number];
+export const FIGURES = ['sword-m', 'sword-f', 'fist-m', 'fist-f', 'seal-m', 'seal-f'] as const;
+export type Fighter = (typeof FIGHTERS | typeof FIGURES)[number];
 
 export interface Rig {
   model: Group;

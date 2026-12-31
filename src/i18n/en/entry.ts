@@ -44,6 +44,10 @@ export default area({
   become: 'Play as {calling}',
   notChosen: 'No class chosen',
 
+  // A man or a woman
+  bodyFree: 'You can change it whenever you are not fighting. Only your looks change, not your strength.',
+  chooseBody: 'Choose male or female',
+
   // Taking up another class
   now: 'You are a {calling}',
   changeIn: { one: 'You can change your class in {n} day.', other: 'You can change your class in {n} days.' },

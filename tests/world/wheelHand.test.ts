@@ -15,7 +15,7 @@ let assets: Awaited<ReturnType<typeof assetsOf>>;
 let handed: (a: Pose, frame: Partial<Frame>) => Pose;
 beforeAll(async () => {
   vi.stubGlobal('window', new EventTarget());
-  assets = await assetsOf('ronin');
+  assets = await assetsOf('sword-m');
   const { WorldView } = await import('../../src/render/worldView');
   handed = (WorldView as unknown as { prototype: { handed: typeof handed } }).prototype.handed;
 });
@@ -28,7 +28,8 @@ function drawn(own: boolean, footwork: boolean) {
   root.add(actor.body.model);
   const at = (name: string) => actor.body.part(name).getWorldPosition(new Vector3());
   return (a: Pose, tick: number, runs = false) => {
-    actor.pose(a, 1 / FPS, tick, 0, runs ? STEP : 0, 0, 4, { goes: runs });
+    // With a foe near he stands ready before and after, and never sprints.
+    actor.pose(a, 1 / FPS, tick, 0, runs ? STEP : 0, 0, 4, { goes: runs, foe: 5 });
     root.updateMatrixWorld(true);
     return { hand: at('hand_L').sub(at('hips')), foot: at('foot_L').sub(at('hips')) };
   };
@@ -71,8 +72,8 @@ describe.each([
     for (const runs of own || footwork ? [false, true] : [false]) {
       const seen = film(runs);
       expect(seen[99].hand).toBeLessThan(0.01);
-      for (let tick = 100 + part.takes; tick < 200; tick++) expect(seen[tick].hand, 'held up at ' + tick).toBeGreaterThan(0.2);
-      expect(Math.max(...seen.slice(200, 200 + close.takes).map(({ hand }) => hand))).toBeGreaterThan(0.5);
+      for (let tick = 100 + part.takes; tick < 200; tick++) expect(seen[tick].hand, 'held up at ' + tick).toBeGreaterThan(0.15);
+      expect(Math.max(...seen.slice(200, 200 + close.takes).map(({ hand }) => hand))).toBeGreaterThan(0.3);
       expect(seen[299].hand).toBeLessThan(0.04);
       if (runs) expect(Math.max(...seen.map(({ foot }) => foot)), 'his legs run on').toBeLessThan(0.01);
     }

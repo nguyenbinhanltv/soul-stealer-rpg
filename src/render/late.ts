@@ -4,20 +4,21 @@
  */
 import { Group, type Scene } from 'three';
 import type { CallingId, EnemyKind, GameEvent, SimState } from '../game/types';
+import { callingIn, FIGURES, type Figure } from './figures';
 import type { AssetName, FrameInfo, QualitySettings, RenderContext, SceneSystem } from './contracts';
 
 /** They stand for over a third of the download, and nobody meets any of them in the first minutes. */
 export const LATE_MODELS: readonly AssetName[] = ['kasa', 'brute', 'toad', 'spider', 'mada', 'gate', 'warden', 'dragon', 'giant', 'fox', 'crane', 'ferry', 'army'];
 
-/** Only those who need them pay for them: the two other fighters of the open world, and what the ronin does between fights. */
-export const ON_CALL: readonly AssetName[] = ['vophu', 'transu', 'bearing'];
+/** Only those who need them pay for them: everybody whom somebody can be, and what the ronin does between fights. */
+export const ON_CALL: readonly AssetName[] = [...FIGURES, 'ronin', 'vophu', 'transu', 'bearing'];
 
 /**
- * What only one calling of the Tower is drawn with. Whoever begins as somebody else does without it until it is asked for. The flying
- * swords are nobody's own: they stand around a duel, and the faces of the drum come in their file.
+ * What only one calling of the Tower is drawn with, besides its figure. Whoever begins as somebody else does without it until it is
+ * asked for. The flying swords are nobody's own: they stand around a duel, and the faces of the drum come in their file.
  */
-export const OWN_MODELS: Readonly<Record<CallingId, readonly AssetName[]>> = { sword: ['ronin', 'onesword'], fist: ['vophu'], seal: ['transu'] };
-export const isCalling = (name: string): name is CallingId => name in OWN_MODELS;
+export const OWN_MODELS: Readonly<Partial<Record<CallingId, readonly AssetName[]>>> = { sword: ['onesword'] };
+export const modelsOf = (figure: Figure): readonly AssetName[] => [figure, ...(OWN_MODELS[callingIn(figure)] ?? [])];
 
 const LATE_KINDS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['kasa', 'brute', 'toad', 'spider', 'mada', 'gate', 'warden', 'dragon', 'giant', 'fox']);
 
@@ -43,8 +44,8 @@ export class Latecomer implements SceneSystem {
     private readonly ctx: RenderContext,
     readonly name: string,
     private readonly build: (ctx: RenderContext) => SceneSystem,
-    /** Whoever has to be playing for it to be seen, if it is not for everybody. */
-    private readonly calling?: CallingId,
+    /** Whether it is to be seen at all, if it is not for everybody. */
+    private readonly belongs: (sim: Readonly<SimState>) => boolean = () => true,
   ) {
     this.stage.name = name;
     this.stage.visible = false;
@@ -69,10 +70,6 @@ export class Latecomer implements SceneSystem {
     this.prepare();
     this.ready = this.stage.visible = true;
     return this;
-  }
-
-  private belongs({ calling }: Readonly<SimState>): boolean {
-    return !this.calling || this.calling === calling;
   }
 
   onEvent(event: GameEvent, sim: Readonly<SimState>): void {

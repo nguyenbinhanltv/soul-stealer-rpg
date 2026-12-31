@@ -15,6 +15,7 @@ import { GRIP, JOINTS, SWORD } from '../ronin/skeleton.mjs';
 import { AHEAD } from '../transu/brushes.mjs';
 import { clipsOf } from './clips.mjs';
 import { grounded } from './ground.mjs';
+import { eased } from './eased.mjs';
 import { heldBy, relieved } from './relief.mjs';
 import { depth, shapeOf, skinned } from './shape.mjs';
 
@@ -76,7 +77,7 @@ export function line(name, m) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [name, only, eased] = process.argv.slice(2);
+  const [name, only, mended] = process.argv.slice(2);
   const shape = await shapeOf(name);
   console.log([name.padEnd(13), 'left arm in'.padEnd(19), 'right arm in'.padEnd(19), 'wristL'.padEnd(8), 'wristR'.padEnd(8), 'weapon in, frames > 3'.padEnd(30), 'under ground'.padEnd(18), 'soles'.padEnd(12), 'jerkL'.padEnd(8), 'jerkR'].join(' '));
   let deep = 0;
@@ -86,11 +87,11 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   for (const [clip, content] of Object.entries(clipsOf(name)).filter((_, i) => i % of === part - 1)) {
     if (only && only !== 'all' && !only.split(',').includes(clip)) continue;
     const from = performance.now();
-    const now = eased ? relieved(shape, grounded(shape, content), heldBy(shape)) : content;
+    const now = mended ? relieved(shape, grounded(shape, eased(content)), heldBy(shape)) : content;
     time += performance.now() - from;
     const m = measure(shape, now);
     if (Object.values(m.arms).some(({ most }) => most > 0.01)) deep++;
     console.log(line(clip, m));
   }
-  console.log(`${deep} clips with an arm more than 1 cm inside${eased ? `, eased in ${(time / 1000).toFixed(0)} s` : ''}`);
+  console.log(`${deep} clips with an arm more than 1 cm inside${mended ? `, mended in ${(time / 1000).toFixed(0)} s` : ''}`);
 }

@@ -3,6 +3,7 @@ import { MathUtils, Matrix4, SkinnedMesh, Vector3, type BufferGeometry, type Mes
 import { MADA, PLAYER } from '../../game/config';
 import type { SimState } from '../../game/types';
 import { LAYER_REFLECT, type PlayerAnchors, type RenderContext, type SceneSystem } from '../contracts';
+import { rigOf, type Figure } from '../figures';
 import { SOUL_COLOR } from '../palette';
 import { Afterimages, type GhostStyle } from './afterimages';
 import { Bearing, ROUND } from './bearing';
@@ -25,7 +26,7 @@ export interface Pace {
 }
 /** What tells one of them from the others. */
 export interface Who {
-  readonly model: 'vophu' | 'transu';
+  readonly model: Figure;
   /** The part of the model that he holds, or has around his fists. */
   readonly held: string;
   /** Where the far end of that is. */
@@ -90,7 +91,7 @@ export function createFighter(ctx: RenderContext, who: Who): SceneSystem {
   const { model } = body;
   const clips = assets.clips(who.model);
   const bones = shape.bones().model;
-  const motion = new FigureMotion(body, kitOf(bones, clips, manners[who.model], withoutStillTracks(clips, bones)), true);
+  const motion = new FigureMotion(body, kitOf(bones, clips, manners[rigOf(who.model)], withoutStillTracks(clips, bones)), true);
   const bearing = new Bearing({ turns: true, sprints: false });
   const cloth = wrap(ctx, body, who);
   const sway = new Sway(body);

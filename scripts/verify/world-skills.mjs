@@ -1,7 +1,7 @@
 /** How the skills of a calling look from the camera of the game, and what a fight with them costs. The region and the page
  * run in one tab on a clock of their own, so every run gives the same pictures.
  *   node scripts/verify/world-skills.mjs [--calling sword] [--skills thrust,issen] [--who own,other] [--grounds spring,snow]
- *     [--quality high,low] [--size 1280x720] [--set flashes=soft,shake=off] [--pair crush,pierce] [--still] [--try footwork,clips] [--large]
+ *     [--body male|female|both] [--quality high,low] [--size 1280x720] [--set flashes=soft,shake=off] [--pair crush,pierce] [--still] [--try footwork,clips] [--large]
  * writes a sheet of key frames for each to artifacts/world-skills, or with --large every frame by itself.
  *   node scripts/verify/world-skills.mjs --cost [--quality low,medium]
  * lets four of the calling use all they have at Quỷ Môn, with one skill and with four by turns, and counts draw calls and
@@ -17,7 +17,7 @@ import { modules } from './world-motion-stage.mjs';
 
 const { values } = parseArgs({
   options: {
-    calling: { type: 'string', default: 'sword' }, skills: { type: 'string', default: '' }, who: { type: 'string', default: 'own' }, grounds: { type: 'string', default: 'spring' },
+    calling: { type: 'string', default: 'sword' }, body: { type: 'string', default: '' }, skills: { type: 'string', default: '' }, who: { type: 'string', default: 'own' }, grounds: { type: 'string', default: 'spring' },
     quality: { type: 'string', default: 'high' }, size: { type: 'string', default: '1280x720' }, set: { type: 'string', default: '' }, pair: { type: 'string', default: '' }, try: { type: 'string', default: '' },
     still: { type: 'boolean', default: false }, large: { type: 'boolean', default: false }, cost: { type: 'boolean', default: false }, port: { type: 'string', default: '5660' }, name: { type: 'string', default: '' },
   },
@@ -70,7 +70,7 @@ async function open(browser, quality) {
   );
   await page.goto(vite.resolvedUrls.local[0] + 'stage?automation&try=' + values.try);
   await page.evaluate(
-    async ({ calling, modules, quality, set, still }) => {
+    async ({ body, calling, modules, quality, set, still }) => {
       const load = (file) => import(file);
       const { gather, Stage } = await load('/scripts/verify/world-motion-stage.mjs');
       const { scenes } = await load(`/scripts/verify/skills/${calling}.mjs`);
@@ -78,7 +78,7 @@ async function open(browser, quality) {
       const [{ WorldView }, { LoadedAssets }, { settingsOf }] = await Promise.all(['src/render/worldView', 'src/render/assets', 'src/engine/settings'].map((file) => load('/' + file + '.ts')));
       const never = new AbortController().signal;
       const assets = await LoadedAssets.load('/', () => {}, never);
-      await assets.loadLate(never, () => {}, ['vophu', 'transu', 'bearing']);
+      await assets.loadLate(never, () => {}, [...(await load('/src/render/figures.ts')).FIGURES].filter((name) => !assets.has(name)));
       const settings = settingsOf({ quality, adaptive: false, looks: !still, weather: false, ...set }, { quality, calm: still });
       const view = await WorldView.start(document.getElementById('host'), assets, never, () => {}, settings);
       const page = {
@@ -87,19 +87,22 @@ async function open(browser, quality) {
         draw: (link, dt, stick, now) => ((window.clock = now), view.draw(link, dt, stick, '')),
       };
       const M = await gather(load, wanted);
+      /** A man, a woman or one after the other. Whoever is not told is what everybody of his calling was at first. */
+      let seen = 0;
+      const dressed = (hero) => Object.assign(hero, body && { body: body === 'both' ? ['male', 'female'][seen++ % 2] : body });
       /** Everybody has everything his calling can have, and stands in the shore or on the ice. */
       const world = (area) => ({
         ...M,
-        unlock: (hero) => M.unlock(hero, M.features, 0),
+        unlock: (hero) => M.unlock(dressed(hero), M.features, 0),
         Zone: class {
           constructor(_, epoch, preview) {
             return new M.Zone(area, epoch, preview);
           }
         },
       });
-      Object.assign(window, { M, Stage, scenes, view, page, world });
+      Object.assign(window, { M, Stage, dressed, scenes, view, page, world });
     },
-    { calling: values.calling, modules, quality, set: settings, still: values.still },
+    { body: values.body, calling: values.calling, modules, quality, set: settings, still: values.still },
   );
   return page;
 }
@@ -198,7 +201,7 @@ async function pictures(browser) {
             { calling: values.calling, ground, large: values.large, pair: values.pair, skill, who },
           );
           for (const [at, url] of urls) {
-            const file = `${out}/${[values.calling, skill, who, ground, quality, width, values.name, at].filter((x) => x !== '').join('-')}.${url.startsWith('data:image/png') ? 'png' : 'jpg'}`;
+            const file = `${out}/${[values.calling, values.body, skill, who, ground, quality, width, values.name, at].filter((x) => x !== '').join('-')}.${url.startsWith('data:image/png') ? 'png' : 'jpg'}`;
             writeFileSync(file, Buffer.from(url.split(',')[1], 'base64'));
             console.log(file);
           }
@@ -213,7 +216,7 @@ async function cost(browser, quality) {
   const page = await open(browser, quality);
   const [device, seen] = await page.evaluate(
     async ({ calling, FOUR }) => {
-      const { M, Stage, page, scenes, spent, view } = window;
+      const { M, Stage, dressed, page, scenes, spent, view } = window;
       const { fight } = await import(`/scripts/verify/skills/${calling}.mjs`);
       const gl = view.canvas.getContext();
       const pixel = new Uint8Array(4);
@@ -222,7 +225,7 @@ async function cost(browser, quality) {
         const skilled = round % 2 === 1;
         const { calls, script, whole, used } = seen[+skilled];
         const home = { x: M.places.gate.x, z: M.places.gate.z + 4 };
-        const stage = new Stage({ ...M, unlock: (hero, names) => M.unlock(hero, skilled ? [...names, 'skills', 'skills_' + calling] : names, 0) }, page, {
+        const stage = new Stage({ ...M, unlock: (hero, names) => M.unlock(dressed(hero), skilled ? [...names, 'skills', 'skills_' + calling] : names, 0) }, page, {
           callings: Array(FOUR).fill(calling),
           home,
           gap: 1.7,

@@ -10,6 +10,7 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 import { BONE, boneOf } from '../ronin/names.mjs';
 import { GRIP, HAT, JOINTS, MOUTH, NAMES, SCABBARD_END } from '../ronin/skeleton.mjs';
 import { animate } from './animate.mjs';
+import { eased } from './eased.mjs';
 import { clipsOf } from './clips.mjs';
 import { gauntlets } from './gauntlets.mjs';
 import { brushes } from './brushes.mjs';
@@ -294,11 +295,12 @@ export async function figureOf(io, name) {
   return figure;
 }
 
-export async function buildFigure(io, name, only) {
+/** `report` is told which arms have been eased. */
+export async function buildFigure(io, name, only, report) {
   const figure = await figureOf(io, name);
   const shape = await shapeOf(name);
   for (const [clip, content] of Object.entries(clipsOf(name))) {
-    if (!only || only.includes(clip)) animate(figure, clip, relieved(shape, grounded(shape, content), heldBy(shape)));
+    if (!only || only.includes(clip)) animate(figure, clip, relieved(shape, grounded(shape, eased(content, (note) => report?.(`${clip}: ${note}`))), heldBy(shape)));
   }
   return figure.doc;
 }

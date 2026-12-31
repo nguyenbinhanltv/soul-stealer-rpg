@@ -28,11 +28,7 @@ import { BLOWS, looks } from './crafts';
 import { number, opening, useLines, useWords } from './words';
 import { bearing, craftOf, hostile, response, skillsShown } from './worldHud';
 import type { Team } from './WorldPanels';
-import sword from './portraits/sword.png';
-import fist from './portraits/fist.png';
-import seal from './portraits/seal.png';
-
-const faces = { sword, fist, seal };
+import { portraitOf } from './portraits';
 
 type Live = { hero: Hero; frame: Frame; self: Pose };
 export function Readout({
@@ -67,7 +63,7 @@ export function Readout({
   const info = worn.map((family) => read(thing(family))).join(' · ');
   const resources = useId();
   const hp = offline ? t('field.cutOff') : self.hp + ' / ' + self.max;
-  const coin = <Coin face={faces[c]} />;
+  const coin = <Coin face={portraitOf(c, hero.body)} />;
   return (
     <Vital
       low={self.hp < self.max * LOW_HEALTH}
