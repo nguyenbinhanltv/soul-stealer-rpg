@@ -38,7 +38,7 @@ export const SHEETS = {
 /** Only with its flag. */
 export const createCarved = (ctx: Context, uniforms: Record<string, IUniform>) => (flags.seal_real ? new Carved(ctx, uniforms) : undefined);
 
-export class Carved extends Fetched {
+export class Carved extends Fetched<Context> {
   readonly plates: Plates;
   readonly stones: Stones;
   readonly smoke: Smoke;
@@ -54,11 +54,11 @@ export class Carved extends Fetched {
   constructor(ctx: Context, uniforms: Record<string, IUniform>) {
     super(ctx, [{ url: carvedUrl, round: true }, { url: inkUrl }]);
     this.camera = ctx.camera;
-    this.plates = new Plates(ctx, uniforms);
-    this.stones = new Stones(ctx, uniforms);
-    this.rocks = new Rocks(ctx, uniforms);
-    this.smoke = new Smoke(ctx, uniforms, 'array', SHEETS, 80);
-    this.bolts = new Thunder(ctx, uniforms);
+    this.plates = new Plates(this.inside, uniforms);
+    this.stones = new Stones(this.inside, uniforms);
+    this.rocks = new Rocks(this.inside, uniforms);
+    this.smoke = new Smoke(this.inside, uniforms, 'array', SHEETS, 80);
+    this.bolts = new Thunder(this.inside, uniforms);
     this.rings = new Rings(this, ctx.quality.level === 'low');
   }
   protected dress([carved, ink]: readonly Texture[]) {
@@ -82,6 +82,7 @@ export class Carved extends Fetched {
     for (const piece of [this.smoke, this.rocks, this.bolts]) piece.setTime(now);
   }
   flush() {
+    if (this.waits) return;
     for (const piece of [this.plates, this.stones, this.rocks, this.smoke, this.bolts]) piece.flush();
   }
   override dispose() {

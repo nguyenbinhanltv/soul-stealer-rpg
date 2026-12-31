@@ -35,10 +35,11 @@ export const BREAKS = {
   press: { cell: [0, 1], size: [3.6, 3.6], at: [0.5, 0.5] },
 } as const satisfies Record<string, Break>;
 
+type Context = Pick<RenderContext, 'scene' | 'quality'>;
 /** Only with its flag. */
-export const createHeavy = (ctx: Pick<RenderContext, 'scene' | 'quality'>, uniforms: Record<string, IUniform>) => (flags.fist_real ? new Heavy(ctx, uniforms) : undefined);
+export const createHeavy = (ctx: Context, uniforms: Record<string, IUniform>) => (flags.fist_real ? new Heavy(ctx, uniforms) : undefined);
 
-export class Heavy extends Fetched {
+export class Heavy extends Fetched<Context> {
   readonly smoke: Smoke;
   readonly broken: Broken<keyof typeof BREAKS>;
   readonly rocks: Rocks;
@@ -47,11 +48,11 @@ export class Heavy extends Fetched {
   /** How light the ground is here that all of it comes from: pale stone is one. */
   pale = 1;
 
-  constructor(ctx: Pick<RenderContext, 'scene' | 'quality'>, uniforms: Record<string, IUniform>) {
+  constructor(ctx: Context, uniforms: Record<string, IUniform>) {
     super(ctx, [{ url: smokeUrl }, { url: stoneUrl }]);
-    this.broken = new Broken(ctx, uniforms, BREAKS);
-    this.rocks = new Rocks(ctx, uniforms);
-    this.smoke = new Smoke(ctx, uniforms, 'heavy', SHEETS, 72);
+    this.broken = new Broken(this.inside, uniforms, BREAKS);
+    this.rocks = new Rocks(this.inside, uniforms);
+    this.smoke = new Smoke(this.inside, uniforms, 'heavy', SHEETS, 72);
   }
   protected dress([smoke, stone]: readonly Texture[]) {
     this.smoke.wear(smoke);
@@ -64,6 +65,7 @@ export class Heavy extends Fetched {
     this.rocks.setTime(now);
   }
   flush() {
+    if (this.waits) return;
     this.broken.flush();
     this.rocks.flush();
     this.smoke.flush();

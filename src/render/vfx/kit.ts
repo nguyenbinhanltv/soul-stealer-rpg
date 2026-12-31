@@ -117,10 +117,8 @@ export function createOpening(kit: Kit): SceneSystem {
       if (ctx.lens) ctx.lens.now = clock.now;
       deep?.depth.feet(ctx.anchors.root.x, ctx.anchors.root.z);
       // Before the title stands no time passes, and nothing may be fetched that it does not need.
-      if (frame.time > 0) {
-        heavy?.wear(sim.calling === 'fist');
-        deep?.carved?.wear(sim.calling === 'seal');
-      }
+      heavy?.wear(sim.calling === 'fist', frame.time > 0);
+      deep?.carved?.wear(sim.calling === 'seal', frame.time > 0);
       ctx.renderer.getDrawingBufferSize(pixels);
       uniforms.uPixel.value = (2 * Math.tan((ctx.camera.fov * Math.PI) / 360)) / Math.max(1, pixels.y);
       // The light a plain diffuse surface would get, as three computes it.

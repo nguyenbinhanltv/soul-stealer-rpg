@@ -1,6 +1,6 @@
 /** Pictures that are only fetched for whoever needs them. Until they are there, and where they never come, everything is drawn as it was
  * before there were any. */
-import { LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, Texture } from 'three';
+import { Group, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, Texture } from 'three';
 import type { RenderContext } from '../contracts';
 
 /** Milliseconds until pictures that did not come are asked for again. */
@@ -23,7 +23,7 @@ async function picture({ url, round }: Wanted, small: boolean, signal: AbortSign
   return texture;
 }
 
-export abstract class Fetched {
+export abstract class Fetched<C extends Pick<RenderContext, 'scene' | 'quality'>> {
   /** Whether it is played by whom it is for, see `wear`, and whether everything is there that it draws with. */
   private worn = false;
   private loaded = false;
@@ -31,18 +31,31 @@ export abstract class Fetched {
   /** When they may be asked for: at once, later, or no more. */
   private due = 0;
   private readonly pictures: Texture[] = [];
+  /** Where all that it draws with waits. It goes into the scene for whom it is for, and for nobody else: whatever stands there has its
+   * programs made, seen or not. */
+  private readonly aside = new Group();
+  /** What its pieces are made with. Everything but the scene stays the one that all others look at, whatever is replaced in it later. */
+  protected readonly inside: C;
 
-  constructor(protected readonly ctx: Pick<RenderContext, 'scene' | 'quality'>, private readonly wanted: readonly Wanted[]) {}
+  constructor(private readonly ctx: C, private readonly wanted: readonly Wanted[]) {
+    this.inside = Object.create(ctx, { scene: { value: this.aside } }) as C;
+  }
   /** They have come, in the order in which they were named. */
   protected abstract dress(pictures: readonly Texture[]): void;
 
+  /** Nothing of it is in the scene. */
+  protected get waits() {
+    return this.aside.children.length > 0;
+  }
   get ready() {
     return this.worn && this.loaded;
   }
-  /** Asked for on every frame. The pictures are fetched for the first who needs them. If they do not come nothing is lost but the look. */
-  wear(on: boolean) {
+  /** Asked for on every frame. The pictures are fetched for the first who needs them, as soon as they `may` be. If they do not come nothing
+   * is lost but the look. */
+  wear(on: boolean, may = true) {
     this.worn = on;
-    if (!on || performance.now() < this.due) return;
+    if (on && this.waits) this.ctx.scene.add(...this.aside.children);
+    if (!on || !may || performance.now() < this.due) return;
     this.due = Infinity;
     const { signal } = this.stop;
     const small = this.ctx.quality.level === 'low';
