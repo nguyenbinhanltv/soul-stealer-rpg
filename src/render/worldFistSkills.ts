@@ -40,6 +40,8 @@ const SILENT = 1.1;
 const PATIENT = 0.6;
 /** The ground that answers: how far in its teeth reach, and how many there are. */
 const TEETH = { long: 0.5, count: 12 } as const;
+/** The same as groups of short strokes, which leave the ground between them to be seen. */
+const COMB = { long: 0.26, count: 24 } as const;
 const COLUMNS = 6;
 /** Seconds until the last crack has gone after the second burst. */
 const COOLS = 0.8;
@@ -112,7 +114,7 @@ export class FistSkills {
 
   constructor(
     /** That of the open world, or the pieces of the Tower that stand for it: see vfx/fists.ts. */
-    private readonly kit: Pick<WorldKit, 'arcs' | 'gusts' | 'lights' | 'marks' | 'now' | 'plain' | 'sparks' | 'splinters' | 'walls'>,
+    private readonly kit: Pick<WorldKit, 'arcs' | 'gusts' | 'lights' | 'marks' | 'now' | 'plain' | 'sparks' | 'splinters' | 'walls'> & Partial<Pick<WorldKit, 'depth'>>,
     private readonly light: { readonly flash: number },
     private readonly fists: WorldFists,
     private readonly known: { readonly field: Field; readonly match?: boolean },
@@ -492,7 +494,9 @@ export class FistSkills {
     if (goes <= 0) return true;
     const left = Math.max(0, 1 - (now - q.struck) / secondsOf(skills.quake.echo)),
       opens = Math.min(1, (now - q.struck) / 0.1);
-    marks.teeth(at.x, at.z, 0, quake.again, TEETH.long, TEETH.count, tint, 0.8 * power * opens, 0.42 * share * opens * goes, left);
+    // A rival's stays as it was: it is a warning.
+    if (this.kit.depth?.on && !q.hostile) marks.teeth(at.x, at.z, 0, quake.again, COMB.long, COMB.count, tint, 0.9 * power * opens, 0.6 * share * opens * goes, left, 'comb');
+    else marks.teeth(at.x, at.z, 0, quake.again, TEETH.long, TEETH.count, tint, 0.8 * power * opens, 0.42 * share * opens * goes, left);
     if (beat > 0.02) marks.glow(at.x, at.z, quake.reach * 0.8, tint, 0.35 * beat * power, 0.12 * share * goes);
     return true;
   }

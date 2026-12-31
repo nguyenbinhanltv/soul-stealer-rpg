@@ -22,6 +22,7 @@ import { ascend, puffs, WorldFists, type Run, type Stance } from './worldFists';
 import { WorldFlights } from './worldFlights';
 import { WorldInk, inkFor, shareFor } from './worldInk';
 import { WorldKit } from './worldKit';
+import { Glare } from './worldLayers';
 import { SealSkills } from './worldSealSkills';
 import { WorldSeals } from './worldSeals';
 import { WorldSword, type Field } from './worldSword';
@@ -98,8 +99,11 @@ export class WorldEffects {
   pure = false;
   /** Whether his own blows are drawn in layers, as far as they have any. */
   set layered(on: boolean) {
-    this.blows = this.fists.layers = this.seals.layers = on ? new WorldBlows(this.kit, this.light, this.ctx, this) : undefined;
-    const depths = (this.depths = on ? new WorldDepths(this.kit, this.light, this.ctx, this) : undefined);
+    this.kit.depth.on = on;
+    // All of them share one second, so a blow and a skill together do not flash more often than one of them.
+    const glare = new Glare();
+    this.blows = this.fists.layers = this.seals.layers = on ? new WorldBlows(this.kit, this.light, this.ctx, this, glare) : undefined;
+    const depths = (this.depths = on ? new WorldDepths(this.kit, this.light, this.ctx, this, glare) : undefined);
     this.flights.arrives = depths && ((e, now) => depths.arrives(e, now));
   }
   private blows?: WorldBlows;

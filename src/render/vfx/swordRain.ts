@@ -161,9 +161,10 @@ export class SwordRain {
     }
   }
 
-  /** Draws all of them as they are so many seconds after he raised his hand. */
-  draw(since: number, eye: Vector3, light = 1): void {
-    for (const s of this.swords) this.show(s, since, eye, light);
+  /** Draws all of them as they are so many seconds after he raised his hand. `rests`: how much light those have that wait in their ring
+   * or stick in the ground, so that the ones on their way can be told from them. */
+  draw(since: number, eye: Vector3, light = 1, rests = 1): void {
+    for (const s of this.swords) this.show(s, since, eye, light, rests);
   }
 
   /** Where a sword hangs in its ring at a time. */
@@ -172,9 +173,9 @@ export class SwordRain {
     return out.set(this.heart.x + Math.sin(angle) * s.ring.radius, s.ring.height + 0.12 * Math.sin(t * 2.6 + s.angle * 3), this.heart.z + Math.cos(angle) * s.ring.radius);
   }
 
-  private show(s: Sword, t: number, eye: Vector3, light: number): void {
+  private show(s: Sword, t: number, eye: Vector3, light: number, rests: number): void {
     if (t < s.born) return;
-    let power = 0.8;
+    let power = 0.8 * rests;
     let gone = 0;
     if (t < s.leaves) {
       this.hang(s, t, grip);
@@ -183,7 +184,7 @@ export class SwordRain {
       if (up < 1) {
         // Out of the water beneath its place, point first.
         grip.y = lerp(-RISE.depth, grip.y, easeOut(up, 2.4));
-        power = lerp(1.7, 0.8, clamp01(up));
+        power = lerp(1.7, 0.8, clamp01(up)) * rests;
         gone = 0.55 * (1 - smooth(0, 0.6, up));
       }
       if (s.aimed) {
@@ -217,7 +218,7 @@ export class SwordRain {
         grip.copy(to);
         along.x += 0.09 * Math.exp(-age * 9) * Math.sin(age * 70);
         along.normalize();
-        power = 0.62 + 1.1 * Math.exp(-age * 8);
+        power = 0.62 * rests + 1.1 * Math.exp(-age * 8);
       }
     } else {
       const way = (t - s.returns) / STREAM.takes;
@@ -225,7 +226,8 @@ export class SwordRain {
       this.stream(s, way, grip);
       this.stream(s, Math.min(1, way + 0.03), next);
       along.subVectors(next, grip).normalize();
-      power = lerp(0.9, 1.1, way);
+      // So many of them in one place are bright enough by themselves.
+      power = lerp(0.9, 1.1, way) * Math.sqrt(rests);
       gone = smooth(0.72, 1, way);
     }
     side.crossVectors(along, view.subVectors(eye, grip)).normalize();

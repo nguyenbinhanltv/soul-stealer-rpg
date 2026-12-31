@@ -12,6 +12,7 @@ import { arrive, drawBack, leave, meet, type Lunge } from './vfx/lunge';
 import { clamp01, easeOut, hash, lerp, rand, smooth } from './vfx/math';
 import { Pen } from './vfx/pens';
 import { whose } from './vfx/pool';
+import { WARNS } from './vfx/seals';
 import { COLORS, INK } from './vfx/shading';
 import type { SparkRecipe } from './vfx/sparks';
 import { STROKE } from './vfx/strokes';
@@ -76,6 +77,10 @@ const PER_BEAT = { own: { rich: 27, plain: 13 }, others: { rich: 9, plain: 4 } }
 const LONE = { at: 'place', far: [1.2, myriad.reach] } as const;
 /** The column of ink in which the great sword falls: how high it begins, half its width and the seconds it stays. */
 const COLUMN = { from: 13, width: 1.5, life: 0.75 };
+/** With depth: how much light a sword has that waits for its turn, and the strokes that run together where it all comes down, from and to
+ * which share of the radius. */
+const RESTS = 0.28;
+const FOCUS = { rays: 8, from: 1.05, to: 0.1 } as const;
 /** Broken off, all of them are gone after so many seconds. */
 const SPILLS = 0.35;
 
@@ -109,6 +114,7 @@ interface Wheel {
 interface Rain {
   id: string;
   own: boolean;
+  hostile?: true;
   share: number;
   /** When he raised his hand, by the clock of the effects. */
   began: number;
@@ -361,7 +367,7 @@ export class WorldSword {
     w.angle += lerp(TURN.from, WHEEL.spin, smooth(0, TURN.over, age)) * dt;
     if (here > 0) {
       const power = this.power(share) * here * (1 + 0.9 * Math.exp(-5 * age));
-      faces.show(at.x, 0.052, at.z, WHEEL.radius * 0.82, 0, Math.PI / 2, still ? 0 : w.angle * TURN.drum, here, this.hue.soul, 0.2 * power, 0.1 * here * share);
+      faces.show(at.x, 0.052, at.z, WHEEL.radius * 0.82, 0, Math.PI / 2, still ? 0 : w.angle * TURN.drum, here, this.hue.soul, 0.2 * power, 0.1 * here * share, w.hostile && WARNS);
       const pair = w.own ? this.known.field.pair() : [];
       for (let i = 0; i < TURN.arms; i++) discs.wear(w.disc, i, w.hostile ? this.hue.soul : (pair[i % 2] ?? (i % 2 ? 'pierce' : 'slash')));
       discs.show(w.disc, at.x, at.z, 1, here, w.angle, TURN.arms, power / Math.max(0.01, share * here), share, this.hue.soul);
@@ -422,6 +428,7 @@ export class WorldSword {
     if (!rain) rain = this.raise(id, e, to, now, share, secondsOf(frame));
     rain.id = id;
     rain.led = e.told === 'ahead';
+    rain.hostile = e.hostile;
     rain.goal.set(to.x, 0, to.z);
     const late = now - rain.began - secondsOf(frame);
     if (stage !== begins) {
@@ -433,7 +440,7 @@ export class WorldSword {
       rain.fell = true;
       if (rain.own) this.feel('myriad', falls);
       rain.swords.place.copy(rain.goal);
-      this.fall(to, now, share);
+      this.fall(to, now, share, e);
     }
   }
   private raise(id: string, at: Point, to: Point, now: number, share: number, since = 0) {
@@ -471,16 +478,18 @@ export class WorldSword {
     this.flare(at, 3.5, 2.2, 1.6, 10);
   }
   /** All of them come down as one. */
-  private fall(at: Point, now: number, share: number) {
+  private fall(at: Point, now: number, share: number, by: Pick<Effect, 'hostile'>) {
     const { faces, sparks, stamps } = this.kit,
       { radius } = myriad,
       power = this.power(share),
-      own = share === 1;
+      own = share === 1,
+      deep = this.deep(by);
     this.ring(at, 0.8, radius * 1.9, 0.95, 0.16, 0.9 * power, now);
     const face = faces.stamp(now, 1.9, at.x, at.z, radius * 1.25);
     face.tint.copy(COLORS.soul);
-    face.power = 0.8 * power;
-    face.cover = 0.4 * share;
+    face.power = (deep ? 0.5 : 0.8) * power;
+    face.cover = (deep ? 0.85 : 0.4) * share;
+    if (by.hostile) face.from = WARNS;
     inkFall(stamps, now, at.x, at.z, radius, share);
     const first = rand(0, TAU),
       ways = own ? 5 : 2;
@@ -492,7 +501,7 @@ export class WorldSword {
     sparks.burst(fountain, own ? 90 : 18, at.x, 0.1, at.z, 0, 1, 0, COLORS.slash);
     sparks.burst(needles, own ? 40 : 8, at.x, 0.4, at.z, 0, 0.6, 0, COLORS.soul);
     sparks.burst(motes, own ? 40 : 8, at.x, 0.6, at.z, 0, 0.8, 0, COLORS.soul, 1.2, 0.05);
-    this.flare(at, 2.2, 3, 0.9, 15);
+    this.flare(at, 2.2, deep ? 1.7 : 3, 0.9, 15);
   }
   /** False once nothing is left of it. */
   private drawRain(r: Rain, now: number, dt: number, still: boolean) {
@@ -512,20 +521,50 @@ export class WorldSword {
     const light = (0.4 + 0.6 * share) * (1 - spilt);
     if (since < MYRIAD.gathers) this.find(r);
     swords.aim(since, (beat) => r.prey.filter((_, i) => (i + beat) % 2 === 0), LONE);
-    swords.draw(since, this.ctx.camera.position, light);
+    const deep = this.deep(r);
+    swords.draw(since, this.ctx.camera.position, light, deep ? RESTS : 1);
     const { faces } = this.kit,
       { ends, falls, gathers, rises } = MYRIAD,
       power = this.power(share) * (1 - spilt);
-    if (since < ends) {
+    if (deep) this.focus(place, since, share, power, still);
+    else if (since < ends) {
       const open = smooth(0.05, rises, since) + smooth(gathers, gathers + 0.7, since);
-      faces.show(heart.x, 0.05, heart.z, 6.1, 0, Math.PI / 2, still ? 0 : since * 0.55, open, COLORS.soul, (0.78 - 0.33 * smooth(STARTS, STARTS + 0.4, since)) * power, 0.22 * share);
+      faces.show(heart.x, 0.05, heart.z, 6.1, 0, Math.PI / 2, still ? 0 : since * 0.55, open, COLORS.soul, (0.78 - 0.33 * smooth(STARTS, STARTS + 0.4, since)) * power, 0.22 * share, r.hostile && WARNS);
     }
-    if (since > gathers && since < falls) {
+    if (!deep && since > gathers && since < falls) {
       const open = smooth(gathers, falls - 0.25, since);
-      faces.show(place.x, 0.06, place.z, myriad.radius, 0, Math.PI / 2, still ? 0 : -since * 1.4, open, COLORS.soul, (0.9 + 0.5 * open) * power, 0.4 * share);
+      faces.show(place.x, 0.06, place.z, myriad.radius, 0, Math.PI / 2, still ? 0 : -since * 1.4, open, COLORS.soul, (0.9 + 0.5 * open) * power, 0.4 * share, r.hostile && WARNS);
     }
     if (r.broken === undefined) this.great(r, since, now, dt);
     return true;
+  }
+  /** A rival's never has the new look: it is a warning, and stays as strong as it was. */
+  private deep({ hostile }: Pick<Effect, 'hostile'>) {
+    return !hostile && this.kit.depth.on;
+  }
+  /** Where it is going to come down is the one place to look at: a single drum, of which first only the star is there, and once the swords
+   * leave the ground everything runs together in it, faster and faster, until it falls. */
+  private focus({ x, z }: Vector3, since: number, share: number, power: number, still: boolean) {
+    const { faces, marks } = this.kit,
+      { falls, gathers } = MYRIAD;
+    if (since < STARTS - 0.4 || since >= falls) return;
+    const open = 0.36 * smooth(STARTS - 0.4, STARTS + 0.3, since) + 0.64 * smooth(gathers, falls - 0.2, since),
+      runs = clamp01((since - gathers) / (falls - gathers));
+    faces.show(x, 0.05, z, myriad.radius, 0, Math.PI / 2, still ? 0 : since * 0.35 + runs * runs * 1.6, open, COLORS.soul, (1.5 - 0.3 * smooth(0, 0.3, runs)) * power, 0.85 * share);
+    if (runs <= 0) return;
+    // For eyes that bear no motion the ring stands where the blow ends.
+    marks.circle(x, z, myriad.radius * (still ? 1 : lerp(1.3, 0.16, runs * runs)), 0.07, 0.3, COLORS.soul, (0.5 + 1.2 * runs) * power, 0.4 * share);
+    // Four of them at once would be a tangle, so a friend's has the ring alone.
+    if (still || share < 1) return;
+    for (let i = 0; i < FOCUS.rays; i++) {
+      const a = (i / FOCUS.rays) * TAU + 0.26,
+        // Every other one is a little behind.
+        run = clamp01(runs * 1.25 - (i % 2) * 0.25),
+        half = lerp(0.9, 1.25, run),
+        p = offset({ x, z }, a, lerp(FOCUS.from, FOCUS.to, run * run) * myriad.radius + half);
+      marks.streak(p.x, p.z, a + Math.PI, 0.3, half * 1.1, 0.4, INK, 0, 0.9 * share * smooth(0, 0.2, run));
+      marks.streak(p.x, p.z, a + Math.PI, 0.13, half, 0.4, COLORS.soul, (0.7 + 1.1 * run) * power, 0.3 * share);
+    }
   }
   /** Whoever stands under the rain now. */
   private find(r: Rain) {

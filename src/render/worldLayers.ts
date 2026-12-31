@@ -62,6 +62,23 @@ export type Burn = {
   high?: readonly [from: number, to: number];
   heart?: number;
 };
+/**
+ * More than three great flashes in a second are hard on the eyes, and for some people dangerous. Everything that burns white asks here
+ * first. One blow that strikes several people is one flash.
+ */
+export class Glare {
+  static readonly most = 3;
+  private flashes: number[] = [];
+  may(at: number) {
+    this.flashes = this.flashes.filter((before) => Math.abs(at - before) < 1);
+    if (this.flashes.some((before) => Math.abs(at - before) < frames(5))) return true;
+    if (this.flashes.length >= Glare.most) return false;
+    this.flashes.push(at);
+    return true;
+  }
+}
+/** Metres that a white heart and the haze round it are wide at the most. Anything larger hides whom it is about. */
+const WIDEST = { heart: 0.72, haze: 2.1 } as const;
 /** So many of those whom one blow strikes are lit in full, the nearest first. The rest have only the line and the outline. */
 export const FULL = 3;
 
@@ -85,6 +102,7 @@ export class Layers {
     protected readonly light: { readonly flash: number },
     protected readonly ctx: { readonly camera: Pick<PerspectiveCamera, 'position'> },
     protected readonly known: { readonly field: Field },
+    protected readonly glare = new Glare(),
   ) {}
 
   /** So many of them, or a third for eyes that bear no motion. A weak machine leaves some out by itself. */
@@ -133,7 +151,7 @@ export class Layers {
   }
   /** Wind that stands upright across the blow, so that the fist goes through its middle: a ring, and never a crescent, which is what a
    * blade leaves. Each half of it is a stroke that is thin at both ends. `flat`: it lies level instead. `wide`: for its radius. */
-  protected hoop(at: number, life: number, p: Point, y: number, face: number, radius: number, power: number, tint = AIR, flat = false, turn = 0.35, wide = 0.42) {
+  protected hoop(at: number, life: number, p: Point, y: number, face: number, radius: number, power: number, tint = AIR, flat = false, turn = 0.35, wide = 0.2) {
     for (const from of [turn, turn + Math.PI]) {
       // The ground would cut off whatever hangs lower.
       const half = this.arc(at, 0.04, life, p, flat ? y : Math.max(y, radius), flat ? face : face + Math.PI / 2, tint, power);
@@ -165,17 +183,18 @@ export class Layers {
       ink = kind === 'brushed',
       [from, to] = high ?? (ink ? [1.45, 0.6] : [1.15, 0.8]);
     if (long) this.streak(kind, at, frames(burns + 7), offset(p, way, -before * long), from, offset(p, way, behind * long), to, half * Math.sqrt(size), light, 2.6 * Math.max(power, 0.7), ink ? 0.95 : 0.35).pull = 1;
-    if (!whole || !flash) return;
+    if (!whole || !flash || !this.glare.may(at)) return;
     // For eyes that bear no motion a third of it is enough, as for those that asked for soft flashes.
     const strength = power * flash * (kit.stamps.still ? 0.36 : 1),
-      core = kit.lights.add('halo', at, frames(burns + 3), p.x, y, p.z, heart * size * (kit.plain ? 0.75 : 1));
+      // White for two frames and gone after six, however heavy the blow is. What lasts longer is the colour round it.
+      core = kit.lights.add('halo', at, frames(6), p.x, y, p.z, Math.min(WIDEST.heart, heart * size) * (kit.plain ? 0.75 : 1));
     core.tint.copy(WHITE);
-    Object.assign(core, { power: 3 * strength, cover: 0.35, pull: 1 });
+    Object.assign(core, { power: 2.2 * strength, cover: 0.22, pull: 1 });
     if (!kit.plain) {
-      const round = kit.lights.add('halo', at, frames(burns + 9), p.x, y - 0.05, p.z, haze * size);
+      const round = kit.lights.add('halo', at, frames(burns + 9), p.x, y - 0.05, p.z, Math.min(WIDEST.haze, haze * size));
       round.tint.copy(light);
-      Object.assign(round, { power: 0.55 * strength, cover: 0.3, pull: 0.9 });
+      Object.assign(round, { power: 0.3 * strength, cover: 0.08, pull: 0.9 });
     }
-    this.mark('glow', at, frames(burns + 7), p, haze * size * 1.15, light, 0.4 * strength, 0);
+    this.mark('glow', at, frames(burns + 7), p, Math.min(WIDEST.haze, haze * size) * 1.15, light, 0.3 * strength, 0);
   }
 }

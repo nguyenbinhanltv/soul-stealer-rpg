@@ -5,6 +5,7 @@ import { GreatSword, type Bearing } from './actors/greatSword';
 import { Arcs } from './vfx/arcs';
 import { readBrush } from './vfx/brush';
 import { Clear } from './vfx/clear';
+import { Depth } from './vfx/depth';
 import { Discs } from './vfx/discs';
 import { Glints } from './vfx/glints';
 import { Inks } from './vfx/inks';
@@ -56,6 +57,8 @@ export class WorldKit {
   readonly inks: Inks;
   readonly stamps = new Stamps();
   readonly clear = new Clear();
+  /** Whether everything has a body and edges instead of one flat colour. */
+  readonly depth = new Depth();
   private readonly great: GreatSword;
   private readonly particles: readonly { setTime(now: number): void }[];
   private readonly pools: readonly { flush(now: number): void; dispose(): void }[];
@@ -85,7 +88,7 @@ export class WorldKit {
     this.marks = new Marks(ctx, uniforms, ORDER.seal);
     this.dangers = new Marks(ctx, uniforms, ORDER.telegraph - 0.1);
     this.walls = new Walls(ctx, uniforms);
-    this.faces = new Seals(ctx, uniforms);
+    this.faces = new Seals(ctx, uniforms, this.depth);
     this.splinters = new Shards(ctx, uniforms);
     this.discs = new Discs(ctx, uniforms, brush, FIGHTERS, 0.45);
     this.shadows = new Phantoms(ctx, uniforms, { name: 'shadows', model: 'onesword', ...SHADOWS });
@@ -117,6 +120,7 @@ export class WorldKit {
     uHemi.value.copy(env.palette.hemiSky).multiplyScalar(env.palette.hemiIntensity);
     for (const stream of this.particles) stream.setTime(this.now);
     this.stamps.still = still;
+    this.depth.feet(player.x, player.z);
     this.root.set(player.x, 0, player.z);
     this.threat.x = player.x;
     this.threat.z = player.z;

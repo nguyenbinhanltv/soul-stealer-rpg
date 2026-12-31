@@ -69,6 +69,8 @@ describe('which skill a hit comes from', () => {
   });
 });
 
+/** All but what Vạn Kiếm has on the ground: with the flag that is a single drum in place of two, for friends as well. See depthLook.test.ts. */
+const besides = (name: string) => (shown: Record<string, number>) => (name === 'myriad' ? { ...shown, faces: 0, marks: 0 } : shown);
 describe.each(names)('%s in layers', (name) => {
   const { by, foes, strikes } = skills[name];
   it('has more to it than without them, and leaves nothing behind in the end', () => {
@@ -102,7 +104,10 @@ describe.each(names)('%s in layers', (name) => {
     expect(deep.most('inks')).toBeLessThan(120);
   });
   it('is drawn as before for everybody else', () => {
-    for (const more of [{ remote: true, actor: 'mate' }, { remote: true, hostile: true, actor: 'rival' }] as Partial<Effect>[]) expect(run(name, {}, more, 60).shown).toEqual(run(name, { layers: false }, more, 60).shown);
+    const rival: Partial<Effect> = { remote: true, hostile: true, actor: 'rival' },
+      mate: Partial<Effect> = { remote: true, actor: 'mate' };
+    expect(run(name, {}, rival, 60).shown).toEqual(run(name, { layers: false }, rival, 60).shown);
+    expect(run(name, {}, mate, 60).shown.map(besides(name))).toEqual(run(name, { layers: false }, mate, 60).shown.map(besides(name)));
   });
   it('is not drawn anew when the region repeats what his page has shown', () => {
     if (name === 'rush') return;
@@ -110,7 +115,7 @@ describe.each(names)('%s in layers', (name) => {
       said = Object.fromEntries(Object.entries(told).map(([at, events]) => [at, events.map((e) => ({ ...e, told: 'echo' as const }))]));
     const layers = layered(said, {}, 80),
       without = layered(said, { layers: false }, 80);
-    expect(layers.shown).toEqual(without.shown);
+    expect(layers.shown.map(besides(name))).toEqual(without.shown.map(besides(name)));
   });
 });
 

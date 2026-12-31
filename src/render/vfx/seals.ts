@@ -8,9 +8,12 @@ import { Color, type IUniform, type Mesh, type MeshStandardMaterial } from 'thre
 import { flatParts } from '../actors/living';
 import type { RenderContext } from '../contracts';
 import { LiveBatch } from './batch';
+import { Depth, DEPTH_GLSL } from './depth';
 import { easeOut, smooth } from './math';
 import { Pool, progress, whose, type Timed } from './pool';
-import { effectMaterial, ORDER } from './shading';
+import { effectMaterial, INK, ORDER } from './shading';
+
+const INK_GLSL = `vec3(${INK.toArray().map((v) => v.toFixed(4)).join()})`;
 
 const VERTEX = /* glsl */ `
 attribute float piece;  // the ring, from the star outwards
@@ -24,6 +27,9 @@ varying vec4 vTint;
 varying float vFrom;
 varying vec2 vHere;     // how far this ring has opened, how much of it is dust
 varying float vBehind;  // seen from behind it leaves its middle free, for that is where he stands
+#ifdef DEEP
+varying vec2 vGround;
+#endif
 void main() {
   float way = piece < 0.5 ? 1.0 : piece < 1.5 ? -1.5 : piece < 2.5 ? 0.6 : -0.35;
   float a = aFacing.z * way;
@@ -39,6 +45,10 @@ void main() {
   vHere = vec2(open, max(0.0, aFacing.w - 1.0));
   vBehind = smoothstep(0.05, 0.55, -dot(facing, normalize(cameraPosition - aPlace.xyz)));
   gl_Position = projectionMatrix * viewMatrix * vec4(aPlace.xyz + right * p.x + cross(facing, right) * p.y, 1.0);
+#ifdef DEEP
+  // Only a face that lies flat gives way to feet.
+  vGround = aFacing.y > 1.5 ? (aPlace.xyz + right * p.x + cross(facing, right) * p.y).xz : vec2(1e4);
+#endif
 }
 `;
 
@@ -51,9 +61,34 @@ varying vec4 vTint;
 varying float vFrom;
 varying vec2 vHere;
 varying float vBehind;
+#ifdef DEEP
+varying vec2 vGround;
+${DEPTH_GLSL}
+/** The face as cast bronze: dark, with light along the edges of what stands out of it, and most of that near its star. */
+void cast_(float mark, float left_) {
+  float line = smoothstep(0.35, 0.85, mark);
+  float edge = edgeOf(line, texture2D(uPicture, vUv, 3.6).r);
+  float far = length(vAt);
+  float n = spread(texture2D(uNoise, vAt * 0.9 + vec2(uNow * 0.04, -uNow * 0.02)).r);
+  float peak = max(max(vTint.r, max(vTint.g, vTint.b)), 1e-4);
+  float focus = mix(1.0, 0.24, smoothstep(0.12, 0.8, far));
+  vec3 rim = mix(vTint.rgb, uCoreColor * peak, 0.55 * (1.0 - smoothstep(0.0, 0.32, far)));
+  left_ *= groundLeft(vGround) * inkLeft(vHere.y, n);
+  // Worn where the hand of the caster has been, so that no two arcs of a ring are quite alike.
+  vec3 light = rim * edge * focus * (0.5 + 0.75 * n) * uRimIntensity;
+  float cover = line * vTint.a;
+  paint((${INK_GLSL} * cover + vTint.rgb * line * 0.045 * vTint.a + light) * left_, cover * left_);
+}
+#endif
 void main() {
   float mark = texture2D(uPicture, vUv).r;
   if (vFrom > 0.0) mark *= smoothstep(vFrom - 0.02, vFrom + 0.005, length(vAt));
+#ifdef DEEP
+  if (vFrom > -0.5) {
+    cast_(mark, vHere.x * mix(1.0, 0.12 + 0.88 * smoothstep(0.60, 0.74, length(vAt)), vBehind));
+    return;
+  }
+#endif
   float line = smoothstep(0.35, 0.85, mark);
   // Light that breathes, so it is never a printed picture.
   float n = spread(texture2D(uNoise, vAt * 0.38 + vec2(uNow * 0.05, -uNow * 0.03)).r);
@@ -64,6 +99,9 @@ void main() {
   paint(light * here, vTint.a * (line * 0.7 + mark * 0.2) * here);
 }
 `;
+
+/** In place of `from`: the whole face, and in plain light even where others are of bronze. That of a rival is a warning. */
+export const WARNS = -1;
 
 export interface Stamp extends Timed {
   x: number;
@@ -77,7 +115,7 @@ export interface Stamp extends Timed {
   turn: number;
   power: number;
   cover: number;
-  /** Only what lies beyond this share of its radius is drawn: 0 is the whole face, 0.6 the birds and the sawteeth. */
+  /** Only what lies beyond this share of its radius is drawn: 0 is the whole face, 0.6 the birds and the sawteeth. Or `WARNS`. */
   from: number;
   own: boolean;
   readonly tint: Color;
@@ -90,12 +128,13 @@ export class Seals {
   private readonly batch: LiveBatch;
   private readonly pool = new Pool<Stamp>(8, () => ({ born: 0, life: 1, x: 0, y: 0, z: 0, radius: 1, yaw: 0, tilt: 0, turn: 0, power: 1, cover: 0.4, from: 0, own: true, tint: new Color() }));
 
-  constructor(ctx: Pick<RenderContext, 'scene' | 'assets'>, uniforms: Record<string, IUniform>) {
+  /** `depth`: the switch and the values that it shares with others. Without it a face stays as it was. */
+  constructor(ctx: Pick<RenderContext, 'scene' | 'assets'>, uniforms: Record<string, IUniform>, depth = new Depth()) {
     const drum = ctx.assets.parts('blades', 'seal')[0] as Mesh<Mesh['geometry'], MeshStandardMaterial>;
     this.batch = new LiveBatch(ctx.scene, {
       name: 'seals',
       shape: flatParts(drum.geometry),
-      material: effectMaterial('seals', { uNoise: uniforms.uNoise, uNow: uniforms.uNow, uPicture: { value: drum.material.map } }, VERTEX, FRAGMENT),
+      material: depth.wears(effectMaterial('seals', { uNoise: uniforms.uNoise, uNow: uniforms.uNow, uPicture: { value: drum.material.map }, ...depth.uniforms }, VERTEX, FRAGMENT)),
       layout: { aPlace: 4, aFacing: 4, aTint: 4, aFrom: 1 },
       capacity: this.pool.items.length + 4,
       kept: this.pool.items.length + 1,
@@ -115,7 +154,7 @@ export class Seals {
     return stamp;
   }
 
-  /** For this frame only. `from`: the share of its radius from which outwards it is drawn. */
+  /** For this frame only. `from`: the share of its radius from which outwards it is drawn, or `WARNS`. */
   show(x: number, y: number, z: number, radius: number, yaw: number, tilt: number, turn: number, open: number, { r, g, b }: Color, power: number, cover: number, from = 0): void {
     const { data } = this.batch;
     let i = this.batch.next();

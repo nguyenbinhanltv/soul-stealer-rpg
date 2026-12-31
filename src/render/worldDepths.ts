@@ -391,7 +391,7 @@ export class WorldDepths extends Layers {
     }
     if (skill !== 'myriad' || stage !== swords.myriad.falls) return;
     this.burn(to, 0, LOOKS.sword, { at: now, size: 2.3, holds: 5, long: 0, heart: 0.5 });
-    this.star(now, 0.36, to, 1, 4.2, soul, 1.6, 0);
+    this.star(now, 0.3, to, 1, 3.4, soul, 1.4, 0);
     this.crack(now, 3, to, myriad.radius * 1.25, 0.16, soul);
     this.around(to, 1, 12, clouds, 5);
     this.around(to, myriad.radius * 0.7, 10, plumes, 3, frames(3));
