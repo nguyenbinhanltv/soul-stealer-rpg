@@ -1,9 +1,8 @@
-import { Color, Vector3 } from 'three';
+import { Color } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { whose } from '../../src/render/vfx/pool';
 import { WorldActor } from '../../src/render/worldActor';
 import { LOOKS } from '../../src/render/worldLayers';
-import { WorldEffects } from '../../src/render/worldEffects';
 import { freshHero } from '../../src/world/build';
 import { moves, type Calling } from '../../src/world/callings';
 import { withCuts } from '../../src/world/feel';
@@ -12,7 +11,8 @@ import { unlock } from '../../src/world/journey';
 import { key, type Effect } from '../../src/world/protocol';
 import { offset, pt, type Point } from '../../src/world/shore';
 import { Zone } from '../../src/world/zone';
-import { count, stage, tints, warm } from './backdrop';
+import { warm } from './backdrop';
+import { earth, layered, type Setting } from './layered';
 
 vi.mock('../../src/render/actors/greatSword', () => ({ GreatSword: class { show() {} hide() {} dispose() {} } }));
 afterEach(() => {
@@ -79,34 +79,12 @@ describe('where a stroke of the brush ends before the region says so', () => {
   });
 });
 
-type Setting = { level?: string; flash?: number; still?: boolean; layers?: boolean };
-/** The first blow of a calling, on so many who stand before him, and what is drawn of it frame by frame from the hit on. */
-function blow(calling: Calling, { level, flash = 1, still = false, layers = true, foes = 1, more = {} }: Setting & { foes?: number; more?: Partial<Effect> } = {}) {
-  const { ctx, scene } = stage(level),
-    fx = new WorldEffects(ctx, { flash }, { track() {} } as unknown as ConstructorParameters<typeof WorldEffects>[2]),
-    lit = vi.fn(),
-    // Two runs of the same are the same.
-    lots = { n: 77 },
-    frame = () => fx.draw(1 / 60, pt(0, 0), [], false, false, still),
-    spots = Array.from({ length: foes }, (_, i) => pt(-0.6 + i * 0.3, 1.5)),
-    cut = swing(calling, calling === 'seal' ? spots[0] : pt(0, moves[calling].reach - 0.2), more),
-    shown: Record<'arcs' | 'glints' | 'marks' | 'sparks', number>[] = [];
-  vi.spyOn(Math, 'random').mockImplementation(() => (lots.n = (lots.n * 16807) % 2147483647) / 2147483647);
-  fx.field = { ...fx.field, tip: () => new Vector3(-1, 1, 0.5), lit };
-  fx.layered = layers;
-  frame();
-  fx.receive([cut, ...spots.map((p) => hit(p, { cut, ...(more.remote && { remote: true }) }))], pt(0, 0));
-  const colours: { name: string; tint: Color }[] = [];
-  for (let i = 0; i < 100; i++) {
-    frame();
-    shown.push({ arcs: count(scene, 'arcs'), glints: count(scene, 'glints'), marks: count(scene, 'marks'), sparks: count(scene, 'sparks') });
-    if (i < 20) colours.push(...tints(scene));
-  }
-  return { colours, lit, shown, most: (name: 'arcs' | 'glints' | 'marks' | 'sparks') => Math.max(...shown.map((s) => s[name])) };
+/** One blow of a calling, on so many who stand before him, and what is drawn of it frame by frame from the hit on. */
+function blow(calling: Calling, { foes = 1, more = {}, ...setting }: Setting & { foes?: number; more?: Partial<Effect> } = {}) {
+  const spots = Array.from({ length: foes }, (_, i) => pt(-0.6 + i * 0.3, 1.5)),
+    cut = swing(calling, calling === 'seal' ? spots[0] : pt(0, moves[calling].reach - 0.2), more);
+  return layered({ 0: [cut, ...spots.map((p) => hit(p, { cut, ...(more.remote && { remote: true }) }))] }, setting);
 }
-
-/** Dust is pale and brown, and gives hardly any light. */
-const earth = (c: Color) => c.getHSL({ h: 0, s: 0, l: 0 }).s < 0.4;
 
 describe.each(callings)('the blows of a %s in layers', (calling) => {
   it('has more to it than one stroke, and is all over within a second and a half', () => {

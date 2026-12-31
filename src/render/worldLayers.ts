@@ -77,7 +77,7 @@ export const boulders: ShardRecipe = { ...stones, life: [0.8, 1.5], size: [0.06,
 export const slivers: ShardRecipe = { life: [0.3, 0.6], size: [0.012, 0.028], stretch: [4, 9], speed: [4, 9], spread: 0.35, lift: [0.3, 1.8], scatter: 0.1, gravity: 10, tumble: false, glow: 0 };
 
 /** That of the open world, or the pieces of the Tower that stand for it. */
-export type Kit = Pick<WorldKit, 'arcs' | 'lights' | 'marks' | 'sparks' | 'splinters' | 'stamps' | 'walls' | 'plain'>;
+export type Kit = Pick<WorldKit, 'arcs' | 'faces' | 'lights' | 'marks' | 'sparks' | 'splinters' | 'stamps' | 'walls' | 'plain'>;
 
 export class Layers {
   constructor(
@@ -126,12 +126,18 @@ export class Layers {
       far = Math.hypot(to.x - from.x, to.z - from.z);
     return Object.assign(this.mark('wake', at, life, middle, half, tint, power, cover), { yaw: toward(from, to), length: far / 2, stroke: 0.2 });
   }
+  /** One that is as deep at both ends. */
+  protected scar(at: number, life: number, from: Point, to: Point, half: number, tint: Color, cover: number, power = 0) {
+    this.furrow(at, life, from, to, half, tint, cover, power);
+    this.furrow(at, life, to, from, half, tint, cover, power);
+  }
   /** Wind that stands upright across the blow, so that the fist goes through its middle: a ring, and never a crescent, which is what a
-   * blade leaves. Each half of it is a stroke that is thin at both ends. `flat`: it lies level instead. */
-  protected hoop(at: number, life: number, p: Point, y: number, face: number, radius: number, power: number, tint = AIR, flat = false, turn = 0.35) {
+   * blade leaves. Each half of it is a stroke that is thin at both ends. `flat`: it lies level instead. `wide`: for its radius. */
+  protected hoop(at: number, life: number, p: Point, y: number, face: number, radius: number, power: number, tint = AIR, flat = false, turn = 0.35, wide = 0.42) {
     for (const from of [turn, turn + Math.PI]) {
-      const half = this.arc(at, 0.04, life, p, y, flat ? face : face + Math.PI / 2, tint, power);
-      Object.assign(half, { roll: flat ? 0 : Math.PI / 2, from, to: from + Math.PI * 1.22, reach: radius, width: radius * 0.42, thick: 0.05 });
+      // The ground would cut off whatever hangs lower.
+      const half = this.arc(at, 0.04, life, p, flat ? y : Math.max(y, radius), flat ? face : face + Math.PI / 2, tint, power);
+      Object.assign(half, { roll: flat ? 0 : Math.PI / 2, from, to: from + Math.PI * 1.22, reach: radius, width: radius * wide, thick: 0.05 });
     }
   }
   /** A picture of the brush that lies on the ground, or stands and goes that way. */

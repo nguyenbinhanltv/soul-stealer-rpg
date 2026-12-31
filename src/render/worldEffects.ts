@@ -131,6 +131,7 @@ export class WorldEffects {
     this.tracks.clear();
     this.traces.clear();
     this.blows?.clear();
+    this.depths?.clear();
   }
   hoof(at: Point, facing: number, side: number, winter: boolean) {
     this.tracks.step(at, facing, side, winter, this.kit.now);
@@ -231,7 +232,7 @@ export class WorldEffects {
           const nth = struck.get(e.cut!) ?? 0;
           struck.set(e.cut!, nth + 1);
           (e.cut!.type === 'swing' ? this.blows! : this.depths!).lands(e, e.cut!, nth, now);
-        }
+        } else if (this.depths && e.type === 'hit' && e.amount && !e.remote && !e.hurt) this.depths.grazes(e, now);
         const parry = e.type === 'parry',
           gone = e.type === 'death',
           hit = e.type === 'hit',

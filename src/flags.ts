@@ -29,8 +29,9 @@ export const DEFAULTS = {
   /** A blow in the open world is felt: the two whom it concerns keep their pose for a moment, its trace is brightest when it lands,
    * the weapon is heard as it is swung, and the view gives a little for one's own. */
   feel: false,
-  /** The first of one's own three blows is drawn in layers: dark, a flash of a few frames, a line through whoever is struck and an
-   * outline of light on him, then only what it has torn loose. See worldBlows.ts. It is best seen together with `feel`. */
+  /** One's own blows and skills are drawn in layers: dark, a flash of a few frames, a line through whoever is struck and an outline
+   * of light on him, then only what is torn loose and written on the ground. See worldBlows.ts for the three blows and
+   * worldDepths.ts for the skills. It is best seen together with `feel`. */
   layers: false,
   /** Whom he sets out as in the Tower. It only hides the choice: the rules know every calling with it or without. */
   tower_classes: true,

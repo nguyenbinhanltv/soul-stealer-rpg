@@ -15,28 +15,47 @@ import type { Effect } from '../world/protocol';
 import { distance, offset, toward, type Point } from '../world/shore';
 import { GOLD } from './palette';
 import { COLORS, INK } from './vfx/shading';
+import type { Stamp } from './vfx/stamps';
 import { AIR, CHEST, DUST } from './worldFists';
 import { inkFor } from './worldInk';
 import { blots, boulders, chips, clouds, frames, FULL, HAZE, Layers, LOOKS, motes, plumes, slivers, STONE, stones, TAU } from './worldLayers';
 import { JADE } from './worldSeals';
 
+/** What he does, and not what comes of it. */
+const DOES: readonly Effect['type'][] = ['act', 'rush', 'palm', 'cast'];
 /** So many frames does the brush take to close a circle. */
 const DRAWN = array.first;
 
 export class WorldDepths extends Layers {
   /** What was drawn last. A circle with two systems tells of everything twice in one frame. */
   private last = '';
+  /** The calling of his that he has last done something with, and where that is going on. */
+  private look = LOOKS.sword;
+  private middle?: Point;
+  /** Those that lie around her circles. */
+  private feathers: Stamp[] = [];
 
   /** Whether whoever is struck by this gets more than the light that every hit has. */
   static strikes = ({ type, remote, hostile }: Effect) => !remote && !hostile && (type === 'act' || type === 'palm' || type === 'pulse');
 
+  /** Everything is gone from the pools. */
+  clear() {
+    this.last = '';
+    this.middle = undefined;
+    this.feathers = [];
+  }
+
   /** Something that he does himself, once. What only repeats what his page has shown is not told here. */
   tell(e: Effect, now: number) {
-    const name = [e.type, e.skill, e.amount, e.ring, e.chained, now].join('/');
+    if (!DOES.includes(e.type)) return;
+    const to = e.to ?? e,
+      face = toward(e, to),
+      { amount: stage = 0, skill } = e,
+      name = [e.type, skill, stage, now, ...[e.x, e.z, to.x, to.z].map((n) => n.toFixed(1))].join('/');
     if (name === this.last && e.type !== 'palm') return;
     this.last = name;
-    const to = e.to ?? e,
-      face = toward(e, to);
+    this.look = LOOKS[e.by ?? 'sword'];
+    this.middle = skill === 'wheel' && stage < swords.wheel.flies ? e : skill === 'myriad' && stage < swords.myriad.falls ? to : undefined;
     if (e.type === 'rush') this.rush(e, to, face, now);
     else if (e.type === 'palm') this.palm(e, to, face, now);
     else if (e.type === 'cast' && e.by === 'seal') this.closes(e, to, now);
@@ -58,11 +77,22 @@ export class WorldDepths extends Layers {
     // A circle beats on for seconds. Only its first beat is a blow.
     if (type === 'pulse' && !cut.chained) return;
     const pierced = skill === 'thrust' || skill === 'issen';
-    this.burn(hit, way, look, { at: now + frames(look.after), whole: pierced && nth < FULL, size: skill === 'issen' ? 1.4 : 0.85, long: skill === 'issen' ? 1.5 : pierced ? 1.1 : 0.8 });
+    // Under the great ones of the seal the ground itself opens, and they have no way of their own.
+    const opens = skill === 'grand' || skill === 'unseal';
+    this.burn(hit, way, look, { at: now + frames(look.after), whole: pierced && nth < FULL, size: skill === 'issen' ? 1 : 0.8, long: opens ? 0 : skill === 'issen' ? 1.5 : pierced ? 1.1 : 0.8 });
     if (nth >= FULL) return;
     const [x, z] = [Math.sin(way), Math.cos(way)];
     this.kit.sparks.burst(chips, this.few(12), hit.x, 1, hit.z, x, 0.15, z, look.light, 1);
     this.kit.splinters.burst(slivers, this.few(5), hit.x, 0.9, hit.z, x, 0.35, z, by === 'fist' ? STONE : INK, 1);
+  }
+
+  /** One of the many small ones of a skill that goes on for a while: a scratch across him, and never a flash. */
+  grazes(hit: Point, now: number) {
+    const { look, middle } = this,
+      way = middle ? toward(middle, hit) + 1.2 : 0;
+    this.known.field.lit?.(hit, look.light);
+    if (middle) this.burn(hit, way, look, { at: now, whole: false, size: 0.5, long: 0.45 });
+    this.kit.sparks.burst(chips, this.few(4), hit.x, 1, hit.z, Math.sin(way), 0.2, Math.cos(way), look.light, 0.9);
   }
 
   private closing(at: number, life: number, p: Point, y: number, from: number, to: number, tint: Color, power: number) {
@@ -76,8 +106,10 @@ export class WorldDepths extends Layers {
   private pool(at: number, p: Point, size: number, life: number, tint = JADE, way = this.eye(p)) {
     Object.assign(this.print('swirl', at, life, p, 0.05, size, way, tint, { flat: true }), { starts: 0.35, grows: 0.18, cover: 0.85, seams: 0.5, cools: 2.5 });
   }
-  private crack(at: number, life: number, p: Point, radius: number, line: number) {
-    Object.assign(this.mark('crack', at, life, p, radius, INK, 0, 0.8), { line });
+  private crack(at: number, life: number, p: Point, radius: number, line: number, edge = HAZE) {
+    Object.assign(this.mark('crack', at, life, p, radius, INK, 0, 0.9), { line });
+    // Its edges are pale, or nobody would see it at night.
+    Object.assign(this.mark('crack', at, life * 0.8, p, radius * 0.97, edge, 0.3, 0.25), { line: line * 0.4 });
   }
   /** Dust and stones that are driven out along a fan, and the furrows they leave. */
   private fan(e: Point, face: number, reach: number, half: number, strong: number, now: number) {
@@ -103,7 +135,7 @@ export class WorldDepths extends Layers {
   private rush(e: Effect, to: Point, face: number, now: number) {
     const [x, z] = [Math.sin(face), Math.cos(face)],
       from = offset(e, face, -0.3);
-    this.hoop(now + frames(1), 0.2, offset(e, face, 0.55), 0.95, face, 0.78, 1.2);
+    this.hoop(now + frames(1), 0.2, offset(e, face, 0.55), 0.95, face, 0.66, 0.8, AIR, false, 0.35, 0.3);
     for (const side of [-0.16, 0.16]) this.furrow(now + frames(2), 1, offset(offset(e, face, 0.2), face + Math.PI / 2, side), offset(to, face + Math.PI / 2, side), 0.08, INK, 0.55);
     this.kit.sparks.burst(clouds, this.few(12), from.x, 0.15, from.z, -x, 0.3, -z, DUST, 1);
   }
@@ -120,9 +152,9 @@ export class WorldDepths extends Layers {
       sparks.burst(clouds, this.few(8), back.x, 0.8, back.z, x, 0.1, z, HAZE, 1);
       return;
     }
-    this.hoop(now, 0.2, back, 1.08, face, 0.95, 1.4);
-    this.hoop(now + frames(2), 0.24, offset(at, face, 1.05), 1.08, face, 1.25, 0.9);
-    if (tier > 1) this.hoop(now + frames(4), 0.24, offset(at, face, 1.6), 1.08, face, 0.9, 0.7);
+    this.hoop(now, 0.2, back, 1.08, face, 0.95, 1.2, AIR, false, 0.35, 0.3);
+    this.hoop(now + frames(2), 0.24, offset(at, face, 1.05), 1.08, face, 1.25, 0.8, AIR, false, 0.35, 0.22);
+    if (tier > 1) this.hoop(now + frames(4), 0.24, offset(at, face, 1.6), 1.08, face, 0.9, 0.6, AIR, false, 0.35, 0.2);
     if (tier > 2) this.gilt(now, at, 1.15);
     this.crack(now, 1.6, at, 1.1, 0.08);
     sparks.burst(clouds, this.few(30), back.x, 0.8, back.z, x, 0.1, z, HAZE, 1.05);
@@ -147,26 +179,26 @@ export class WorldDepths extends Layers {
         palms = offset(e, face, 0.95);
       this.burn(palms, face, LOOKS.fist, { at: now, size: 1 + 0.2 * notches, holds: notches, long: 0, heart: CHEST });
       this.hoop(now, 0.18, palms, CHEST - 0.05, face, 0.6 + 0.12 * notches, 1.3);
-      this.hoop(now + frames(2), 0.22, offset(e, face, 1.7), CHEST - 0.05, face, 0.95 + 0.14 * notches, 0.9);
-      this.fan(e, face, out.reach[notches], out.half[notches], 0.8 + 0.35 * notches, now);
+      if (notches) this.hoop(now + frames(2), 0.22, offset(e, face, 1.7), CHEST - 0.05, face, 0.95 + 0.14 * notches, 0.8, AIR, false, 0.35, 0.25);
+      this.fan(e, face, out.reach[notches], out.half[notches], 1 + 0.35 * notches, now);
       return;
     }
     if (skill === 'quake') {
       if (stage === fists.quake.strikes) {
         // Close to the ground, so that both of them are lit from below.
-        this.burn(e, face, LOOKS.fist, { at: now, size: 2.3, holds: 4, long: 0, heart: 0.28 });
+        this.burn(e, face, LOOKS.fist, { at: now, size: 1.6, holds: 3, long: 0, heart: 0.28 });
         this.crack(now, 3, e, quake.reach, 0.13);
         this.around(e, 0.9, 10, clouds, 4);
         this.around(e, quake.reach * 0.75, 9, plumes, 3, frames(2));
         splinters.burst(boulders, this.few(20), e.x, 0.1, e.z, 0, 1, 0, STONE);
       } else if (stage === fists.quake.answers) {
-        this.burn(e, face, LOOKS.fist, { at: now, size: 1.7, holds: 2, long: 0, heart: 0.25 });
+        this.burn(e, face, LOOKS.fist, { at: now, size: 1.3, holds: 1, long: 0, heart: 0.25 });
         for (let i = 0; i < 8; i++) {
           const p = offset(e, (i / 8) * TAU + 0.2, quake.again * 0.72),
             late = frames(i % 4);
-          this.streak('brushed', now + late, 0.42, p, -0.1, p, 1.2 + 0.2 * (i % 4), 0.3, HAZE, 0.25, 0.8);
-          sparks.burst(plumes, this.few(5), p.x, 0.15, p.z, 0, 1, 0, HAZE, 1.05, late);
-          splinters.burst(boulders, this.few(2), p.x, 0.1, p.z, 0, 1, 0, STONE, 0.8);
+          // Earth stands up in eight places, one after the other.
+          sparks.burst({ ...plumes, lift: [3, 6.5], scatter: 0.12, spread: 0.2 }, this.few(8), p.x, 0.15, p.z, 0, 1, 0, HAZE, 1.2, late);
+          splinters.burst(boulders, this.few(3), p.x, 0.1, p.z, 0, 1, 0, STONE, 0.8);
         }
         this.crack(now, 2, e, quake.again, 0.11);
       }
@@ -203,7 +235,7 @@ export class WorldDepths extends Layers {
     } else {
       const { reach } = chain.whirl;
       this.burn(e, face, LOOKS.fist, { at: now, size: 1.5, holds: 4, long: 0, heart: 0.35 });
-      for (let i = 0; i < 4; i++) this.hoop(now + frames(2 * i), 0.26, e, 0.15 + 0.5 * i, face + i * 0.9, reach * (0.8 - 0.1 * i), 1 - 0.14 * i, AIR, true);
+      for (let i = 0; i < 3; i++) this.hoop(now + frames(2 * i), 0.26, e, 0.15 + 0.65 * i, face + i * 0.9, reach * (0.82 - 0.12 * i), 0.8 - 0.12 * i, AIR, true, 0.35, 0.2);
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * TAU,
           p = offset(e, a, reach * 0.7);
@@ -224,12 +256,15 @@ export class WorldDepths extends Layers {
       end = offset(at, face, radius),
       { sparks } = this.kit;
     this.star(meets - frames(1), 0.24, end, 0.25, 0.85, JADE, 1.5);
-    for (let i = 0; i < 8; i++) {
-      const a = face + (i / 8) * TAU,
-        p = offset(at, a, radius * 0.98),
-        late = DRAWN * (0.2 + 0.1 * i);
-      Object.assign(this.print('quill', now + late, 1.5, p, 0.06, 0.95, a + 0.5, tint, { flat: true, root: 0.1 }), { cover: 0.8, fill: 0.5, cools: 1.5 });
-      sparks.burst(blots, this.few(2), p.x, 0.15, p.z, Math.cos(a), 0.7, -Math.sin(a), INK, 0.9, late);
+    // They lie in the way of the brush, each one a little over the next, like those on the rim of the drum.
+    const many = this.kit.plain ? 8 : 16;
+    this.feathers = this.feathers.filter(({ born, life }) => born + life > now);
+    for (let i = 0; i < many; i++) {
+      const a = face + ((i + 0.5) / many) * TAU,
+        p = offset(at, a, radius * 1.03),
+        late = (DRAWN * (i + 1)) / many;
+      this.feathers.push(Object.assign(this.print('quill', now + late, 1.6, p, 0.06, 1.15, a + Math.PI / 2 - 0.45, tint, { flat: true, root: 0.1 }), { cover: 0.9, fill: 0.6, cools: 1.5 }));
+      if (i % 2) sparks.burst(blots, this.few(2), p.x, 0.15, p.z, Math.cos(a), 0.7, -Math.sin(a), INK, 0.9, late);
     }
     if ((e.amount ?? 1) > 2) this.gilt(meets, at, radius * 1.04);
   }
@@ -238,6 +273,11 @@ export class WorldDepths extends Layers {
     const { skill, amount: stage = 0 } = e,
       { sparks } = this.kit,
       [x, z] = [Math.sin(face), Math.cos(face)];
+    if (stage === 0 && skill !== 'grand') {
+      // Her circle goes away from here, or goes up. So do they.
+      for (const f of this.feathers) if (f.print.mark === 'quill') f.life = Math.min(f.life, Math.max(0.01, now - f.born) + 0.2);
+      this.feathers = [];
+    }
     if (skill === 'shift') {
       if (stage === seals.shift.leaves) {
         // She comes apart into the stroke, which runs a little ahead of her.
@@ -258,7 +298,7 @@ export class WorldDepths extends Layers {
       if (stage === seals.grand.begins) this.pool(now + frames(2), to, 1.7, 0.7);
       if (stage !== seals.grand.strikes) return;
       const tint = inkFor(e);
-      this.burn(e, 0, LOOKS.seal, { at: now + frames(2), size: 3.2, holds: 5, long: 0, heart: 0.5 });
+      this.burn(e, 0, LOOKS.seal, { at: now + frames(2), size: 1.7, holds: 3, long: 0, heart: 0.35 });
       Object.assign(this.mark('ring', now, 0.9, e, grand.radius + 0.4, INK, 0, 0.95), { from: 0.12, line: 0.2 });
       // A second ring of strokes stands up inside the first, one after the other, and higher.
       for (let i = 0; i < 12; i++) {
@@ -273,8 +313,8 @@ export class WorldDepths extends Layers {
     }
     if (skill !== 'unseal' || stage !== seals.unseal.bursts) return;
     const { radius = array.radius } = e;
-    this.burn(e, 0, LOOKS.seal, { at: now + frames(1), size: 3, holds: 4, long: 0, heart: 0.7 });
-    this.star(now + frames(1), 0.26, e, 0.7, 2.4, JADE, 1.4, 0);
+    this.burn(e, 0, LOOKS.seal, { at: now + frames(1), size: 1.6, holds: 2, long: 0, heart: 0.35 });
+    this.star(now + frames(1), 0.24, e, 0.5, 1.9, JADE, 1.1, 0);
     // What is left is a pool as wide as the circle was.
     this.pool(now, e, radius * 1.7, 2);
     for (let i = 0; i < 8; i++) this.vein(now + frames(1), offset(e, (i / 8) * TAU, 0.6), (i / 8) * TAU, radius * 0.7, 1.8, i % 2 ? 1 : -1);
@@ -311,8 +351,8 @@ export class WorldDepths extends Layers {
           end = offset(to, face, 0.7);
         this.streak('brushed', now, 0.34, from, 0.95, end, 0.95, 0.13, INK, 0, 0.95);
         this.streak('cut', now + frames(2), 0.26, from, 0.95, end, 0.95, 0.09, soul, 2.6).pull = 1;
-        this.furrow(now, 1.1, from, end, 0.17, INK, 0.75);
-        this.furrow(now + frames(2), 0.4, from, end, 0.045, soul, 0.2, 1);
+        this.scar(now, 1.4, from, end, 0.24, INK, 0.8);
+        this.scar(now + frames(2), 1.1, from, end, 0.05, soul, 0.3, 0.8);
         for (let i = 1; i < 5; i++) {
           const p = offset(from, face, (distance(from, end) * i) / 5);
           sparks.burst(motes, this.few(5), p.x, 0.9, p.z, 0, 0.6, 0, soul, 1, frames(2));
@@ -326,8 +366,8 @@ export class WorldDepths extends Layers {
         end = offset(to, face, 1.1);
       this.streak('cut', now, frames(16), from, 1.05, end, 1.05, 0.15, soul, 3.2).pull = 1;
       this.streak('brushed', now, 0.45, from, 0.98, end, 0.98, 0.2, INK, 0, 0.9);
-      this.furrow(now + frames(2), 2.4, from, end, 0.22, INK, 0.8);
-      this.furrow(now + frames(2), 0.6, from, end, 0.05, soul, 0.2, 1.3);
+      this.scar(now + frames(2), 2.6, from, end, 0.32, INK, 0.85);
+      this.scar(now + frames(2), 2, from, end, 0.06, soul, 0.3, 1);
       for (let i = 0; i < 7; i++) {
         const p = offset(from, face, (distance(from, end) * (i + 0.5)) / 7);
         // Drops that take their time to fall.
@@ -336,9 +376,13 @@ export class WorldDepths extends Layers {
       return;
     }
     if (skill === 'wheel' && stage === swords.wheel.flies) {
-      for (const [i, far] of [0.9, 1.25, 1.6].entries()) this.hoop(now + frames(2 * i), 0.24, e, 0.95 - 0.2 * i, i * 1.1, WHEEL.reach * far, 1.1 - 0.25 * i, soul, true);
+      for (const [i, far] of [0.85, 1.2, 1.55].entries()) this.hoop(now + frames(2 * i), 0.24, e, 0.95 - 0.25 * i, i * 1.1, WHEEL.reach * far, 0.9 - 0.15 * i, soul, true, 0.35, 0.09);
       this.burn(e, 0, LOOKS.sword, { at: now, size: 1.3, holds: 1, long: 0 });
-      Object.assign(this.mark('ring', now, 2, e, WHEEL.reach * 1.05, INK, 0, 0.7), { from: 0.8, line: 0.12 });
+      // The face of the drum that he stood on stays burned into the ground.
+      const drum = this.kit.faces.stamp(now + frames(4), 2, e.x, e.z, WHEEL.reach * 0.8);
+      drum.tint.copy(soul);
+      Object.assign(drum, { turn: 0, power: 0.15, cover: 0.65 });
+      Object.assign(this.mark('ring', now, 2, e, WHEEL.reach * 0.86, INK, 0, 0.8), { from: WHEEL.reach * 0.82, line: 0.12 });
       for (let i = 0; i < 6; i++) {
         const a = (i / 6) * TAU + 0.3;
         this.furrow(now + frames(3), 1.6, offset(e, a, WHEEL.reach * 0.9), offset(e, a + 0.12, wheel.out * 0.8), 0.13, INK, 0.65);
@@ -346,10 +390,9 @@ export class WorldDepths extends Layers {
       return;
     }
     if (skill !== 'myriad' || stage !== swords.myriad.falls) return;
-    this.burn(to, 0, LOOKS.sword, { at: now, size: 4, holds: 7, long: 0, heart: 0.9 });
+    this.burn(to, 0, LOOKS.sword, { at: now, size: 2.3, holds: 5, long: 0, heart: 0.5 });
     this.star(now, 0.36, to, 1, 4.2, soul, 1.6, 0);
-    this.crack(now, 3, to, myriad.radius * 1.25, 0.16);
-    this.pool(now, to, myriad.radius * 1.5, 3, soul);
+    this.crack(now, 3, to, myriad.radius * 1.25, 0.16, soul);
     this.around(to, 1, 12, clouds, 5);
     this.around(to, myriad.radius * 0.7, 10, plumes, 3, frames(3));
     splinters.burst({ ...boulders, lift: [4, 7.5] }, this.few(30), to.x, 0.2, to.z, 0, 1, 0, STONE);
