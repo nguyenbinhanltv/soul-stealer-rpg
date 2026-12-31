@@ -23,6 +23,9 @@ const MOST = 16;
 /** Which way an earlier blow of the same chain went through somebody, and which it was. */
 type Wound = { at: Point; way: number; nth: number; when: number };
 
+/** `rises`: the last blow comes from below and lifts him, which only the Tower has. */
+export type Told = Effect & { rises?: true };
+
 export class WorldBlows extends Layers {
   private wounds: Wound[] = [];
 
@@ -188,7 +191,7 @@ export class WorldBlows extends Layers {
   }
 
   /** Somebody has been struck. `nth`: how many the same blow has struck before him. */
-  lands(hit: Point, cut: Effect, nth: number, now: number) {
+  lands(hit: Point, cut: Told, nth: number, now: number) {
     const calling = cut.by ?? 'sword',
       ahead = toward(cut, cut.to ?? hit),
       face = distance(cut, hit) < 0.05 ? ahead : toward(cut, hit),
@@ -201,7 +204,7 @@ export class WorldBlows extends Layers {
 
   /** A line through him the way of the blade, a thinner one a little aside, splinters, and a scratch of ink across the ground. What the
    * cuts before it have left lights up once more, and under the last one it breaks open. */
-  private slashed(p: Point, { amount = 1, form }: Effect, ahead: number, face: number, whole: boolean, now: number) {
+  private slashed(p: Point, { amount = 1, form, rises }: Told, ahead: number, face: number, whole: boolean, now: number) {
     const { sparks, splinters, stamps } = this.kit,
       last = amount === 3,
       falls = last && !form,
@@ -212,7 +215,7 @@ export class WorldBlows extends Layers {
       many = last ? 1.5 : 1;
     this.burn(p, way, LOOKS.sword, {
       ...{ at: now, whole, size: last ? 1.25 : 1, holds: last ? 2 : 0 },
-      ...(falls ? { long: 0.5, high: [2.75, 0.12] } : through ? { long: 1.25, high: [1.05, 0.98] } : amount === 2 ? { high: [0.72, 1.35] } : {}),
+      ...(falls ? { long: 0.5, high: rises ? [0.12, 2.9] : [2.75, 0.12] } : through ? { long: 1.25, high: [1.05, 0.98] } : amount === 2 ? { high: [0.72, 1.35] } : {}),
     });
     const old = this.wound(p, way, amount, now);
     for (const w of old) {

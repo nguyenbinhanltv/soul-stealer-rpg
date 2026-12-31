@@ -34,6 +34,8 @@ export const DEFAULTS = {
    * of light on him, then only what is torn loose and written on the ground. See worldBlows.ts for the three blows and
    * worldDepths.ts for the skills. It is best seen together with `feel`. */
   layers: true,
+  /** The same for one's own three blows and Q, E, R and F in the Tower, see vfx/layered.ts. */
+  tower_layers: false,
   /** Whom he sets out as in the Tower. It only hides the choice: the rules know every calling with it or without. */
   tower_classes: true,
   /** Tầng Kiếp: whoever has come far enough may swear one to three hard rules before he sets out in the Tower, and the board has boards of

@@ -5,6 +5,7 @@ import type { Panel } from './beyond';
 import type { Environment } from './environment';
 import type { PassMeter } from './meter';
 import type { Stage } from './stage';
+import type { TowerLens } from './towerLens';
 
 /**
  * Objects are drawn by the main camera on layer 0. Those that should also show
@@ -179,6 +180,8 @@ export interface RenderContext {
   /** Whoever draws outside the main pass says so here. */
   readonly meter: PassMeter;
   readonly stages: Stages;
+  /** What his own great skills do to the whole picture. With it his blows and skills are drawn in layers, see vfx/layered.ts. */
+  readonly lens?: TowerLens;
   /** Where the interface lies over the picture. Replaced, never mutated, a few times a second. */
   panels: readonly Panel[];
   /** Replaced, never mutated, when the quality level changes. */
