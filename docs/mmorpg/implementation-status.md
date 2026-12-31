@@ -4,6 +4,8 @@
 
 **Phạm vi thử nội bộ hiện tại.** Đếm 40 mã E01–34 và V01–06 ở bảng bên dưới, mỗi mã tính một lần. Có 27 mã hoàn tất, 7 mã còn thiếu bằng chứng hoặc chưa đạt, 5 mã cần điều kiện bên ngoài và 1 mã chưa làm. E09 chỉ tính đăng nhập, liên kết và bảo toàn dữ liệu. E13 dùng mốc 5 phút. Phần Nhẹ chân của E12 đã chốt, Lưỡi rộng ở bãi đông đã có luật mới và số đo. E27 đạt các tình huống mã nguồn, chưa có bốn máy thật.
 
+**Từ 30–31/12/2026.** Nền và sáu nhóm đã mở trên trang thật, gồm `account`, `arena`, bốn chiêu, truyện, phụ bản, `arts`, thú, tự săn và ải săn ([bàn giao](handoff.md)). `ranked`, `season`, `guild`, `market` còn đóng. Chủ dự án bỏ yêu cầu sao lưu ngoài máy chủ, đã thử một điện thoại thật và chơi thử, và để việc đo sức chứa lại sau. Các số 27, 7, 5, 1 ở trên vẫn là số của đợt rà 28/12.
+
 **Mốc đối chiếu cũ.** Bảng số dưới đây chép kết quả của `codex/world-open-criteria` trước các thay đổi phạm vi. Khi đó 375/399 tiêu chí đạt, 24 còn mở. Bảng tổng hợp không gắn từng dòng trong 399 tiêu chí với mã cụ thể. Vì vậy không cộng số nhóm vừa xử lý vào 375 hay tính phần bỏ khỏi phạm vi là một ca đã qua.
 
 | Nhóm | Trước đợt rà | Sau đợt rà cũ | Tổng |
@@ -22,7 +24,7 @@
 | Mã | Trạng thái | Còn thiếu |
 | --- | --- | --- |
 | E01 | DONE | Số đo và ảnh của ba hồ sơ mẫu nằm ở [phục hồi và số đo](expansion-recovery.md#so-do) |
-| E02 | BLOCKED | Sao lưu định kỳ ngoài nút, chủ dự án tự cài. Phục hồi trên cùng máy và quay lại bản đang chạy thật đã qua |
+| E02 | BLOCKED | Sao lưu định kỳ ngoài nút: chủ dự án quyết ngày 30/12/2026 không cần, nên không còn ai làm. Phục hồi trên cùng máy và quay lại bản đang chạy thật đã qua |
 | E03 | DONE | |
 | E04 | DONE | |
 | E05 | DONE | |
@@ -44,12 +46,12 @@
 | E23 | BLOCKED | Người trực thật |
 | E24 | BLOCKED | Kênh chữ, chờ có người kiểm duyệt |
 | E25 | DONE | |
-| E26 | PARTIAL | Mẫu trận thật đủ lớn |
+| E26 | PARTIAL | Mẫu trận thật đủ lớn. Võ Đài mở từ 31/12/2026, `ranked` chờ 30 trận giữa người thật |
 | E27 | DONE | Hiệp, người thay và giữ chỗ đã có. Chưa thử trên bốn thiết bị thật |
 | E28–30 | DONE | |
 | E31 | PARTIAL | Nơi nhận báo động do người vận hành chọn. Đối soát hằng ngày, cân đối từng loại hàng và bù hàng giao sai đã có |
-| E32 | BLOCKED | Người tự nguyện và máy thật |
-| E33 | BLOCKED | T14 dừng theo yêu cầu. T16 cần sao lưu ngoài nút |
+| E32 | BLOCKED | Người tự nguyện và máy thật. Ngày 30/12/2026 chủ dự án đã thử một điện thoại thật và chơi thử, không ghi số |
+| E33 | BLOCKED | T14 dừng theo yêu cầu, đo sức chứa để sau (30/12/2026). Phần sao lưu ngoài nút của T16 đã bỏ |
 | E34 | MISSING | Chờ E21, E27 và E33 trước khi xét raid tám người và đấu bang 4v4 |
 | V01–03 | DONE | |
 | V04 | PARTIAL | Người chơi thật |
@@ -150,7 +152,7 @@ Sáu người rà riêng từng mặt, một người phản biện, rồi mới
 - Nếu hai lời chào tới liền nhau, trang được nối lại bằng phiên trung gian cho tới lúc xác nhận phiên mới. Thay tab chủ động và thu hồi phiên đều xóa mã dự phòng. Có ca từ chối tab lạ trong `tests/world/gateway.test.ts`.
 - `src/ui/road.ts` chỉ gắn lựa chọn thời lượng cũ cho nhân vật hợp lệ đầu tiên đọc được. Thử trình duyệt dùng chung, bộ nhớ bị chặn và đổi người trong `tests/world/road.test.ts`.
 
-Hai con đường của Trận sư, mô phỏng 60 lượt mỗi đường và đỡ đúng 60% số đòn: vào tầm rồi đứng tại chỗ thì xong khoảng 60% ở Đường trúc và 67% ở Lối hẹp, lùi lại khi quái tới gần 3 m thì xong 100%. Chủ dự án xem lại độ khó trước khi bật `arts`.
+Hai con đường của Trận sư, mô phỏng 60 lượt mỗi đường và đỡ đúng 60% số đòn: vào tầm rồi đứng tại chỗ thì xong khoảng 60% ở Đường trúc và 67% ở Lối hẹp, lùi lại khi quái tới gần 3 m thì xong 100%. Chủ dự án xem lại độ khó trước khi bật `arts` (`arts` đã mở từ 31/12/2026).
 
 ## Mô phỏng một năm
 

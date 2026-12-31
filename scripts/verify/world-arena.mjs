@@ -118,11 +118,13 @@ try {
   const begun = a.frame.tick;
   let shown = false,
     chose = false,
-    answered = begun;
+    answered = begun,
+    round = 0;
   while (a.frame.duel) {
     const foe = rival(a);
-    // A match in which somebody never lifts a hand counts for nobody.
-    if (b.frame.duel && b.frame.tick - answered > 4 * 60) {
+    // A match in which somebody never lifts a hand counts for nobody. One who does it all the time can win, and she must not.
+    if (b.frame.duel && !b.frame.duel.count && (b.frame.duel.round !== round || b.frame.tick - answered > 15 * 60)) {
+      ({ round } = b.frame.duel);
       answered = b.frame.tick;
       await b.ask('second');
     }
@@ -206,8 +208,9 @@ try {
   await b.page.waitForTimeout(500);
   await b.shot('arena-home-small');
 
-  // The ring by the lake leads into the same rooms and back.
+  // The ring by the lake leads into the same rooms and back. The page of the arena takes a moment to go, and has a button of the same name.
   for (const p of players) {
+    await p.page.locator('.hub-page').waitFor({ state: 'detached' });
     await p.press('Đồng hành');
     await p.press('Tranh đèn');
     await p.page.getByRole('button', { name: 'Bật cờ · Tìm đối thủ', exact: true }).waitFor({ timeout: 20000 });

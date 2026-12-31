@@ -1,6 +1,6 @@
 # Hồn Kiếm · Mở rộng MMORPG sau Băng Hồ
 
-**Kế hoạch thiết kế và triển khai, 27/12/2026.** Mốc đối chiếu là [PR #199](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/199), bản [0fc3953](https://github.com/nguyenbinhanltv/soul-stealer-rpg/commit/0fc39536df894576fae4c4ea128651ef641d2414) trên web. Chạy `pnpm world:realms` để chơi bản đang phát triển. Xem [những phần đã có và còn thiếu](handoff.md) cùng [cách kiểm tra](expansion-recovery.md). Nhánh này chưa phát hành. Các mục tiêu số vẫn cần đo với người chơi thật.
+**Kế hoạch thiết kế và triển khai, 27/12/2026.** Mốc đối chiếu là [PR #199](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/199), bản [0fc3953](https://github.com/nguyenbinhanltv/soul-stealer-rpg/commit/0fc39536df894576fae4c4ea128651ef641d2414) trên web. Chạy `pnpm world:realms` để chơi bản đang phát triển. Xem [những phần đã có và còn thiếu](handoff.md) cùng [cách kiểm tra](expansion-recovery.md). Nhánh này chưa phát hành. Các mục tiêu số vẫn cần đo với người chơi thật. Dòng về nhánh là của ngày 27/12. Từ 31/12/2026 phần lớn đã mở trên bản công khai, còn đóng là đấu hạng, mùa, bang hội, chợ và bãi PvP cũ (`pvp`), xem [thứ tự mở](operations.md#mo-nhom).
 
 [Võ cảnh và đường tu](realm-progression.md) · [Nghiên cứu Kiếm Lai](kiem-lai-research.md) · [Nhịp cày và kinh tế](expansion-balance.md) · [34 đầu việc chính và 6 phần mở rộng](expansion-delivery.md) · [Bản chơi hiện tại](operations.md) · [Kết quả đo](playtest.md#checklist)
 
@@ -287,6 +287,8 @@ Mỗi run có ID, phiên bản nội dung, thành viên, hạt giống, điểm 
 <a id="pvp"></a>
 ## 11. PvP thế giới mở theo lựa chọn · 8.2
 
+**Đã đổi.** Đấu giữa người chơi nay là [Võ Đài](classes.md#võ-đài) (`arena`, mở từ 31/12/2026), còn cờ `pvp` của cách đấu cũ ở Băng Hồ đóng hẳn. Mỗi người đấu bằng số của Thế Giới Mở, và có lựa chọn `Cân bằng` cho số bằng nhau. Trước đó mục này định một bộ số PvP chuẩn hóa. Phần dưới giữ lại làm thiết kế của bãi tranh đèn ngoài thế giới, chưa mở.
+
 **Khu đầu tiên** là một nhánh bờ ngoài Băng Hồ, có lối vòng an toàn. Bến, miếu, thuyền, điểm hồi sinh, vùng NPC, đường nhiệm vụ chính, cổng và chỗ gọi Thạch Vệ luôn an toàn. Tại nhánh bờ có thể thấy người khác đang giao đấu. Chỉ gây sát thương khi cả hai bên đã đăng ký hợp lệ với máy chủ. Tách khỏi chế độ duel của sân hồ.
 
 | Bước | Quy tắc máy chủ | Dấu hiệu trên màn hình |
@@ -297,7 +299,7 @@ Mỗi run có ID, phiên bản nội dung, thành viên, hạt giống, điểm 
 | Hạ hoặc rút | Gục về điểm an toàn, 10 giây bảo hộ hoặc đến khi ra đòn. Muốn tắt cờ cần thoát giao tranh 15 giây. Vào vùng an toàn luôn chặn sát thương, bỏ cuộc giữa trận không nhận thưởng | Hiện kết quả, bảo hộ, thời điểm có thể vào lại. Không rơi XP, tro, hồn đã chốt hoặc đồ |
 | Lỗi hoặc mất mạng | Giữ thực thể theo quy tắc trận trong bãi, không tự bật lại cờ ở bến. Nếu cả vùng lỗi thì vô hiệu kết quả chưa chốt | Trở lại đúng trạng thái đã xác nhận. Có nút chặn và báo cáo theo ID trận |
 
-Dùng bộ thông số PvP riêng, chuẩn hóa HP, lực, tốc độ, số ô kỹ năng, tắt thưởng phẩm chất, thú, vật phẩm tiêu hao và các sở trường chuyên tu. Võ cảnh và danh hiệu không thêm sức mạnh PvP. Cho cả hai chọn từ cùng bộ kỹ năng mẫu và họ kiếm. Đo riêng độ trễ, cửa sổ đỡ, thời gian hạ, tỷ lệ ưu thế theo gốc và thiết bị. Mục tiêu thử là trung vị 25–60 giây/trận và 45–55% thắng mỗi nhánh trong các cặp ngang trình khi mẫu đủ lớn. Chưa đủ mẫu thì công bố số trận và khoảng bất định, không chỉnh theo một trận.
+Thiết kế cũ (27/12/2026), đã thay như ghi ở đầu mục: dùng bộ thông số PvP riêng, chuẩn hóa HP, lực, tốc độ, số ô kỹ năng, tắt thưởng phẩm chất, thú, vật phẩm tiêu hao và các sở trường chuyên tu. Võ cảnh và danh hiệu không thêm sức mạnh PvP. Cho cả hai chọn từ cùng bộ kỹ năng mẫu và họ kiếm. Đo riêng độ trễ, cửa sổ đỡ, thời gian hạ, tỷ lệ ưu thế theo gốc và thiết bị. Mục tiêu thử là trung vị 25–60 giây/trận và 45–55% thắng mỗi nhánh trong các cặp ngang trình khi mẫu đủ lớn. Chưa đủ mẫu thì công bố số trận và khoảng bất định, không chỉnh theo một trận.
 
 Công dành cho giữ đèn và hoàn thành trận hợp lệ. Cùng cặp tài khoản chỉ có thưởng trang trí lần đầu trong 24 giờ, đấu lại vẫn được. Truy vết tự nhường, cặp thắng đổi lượt, bỏ cuộc liên tiếp và cắm chốt hồi sinh để người vận hành xem. Không tự khóa tài khoản dựa trên IP chung.
 
@@ -343,7 +345,7 @@ Thứ tự làm ở E09, trước kho đồ có giá trị và giao dịch. Đ�
 
 **Ràng buộc kỹ thuật.** Dùng thư viện OIDC duy trì tích cực với Authorization Code và PKCE S256. Cặp `issuer + subject` là định danh ngoài, tách khỏi tên hiển thị. Kiểm tra issuer, audience, chữ ký, hạn, state, nonce và URL trả về cố định. Vé liên kết một lần gắn phiên khách và đích ban đầu. Lưu trạng thái chuyển hướng riêng ở máy chủ để xử lý trình duyệt quay về từ nhà cung cấp khi cookie chơi có `SameSite=Strict`. Kết thúc liên kết bằng xác nhận cùng nguồn, kiểm tra lại cookie khách ban đầu và khóa định danh. Xem [OpenID Connect Core, mục 5.7](https://openid.net/specs/openid-connect-core-1_0.html#ClaimStability) và [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700.html#section-2.1).
 
-Sau khi giao dịch thành công, giữ UUID nhân vật, xoay phiên, đóng socket cũ và vô hiệu mã khôi phục khách. Một thiết bị đang điều khiển cho mỗi kiếm sĩ. Thông tin nhạy cảm chỉ ở phía máy chủ và cookie HttpOnly phù hợp phạm vi. Không lưu token ở localStorage, log, URL phân tích hoặc gói web. Kiểm tra Origin cho lệnh thay đổi, hạn mức theo phiên và tài khoản, xác thực lại khi đổi liên kết hoặc quyền quan trọng. Không dùng chung cookie, tài khoản hoặc bảng điểm với sân hồ.
+Sau khi giao dịch thành công, giữ UUID nhân vật, xoay phiên, đóng socket cũ và vô hiệu mã khôi phục khách. Một thiết bị đang điều khiển cho mỗi kiếm sĩ. Thông tin nhạy cảm chỉ ở phía máy chủ và cookie HttpOnly phù hợp phạm vi. Không lưu token ở localStorage, log, URL phân tích hoặc gói web. Kiểm tra Origin cho lệnh thay đổi, hạn mức theo phiên và tài khoản, xác thực lại khi đổi liên kết hoặc quyền quan trọng. Một tài khoản dùng chung cho mọi chế độ, theo quyết định ngày 28/12/2026: [tiến trình Tháp nằm trên tài khoản](operations.md#thap) (`tower`, mở từ 31/12/2026), chơi Tháp không cần kiếm sĩ và không chiếm chỗ. Trước ngày đó mục này cấm dùng chung cookie, tài khoản và bảng điểm với sân hồ.
 
 **Đạt khi** khách cũ có hoặc không có mã, hai callback đến một lúc, hai khách cùng liên kết một danh tính, đổi trình duyệt giữa chừng, đăng xuất thiết bị cũ, hết hạn giữa trận và mất dịch vụ đăng nhập đều không tạo hai chủ. So sánh trước và sau từng mục XP, phần dư, thông thạo, ba bộ, túi vân, cơ chế bảo đảm ấn, điểm đến, quyền nhận và lịch sử biên nhận.
 

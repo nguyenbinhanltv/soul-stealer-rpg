@@ -2,16 +2,16 @@
 
 [Cách thử và phiếu ghi](operations.md#nguoi-choi) · [Theo dõi nhịp cày](expansion-recovery.md) · [Ticket E32](expansion-delivery.md#tickets) · [Kết quả bản đầu](playtest.md)
 
-**Chưa có người chơi nào thử bản mở rộng.** Mọi con số dưới đây do chương trình tạo ra trên một máy Mac ngày 27 và 28/12/2026, trên nhánh `codex/mmorpg-depth`. Chúng chỉ ra chỗ hụt và chỗ thừa trong luật. Chúng không cho biết game có vui, có dễ hiểu hay có ai quay lại không.
+**Chưa có số liệu nào từ người chơi.** Ngày 30/12/2026 chủ dự án đã tự thử trên điện thoại thật và chơi thử, không ghi số. Mọi con số dưới đây do chương trình tạo ra trên một máy Mac ngày 27 và 28/12/2026, trên nhánh `codex/mmorpg-depth`. Chúng chỉ ra chỗ hụt và chỗ thừa trong luật. Chúng không cho biết game có vui, có dễ hiểu hay có ai quay lại không.
 
 | Cần biết | Hiện có |
 | --- | --- |
 | 12 người mới, từ lần đầu vào Bến Đèn | chưa có số liệu |
 | Ngày 1, 7, 30, 90, 180 | chưa có số liệu, chưa mốc nào bắt đầu tính |
-| iPhone và Android thật | chưa có số liệu |
+| iPhone và Android thật | 30/12: chủ dự án thử một điện thoại thật, chưa có số liệu |
 | Đăng nhập với nhà cung cấp thật | 28/12: chủ dự án đăng nhập bằng Google và chơi được. Chưa thử máy thứ hai, chưa thử xóa kiếm sĩ bằng tài khoản thật |
 | Trận đấu, bang và chợ giữa người thật | chưa có số liệu |
-| Sức chứa trên bốn chỗ mỗi vùng | chưa có số liệu, phép đo tải đang dừng theo yêu cầu |
+| Sức chứa trên bốn chỗ mỗi vùng | chưa có số liệu, chủ dự án để đo sau (30/12) |
 
 <a id="nam"></a>
 ## Một năm mô phỏng
@@ -180,6 +180,8 @@ Lượt đầu chỉ dò ba thứ đó. Ngày 31/12 chương trình dò thêm ph
 | Ải săn | `tower-gate` 426, `ladders` 397, `dungeons` 272, `hunt-rooms` 215, `lords` 183, `rift` 171, `boards` 51, `hunts` 39 | đạt |
 | Ải săn | `years` 68 | **chưa đạt**: nhịp 10 phút có 25 buổi liền không có mốc mới, giới hạn 14. Mã trên `main` và bộ `all` cho cùng con số |
 
+Sau lượt này, bản cân bằng lại (#296) sửa `world-years` để vào đúng cửa ba thủ lĩnh và lệnh đó đạt. `world-builds.mjs --without=stature` còn đỏ ở nét Nhẹ chân. Cả hai nhóm đã mở ngày 31/12.
+
 **Những gì hỏng khi chỉ mở một phần, đã sửa**
 
 - Truyện dẫn tới chương V và VI trong khi phụ bản còn đóng. Giờ truyện nghỉ và trang nói lý do.
@@ -250,7 +252,7 @@ Phiếu 12 người trong [operations.md](operations.md#nguoi-choi) chỉ hỏi 
 <a id="quyet-dinh"></a>
 ## Quyết định tạm thời
 
-**Giữ** là dùng nguyên luật hiện tại cho lượt thử đầu. **Sửa** là có lỗi đã thấy, cần xử lý trước khi mời người. **Chưa bật** là giữ cờ tắt tới khi đủ điều kiện ở cột cuối. Tệp triển khai trong kho đặt `WORLD_FEATURES` là `realm,classes` từ 28/12/2026. Xem lại từng dòng khi có phiếu của người thật.
+**Giữ** là dùng nguyên luật hiện tại cho lượt thử đầu. **Sửa** là có lỗi đã thấy, cần xử lý trước khi mời người. **Chưa bật** là giữ cờ tắt tới khi đủ điều kiện ở cột cuối. Từ 31/12/2026 trang thật mở nền và cả sáu nhóm của [Mở nhóm](operations.md#mo-nhom), trước đó từ 28/12 chỉ có `realm,classes`. `ranked`, `season`, `guild` và `market` còn đóng. Xem lại từng dòng khi có phiếu của người thật.
 
 | Tính năng | Quyết định | Lý do | Xem lại khi |
 | --- | --- | --- | --- |
@@ -268,7 +270,7 @@ Phiếu 12 người trong [operations.md](operations.md#nguoi-choi) chỉ hỏi 
 | Chợ bến, gồm đơn thợ, trao tay, mua ngay, đấu giá | Chưa bật | Sổ khớp trong bài thử, nhưng chưa ai mua bán, chưa đặt lịch đối soát hằng ngày. Còn tiền hoặc hàng đang treo thì không lùi phiên bản được | Đã đặt lịch `world-audit.mjs` có báo động, đã phục hồi thử ngoài máy, và đăng nhập thật hoạt động |
 | Truyền dạy | Giữ | Kiếm mượn không theo người học ra ngoài, không cho sức mạnh | Người dạy bỏ sau lần đầu |
 | Hồi tưởng và bến nhà | Giữ | Chỉ thay cảnh và đồ trang trí | Có số người dùng lại sau tuần đầu |
-| Đăng nhập và liên kết | Chưa bật | Mới thử với máy cấp danh tính giả lập. Khách vẫn chơi được đủ sức mạnh | Thử xong với nhà cung cấp thật, gồm bỏ dở và đổi trình duyệt |
+| Đăng nhập và liên kết | Đã bật | Mở từ 31/12, trước đó chờ vì mới thử với máy cấp danh tính giả lập. Khách vẫn chơi được đủ sức mạnh | Có lỗi khi người thật bỏ dở hoặc đổi trình duyệt |
 | HUD trên màn nhỏ | Giữ | Hai chỗ che ghi ở trên đã hết trên 20 cỡ màn giả lập. Chưa cầm thử máy nào | Có người chơi trên điện thoại nhỏ và nút hệ thống che HUD |
 | Phụ bản tám người | Chưa bật | Cần nâng số chỗ mỗi vùng trước, mà chưa có số đo tải | E33 đạt |
 

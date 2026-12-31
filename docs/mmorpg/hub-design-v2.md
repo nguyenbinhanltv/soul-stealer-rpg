@@ -16,6 +16,8 @@ Giải nén cả thư mục, mở `index.html` trong trình duyệt có WebGL 2.
 - **TARAE** mở một trong chín ảnh từ video kèm thời điểm, ưu tiên ảnh ứng với bảng đang xem. Trong các [cặp khung hình](../../artifacts/hub-design-v2/proof/reference-vs-hub.html) và [cặp tu luyện](../../artifacts/hub-design-v2/proof/study.html), bấm ảnh trái để phóng to, ảnh phải để vào cảnh Hồn Kiếm.
 - **Thoát 3D** về tình huống mô phỏng. Dùng nút sáng phía dưới để đi hết 11 bước, từ mở bản đồ, nhận lời mời, xem đồ, thoát hiểm đến kiểm tra nhật ký. **Game gốc** và **So sánh** đặt lại tình huống và dùng ảnh đã chụp. Kéo đường chia để đối chiếu. Nếu thiếu ảnh đúng lớp, cỡ hoặc cảnh, bộ chọn trở về cặp có sẵn. Các bảng mới dùng cảnh nền gần nhất.
 
+Đó là phím của bản thử. Trong game, từ 31/12/2026 Q, E, R, F là bốn chiêu, T tự đánh, B mở Phổ, G bản đồ, H Đồng hành, C tương tác ([bảng đầy đủ](hub-implementation.md#cách-chơi)). Trước đó game dùng gần giống bản thử.
+
 ## Từ hai video đến giao diện
 
 Video người dùng cung cấp là bản Gamescom dài 08:33, mã `rd0Qm6B6j2g`. Các mốc dưới đây thuộc bản này. Nghiên cứu trước đó dùng [video 51:37](https://www.youtube.com/watch?v=1MTbqojrRVw). Đọc [đối chiếu đã hiệu chỉnh](https://github.com/nguyenbinhanltv/soul-stealer-rpg/blob/76550f4/docs/mmorpg/tarae-evidence.md), [ghi chép giao diện](https://github.com/nguyenbinhanltv/soul-stealer-rpg/blob/76550f4/docs/mmorpg/tarae/notes/u-interface.md) và [luật chiến đấu](https://github.com/nguyenbinhanltv/soul-stealer-rpg/blob/76550f4/docs/mmorpg/tarae/notes/p-combat.md) cùng nhau. Mốc 8,7% của UI-01 là ước tính theo khung video dài, không phải chỉ tiêu cho mọi màn hình.

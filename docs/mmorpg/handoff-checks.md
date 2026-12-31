@@ -1,6 +1,6 @@
 # Hồn Kiếm · Phần chờ duyệt sau #242 và #243
 
-[Bản nháp #245](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/245) đã nhận `main` đến [`1c3b972`](https://github.com/nguyenbinhanltv/soul-stealer-rpg/commit/1c3b972dbc1b0bb40c055b9d07ff2326137f0dc0). [#246](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/246) đã sửa riêng biểu tượng mốc hồn của Hub II trên `main`.
+[#245](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/245), lúc viết còn là bản nháp, đã merge ngày 28/12/2026. Nó đã nhận `main` đến [`1c3b972`](https://github.com/nguyenbinhanltv/soul-stealer-rpg/commit/1c3b972dbc1b0bb40c055b9d07ff2326137f0dc0). [#246](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/246) đã sửa riêng biểu tượng mốc hồn của Hub II trên `main`.
 
 Các số đo dưới đây lấy trên Mac **trước khi ghép Hub II** với PostgreSQL tạm và nhân vật giả. Đã dừng kiểm thủ công khi chốt gộp hai PR. Không coi kết quả cũ là xác nhận giao diện mới. Xem [thống kê theo mã](implementation-status.md) và [bằng chứng tích hợp](tarae-handoff.md).
 
@@ -17,7 +17,7 @@ Trong 7.300 buổi, 4.254 buổi chưa mở mốc dài hạn mới. Chuỗi dài
 
 ## Các lỗi được sửa riêng
 
-Đọc [tình huống gốc](flag-review.md) để đối chiếu từng mã. Tất cả thay đổi ở bảng này chờ duyệt.
+Đọc [tình huống gốc](flag-review.md) để đối chiếu từng mã. Các thay đổi ở bảng này đã vào `main` cùng #245.
 
 | Mã | Kết quả mong đợi sau sửa |
 | --- | --- |
@@ -47,6 +47,8 @@ node scripts/verify/world-restore.mjs --from-fixture artifacts/from-ci/restore-f
 Đối chiếu nguồn, đích, số bản ghi, số dư, biên nhận và đồ ký gửi. Di chuyển mẫu giả giữa hai máy chỉ kiểm được khả năng đọc dữ liệu. E02/T16 còn cần quy trình sao lưu độc lập, nơi lưu và phục hồi khi mất nút.
 
 ## Phần chưa nghiệm thu
+
+Từ 30–31/12/2026: E02 không còn chờ sao lưu vì chủ dự án quyết không cần sao lưu ngoài máy chủ, chủ dự án đã thử điện thoại thật và chơi thử, sức chứa (E33) để đo sau, và các nhóm đã mở theo [bàn giao](handoff.md). Hai gạch dưới đây giữ tình trạng lúc 28/12, dòng `WORLD_FEATURES=realm,classes` không còn đúng.
 
 - Đã đặt cảnh báo đội dưới thanh máu của Hub II. Lượt yêu cầu chữ không chạm nền cảnh báo đã dừng giữa chừng. Còn kiểm giao diện trên nền mới ở 568×320 và 844×390 cho cảnh báo, nhãn đồ, đăng nhập và mục tiêu 10 phút sau khi mở lại. Chưa chạy lại ma trận độ trễ 8 × 200.
 - E08, E18, E21, E26, E32 và V04 cần người chơi. E27 còn bốn thiết bị thật. E23–24 cần người trực và kiểm duyệt. E31 cần nơi nhận cảnh báo.

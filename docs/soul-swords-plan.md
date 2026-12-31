@@ -1,6 +1,6 @@
 # Soul swords: ink, bronze and three spirits
 
-Plan of 25 December 2026. Steps 1 and 2 are built, the others are not. It takes the look of the flying blades further than [flying-blades-plan.md](flying-blades-plan.md) did; families, forms, names and creatures stay. The rules of the game stay as they are, so old runs still replay for the leaderboard.
+Plan of 25 December 2026. All six steps are built, each with what became of it under [Steps](#steps): the shown fan is in [stage.ts](../src/render/stage.ts), the dragon of step 2 in [dragon.ts](../src/render/vfx/dragon.ts), the nine weapons in [blades.py](../scripts/blender/models/blades.py) and [blades.glb](../public/assets/blades.glb), the brush strokes in [strokes.ts](../src/render/vfx/strokes.ts), the three spirits in [spirits.ts](../src/render/vfx/spirits.ts), and the signs and the one sword in [glyphs.mjs](../scripts/assets/glyphs.mjs) and [onesword.py](../scripts/blender/models/onesword.py). It takes the look of the flying blades further than [flying-blades-plan.md](flying-blades-plan.md) did; families, forms, names and creatures stay. The rules of the game stay as they are, so old runs still replay for the leaderboard.
 
 ![The target, painted over a picture of the running game](concepts/swords-ingame.jpg)
 
