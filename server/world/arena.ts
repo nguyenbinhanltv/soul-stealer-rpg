@@ -1,4 +1,5 @@
-import { presetCount, requireRule, RuleError, type Family, type Hero } from '../../src/world/build';
+import { families, presetCount, requireRule, RuleError, type Family, type Hero } from '../../src/world/build';
+import { callingOf, callings } from '../../src/world/callings';
 import { blocked, reachable } from '../../src/world/community';
 import type { Fighter } from '../../src/world/hits';
 import { enabled } from '../../src/world/journey';
@@ -6,6 +7,7 @@ import { HZ, neutral, type Frame } from '../../src/world/protocol';
 import { cultivation, honour, running, type Standing } from '../../src/world/ranks';
 import {
   best,
+  levels,
   mayFight,
   readyToFight,
   ringCenter,
@@ -25,7 +27,7 @@ import { Interest } from './interest';
 import { Queue, reach, type Wait } from './queue';
 import { parseOrder, referee, type Arms } from './referee';
 import type { Action, Instruction, Pact, Question, RegionEvent, Runtime, Seat, Update } from './region';
-import { shadowId, shadowOf, type Fielded } from './shadow';
+import { machineFor, shadowId, shadowOf, type Fielded } from './shadow';
 import { clockMs } from './timing';
 import { type Said, say, spoken } from '../../src/world/say';
 
@@ -39,6 +41,10 @@ const renews = 60;
 /** So many of those who are there are named to each other, the nearest in strength. */
 const listed = 12;
 const shadeOrder = /^vs:shade:(slash|crush|pierce):(new|used|good)(?::(touch|desk))?$/;
+const machineOrder = /^vs:machine:(slash|crush|pierce)(:even)?(?::(touch|desk))?$/;
+/** After so many matches with real people somebody is no beginner any more, and a machine begins a step higher. */
+const beginner = 3;
+const pick = <T>(of: readonly T[]) => of[Math.floor(Math.random() * of.length)];
 
 /** Somebody in the arena. Between two matches they stand alone on an ice lake of their own. */
 class Guest {
@@ -59,6 +65,9 @@ class Guest {
   shade?: Fielded;
   conjured = -Infinity;
   wish?: { arms: Arms; level: Level };
+  /** How well the next machine plays, by its place in `levels`: one step better after each that they have beaten, and one worse
+   * after each that has beaten them. */
+  grade: number;
   /** The result of the last match is still being written. */
   owed = false;
   /** Whom they are in a party with, themselves among them. */
@@ -82,6 +91,7 @@ class Guest {
     this.session = seat.connected;
     this.owner = seat.place.owner;
     this.auto = seat.place.auto ?? true;
+    this.grade = (seat.hero.journey?.record?.count ?? 0) < beginner ? 0 : 1;
   }
   readonly owner: number;
   auto: boolean;
@@ -316,7 +326,8 @@ export class Arena implements Runtime {
   private fit(g: Guest) {
     return g.session && !g.owed && !g.held && readyToFight(g.hero, Date.now(), 'arena');
   }
-  /** Somebody who looks for an opponent, as the queue sees them. Whoever fights a shadow meanwhile can be called away. */
+  /** Somebody who looks for an opponent, as the queue sees them. Whoever fights a shadow or a machine meanwhile
+   * can be called away. */
   private seeker(g?: Guest) {
     if (!g || !mayFight(g.hero, Date.now(), 'arena')) return;
     return {
@@ -373,6 +384,7 @@ export class Arena implements Runtime {
     // Whoever looks for another match in here is not taken out of it any more.
     g.visiting = false;
     if (arg.startsWith('vs:shade:')) return this.challengeShadow(g, arg);
+    if (arg.startsWith('vs:machine:')) return this.challengeMachine(g, arg, party);
     const { what, who, even, ranked, arms } = parseOrder(arg);
     requireRule(what !== 'war' && what !== 'sub', 'refusals.gatherAtDock');
     requireRule(!ranked || what === 'open', 'refusals.rankedSearch');
@@ -440,15 +452,37 @@ export class Arena implements Runtime {
   private challengeShadow(g: Guest, arg: string) {
     const m = shadeOrder.exec(arg);
     requireRule(m, 'refusals.chooseArms');
-    requireRule(!g.owed, 'refusals.resultPending');
-    requireRule(this.taken < this.boot.limit, 'refusals.arenasFull');
-    requireRule(this.spare, 'refusals.shadowsFull');
+    this.admitShadow(g);
     const wish = { arms: { blade: m[1] as Family, touch: m[3] ? m[3] === 'touch' : undefined }, level: m[2] as Level };
     if (g.shade) return this.fightShadow(g, g.shade, wish);
     requireRule(this.callShadow(g), 'refusals.shadowWaits');
     g.wish = wish;
   }
-  /** Whether there is a room for another shadow. Half of them stay for two who want to fight each other. */
+  private admitShadow(g: Guest) {
+    requireRule(!g.owed, 'refusals.resultPending');
+    requireRule(this.taken < this.boot.limit, 'refusals.arenasFull');
+    requireRule(this.spare, 'refusals.shadowsFull');
+  }
+  /** Another one right after the last. They are looking for somebody real again while they fight it, as they were before. */
+  private challengeMachine(g: Guest, arg: string, party: string[]) {
+    const m = machineOrder.exec(arg);
+    requireRule(m, 'refusals.chooseArms');
+    this.admitShadow(g);
+    const arms = { blade: m[1] as Family, touch: m[3] ? m[3] === 'touch' : undefined };
+    this.queue.seek(g.id, { arms, even: !!m[2], party }, this.t);
+    this.fightMachine(g, this.queue.waits.get(g.id)!);
+  }
+  /** Nobody has come, so a machine does. The search goes on behind the match, and ends with it. */
+  private fightMachine(g: Guest, { arms, even }: Wait) {
+    const calling = pick(enabled(g.hero, 'classes') ? callings : [callingOf(g.hero)]),
+      gear = machineFor(g.hero, calling, pick(families), even);
+    this.asking.clear(g.id);
+    this.open([this.contestant(g, arms), { id: shadowId, arms: gear, auto: false, session: true, gear }], {
+      ...{ shade: levels[g.grade], machine: true },
+      ...(even && { even }),
+    });
+  }
+  /** Whether there is a room for another shadow or machine. Half of them stay for two who want to fight each other. */
   private get spare() {
     const shadows = [...this.rooms].filter((room) => room.terms.shade).length;
     return this.taken < this.boot.limit && shadows < Math.ceil(this.boot.limit / 2);
@@ -475,7 +509,7 @@ export class Arena implements Runtime {
   }
   private close(room: Room) {
     if (!this.rooms.delete(room)) return;
-    const { shade, waits, ranked } = room.terms,
+    const { shade, machine, waits, ranked } = room.terms,
       match = shade ? undefined : room.result(),
       last = room.outcome(),
       deserter = ranked && !match && !room.begun ? room.quitter : undefined;
@@ -502,6 +536,12 @@ export class Arena implements Runtime {
       if (match && ranked) g.standing = undefined;
       g.last = last;
       this.rest(g);
+      if (machine) {
+        // They read how it went, and nothing pulls them out of that. Another search is another press.
+        this.queue.stop(id);
+        if (last && !last.forfeited && last.winner !== null)
+          g.grade = Math.min(levels.length - 1, Math.max(0, g.grade + (last.winner ? -1 : 1)));
+      }
       if (match || (shade && (last || room.quitter))) continue;
       // The other one was gone before it began. That costs nobody the time they have waited.
       if (waits && !room.begun && room.quitter !== id) {
@@ -644,9 +684,17 @@ export class Arena implements Runtime {
       this.start([a, b], [waits[0].arms, waits[1].arms], waits[0].even, waits);
     }
     if (queue.offers.size !== asked) this.stirred = true;
-    for (const [id, { since }] of queue.waits) {
-      const g = this.guests.get(id)!;
-      if (t - since >= searching.shade * HZ && !g.room && !g.shade && g.session) this.callShadow(g);
+    // Whoever has waited longest is the first in this list too, and gets the last room.
+    for (const [id, wait] of [...queue.waits]) {
+      const g = this.guests.get(id)!,
+        waited = t - wait.since;
+      if (g.room || !g.session) continue;
+      if (wait.ranked) {
+        if (waited >= searching.shade * HZ && !g.shade) this.callShadow(g);
+        continue;
+      }
+      // A question about somebody real is answered first.
+      if (waited >= searching.machine * HZ && !queue.offers.has(id) && this.free(g) && this.spare) this.fightMachine(g, wait);
     }
   }
   step() {

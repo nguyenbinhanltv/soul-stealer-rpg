@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import { build } from 'vite';
 
-/** Seconds: a round, the pause before the next one, when a search widens and offers a shadow, and how long somebody without
+/** Seconds: a round, the pause before the next one, when a search widens, brings a machine and offers a shadow, and how long somebody without
  * a connection is waited for. */
-export const short = { round: 8, rest: 6, widens: 4, shade: 9 },
+export const short = { round: 8, rest: 6, widens: 4, machine: 8, shade: 9 },
   patience = 10;
 /** Gives back where the bundle lies. Every check has a folder of its own. */
 export async function shortServer(folder) {

@@ -65,7 +65,11 @@ export function Found({ match, duel, me }: Props) {
   const t = useT('world');
   return (
     <>
-      <Banner title={t('arena.found')} line={t(match.ranked ? 'ranked.found' : 'arena.byItself')} duel={duel} />
+      <Banner
+        title={t(match.machine ? 'arena.machineFound' : 'arena.found')}
+        line={t(match.machine ? 'arena.machineText' : match.ranked ? 'ranked.found' : 'arena.byItself')}
+        duel={duel}
+      />
       <Gear match={match} me={me} />
     </>
   );

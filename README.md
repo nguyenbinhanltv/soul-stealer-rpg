@@ -16,7 +16,7 @@ Nothing to install, and the Infinite Tower plays without an account. It needs We
 |---|---|---|
 | **Infinite Tower** | Alone against floor after floor. Everybody sets out with the same strength. Every five floors bring another season and a lord | Nothing. A guest's progress stays in his browser |
 | **Open World** | Bến Đèn and Băng Hồ, among other players: ten realms, a story, gear and trades, dungeons, hunts and companions | An invitation code to make a character, while there are only a few places |
-| **Arena** | One on one, best of three rounds, with your own gear or at equal strength, against a stranger, a friend or a shadow. Matches do not count for a rank yet | A character with an account |
+| **Arena** | One on one, best of three rounds, with your own gear or at equal strength, against a stranger, a friend or a shadow, or a machine if nobody comes within 30 seconds. Matches do not count for a rank yet | A character with an account |
 
 There are three classes, the same in every mode. The **Swordsman** commands flying swords, while he slashes, parries and dashes. The **Brawler** has no blade: one blow opens the next, and his raised arms stop even a boss. The **Seal Master** keeps away, lures her foes into the circle she has drawn, and bursts it.
 

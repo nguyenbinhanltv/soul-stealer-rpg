@@ -303,7 +303,7 @@ export default areaLike<typeof english>()({
 
   // A match against others
   arenasFull: 'Các sàn đấu đều đang có trận · Thử lại sau ít phút',
-  shadowsFull: 'Các sàn dành cho bóng đều đang có trận · Thử lại sau ít phút',
+  shadowsFull: 'Các sàn dành cho bóng và máy đều đang có trận · Thử lại sau ít phút',
   shadowWaits: 'Đợi vài giây rồi thử lại',
   resultPending: 'Đang ghi kết quả, xin chờ',
   otherOnTheWay: 'Đối thủ đang vào sàn',

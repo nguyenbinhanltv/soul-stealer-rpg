@@ -304,7 +304,7 @@ export default area({
 
   // A match against others
   arenasFull: 'Every ring is taken. Try again in a few minutes.',
-  shadowsFull: 'Every ring for shadows is taken. Try again in a few minutes.',
+  shadowsFull: 'Every ring for shadows and bots is taken. Try again in a few minutes.',
   shadowWaits: 'Wait a few seconds, then try again.',
   resultPending: 'The result is being written down. Please wait.',
   otherOnTheWay: 'Your opponent is on the way to the ring.',

@@ -39,6 +39,7 @@ it('draws the name over a fighter as he wrote it, also when a class has a line o
       // A realm, a realm, a sword and a hint of the book, all of which the rule for names lets through.
       for (const name of ['Minh Tâm', 'Tông Sư', 'Nhật kiếm', 'Kiếm phổ', 'minh']) expect(named(name), calling).toBe(name);
       expect(named('Bóng · Minh Tâm', 'shade')).toMatch(/^(Bóng|Shadow) · Minh Tâm$/);
+      expect(named('Máy', 'shade')).toMatch(/^(Máy|Bot)$/);
     }
   const read = reader(speakers.en, hero('fist')),
     figure = (kind: 'husk' | 'warden' | 'ronin', name: string, id = 'm') => nameOf({ id, kind, name }, read);

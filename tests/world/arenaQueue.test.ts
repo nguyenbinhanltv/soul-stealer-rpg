@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
-import { shadowId, shadowOf } from '../../server/world/shadow';
-import type { Hero } from '../../src/world/build';
+import { machineFor, shadowId, shadowOf } from '../../server/world/shadow';
+import { numbers, numbersOf, own } from '../../src/world/bouts';
+import { families, type Hero } from '../../src/world/build';
+import { callings, craftsmen } from '../../src/world/callings';
 import { newFriends } from '../../src/world/community';
 import { features } from '../../src/world/journey';
 import { HZ, key } from '../../src/world/protocol';
-import { distance } from '../../src/world/shore';
 import { ringCenter, rival, searching } from '../../src/world/versus';
 import { isolated } from './isolated';
 import { arenaTest, change, falls, fighter, fights, warmed, type World } from './gateway';
@@ -298,7 +299,7 @@ it('keeps half of the rooms for two who want each other, however many fight shad
     expect(a.view!.match!.shade).toBe(true);
     await b.act('vs:shade:slash:new');
     await seconds(w, 0.5);
-    expect(b.notes.at(-1)).toBe('Các sàn dành cho bóng đều đang có trận · Thử lại sau ít phút');
+    expect(b.notes.at(-1)).toBe('Các sàn dành cho bóng và máy đều đang có trận · Thử lại sau ít phút');
     expect(b.view!.match).toBeUndefined();
     await c.act('vs:invite:slash:d');
     await d.act('vs:accept:slash:c');
@@ -328,42 +329,118 @@ it('names the twelve nearest in strength of a crowd, and nobody who is busy', ()
     for (const p of all) expect(p.view!.peers.map((q) => q.id)).not.toContain(id);
   }));
 
-it('offers the shadow of a real fighter after a minute, and goes on looking while it is fought', () =>
+it('puts a machine as strong as they are in front of whoever has met nobody for half a minute', () =>
   arenaTest({}, async (w) => {
-    const real = strong('Nguyễn Thật');
-    w.shades.gear = shadowOf(real);
+    w.heroes.set('a', strong('a'));
     const [a, b] = inside(w, 'a', 'b');
     await w.step(4);
+    const before = structuredClone(w.heroes.get('a')!);
     await a.act('vs:open:slash');
-    await seconds(w, 58);
+    await seconds(w, searching.machine - 1);
+    expect(a.view!.match).toBeUndefined();
+    await seconds(w, 1.5);
+    const { might } = rival('a', before),
+      { match } = a.view!;
+    expect(might).toBeGreaterThan(1000);
+    // Whoever has hardly fought yet begins with a beginner, and is told that it is a machine.
+    expect(match).toMatchObject({ shade: true, machine: 'new', sides: [{ id: 'a', might }, { id: shadowId, name: '', might }] });
+    // It is nobody's shadow, so nobody is looked up.
     expect(w.shades.asked).toEqual([]);
-    await seconds(w, 3);
-    expect(w.shades.asked).toEqual(['a']);
-    const { shade } = a.view!.search!;
-    expect(shade).toEqual({ name: '', calling: 'sword', might: expect.any(Number) });
-    expect(shade!.might).toBeGreaterThan(1000);
-    await a.act('vs:shade:slash:used');
-    await w.step(4);
-    expect(a.view!.match).toMatchObject({ shade: true, sides: [{ id: 'a' }, { id: shadowId, name: '' }] });
-    // Nothing on the page says whose it is.
-    expect(JSON.stringify([a.view, a.replies, [...a.seen]])).not.toContain('Thật');
     expect(a.view!.search).toBeDefined();
     await fights(w, 'a');
-    // It walks and strikes. Where it is at one moment is chance, and that may be where it began.
-    const { p } = w.parts.arena!.match('a')!.fighters.get(shadowId)!;
-    let farthest = 0;
-    for (let i = 0; i < 12; i++) {
-      await seconds(w, 0.25);
-      farthest = Math.max(farthest, distance(p, { x: ringCenter.x + 4, z: ringCenter.z }));
-    }
-    expect(farthest).toBeGreaterThan(1);
-    // Somebody real is worth more than any shadow.
+    // Somebody real is worth more than any machine.
+    w.heroes.set('b', strong('b'));
+    change(w, 'b', (h) => Object.assign(h, { xp: 6000 }));
+    await w.step(4);
     await b.act('vs:open:slash');
     await seconds(w, 1);
     expect(a.view!.match).toMatchObject({ sides: [{ id: 'a' }, { id: 'b' }] });
-    expect(a.view!.match!.shade).toBeUndefined();
+    expect(a.view!.match!.machine).toBeUndefined();
     expect(w.matches).toEqual([]);
+    expect(w.heroes.get('a')).toEqual(before);
   }));
+it('ends the search with the match against a machine, and brings a better one after a win and a worse one after a defeat', () =>
+  arenaTest({}, async (w) => {
+    const [a] = inside(w, 'a');
+    await w.step(4);
+    await a.act('vs:open:slash');
+    await seconds(w, searching.machine + 1);
+    a.hold(0, 0, key.dash);
+    const levels: unknown[] = [];
+    for (const loser of [shadowId, shadowId, shadowId, 'a', 'a', 'a']) {
+      levels.push(a.view!.match!.machine);
+      for (let round = 0; round < 2; round++) {
+        await fights(w, 'a');
+        // A first round in which one of them has done nothing at all is void.
+        await seconds(w, 3);
+        w.parts.arena!.match('a')!.fighters.get(loser)!.p.hp = 0;
+        await w.step(4);
+      }
+      await seconds(w, 2);
+      expect(a.view!.last).toMatchObject({ machine: levels.at(-1), winner: loser === 'a' ? 1 : 0 });
+      expect([a.view!.match, a.view!.search]).toEqual([undefined, undefined]);
+      await seconds(w, 1);
+      expect(a.view!.match).toBeUndefined();
+      await a.act('vs:machine:slash:desk');
+      await w.step(4);
+      // While they fight the next one they are looking for somebody real again.
+      expect(a.view!.search).toBeDefined();
+    }
+    expect(levels).toEqual(['new', 'used', 'good', 'good', 'used', 'new']);
+    expect(a.view!.match!.machine).toBe('new');
+    expect([w.matches, a.receipts]).toEqual([[], []]);
+    // Whoever has given up wants neither this one nor another.
+    await a.act('vs:leave');
+    await seconds(w, searching.machine + 2);
+    expect([a.view!.match, a.view!.search]).toEqual([undefined, undefined]);
+  }));
+it('has a machine wait for the answer about somebody real, and for a room that is not kept for two of them', () =>
+  arenaTest({}, async (w) => {
+    w.heroes.set('b', strong('b'));
+    const [a, b] = inside(w, 'a', 'b');
+    await w.step(4);
+    await a.act('vs:open:slash');
+    await b.act('vs:open:slash');
+    await seconds(w, searching.machine + 2);
+    expect([a, b].map((p) => [!!p.view!.search?.wide, !!p.view!.match])).toEqual([[true, false], [true, false]]);
+    await a.act('vs:wide:no');
+    await seconds(w, 1);
+    // Two rooms, and one of them stays free for two who want each other. Whoever has waited longer has the other.
+    expect([a, b].map((p) => p.view!.match?.machine)).toEqual(['new', undefined]);
+    expect(b.view!.search).toBeDefined();
+    await a.act('vs:leave');
+    await seconds(w, 1);
+    expect([a, b].map((p) => p.view!.match?.machine)).toEqual([undefined, 'new']);
+  }));
+it('gives a machine the plain numbers of its calling where both have asked for them', () =>
+  arenaTest({}, async (w) => {
+    w.heroes.set('a', strong('a'));
+    const [a] = inside(w, 'a');
+    await w.step(4);
+    await a.act('vs:open:slash:even');
+    await seconds(w, searching.machine + 1);
+    const { match } = a.view!,
+      [, foe] = match!.sides;
+    expect(match).toMatchObject({ even: true, machine: 'new' });
+    expect(foe.numbers.health).toBe(numbers(foe.calling).health);
+  }));
+it('makes a machine of any calling exactly as strong as whoever it stands before', () => {
+  const h = strong('Nguyễn Thật'),
+    mine = numbersOf(h),
+    has = own(h);
+  for (const blade of families) {
+    const twin = machineFor(h, 'sword', blade);
+    expect(twin.numbers).toEqual(mine);
+    for (const calling of callings) {
+      const gear = machineFor(h, calling, blade),
+        plain = numbers(calling);
+      expect(gear.corner).toMatchObject({ id: shadowId, name: '', calling, might: rival('x', h).might });
+      expect(gear.numbers.health / plain.health).toBeCloseTo(has.max / craftsmen.sword.health, 2);
+      expect(gear.numbers.power / plain.power).toBeCloseTo(mine.power / numbers('sword').power, 9);
+      expect(JSON.stringify(gear)).not.toContain('Thật');
+    }
+  }
+});
 it('writes nothing down after a fight with a shadow, protects nobody and lets them go on at once', () =>
   arenaTest({}, async (w) => {
     w.shades.gear = shadowOf(strong('x'), true);

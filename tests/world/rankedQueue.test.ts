@@ -1,11 +1,13 @@
 /** The search for a match that counts for the place, in the arena as it runs: who may, whom they meet, and what the
  * gateway hears of it. */
 import { describe, expect, it } from 'vitest';
+import { shadowId, shadowOf } from '../../server/world/shadow';
 import type { Hero } from '../../src/world/build';
 import { features } from '../../src/world/journey';
 import { HZ, key } from '../../src/world/protocol';
 import { cultivation, type Standing } from '../../src/world/ranks';
-import { roundTimes } from '../../src/world/versus';
+import { distance } from '../../src/world/shore';
+import { ringCenter, roundTimes } from '../../src/world/versus';
 import { arenaTest, change, falls, fighter, fights, warmed, type World } from './gateway';
 
 const grown = (id: string, more?: (h: Hero) => void) => {
@@ -82,6 +84,44 @@ it('is open to a linked fighter with enough cultivation, and says to everybody e
     expect(a.notes.at(-1)).toBe('Chọn họ kiếm');
   }));
 
+it('offers whoever looks for a match for the place the shadow of a real fighter after a minute, and goes on looking while it is fought', () =>
+  arenaTest({}, async (w) => {
+    const real = grown('Nguyễn Thật', (h) => {
+      h.owned.push('sun');
+      h.presets[0].weapon = 'sun';
+    });
+    w.shades.gear = shadowOf(real);
+    const [a, b] = await inside(w, { a: standing(1000), b: standing(1000) });
+    await a.act(seek);
+    await seconds(w, 58);
+    expect(w.shades.asked).toEqual([]);
+    await seconds(w, 3);
+    expect(w.shades.asked).toEqual(['a']);
+    const { shade } = a.view!.search!;
+    expect(shade).toEqual({ name: '', calling: 'sword', might: expect.any(Number) });
+    expect(shade!.might).toBeGreaterThan(1000);
+    await a.act('vs:shade:slash:used');
+    await w.step(4);
+    expect(a.view!.match).toMatchObject({ shade: true, sides: [{ id: 'a' }, { id: shadowId, name: '' }] });
+    // Nothing on the page says whose it is.
+    expect(JSON.stringify([a.view, a.replies, [...a.seen]])).not.toContain('Thật');
+    expect(a.view!.search).toBeDefined();
+    await fights(w, 'a');
+    // It walks and strikes. Where it is at one moment is chance, and that may be where it began.
+    const { p } = w.parts.arena!.match('a')!.fighters.get(shadowId)!;
+    let farthest = 0;
+    for (let i = 0; i < 12; i++) {
+      await seconds(w, 0.25);
+      farthest = Math.max(farthest, distance(p, { x: ringCenter.x + 4, z: ringCenter.z }));
+    }
+    expect(farthest).toBeGreaterThan(1);
+    // Somebody real is worth more than any shadow.
+    await b.act(seek);
+    await seconds(w, 1);
+    expect(a.view!.match).toMatchObject({ sides: [{ id: 'a' }, { id: 'b' }] });
+    expect(a.view!.match!.shade).toBeUndefined();
+    expect(w.matches).toEqual([]);
+  }));
 it('brings together only those who both want it, the nearest in rating first', () =>
   arenaTest({ rooms: 4 }, async (w) => {
     const [plain, a, far, near] = await inside(w, { plain: undefined, a: standing(1200), far: standing(1000), near: standing(1180) });

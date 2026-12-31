@@ -194,7 +194,7 @@ const sorted: [file: string, from: string, name: string, Sorted][] = [
         halt: own,
         '/^hall:(read(:|$)|safe:)/': 'sorted elsewhere in this list',
         ...all('a match, with nothing at stake but the record', 'vs:', 'vs:leave', 'vs:decline', 'vs:wide:yes', 'vs:wide:no'),
-        ...all('the same, and not even the record', 'vs:shade:', 'vs:set:'),
+        ...all('the same, and not even the record', 'vs:shade:', 'vs:machine:', 'vs:set:'),
       },
     },
   ],

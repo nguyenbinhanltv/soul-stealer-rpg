@@ -229,7 +229,7 @@ Ba lớp vào trận với cùng HP gốc, rồi mới nhân với phần nhân 
 | Bước ra khỏi vòng là thua ngay | Mép vòng giữ người lại, như trận giữ đèn | Vc | Mở |
 | Không có xếp hạng | Điểm Elo, năm trận đầu tính gấp đôi, mùa 8 tuần, bảng chung và bảng theo lớp. Bên mạnh hơn thắng thì được ít điểm hơn | Vd | Đóng, chờ 30 trận người thật |
 | Dễ bắt tay cày điểm | Cùng một đối thủ chỉ tính điểm ba trận mỗi ngày. Bỏ trận liên tiếp thì khóa hàng chờ tăng dần: 2, 10 rồi 60 phút. Cần tài khoản đã liên kết và từ 480 tu vi | Vd | Đóng, đi cùng xếp hạng |
-| Vắng người thì không có ai để đấu | **Đấu bóng**: máy điều khiển bộ đồ của một người chơi khác. Không tính hạng | Vc | Mở |
+| Vắng người thì không có ai để đấu | **Đấu với máy**: tìm thường quá 30 giây thì tự vào trận với máy ngang sức. **Đấu bóng**: máy điều khiển bộ đồ của một người chơi khác. Cả hai không tính hạng | Vc | Mở |
 | Không xem lại được | Trang kết quả ghi đòn nào trúng, đỡ được bao nhiêu, chênh Lực chiến bao nhiêu | Ve | Mở |
 | Muốn đấu vui với bạn chênh cấp | Lời mời và lượt tìm trận có lựa chọn **Cân bằng**: cả hai dùng chỉ số chuẩn. Không tính hạng | Vc | Mở |
 
@@ -1483,7 +1483,7 @@ Các bài `tests/world/` ở đây cần CSDL thử (`WORLD_TEST_DB`). Chưa ai 
 - [x] Gửi lại cùng một kết quả 10 lần chỉ đổi điểm một lần: `tests/world/ranked.test.ts`
 - [x] Hai tài khoản đấu đi đấu lại không cày được điểm hoặc tro: chỉ ba trận mỗi ngày được tính, `tests/world/ranked.test.ts`
 - [x] Chơi được ở độ trễ 150 ms. Phần báo trước của đòn không bao giờ dưới 40 f: `world-arena.mjs`, `tests/world/arenaSkills.test.ts`
-- [x] Không có ai chờ thì trong 60 giây được mời đấu bóng: `tests/world/arenaQueue.test.ts`
+- [x] Tìm thường quá 30 giây không có ai thì tự vào đấu với máy: `tests/world/arenaQueue.test.ts`. Tìm đấu hạng thì sau 60 giây được mời đấu bóng: `tests/world/rankedQueue.test.ts`
 - [ ] Có ít nhất 30 trận giữa người thật trước khi mở xếp hạng: đang chờ, đếm bằng `world-matches.mjs`
 
 ### Phase 6: FPS chiến đấu và cân bằng
