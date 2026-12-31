@@ -93,7 +93,7 @@ async function open(browser, quality) {
       /** Everybody has everything his calling can have, and stands in the shore or on the ice. */
       const world = (area, stays) => ({
         ...M,
-        unlock: (hero) => M.unlock(dressed(hero), stays ? [...M.features, 'skills_still'] : M.features, 0),
+        unlock: (hero) => M.unlock(dressed(hero), M.features.filter((f) => stays || f !== 'skills_still'), 0),
         Zone: class {
           constructor(_, epoch, preview) {
             return new M.Zone(area, epoch, preview);

@@ -8,11 +8,12 @@ import { full as beats, glide, skills as works, stages as marks } from '../../sr
 import { flash, full, pass, skills, stages } from '../../src/world/crafts/sword';
 import { PLAYER } from '../../src/game/config';
 import { SkillLead } from '../../src/world/hand';
-import { features, unlock } from '../../src/world/journey';
+import { unlock } from '../../src/world/journey';
 import { moveOf } from '../../src/world/moves';
 import { LocalMotion } from '../../src/world/prediction';
 import { key, slotKeys } from '../../src/world/protocol';
 import { distance } from '../../src/world/shore';
+import { former } from './former';
 
 const M = await gather((file) => import(/* @vite-ignore */ new URL('../..' + file, import.meta.url).href), modules);
 vi.stubGlobal('window', new EventTarget());
@@ -53,7 +54,7 @@ function play(skill, keys, delay, { open = false, foes = [[0, 3]], presses = [[0
     },
   };
   let mobs;
-  const stage = new Stage({ ...M, unlock: (hero) => unlock(hero, features, 0) }, page, {
+  const stage = new Stage({ ...M, unlock: (hero) => unlock(hero, former, 0) }, page, {
     callings: [calling],
     home: HOME,
     delay,

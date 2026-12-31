@@ -5,7 +5,7 @@ import { fresh } from '../../src/world/crafts/craft';
 import { full, skills as fists, stages as fist, thunder } from '../../src/world/crafts/fist';
 import { shines, skills as seals, star } from '../../src/world/crafts/seal';
 import { moon, skills as swords, stages as sword } from '../../src/world/crafts/sword';
-import { features, requested, trials } from '../../src/world/journey';
+import { requested } from '../../src/world/journey';
 import { key, slotKeys } from '../../src/world/protocol';
 import { distance, offset } from '../../src/world/shore';
 import { frameData, type Move } from '../../src/world/moves';
@@ -24,9 +24,9 @@ const theirs = { sword: 'moon', fist: 'thunder', seal: 'star' } as const;
 const before = { sword: 'thrust', fist: 'rush', seal: 'shift' } as const;
 const callings = ['sword', 'fist', 'seal'] as const;
 
-it('is off unless somebody asks for it by its name, and then only Q is another one', () => {
-  expect(requested('all')).toEqual([...features]);
-  expect(requested('all,skills_still')).toEqual([...features, ...trials]);
+it('is a switch of its own, and then only Q is another one', () => {
+  expect(requested('all')).toContain('skills_still');
+  expect(requested('skills')).toEqual(['skills']);
   expect(requested('skills,skills_still')).toEqual(['skills', 'skills_still']);
   for (const calling of callings) {
     const [old, now] = [fresh(), fresh(true)].map((craft) => skillsOf(calling, craft).map(({ id }) => id));
