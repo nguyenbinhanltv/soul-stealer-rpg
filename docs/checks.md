@@ -316,6 +316,14 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 | Until its two pictures are there, or if they never come, everything is drawn as before | `tests/world/heavy.test.ts` |
 | The pictures lie where the game looks for them, and can be made again | `tests/world/heavy.test.ts`, `node scripts/blender/heavy/build.mjs` |
 
+**`seal_real`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| The circles of the player's own array master are cut into the ground, stones on the rim tell the beats that are left, and nothing changes for a rival or another calling | `tests/world/arrays.test.ts` |
+| Until its two pictures are there, or if they never come, everything is drawn as before | `tests/world/arrays.test.ts` |
+| The pictures lie where the game looks for them, and can be made again | `tests/world/arrays.test.ts`, `node scripts/blender/array/build.mjs` |
+
 **`tower`, with `account` and `tower` on the server**
 
 | What has to hold | What shows it |
