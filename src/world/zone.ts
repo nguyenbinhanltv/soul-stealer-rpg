@@ -474,6 +474,10 @@ export class Zone {
     this.mobs.set(id, mob);
     return mob;
   }
+  /** Says who it was, so that a page can show him fall: he is gone from the region in this very tick. */
+  felled(m: Mob) {
+    this.emit('death', m, Number(m.id.slice(1)));
+  }
   private source(m: Mob) {
     return this.epoch + '/' + this.area + '/' + m.id + '/' + m.born;
   }
@@ -1731,8 +1735,9 @@ export class Zone {
       this.shaken(m, hits, damage);
       if (m.hp <= 0) {
         m.warn = 0;
-        this.emit('death', m, this.areaPreview ? Number(m.id.slice(1)) : undefined);
-      }
+        this.felled(m);
+        // No blow is heavy here: it is only seen that he was struck.
+      } else if (damage > 0) this.reactions.contact(m, [], this.t);
       return;
     }
     // The end of a rift has taken it back in this very tick, after the blow.
@@ -1792,10 +1797,10 @@ export class Zone {
       return;
     }
     if (m.hp) {
-      if (this.areaPreview && damage > 0) this.reactions.contact(m, hits, t);
+      if (damage > 0) this.reactions.contact(m, hits, t);
       return;
     }
-    this.emit('death', m, this.areaPreview ? Number(m.id.slice(1)) : undefined);
+    this.felled(m);
     if (m.child) {
       g.shards = Math.min(12, g.shards + 1);
       this.mobs.delete(m.id);

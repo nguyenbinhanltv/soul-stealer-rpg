@@ -110,12 +110,10 @@ export class Interest {
       if (zone.areaPreview && 'respawn' in unit) {
         if (zone.grounds?.captains.has(unit.id)) packed[10] = 'leader';
         else if (zone.guarded(unit)) packed[10] = 'covered';
-        const reaction = zone.reactions.at(unit, t);
-        if (reaction) {
-          packed[7] = reaction.anim;
-          packed[8] = reaction.until;
-        }
       }
+      // Nobody is taken out of what he is busy with only to flinch: he strikes, lies there or gets up as before.
+      const reaction = 'respawn' in unit ? zone.reactions.at(unit, t) : undefined;
+      if (reaction && (reaction.anim === 'stagger' || unit.until <= t)) [packed[7], packed[8]] = [reaction.anim, reaction.until];
       // His own page knows it from `craft`, and goes on walking by the pose he is really in.
       const pose = 'hero' in unit && unit !== p ? ask('pose', zone, unit) : undefined;
       if (pose) [packed[7], packed[8]] = [pose.anim, pose.until];

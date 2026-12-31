@@ -142,6 +142,7 @@ The rest of the open world opens in groups: `ground`, `story`, `people`, `runs`,
 | `world-flashes.mjs` | Changes of brightness in a fight. No certificate | 2 min |
 | `world-feedback.mjs` | What answers a blow: words, sound and picture, also for four players | 57 s |
 | `world-feel.mjs` | The same blow with the page flag `feel` off and on, picture by picture, from the sources. Fails if the region or anybody's place differs. Prints where its trace is brightest, how long both keep their pose, what is heard and how far the view goes, and puts a sheet of each blow into `artifacts/world-feel`, to be looked at. `--calling sword,fist,seal`, `--moves cuts,narrow,wide,skills` or the name of a skill, `--who own,other`, `--foe husk`, `--size 844x390`, `--set shake=soft` for the settings, `--still` for less motion, `--whole` for the whole view, `--port 5900` | 60 s |
+| `world-felled.mjs` | A foe that is struck flinches, one that is felled falls and burns away, from the sources: for how long, how far, and what twelve at once cost. Puts a sheet of each into `artifacts/world-felled`, to be looked at. `--foes warden`, `--size 844x390`, `--quality low`, `--still` for less motion, `--try=-felled` for the page as it was, `--look` for pictures without a verdict | 15 s |
 | `world-motion.mjs` | Feet that slide, turning, stopping, with `footwork` off and on | 3 min |
 | `world-walk.mjs` | Letting go of the stick at any moment ends in the same place. A drag during which the page or the region was late is made again. On a busy machine about one run in ten still fails with both in time, mostly at 22 cm where 15 are allowed: that is one step of the server, 50 ms, by which his word came late | 34 s |
 | `world-trails.mjs` | Both trails through the bamboo: the leader, his covered pack, the way round, the blessing of the stone | 67 s |
@@ -290,6 +291,14 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 | The ground speaks no louder than a warning in any season | `tests/light.test.ts`; pictures with the two values of `HK_TRY` above |
 | Scenery that is drawn at once is the same scenery, with its shadows | `tests/world/scenery.test.ts` |
 | Loading, frames and memory of graphics | `profile.mjs` with `budgets.mjs`, `world-profile.mjs`, `world-memory.mjs` |
+
+**`felled`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| Nothing in the region depends on a flinch, and it takes no foe out of a blow, a fall or a wind-up | `tests/world/reactions.test.ts` |
+| Everybody who sees it is told once who fell, in the field, in a dungeon and on a hunt | `tests/world/reactions.test.ts` |
+| Whoever fell is gone within a second, a guardian within two, and leaves nothing in memory | `world-felled.mjs` |
 
 **`layers`**
 

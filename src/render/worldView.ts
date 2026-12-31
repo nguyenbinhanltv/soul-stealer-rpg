@@ -41,7 +41,7 @@ import { isLord } from '../world/lords';
 import { signs } from '../world/signs';
 import { Warnings, bearing } from '../world/warnings';
 import { setWarning, SOUL_COLOR, HOSTILE_COLOR } from './palette';
-import { fallen } from '../world/reactions';
+import { fallen, fallTime } from '../world/reactions';
 import { kick, shareOf, SkillLead, SwingLead, tremble } from '../world/hand';
 import { tables } from '../world/crafts/craft';
 import { skills as fists } from '../world/crafts/fist';
@@ -716,14 +716,16 @@ export class WorldView {
       // Together with the other skills the second blow of Song Kình is felt, too.
       if (!feel && frame.events.some((e) => e.type === 'palm' && e.chained && !e.remote)) this.effects.field.shaken(fists.rush.marks.shake, self.face);
     }
+    // Without the number of whoever fell he is gone at once, and leaves no ash.
+    if (!flags.felled) frame = { ...frame, events: frame.events.map((e) => (e.type === 'death' ? { ...e, amount: undefined } : e)) };
     this.effects.receive(frame.events, self, this.allies(frame));
     for (const e of frame.events) {
-      if (frame.areaPreview && e.type === 'death' && e.amount) {
+      if (e.type === 'death' && e.amount) {
         // Only a confirmed death can keep a local model past its removal from the target list.
         const av = this.actors.get('m' + e.amount);
         if (av && !av.departed && distance(av.target, e) < 3) {
-          const duration = this.settings.looks ? 0.65 : 0.24;
-          const pose = { ...av.target, x: e.x, z: e.z, hp: 0, warn: 0, anim: 'death', until: frame.tick + duration * HZ };
+          const until = frame.tick + fallTime(av.target.kind, !this.settings.looks) * HZ;
+          const pose = { ...av.target, x: e.x, z: e.z, hp: 0, warn: 0, anim: 'death', until };
           av.departed = { pose, since: this.stamp, tick: frame.tick };
         }
       }
@@ -1069,7 +1071,7 @@ export class WorldView {
       const gone = v.departed;
       if (gone && !far && !link.actors.has(id)) {
         const age = (begun - gone.since) / 1000;
-        const death = fallen(age, !this.settings.looks);
+        const death = fallen(age, gone.pose.kind, !this.settings.looks);
         if (death) {
           v.actor.pose(gone.pose, dt, gone.tick + age * HZ, 0, 0, 0, 0);
           const body = v.actor.body;

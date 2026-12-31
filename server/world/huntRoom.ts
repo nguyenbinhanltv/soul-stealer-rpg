@@ -357,7 +357,7 @@ export class HuntRoom implements Challenge, Room {
     for (const m of this.foes) {
       m.hp = m.warn = 0;
       this.struck.delete(m.id);
-      z.emit('death', m, z.areaPreview ? Number(m.id.slice(1)) : undefined);
+      z.felled(m);
     }
     this.ground = [];
     this.rally();
