@@ -16,3 +16,4 @@ __pycache__/
 .kube/
 k3s.yaml
 .claude/
+*.tsbuildinfo
