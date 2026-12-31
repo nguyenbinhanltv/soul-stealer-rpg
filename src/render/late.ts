@@ -4,14 +4,14 @@
  */
 import { Group, type Scene } from 'three';
 import type { CallingId, EnemyKind, GameEvent, SimState } from '../game/types';
-import { callingIn, FIGURES, type Figure } from './figures';
+import { ALL_FIGURES, callingIn, type Figure } from './figures';
 import type { AssetName, FrameInfo, QualitySettings, RenderContext, SceneSystem } from './contracts';
 
 /** They stand for over a third of the download, and nobody meets any of them in the first minutes. */
 export const LATE_MODELS: readonly AssetName[] = ['kasa', 'brute', 'toad', 'spider', 'mada', 'gate', 'warden', 'dragon', 'giant', 'fox', 'crane', 'ferry', 'army'];
 
 /** Only those who need them pay for them: everybody whom somebody can be, and what the ronin does between fights. */
-export const ON_CALL: readonly AssetName[] = [...FIGURES, 'ronin', 'vophu', 'transu', 'bearing'];
+export const ON_CALL: readonly AssetName[] = [...ALL_FIGURES, 'bearing'];
 
 /**
  * What only one calling of the Tower is drawn with, besides its figure. Whoever begins as somebody else does without it until it is

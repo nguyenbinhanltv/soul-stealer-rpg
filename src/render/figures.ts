@@ -21,6 +21,8 @@ export type Figure = Rig | (typeof NOW)[Calling][BodyId];
 const CALLINGS = Object.keys(NOW) as Calling[];
 const owners = new Map<string, Calling>([BEFORE, NOW].flatMap((all) => CALLINGS.flatMap((calling) => bodies.map((body) => [all[calling][body], calling] as const))));
 
+/** Those of before and those of now, whichever of them are drawn. */
+export const ALL_FIGURES = [...owners.keys()] as readonly Figure[];
 export const isFigure = (model: string): model is Figure => owners.has(model);
 export const callingIn = (figure: Figure): Calling => owners.get(figure)!;
 export const rigOf = (figure: Figure): Rig => BEFORE[callingIn(figure)].male;

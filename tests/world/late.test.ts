@@ -6,7 +6,8 @@ import type { Settings } from '../../src/engine/settings';
 import { clipOf, WorldActor, WorldCast } from '../../src/render/worldActor';
 import type { Calling } from '../../src/world/callings';
 import type { Pose } from '../../src/world/protocol';
-import { assetsOf, FIGHTERS } from '../figures';
+import { openingOf } from '../../src/render/assets';
+import { assetsOf, FIGHTERS, FIGURES } from '../figures';
 
 vi.mock('../../src/flags', async (original) => {
   const all = await original<typeof import('../../src/flags')>();
@@ -91,4 +92,9 @@ it('has clips to learn that move only what was moved before, or a joint would st
       expect([...bonesOf(layer)].filter((bone) => !had.has(bone))).toEqual([]);
     });
   }
+});
+
+it('leaves the six alone while nobody is drawn with them', () => {
+  for (const figure of ['ronin', 'vophu', 'transu'] as const)
+    for (const name of FIGURES) expect(openingOf(figure), `${name} with ${figure}`).not.toContain(name);
 });
