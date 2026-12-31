@@ -6,15 +6,18 @@ Bản này chạy trên World bằng dữ liệu máy chủ. Ảnh và nhật k�
 
 ## Cách chơi
 
+Phím dưới đây dùng từ 31/12/2026, khi cờ `keys` mở cho mọi người, theo bảng ở `src/engine/commands.ts`. Trước đó Q mở Phổ, R mở bản đồ, X mở Đồng hành, E dùng chiêu lớp và F bật tự đánh.
+
 | Thao tác mặc định | Kết quả |
 | --- | --- |
 | Chạm chân dung | Xem Nhân vật, Nhật ký, Khôi phục, tiến độ và các lối vào tu luyện. Trên điện thoại, chân dung và sinh lực nằm ở góc trên trái. |
-| Q hoặc hình quyển sách | Mở Phổ theo lớp. Trong hệ Võ cảnh, trang mặc định ở bến là Trang bị. Có thể xem trước từng món và mức chênh lệch khi thay vào bộ đang dùng. |
+| B hoặc hình quyển sách | Mở Phổ theo lớp. Trong hệ Võ cảnh, trang mặc định ở bến là Trang bị. Có thể xem trước từng món và mức chênh lệch khi thay vào bộ đang dùng. |
 | Võ kỹ → Mạch tu luyện → Xem chỉ số | Chọn chiêu để đọc cách dùng, chọn mốc để biết còn thiếu bao nhiêu, chọn HP tối đa để xem trang bị. Chỉ số là trang tra cứu, không phát sinh điểm cộng hoặc lệnh chi tiêu. |
-| R hoặc bản đồ tròn | Xem khu vực, ghim mục tiêu, thu hoặc mở lại bản đồ nhỏ. Nếu đang đi tự động, chạm Dừng để lấy lại điều khiển. |
-| X hoặc chọn một đồng đội | Xem Đồng hành, nhận lời mời và chọn thành viên. HP chỉ hiện khi có dữ liệu nhân vật cùng vùng. Nếu chưa thấy người đó, bảng ghi rõ đâu là vị trí gần nhất. |
-| C | Thực hiện việc gần nhất hoặc chọn trong danh sách. Nếu có ghim, ưu tiên hành động tương ứng. |
-| J, E, Space, F | Đánh hoặc đỡ, dùng chiêu lớp, lướt, bật hoặc tắt tự đánh. Phím đã gán lại và ký hiệu tay cầm được ưu tiên. |
+| G hoặc bản đồ tròn | Xem khu vực, ghim mục tiêu, thu hoặc mở lại bản đồ nhỏ. Nếu đang đi tự động, chạm Dừng để lấy lại điều khiển. |
+| H hoặc chọn một đồng đội | Xem Đồng hành, nhận lời mời và chọn thành viên. HP chỉ hiện khi có dữ liệu nhân vật cùng vùng. Nếu chưa thấy người đó, bảng ghi rõ đâu là vị trí gần nhất. |
+| C hoặc I, nút phải trên tay cầm | Thực hiện việc gần nhất hoặc chọn trong danh sách. Nếu có ghim, ưu tiên hành động tương ứng. |
+| J, Q E R F, Space, T | Đánh hoặc đỡ, bốn chiêu, lướt, bật hoặc tắt tự đánh. Chuột trái đánh, chuột phải ra chiêu mà lớp có từ đầu. Tay cầm: nút trái, L1 R1 R2 và nút trên, nút dưới, R3. Phím đã gán lại được giữ. |
+| Select trên tay cầm | Mở các trang, L1 và R1 đổi nhóm. |
 | Esc hoặc Đóng | Lùi một cấp. Khi không có bảng, Esc mở Trình đơn. Âm thanh nằm trong Trình đơn và vẫn có phím M. |
 | Về trận | Đóng cả chồng bảng ngay. Thế giới tiếp diễn khi đọc. Động tác né hoặc đỡ do người chơi chủ động thực hiện. |
 

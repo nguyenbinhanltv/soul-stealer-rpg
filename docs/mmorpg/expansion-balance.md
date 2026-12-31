@@ -16,7 +16,7 @@
 <a id="realms"></a>
 ### Bảng tu vi của mười võ cảnh
 
-Đây là **bảng ngưỡng duy nhất** cho thiết kế mới. [Tên cảnh và ba ải](realm-progression.md#breakthrough) thay cho cách hiển thị cấp số và 60 tầng nối đuôi. Chỉ có một tổng tu vi `x = hero.xp`. Tên cảnh không đổi tốc độ. Lực và HP chỉ tăng theo cảnh khi bật [cờ `stature`](#might), còn bản đang chạy chưa bật cờ này. XP trong công thức cũ và tu vi trên màn hình có cùng giá trị.
+Đây là **bảng ngưỡng duy nhất** cho thiết kế mới. [Tên cảnh và ba ải](realm-progression.md#breakthrough) thay cho cách hiển thị cấp số và 60 tầng nối đuôi. Chỉ có một tổng tu vi `x = hero.xp`. Tên cảnh không đổi tốc độ. Lực và HP tăng theo cảnh nhờ [cờ `stature`](#might), mở trên bản công khai từ 31/12/2026. Trước đó tên cảnh không đổi con số nào. XP trong công thức cũ và tu vi trên màn hình có cùng giá trị.
 
 | Võ cảnh | Sơ kỳ | Trung kỳ | Hậu kỳ | Ngày đủ tu vi vào sơ kỳ ở 40 phút/ngày | Đích luyện gợi ý |
 | --- | ---: | ---: | ---: | ---: | --- |
@@ -81,7 +81,7 @@ Tự săn trọn buổi vẫn cần có lúc người chơi tự qua bài và ch
 <a id="might"></a>
 ### Võ cảnh cộng lực và HP, gộp vào Lực chiến
 
-Cờ `stature` bật phần này, mặc định tắt. Khi tắt, mọi con số giữ như trước.
+Cờ `stature` bật phần này, mặc định tắt trong mã và đang bật trên bản công khai từ 31/12/2026. Khi tắt, mọi con số giữ như trước.
 
 | Võ cảnh | I | II | III | IV | V | VI | VII | VIII | IX | X |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -109,12 +109,12 @@ Chênh hai tuyến so các cặp xuất phát cùng cấp, nên không bằng ph
 
 **Người gác phụ bản đáp lại bằng HP.** Khi chưa chỉnh, nhóm đủ đồ ở Quy Chân qua Lò Than nhanh tới mức một ải trả 1.145 đến 1.200 tu vi mỗi giờ, quá mức 1.122 cho phép. Vì vậy người gác nhận thêm HP bằng 0,8 lần phần lực trung bình mà võ cảnh cho cả nhóm, tính một lần khi cả nhóm bước vào. Nhóm toàn người ở Quy Chân gặp người gác dày hơn 7,2%. Lấy 0,8 vì chiêu ở nút thứ hai không mạnh lên theo cảnh. Con số này nằm trong `answered`, chỉ có tác dụng khi bật cờ. Thời gian qua ải trở lại gần như lúc tắt, ải cao nhất trả 1.116.
 
-**Nét Lưỡi rộng khi bật cờ.** Cùng một mức rèn, lợi thế của nét này nhỏ dần khi cảnh cao lên. `pnpm verify:world:builds` vì thế đo mỗi mức rèn ở cảnh đạt được mức đó cho cả hai món: +3 tại 6.000 tu vi, là lúc mở Đột phá II, +6 tại 15.600 và +9 tại Quy Chân. Trên 404 hạt giống, bãi thường nhanh hơn 0,5% ±0,2 với Phản Kiếm và 0,6% ±0,2 với Lướt Kiếm. Các số này đo với luật cũ của nét, [luật từ ngày 30/12](#luoi-rong) mạnh hơn ở bãi đông. Người đã Quy Chân mà đồ mới +3 hoặc +6 không có lợi đo được (chậm hơn 0,1–0,5%, biên ±0,6). Lệnh này mặc định bật `stature`, thêm `--without=stature` để đo như bản trước. Cần cả hai lần chạy đều đạt trước khi mở `stature` cùng `gear` cho bản đang chạy.
+**Nét Lưỡi rộng khi bật cờ.** Cùng một mức rèn, lợi thế của nét này nhỏ dần khi cảnh cao lên. `pnpm verify:world:builds` vì thế đo mỗi mức rèn ở cảnh đạt được mức đó cho cả hai món: +3 tại 6.000 tu vi, là lúc mở Đột phá II, +6 tại 15.600 và +9 tại Quy Chân. Trên 404 hạt giống, bãi thường nhanh hơn 0,5% ±0,2 với Phản Kiếm và 0,6% ±0,2 với Lướt Kiếm. Các số này đo với luật cũ của nét, [luật từ ngày 30/12](#luoi-rong) mạnh hơn ở bãi đông. Người đã Quy Chân mà đồ mới +3 hoặc +6 không có lợi đo được (chậm hơn 0,1–0,5%, biên ±0,6). Lệnh này mặc định bật `stature`, thêm `--without=stature` để đo như bản trước. Điều kiện đặt ra khi đó là cả hai lần chạy đều đạt trước khi mở `stature` cùng `gear`. Hai cờ đã mở từ 31/12/2026, số của lần chạy không có `stature` ghi ở [luật Lưỡi rộng](#luoi-rong).
 
 <a id="relics"></a>
 ### Áo, ngọc, dị bảo và hồn thủ lĩnh
 
-Cờ `relics` bật phần này, mặc định tắt. Khi tắt, mọi con số và mọi trang giữ như trước. Mã ở [relics.ts](../../src/world/relics.ts).
+Cờ `relics` bật phần này, mặc định tắt trong mã và đang bật trên bản công khai từ 31/12/2026. Khi tắt, mọi con số và mọi trang giữ như trước. Mã ở [relics.ts](../../src/world/relics.ts).
 
 - **Áo và ngọc đổi luật đánh, không cho số.** Không có chỉ số ngẫu nhiên. Mỗi món một câu, câu đó nói hết điều món ấy làm.
 - **Bốn món tự chọn.** Mỗi việc sau cho một lượt chọn miễn phí: tự tay hạ 200 quái ở rừng trúc, giữ được cổng, qua Lò Than Chìm, qua Điện Vọng Chuông. Bốn việc cho đủ bốn món, đi một mình làm được hết. Biên nhận của việc ấy báo có lượt chọn, và Kiếm phổ nhắc cho tới khi chọn xong.
@@ -175,7 +175,7 @@ Hai luật đã bỏ. Áo Đưa Đò từng cho đi nhanh khi đang đánh, nhó
 <a id="lords"></a>
 ### Ba thủ lĩnh của Tháp
 
-Cờ `lords` mở thêm ba phụ bản, mỗi nơi một trận, cho 1–4 người. Mặc định tắt. Phòng ở [lordRoom.ts](../../server/world/lordRoom.ts), mỗi thủ lĩnh một tệp bên cạnh. Luật viết riêng cho máy chủ, luật và mã băm của Tháp không đổi.
+Cờ `lords` mở thêm ba phụ bản, mỗi nơi một trận, cho 1–4 người. Mặc định tắt trong mã, mở trên bản công khai từ 31/12/2026. Phòng ở [lordRoom.ts](../../server/world/lordRoom.ts), mỗi thủ lĩnh một tệp bên cạnh. Luật viết riêng cho máy chủ, luật và mã băm của Tháp không đổi.
 
 | Phụ bản | Mở khi | Bài học | Bản Hiểm thêm |
 | --- | --- | --- | --- |
@@ -247,7 +247,7 @@ Nhẹ chân không có lợi cho người chủ yếu đỡ đòn, dù theo nhá
 
 Bảng trên đo với luật cũ: tầm quét +8%, sát thương quét −5% ở mọi nhát. Lợi thế thật khi ấy chỉ khoảng 0,2–0,4%, nhỏ hơn biên của bài kiểm, nên bài kiểm lúc đạt lúc không. 16 bộ số của vùng thử (khoảng cách giữa các quái, khoảng cách quái với người, thời gian choáng) không sửa được.
 
-**Luật từ ngày 30/12/2026: Lưỡi rộng có chỗ của nó ở bãi đông.** Tầm quét vẫn +8%. Nhát quét trúng từ ba địch thì mỗi địch chịu +3%, trúng một hoặc hai thì −5% như cũ. Số nằm ở `edge` trong [`callings.ts`](../../src/world/callings.ts). Võ Đài có số riêng (`engraved` trong `bouts.ts`), không đổi. Nét khắc nằm sau cờ `gear`, đang tắt trên bản công khai.
+**Luật từ ngày 30/12/2026: Lưỡi rộng có chỗ của nó ở bãi đông.** Tầm quét vẫn +8%. Nhát quét trúng từ ba địch thì mỗi địch chịu +3%, trúng một hoặc hai thì −5% như cũ. Số nằm ở `edge` trong [`callings.ts`](../../src/world/callings.ts). Võ Đài có số riêng (`engraved` trong `bouts.ts`), không đổi. Nét khắc nằm sau cờ `gear`, mở trên bản công khai từ 31/12/2026.
 
 Đo bãi đông và Thạch Vệ với luật mới, 400 hạt giống, cả ba mức rèn, máy i5-12400F, node v24.22.3:
 
@@ -302,7 +302,7 @@ Chốt bảng thưởng theo phiên bản lúc lập run. Không lấy lại th�
 
 ### Ải săn ba cấp
 
-Cờ `hunts` mở ải săn: phòng riêng cho 1–4 người trên bản đồ có sẵn. Luật nằm ở [hunts.ts](../../src/world/hunts.ts), phòng ở [huntRoom.ts](../../server/world/huntRoom.ts). Một ải có năm chặng: hai bãi quái, một biến cố, bãi thứ ba, thủ lĩnh. Máy chủ rút số của ải, sổ của nhân vật giữ số đó. Từ một số luôn ra cùng một ải: thứ tự bốn chỗ, loại quái ở từng bãi, biến cố (phục kích, giữ đèn, ba ấn) và thủ lĩnh (Thạch tướng, Tướng giữ chuông, Đôi quỷ canh, Chủ đèn ma). Ải mới khác ải trước ở cả bốn điểm. Tổ bốn người đến từ bốn ải khác nhau thì nhận ải ít trùng nhất.
+Cờ `hunts` (đang bật từ 31/12/2026) mở ải săn: phòng riêng cho 1–4 người trên bản đồ có sẵn. Luật nằm ở [hunts.ts](../../src/world/hunts.ts), phòng ở [huntRoom.ts](../../server/world/huntRoom.ts). Một ải có năm chặng: hai bãi quái, một biến cố, bãi thứ ba, thủ lĩnh. Máy chủ rút số của ải, sổ của nhân vật giữ số đó. Từ một số luôn ra cùng một ải: thứ tự bốn chỗ, loại quái ở từng bãi, biến cố (phục kích, giữ đèn, ba ấn) và thủ lĩnh (Thạch tướng, Tướng giữ chuông, Đôi quỷ canh, Chủ đèn ma). Ải mới khác ải trước ở cả bốn điểm. Tổ bốn người đến từ bốn ải khác nhau thì nhận ải ít trùng nhất.
 
 | Cấp | Mở từ | Quái làm gì | Trọn ải | Dấu săn |
 | --- | --- | --- | --- | ---: |
@@ -333,7 +333,7 @@ Khi cho máy đấu bỏ lỡ ba phần mười số lần đỡ mà không bi�
 <a id="rift"></a>
 ### Khe nứt 60 giây
 
-Cờ `rift` mở khe nứt ngoài bãi, cho ai đang ở đó, không cửa và không cần tổ đội. Luật nằm ở [rift.ts](../../src/world/rift.ts). Mười phút một lần, máy chủ rút một bãi đang có người tự tay đánh. Trong 60 giây quái ở đó đứng lên lại sau 1,5 giây, và mỗi con ngã làm đầy một thanh. Thanh đầy thì mọi người có công trong thanh đó nhận thưởng ngay vào túi, rồi thanh hiện phần kế tiếp.
+Cờ `rift` (đang bật từ 31/12/2026) mở khe nứt ngoài bãi, cho ai đang ở đó, không cửa và không cần tổ đội. Luật nằm ở [rift.ts](../../src/world/rift.ts). Mười phút một lần, máy chủ rút một bãi đang có người tự tay đánh. Trong 60 giây quái ở đó đứng lên lại sau 1,5 giây, và mỗi con ngã làm đầy một thanh. Thanh đầy thì mọi người có công trong thanh đó nhận thưởng ngay vào túi, rồi thanh hiện phần kế tiếp.
 
 | Thanh | 1 | 2 | 3 | 4 | 5 | Cả khe |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |

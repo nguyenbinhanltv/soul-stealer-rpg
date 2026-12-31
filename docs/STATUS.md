@@ -1,39 +1,113 @@
 # Status
 
-As of 26 December 2026. The vertical slice is complete and live at https://soul-stealer.alandev.io.vn. Later additions are listed in [feature-backlog.md](feature-backlog.md).
+As of 31 December 2026. Three modes are live at https://soul-stealer.alandev.io.vn, each with three callings and in two languages: the Infinite Tower, the Open World and the Arena. Until 28 December everybody had the Tower alone, with one ronin and no account. What was added to the Tower since the first release is listed in [feature-backlog.md](feature-backlog.md), what the other two are made of in [operations.md](mmorpg/operations.md).
+
+A guest plays the Tower without an account, and what he reaches stays in his browser. The Open World asks for an invitation code to make a character, and has four places in each of its two areas. The Arena asks for a character with an account, and has room for four matches at once.
 
 ## Done
 
 | Part | State |
 | --- | --- |
-| Models | Twenty-five GLB files, 19.8 MB in total and 8.6 MB on the way to a visitor, almost a third of it once the title stands, checked against `scripts/assets/contract.json`. Twenty-four are built by Blender scripts, among them nine flying weapons in three families and the strokes of a brush; the ronin comes from the workshop of AAA Studio |
-| Combat | Move, dash, auto-slash or manual burst, blades that lock on, fly and return in three formations, get a foe each when he holds the throw and points, or form a wheel fed by fervor, a third cut that follows his step, foes that knock over others when they are sent flying, and each family of them undoes one sort of enemy and awakens to a power of its own at the last tier; a slash at the last moment turns a blow aside, sends fire back or takes lightning into the flying blades, a dodge at the last moment slows every enemy, and a dash through one that reels cuts it down; a dash that is held turns into a ride on one of his blades; souls fill the katana until its third cut lets them fly; elites shield others, explode or slip behind the ronin; toads steal souls until someone fells them; spiders hang webs that hold his swords until he cuts them out; ghosts hold him under water until he tears free; a gate lets the drowned out until someone brings it down; bamboo grows out of the pond in the second wave of a zone, falls on a crowd when he cuts it and throws him on when he dashes past; a boat goes round the dais in the first wave of a zone, with souls in lanterns for him to cut down and a ferryman who strikes at whoever comes near; ghost soldiers march across it in the third, tread on friend and foe, and throw spears at whoever moves while they look; in winter heavy blows break holes in the ice, which freeze over again with whoever stands in them, and who falls sealed in ice bursts over the others; in autumn gusts take sides with whoever has them at his back, and leave whirls of leaves that he can send through a crowd; what he does well fills his sword intent, which calls ten thousand swords out of the pond; after the first boss a spirit crane circles above him and strikes down whoever is about to hit him from behind; whoever falls by his own hand stops time for an instant, and the last of a wave gets a moment of its own |
+| Models | Twenty-eight GLB files, 25.6 MB in total, checked against `scripts/assets/contract.json`. Twenty-four are built by Blender scripts, among them nine flying weapons in three families and the strokes of a brush; the ronin comes from the workshop of AAA Studio, and the Brawler and the Seal Master are put together like him in `scripts/vophu` and `scripts/transu`; the last file holds how the three stand, walk and turn |
+| Callings | Swordsman, Brawler and Seal Master (Kiếm Sĩ, Võ phu, Trận sư), each with four skills on Q, E, R and F, in every mode. In the Tower the Swordsman keeps what he had there: three of the keys, One Flash in the dash, formations and ten thousand swords. [classes.md](mmorpg/classes.md) has the rules and the numbers |
+| Open World | Two areas, Bến Đèn and Băng Hồ, with ten realms, a story in six chapters, dungeons, hunts, rifts, gear, trades, animals and a path of mastery for each calling. A server decides every blow. [operations.md](mmorpg/operations.md) |
+| Arena | One against one, best of three rounds, with one's own gear or at equal strength, against somebody of about the same Might, a friend or a shadow. No match counts for a rank yet |
+| Account | Sign-in with Google. It carries the character, what was reached in the Tower, the language, the keys and accessibility to every device, and turns floors of the Tower into Ash for the character. A code brings a lost account back |
+| Languages | English and Vietnamese, taken from the browser and chosen again in the lobby or the settings, in the middle of a fight as well |
+| Combat | Move, dash, auto-slash or manual burst, blades that lock on, fly and return in three formations, get a foe each when he holds the throw and points, or form a wheel fed by fervor, a third cut that follows his step, foes that knock over others when they are sent flying, and each family of them undoes one sort of enemy and awakens to a power of its own at the last tier; a slash at the last moment turns a blow aside, sends fire back or takes lightning into the flying blades, a dodge at the last moment slows every enemy, and a dash through one that reels cuts it down; a dash that is held turns into a ride on one of his blades; souls fill the katana until its third cut lets them fly; elites shield others, explode or slip behind the ronin; toads steal souls until someone fells them; spiders hang webs that hold his swords until he cuts them out; ghosts hold him under water until he tears free; a gate lets the drowned out until someone brings it down; bamboo grows out of the pond on the second floor of a season, falls on a crowd when he cuts it and throws him on when he dashes past; a boat goes round the dais on the first, with souls in lanterns for him to cut down and a ferryman who strikes at whoever comes near; ghost soldiers march across it on the third, tread on friend and foe, and throw spears at whoever moves while they look; in winter heavy blows break holes in the ice, which freeze over again with whoever stands in them, and who falls sealed in ice bursts over the others; in autumn gusts take sides with whoever has them at his back, and leave whirls of leaves that he can send through a crowd; what he does well fills his sword intent, which calls ten thousand swords out of the pond; after the first boss a spirit crane circles above him and strikes down whoever is about to hit him from behind; whoever falls by his own hand stops time for an instant, and the last on a floor gets a moment of its own |
 | Souls | Orbs, fervor, blade tiers I to V, merging |
-| Progression | Waves without end, each harder than the last, every fifth with a boss: a warden who calls on the season in his second phase, the ronin's own reflection, a dragon that floods the pond, a giant skeleton that reaches everybody from where it stands, and a fox with nine tails who hides among her own shadows, in an order that differs from run to run, each with an entrance of its own and waiting on its knees for a last stroke, after which its soul serves him and comes when One Flash calls; an omen over every zone from wave 11 on; lasting strength for every wave survived, endless ranks, an ordeal by lightning for whoever has risen, four seasons, a blessing out of three lotuses between waves, a bond for every two that are twins, and from wave 9 on a black lotus with an oath that gives and takes, once in a run |
+| Progression | Floors without end, each harder than the last, every fifth with a boss: a warden who calls on the season in his second phase, the ronin's own reflection, a dragon that floods the pond, a giant skeleton that reaches everybody from where it stands, and a fox with nine tails who hides among her own shadows, in an order that differs from run to run, each with an entrance of its own and waiting on its knees for a last stroke, after which its soul serves him and comes when One Flash calls; an omen over every season from floor 11 on; lasting strength for every floor survived, endless ranks, an ordeal by lightning for whoever has risen, four seasons, a blessing out of three lotuses between floors, a bond for every two that are twins, and from floor 9 on a black lotus with an oath that gives and takes, once in a run |
 | Book of souls | Thirteen foes and fifteen blades to be turned about in 3D, with a tale, advice and a count of the fallen; foes he has met show what they do, and the others are drawn in ink. Kept in the browser |
 | Duels | Anybody in the book he has met, called out alone or in a group of up to fourteen, with the same three blades every time; best time and three marks for each. The marks open four more ways to begin a run |
-| Leaderboard | Best run of every player, for all time, for every week of the last year, and for the trial of each of the last 30 days, one run that is the same for everybody. The server plays each run again before it counts. Pages, details of a run, another name, a second device, and the way off it; daily copies: [leaderboard-plan.md](leaderboard-plan.md) |
-| Sound | 44 synthesised effects and instruments and a flute that is blown live; music for each season that follows how hot the fight is, and a theme for each lord; volumes of their own for music and effects |
-| Interface | HUD, touch controls, gamepads with their own key caps and vibration, pause, settings that are kept, with keys of his own and warnings in yellow for the colour-blind, arrows at the edge for whoever strikes from beyond it, who felled him and who hurt him most, an inspector for what a frame costs and what goes on in the fight, and a picture mode that paints the moment in ink or as a woodblock print and saves it |
+| Leaderboard | Best run of every player, for all time, for every week of the last year, and for the trial of each of the last 30 days, one run that is the same for everybody. The server plays each run again before it counts. Pages, details of a run, another name, a second device, and the way off it; daily copies: [leaderboard-plan.md](leaderboard-plan.md). The boards of the realms and of the dungeons stand on the same page |
+| Sound | 46 synthesised effects and instruments and a flute that is blown live; music for each season that follows how hot the fight is, and a theme for each lord; volumes of their own for music and effects |
+| Interface | A lobby with the three modes, and one frame for all of them with the same six groups of pages: Character, Arts, Map, Company, Records and Menu. HUD, touch controls, gamepads with their own key caps and vibration, pause, settings that are kept, with keys of his own and warnings in yellow for the colour-blind, arrows at the edge for whoever strikes from beyond it, who felled him and who hurt him most, an inspector for what a frame costs and what goes on in the fight, and a picture mode that paints the moment in ink or as a woodblock print and saves it |
 | Delivery | A push to `main` builds and tests the image, and Argo CD rolls it out: [DEPLOYMENT.md](DEPLOYMENT.md) |
 
 An independent review before release reported 15 faults. All of them have been dealt with.
 
+## Switches
+
+What is built, and whether everybody has it: all switches of the page and all features of the server stand here. One of the page opens with its default in `src/flags.ts`; `?try=ordeal` in the address opens it for one tab and `?try=-ordeal` shuts it. A feature of the server opens with its name in `WORLD_FEATURES` in `deploy/k3s/app.yaml`, in groups that can be closed again: [operations.md](mmorpg/operations.md#mo-nhom). What each was opened on is in [checks.md](checks.md#what-the-switches-were-opened-on). `tests/switches.test.ts` fails when one is missing here, or stands here otherwise than in those two files.
+
+The groups from `arena_skills` on opened one after the other from 31 December 2026.
+
+| Where | Switch | What it opens | State | Since |
+| --- | --- | --- | --- | --- |
+| page | `languages` | The choice between English and Vietnamese | open | 31 December 2026 |
+| page | `hub` | The lobby, and the pages of the Tower in the frame that all modes share. Not in the desktop build | open | 31 December 2026 |
+| page | `tower_classes` | The choice of a calling in the Tower | open | 30 December 2026 |
+| page | `tower` | The Tower on the account: the same on every device, and Ash for its floors | open | 31 December 2026 |
+| page | `keys` | Q, E, R and F for the four skills in every mode, and keys of their own for the pages of the Open World | open | 31 December 2026 |
+| page | `feel` | Blows in the Open World that are felt: a short stop, a brighter trace, a sound for the swing, a view that gives a little | open | 31 December 2026 |
+| page | `footwork` | Legs and torso apart and feet that stay on the ground, for everybody in the Open World | open | 31 December 2026 |
+| page | `clips` | Ways of their own for the Brawler and the Seal Master to guard, dash, call, die and greet, and for all three to stand, walk and turn | open | 31 December 2026 |
+| page | `scenery` | Light from the sky of the season, mist on the ground, and stone, wood, earth and snow drawn as such | open | 31 December 2026 |
+| page | `ordeal` | Tầng Kiếp: one to three hard rules for a run in the Tower, with boards of their own | closed | not yet: its difficulty has to be settled first |
+| page | `pseudo` | Longer words with more accents, to see what does not fit. Does nothing in a build | closed | never: it is a tool |
+| server | `realm` | Ten realms and the three doors between them | open | 28 December 2026 |
+| server | `classes` | The three callings of the Open World | open | 28 December 2026 |
+| server | `account` | Signing in before there is a character, and codes for a lost account | open | 31 December 2026 |
+| server | `tower` | The Tower on the account, and what its runs are worth in Ash | open | 31 December 2026 |
+| server | `gear` | Forging and its qualities | open | 31 December 2026 |
+| server | `jobs` | Trades and their orders | open | 31 December 2026 |
+| server | `stature` | Strength and health from realm and gear, summed up as Might | open | 31 December 2026 |
+| server | `relics` | Robes, jades and the souls of the lords | open | 31 December 2026 |
+| server | `arena` | The Arena, in a process of its own | open | 31 December 2026 |
+| server | `skills` | Four slots for skills in the Open World | open | 31 December 2026 |
+| server | `skills_sword` | The four skills of the Swordsman | open | 31 December 2026 |
+| server | `skills_fist` | The four skills of the Brawler | open | 31 December 2026 |
+| server | `skills_seal` | The four skills of the Seal Master | open | 31 December 2026 |
+| server | `falls` | Being thrown down and being shaken | open | 31 December 2026 |
+| server | `arena_skills` | The four skills in the Arena | open | 31 December 2026 |
+| server | `story` | Chapters, side jobs and the next thing to do | open | 31 December 2026 |
+| server | `routes` | Being led to a place that is pinned on the map | open | 31 December 2026 |
+| server | `teaching` | Lessons at the training dummy and borrowed swords | open | 31 December 2026 |
+| server | `home` | The house at the dock: a keepsake on show and lanterns on the water | open | 31 December 2026 |
+| server | `echoes` | The keepsake of the words passed on | open | 31 December 2026 |
+| server | `runs` | Dungeons, and a ticket that keeps the way for 72 hours | open | 31 December 2026 |
+| server | `arts` | The specialties of the callings; alone it means all three of the next lines | open | 31 December 2026 |
+| server | `body_art` | Tá Lực, of the Brawler | open | 31 December 2026 |
+| server | `sword_bond` | Truy Ảnh, of the Swordsman | open | 31 December 2026 |
+| server | `formations` | Trấn Lộ, of the Seal Master | open | 31 December 2026 |
+| server | `pets` | Animals to ride and to take along | open | 31 December 2026 |
+| server | `auto` | Hunting by itself, for a character with an account | open | 31 December 2026 |
+| server | `hunts` | Ải săn: hunts in rooms of their own, in three grades | open | 31 December 2026 |
+| server | `lords` | Three dungeons with lords of the Tower: Vực Rồng, Đồi Xương and Động Hồ Ly | open | 31 December 2026 |
+| server | `rift` | A rift of 60 seconds over a camp | open | 31 December 2026 |
+| server | `boards` | The boards of the realms and of the times in the dungeons | open | 31 December 2026 |
+| server | `daily_tasks` | Three tasks a day, in whichever mode | open | 31 December 2026 |
+| server | `tower_gate` | A gate at Bến Đèn into the Tower and back | open | 31 December 2026 |
+| server | `ranked` | Matches for a rank | closed | not yet: waits for 30 matches between real people |
+| server | `season` | Seasons and their titles | closed | not yet: follows `ranked`, eight weeks long |
+| server | `guild` | Guilds and what they build | closed | not yet: wants somebody on duty |
+| server | `market` | The market and trading by hand | closed | not yet: wants somebody on duty |
+| server | `pvp` | The old duels at Băng Hồ | closed | never: `arena` has taken their place |
+
 ## Not verified
 
+- **Sign-in with a real Google account since accounts opened on 31 December, and Ash after a run in the Tower on the live server.** The checks use a provider of their own. A real sign-in worked on 28 December, before that; a second device and deleting a character with a real account have never been tried.
 - That a run in Firefox or on a real phone replays to the same result. WebKit, Chromium and Node agree.
-- Real phones, iOS Safari and Firefox. Only Chromium on an Apple M1 was tested, and in the WebKit of macOS 26.4 no more than that the game loads, with touch and gamepads emulated. The share sheet of a phone, where a picture is handed over, was not tried either.
-- The sound by ear. Levels, tuning and clipping were measured from a recording of the running game; nobody has judged how it feels.
-- Balance with people. Bots that play sensibly fall between waves 10 and 32, half of them by wave 20. In the bell they come up to six waves further than in the other formations; whether people do is unknown.
+- Safari, on a phone and on a Mac, Firefox, and a real gamepad. The checks run in Chromium with touch and gamepads emulated, and in the WebKit of macOS 26.4 no more was tried than that the game loads. The owner tried one real phone and some sessions on 30 December 2026 and wrote no figures down, so frames, heat and thumbs on a phone are not measured. The share sheet of a phone, where a picture is handed over, was not tried.
+- How many players the live server carries. Until that is measured, the limits stay at four places in each area and four matches. On an i5-12400F the Arena kept its pace with 16 matches: [operations.md](mmorpg/operations.md).
+- The sound by ear. Levels, tuning and clipping were measured from a recording of the running game; nobody has written down how it feels.
+- Balance with people. In the Tower bots that play sensibly reach floor 20 or 21 in the middle with each calling, and the callings lie at most 5 % apart ([checks.md](checks.md#rules-alone)). In the Arena each calling wins between 47 and 53 % against each other one ([classes.md](mmorpg/classes.md)). Whether people do the same is unknown. In the bell the bots came up to six floors further than in the other formations.
 
 ## Known limits
 
 - If the graphics card resets while the game is still loading, the page has to be reloaded. Later than that, the run pauses and goes on.
 - The cluster is a single node, so the site is down while that node is, and what the leaderboard has gained since the last nightly copy is lost with its disk.
+- There is no copy of the Open World's database outside the server. The owner decided so on 30 December 2026. If the disk or the database is lost, so are characters, accounts, and whatever of the Tower a player's browser no longer holds.
+- **A party of four of the same calling does not earn alike.** Between the best and the worst calling lie 18.9 to 27.7 % of cultivation an hour, where 10 % is the aim; alone and as two they keep to it. What would settle it is a rule about who shares in a kill, and waits for the owner: [classes.md](mmorpg/classes.md#thu-nhập-ở-thế-giới-mở).
+- At medium quality the Open World, the Arena and the Tower miss their frames when other programs take more than 70 % of the machine. At low quality all three keep them: [expansion-balance.md](mmorpg/expansion-balance.md).
 - The leaderboard proves that a run was played by the rules, not that a person played it: a program that plays well still gets in.
 
 ## Next
 
-1. Play on a real phone, then tune difficulty and controls.
-2. Listen to it on phone speakers and headphones, then adjust the mix in `src/audio/sounds.ts`.
-3. New models, rigs, clips and effects, the ronin first: [rebuild-plan.md](rebuild-plan.md). He is in the game with all thirty clips, and so are his flying weapons ([flying-blades-plan.md](flying-blades-plan.md)), whose next look has begun: [soul-swords-plan.md](soul-swords-plan.md). His other effects come next, then the enemies.
+1. At least 30 matches in the Arena between real people, counted by `scripts/verify/world-matches.mjs`. Then `ranked` opens ([ranked.md](mmorpg/ranked.md)), and after it `season`, with a first season of eight weeks ([seasons.md](mmorpg/seasons.md)).
+2. Measure what the live server carries, then raise its limits.
+3. Play on more real phones, with a real gamepad, in Safari and in Firefox, then tune difficulty and controls.
+4. Listen to it on phone speakers and headphones, then adjust the mix in `src/audio/sounds.ts`.
+5. `guild` and `market`, once somebody is on duty for them. `ordeal`, once its difficulty is settled: with all three rules the middle floor of an expert falls from 28 to 13 for the Swordsman, to 8 for the Brawler and to 18 for the Seal Master ([checks.md](checks.md#rules-alone)).
+6. Landmarks and hand-painted textures for the Open World wait for pictures or models from the owner. Twelve further pieces of play there are built and stay off behind `WORLD_AREA_PREVIEW` ([operations.md](mmorpg/operations.md)).
+7. New models, rigs, clips and effects for the foes and lords of the Tower: [rebuild-plan.md](rebuild-plan.md). The ronin and his flying weapons are in the game ([flying-blades-plan.md](flying-blades-plan.md), [soul-swords-plan.md](soul-swords-plan.md)); the rest of it is not part of the present plan, [plan-tong.md](plan-tong.md).

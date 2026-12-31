@@ -32,6 +32,8 @@ Mọi thứ nằm sau cờ `classes` trong `WORLD_FEATURES`, và cờ này cần
 | 4 | Trận sư: nét phù, Bày Trận, model riêng, ba cây bút, bảy hoạt ảnh, 17 hiệu ứng | Xong sau cờ, [PR 235](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/235) |
 | 5 | PvP khác lớp: đấu tay đôi, cờ PvP, chiến bang | Xong sau cờ, [PR 236](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/236). Tỉ lệ thắng mới đo bằng người chơi giả lập |
 
+"Sau cờ" là tình trạng lúc làm xong. Nay `classes` và `arena` đang mở trên bản công khai, còn `pvp` và chiến bang thì đóng, xem [Trên bản công khai](#trên-bản-công-khai).
+
 ## Khung hình của từng chiêu
 
 [`src/world/moves.ts`](../../src/world/moves.ts) ghi các mốc thời gian của ba nhát, lướt và nút phi kiếm ở Thế Giới Mở. Máy chủ, phần đoán trước của trang và clip đọc số từ bảng này. Một khung là 1/60 giây, tính từ nhịp nhận lệnh. Tầm đánh vẫn nằm ở `callings.ts`, sức đòn trong giao đấu ở `bouts.ts`.
@@ -47,7 +49,7 @@ Mọi thứ nằm sau cờ `classes` trong `WORLD_FEATURES`, và cờ này cần
 
 ### Ngã và choáng nặng
 
-Cờ `falls` trong `WORLD_FEATURES` bật phần này, mặc định tắt. Khi tắt, mọi đòn chỉ gây trúng đòn như trước. Mọi số nằm ở cuối `moves.ts` (`downs`, `posture`, `steadied`, `heavies`, `lordly`), cách xử lý ở [`downs.ts`](../../src/world/downs.ts), dùng chung cho Thế Giới Mở và Võ Đài. Tháp không có luật này.
+Cờ `falls` trong `WORLD_FEATURES` bật phần này, mặc định tắt trong mã và đang bật trên bản công khai từ 31/12/2026. Khi tắt, mọi đòn chỉ gây trúng đòn như trước. Mọi số nằm ở cuối `moves.ts` (`downs`, `posture`, `steadied`, `heavies`, `lordly`), cách xử lý ở [`downs.ts`](../../src/world/downs.ts), dùng chung cho Thế Giới Mở và Võ Đài. Tháp không có luật này.
 
 | | Do đâu | Kéo dài | Khi nào bất tử | Lướt ra được từ |
 | --- | --- | --- | --- | --- |
@@ -79,7 +81,7 @@ Cờ `falls` trong `WORLD_FEATURES` bật phần này, mặc định tắt. Khi 
 
 ### Cảm giác đòn
 
-Cờ `feel` của trang (`?try=feel`), mặc định tắt. Máy chủ không biết gì về cờ này: bật hay tắt thì ai trúng, lúc nào và đứng ở đâu đều như nhau, `tests/world/feel.test.ts` giữ điều đó. Số nằm ở `feel` cạnh từng chiêu trong bảng, cách tính ở [`src/world/feel.ts`](../../src/world/feel.ts), phần vẽ ở [`worldFeel.ts`](../../src/render/worldFeel.ts) và [`worldTraces.ts`](../../src/render/worldTraces.ts).
+Cờ `feel` của trang (`?try=feel`), đã mở cho mọi người từ 31/12/2026. Máy chủ không biết gì về cờ này: bật hay tắt thì ai trúng, lúc nào và đứng ở đâu đều như nhau, `tests/world/feel.test.ts` giữ điều đó. Số nằm ở `feel` cạnh từng chiêu trong bảng, cách tính ở [`src/world/feel.ts`](../../src/world/feel.ts), phần vẽ ở [`worldFeel.ts`](../../src/render/worldFeel.ts) và [`worldTraces.ts`](../../src/render/worldTraces.ts).
 
 - **Giữ dáng, không dừng đồng hồ:** người đánh và người trúng giữ dáng từ khung trúng, `holds` ghi mỗi nhịp mấy khung. Nhẹ 2–3, vừa 4–5, nặng 6–8. Ngay sau đó người đánh diễn nhanh hơn cho kịp. Người trúng thì ngả ra với tốc độ như thường, vì dồn vào phần còn lại thì xương quay tới 109° trong một khung. Chân vẫn đi, chỗ đứng không đổi.
 - **Ai sắp ra đòn thì không giữ dáng,** để dấu báo không trễ. Trên trang của người bị đánh, chính người đó không giữ dáng và màn hình không rung thêm.
@@ -94,7 +96,7 @@ Cờ `feel` của trang (`?try=feel`), mặc định tắt. Máy chủ không bi
 
 ### Bốn ô chiêu
 
-Cờ `skills` của máy chủ mở bốn ô Q, E, R, F. Mỗi lớp còn cần cờ riêng: `skills_sword`, `skills_fist`, `skills_seal`. [`src/world/skills.ts`](../../src/world/skills.ts) cho biết ô nào của lớp nào có chiêu, đọc từ `button` trong bảng của lớp. Cả hai phía cùng dùng tệp này. Có cờ của lớp mình thì đủ bốn chiêu. Chưa có thì vẫn một chiêu: Kiếm Sĩ E, Võ phu Q, Trận sư E. Ô trống không hiện và bấm vào không có gì xảy ra.
+Cờ `skills` của máy chủ (đang bật từ 31/12/2026, cùng cờ của cả ba lớp) mở bốn ô Q, E, R, F. Mỗi lớp còn cần cờ riêng: `skills_sword`, `skills_fist`, `skills_seal`. [`src/world/skills.ts`](../../src/world/skills.ts) cho biết ô nào của lớp nào có chiêu, đọc từ `button` trong bảng của lớp. Cả hai phía cùng dùng tệp này. Có cờ của lớp mình thì đủ bốn chiêu. Chưa có thì vẫn một chiêu: Kiếm Sĩ E, Võ phu Q, Trận sư E. Ô trống không hiện và bấm vào không có gì xảy ra.
 
 - **Sự kiện của chiêu** ghi tên chiêu (`skill`), ai dùng (`who`) và nhịp bắt đầu (`began`). Sự kiện của trận có thêm số riêng của trận (`ring`) và bán kính (`radius`). Trang tìm trận theo số này, không theo chỗ đứng nữa.
 - **Chiêu bị ngắt** trước khung có tác dụng thì được trả nửa thời gian hồi, và phát sự kiện `broken`. Bày Trận bị ngắt trước khi vòng khép thì không có trận. Song Kình không bị ngắt khi còn thế. Phi Kiếm rời tay ngay nên không có lúc nào để ngắt.
@@ -262,16 +264,16 @@ Mỗi lớp có tệp riêng, tệp chung chỉ nối chúng lại. Làm chiêu 
 ### Đề xuất, chưa làm
 
 - **Tháp:** Bày Trận trong Tháp vẫn hồi 8 giây (`circle.rests` trong `src/game/sealTable.ts`). Đổi sang 420 cho giống Thế Giới Mở là đổi luật của Tháp, cần tên luật mới và chờ đầu mùa. Để cân bằng thì không cần: tầng trung vị của ba lớp trong Tháp đang cách nhau 0–7,1% ([số đo](expansion-balance.md#các-giới-hạn-đo-lại-ngày-30122026)). Chưa đo Tháp với 420.
-- **Bốn cặp lệch ở luật cũ của Băng Hồ** (khi tắt `arena`): số đo và đề xuất ở mục [Cân bằng](#cân-bằng) của giao đấu khác lớp.
+- **Bốn cặp lệch ở luật cũ của Băng Hồ** (luật dùng khi tắt `arena`, nay chỉ còn chiến bang, đang đóng): số đo và đề xuất ở mục [Cân bằng](#cân-bằng) của giao đấu khác lớp.
 
 ## Trên bản công khai
 
-`WORLD_FEATURES` trong `deploy/k3s/app.yaml` có `realm,classes` từ ngày 28/12/2026, theo quyết định của chủ dự án. Lúc đó chưa có người thật nào thử cả ba lớp. Từ ngày 31/12/2026 có thêm `account` và `tower`, hai bước đầu của [nền](operations.md#mo-nen).
+`WORLD_FEATURES` trong `deploy/k3s/app.yaml` có `realm,classes` từ ngày 28/12/2026, theo quyết định của chủ dự án. Lúc đó chưa có người thật nào thử cả ba lớp. Từ ngày 31/12/2026 có thêm [nền](operations.md#mo-nen) và các phần mở rộng. Trước đó chỉ có chọn lớp và võ cảnh.
 
-- **Đang mở:** chọn lớp, đổi lớp, mười cảnh và ba lần phá cảnh.
-- **Vẫn đóng:** mọi phần mở rộng khác. Giao đấu cần cờ `pvp`, nên giao đấu khác lớp chưa chơi được ở đó. Tự đi trên bản đồ cần `routes`, sở trường cần `arts`.
+- **Đang mở:** chọn lớp, đổi lớp, mười cảnh và ba lần phá cảnh, bốn chiêu của cả ba lớp, ngã và choáng nặng, Võ Đài (cả bốn chiêu trong trận), tự đi trên bản đồ (`routes`), sở trường (`arts`) và phần lớn nội dung khác.
+- **Vẫn đóng:** đấu hạng (`ranked`, chờ 30 trận giữa người thật), mùa (`season`, theo sau đấu hạng, tám tuần), bang hội và chợ (`guild`, `market`, cần người trực), và `pvp`, cách đấu cũ ở Băng Hồ mà Võ Đài đã thay. Giao đấu khác lớp chơi ở Võ Đài.
 - **Đóng lại:** bỏ `classes` khỏi dòng đó rồi merge. Lớp đã chọn được giữ, ai cũng đánh như Kiếm Sĩ cho tới khi mở lại.
-- **Thử đúng bộ cờ này:** `HK_FEATURES=realm,classes node scripts/verify/world-calling.mjs`. `tests/world/public.test.ts` đọc thẳng tệp triển khai.
+- **Thử riêng phần chọn lớp:** `HK_FEATURES=realm,classes node scripts/verify/world-calling.mjs`. `tests/world/public.test.ts` đọc thẳng tệp triển khai.
 
 ## Chọn lớp
 
@@ -294,7 +296,7 @@ Cảm Khí, Dẫn Khí, Khai Khiếu, Tụ Nguyên, Ngưng Phách, Ngự Vật, 
 ## Model Võ phu
 
 - **Nguồn:** `scripts/vophu/figure.glb` và `figure.webp`. [`scripts/vophu/build.mjs`](../../scripts/vophu/build.mjs) đặt hình lên khớp của kiếm sĩ rồi ghi `public/assets/vophu.glb`. Dựng lại bằng `node scripts/assets/build.mjs --only vophu`.
-- **Hoạt ảnh:** cả mười bảy đoạn nằm trong [`scripts/vophu/clips.mjs`](../../scripts/vophu/clips.mjs). Tám đoạn đang mở: đứng, chạy, ba cú đấm, thế đâm, thế quét và Song Kình. Chín đoạn sau cờ `clips` (`?try=clips`): vận chiêu, lướt, đỡ, hai thế gạt, trúng đòn, đi rình, gục và Thi lễ. Khi cờ tắt, chín đoạn đó lấy từ kiếm sĩ.
+- **Hoạt ảnh:** cả mười bảy đoạn nằm trong [`scripts/vophu/clips.mjs`](../../scripts/vophu/clips.mjs). Tám đoạn luôn dùng: đứng, chạy, ba cú đấm, thế đâm, thế quét và Song Kình. Chín đoạn sau cờ `clips` của trang: vận chiêu, lướt, đỡ, hai thế gạt, trúng đòn, đi rình, gục và Thi lễ. Cờ này đã mở cho mọi người từ 31/12/2026. Khi tắt, chín đoạn đó lấy từ kiếm sĩ.
 - **Tám đoạn nền** nằm trong [`scripts/vophu/bearing.mjs`](../../scripts/vophu/bearing.mjs): thế chiến đấu, đi bộ, chạy nhanh, xoay hai bên sau cờ `clips`; ngã, đứng dậy, choáng nặng hiện khi máy chủ bật `falls`.
 - **Ba bộ quyền:** Quấn vải, Nhật quyền, Vũ quyền. Người chơi thấy bộ đang đeo của chính mình và của người khác.
 - **Tải:** chỉ tải khi có một Võ phu ở gần, theo danh sách `ON_CALL` trong [`src/render/late.ts`](../../src/render/late.ts). Trong lúc chờ, người đó hiện bằng hình kiếm sĩ. Sân hồ không tải model này.
@@ -314,14 +316,14 @@ Cảm Khí, Dẫn Khí, Khai Khiếu, Tụ Nguyên, Ngưng Phách, Ngự Vật, 
 
 - **Nguồn:** `scripts/transu/figure.glb` và `figure.webp`. [`scripts/transu/build.mjs`](../../scripts/transu/build.mjs) dùng chung các bước với Võ phu trong [`scripts/ronin/fit.mjs`](../../scripts/ronin/fit.mjs). Dựng lại bằng `node scripts/assets/build.mjs --only transu`.
 - **Ba cây bút:** Bút trúc, Nhật bút, Vũ bút, tiện bằng mã trong [`scripts/transu/brushes.mjs`](../../scripts/transu/brushes.mjs).
-- **Hoạt ảnh:** cả hai mươi đoạn nằm trong [`scripts/transu/clips.mjs`](../../scripts/transu/clips.mjs). Ba đoạn `shift`, `grand`, `unseal` chỉ hiện khi có `skills_seal`. Tám đoạn đang mở: đứng, chạy, ba nét, thế đâm, thế quét và Bày Trận. Chín đoạn sau cờ `clips`, giống Võ phu. Khi gục, bút rời tay: [`drop.mjs`](../../scripts/transu/drop.mjs) tính đường rơi, và bút có khớp riêng tên `brush`. Tám đoạn nền, như của Võ phu, nằm trong [`scripts/transu/bearing.mjs`](../../scripts/transu/bearing.mjs).
+- **Hoạt ảnh:** cả hai mươi đoạn nằm trong [`scripts/transu/clips.mjs`](../../scripts/transu/clips.mjs). Ba đoạn `shift`, `grand`, `unseal` chỉ hiện khi có `skills_seal`. Tám đoạn luôn dùng: đứng, chạy, ba nét, thế đâm, thế quét và Bày Trận. Chín đoạn sau cờ `clips` (đã mở), giống Võ phu. Khi gục, bút rời tay: [`drop.mjs`](../../scripts/transu/drop.mjs) tính đường rơi, và bút có khớp riêng tên `brush`. Tám đoạn nền, như của Võ phu, nằm trong [`scripts/transu/bearing.mjs`](../../scripts/transu/bearing.mjs).
 - **Vải:** tà trước đi theo hai đùi. Tà sau, dải giấy phía sau và đuôi tóc mới đung đưa.
 - **Tải:** chỉ tải khi có một Trận sư ở gần, như Võ phu.
 - **Thử bằng trình duyệt:** `pnpm build:world && pnpm build:world:web && node scripts/verify/world-seal.mjs`.
 
 ## Giao đấu khác lớp
 
-Mọi lớp vào được đấu tay đôi, cờ PvP và chiến bang. Ai cũng có 300 HP. Trang bị, võ cảnh và sở trường không cộng lực, như trước. Phần này nói về bãi ở Băng Hồ khi cờ `arena` tắt, và về chiến bang. Trận trong [Võ Đài](#võ-đài) có số liệu riêng.
+Mọi lớp vào được đấu tay đôi, cờ PvP và chiến bang. Ai cũng có 300 HP. Trang bị, võ cảnh và sở trường không cộng lực, như trước. Phần này nói về bãi ở Băng Hồ khi cờ `arena` tắt, và về chiến bang. Trên bản công khai cả `pvp` và chiến bang đều đóng. Trận trong [Võ Đài](#võ-đài) có số liệu riêng.
 
 | | Võ phu | Kiếm Sĩ | Trận sư |
 | --- | --- | --- | --- |
@@ -349,9 +351,9 @@ Số liệu ở trên do máy tìm: người chơi giả lập trong `tests/worl
 - **Đạt:** tính trung bình ba mức tay nghề, không bên nào thắng quá 55%. Bài thử giữ điều này.
 - **Chưa đạt ở từng mức:** Võ phu giỏi thắng Kiếm Sĩ giỏi 60%, Trận sư giỏi thắng Võ phu giỏi 57%.
 - **Chưa đo:** người thật, trận hai người mỗi bên trong chiến bang, hai bên khác tay nghề. Trận sư có thể mạnh hơn trong chiến bang vì vòng trúng nhiều người.
-- **Trước khi bật cờ:** nên cho người thật đấu thử rồi chỉnh lại `bouts.ts`.
+- **Trước khi bật cờ:** đề nghị khi đó là cho người thật đấu thử rồi chỉnh lại `bouts.ts`. Cờ `pvp` nay không mở nữa, `arena` thay nó.
 - **Mẫu lớn hơn, đo lại ngày 30/12/2026:** `node scripts/verify/world-sparring.mjs --blocks=10`, 38.880 trận, đảo hai bên. Bốn trong chín ô nằm ngoài 45–55%: Võ phu mới gặp Kiếm Sĩ mới 44,5%, Trận sư mới gặp Kiếm Sĩ mới 43,6%, Trận sư giỏi gặp Kiếm Sĩ giỏi 55,7%, Võ phu giỏi gặp Trận sư giỏi 40,4%. Năm ô còn lại từ 47,1 đến 53,6%.
-- **Đề xuất cho bốn ô đó, chưa làm:** không chỉnh thêm bảng `bouts`, mà mở `arena` để giao đấu dùng số của Võ Đài. Có đủ bốn chiêu thì cả chín ô ở đó nằm trong 47–53%. Luật cũ khi ấy chỉ còn dùng trong chiến bang. Đã thử trên luật cũ, 11.664 trận mỗi lần, không cách nào sửa được cả bốn:
+- **Đề xuất cho bốn ô đó, đã theo từ 31/12/2026:** không chỉnh thêm bảng `bouts`, mà mở `arena` để giao đấu dùng số của Võ Đài. Có đủ bốn chiêu thì cả chín ô ở đó nằm trong 47–53%. Luật cũ khi ấy chỉ còn dùng trong chiến bang. Đã thử trên luật cũ, 11.664 trận mỗi lần, không cách nào sửa được cả bốn:
   - Trận sư đặt trận trong 7 m thay vì 7,5 m: vẫn bốn ô lệch.
   - Lực Bày Trận giảm 6%: Trận sư mới chỉ còn thắng Kiếm Sĩ mới 33%.
   - Cả hai cùng lúc: 33%, và Võ phu giỏi gặp Trận sư giỏi vẫn 44%.
@@ -359,7 +361,7 @@ Số liệu ở trên do máy tìm: người chơi giả lập trong `tests/worl
 
 ## Võ Đài
 
-Nằm sau cờ `arena`, đang tắt trên bản công khai. Cách bật, giới hạn và cách rút lại ở [operations.md](operations.md#võ-đài). Mỗi người đấu bằng sức của chính mình, theo hàm `numbers` trong [`src/world/bouts.ts`](../../src/world/bouts.ts). Máy chủ, trang và máy đấu giả lập cùng gọi hàm này.
+Nằm sau cờ `arena`, mở trên bản công khai từ 31/12/2026, lúc đầu với số trận cùng lúc thấp (`WORLD_ARENA_LIMIT=4`) vì sức chứa chưa đo. Cách bật, giới hạn và cách rút lại ở [operations.md](operations.md#võ-đài). Mỗi người đấu bằng sức của chính mình, theo hàm `numbers` trong [`src/world/bouts.ts`](../../src/world/bouts.ts). Máy chủ, trang và máy đấu giả lập cùng gọi hàm này.
 
 | Từ Thế Giới Mở | Trong trận |
 | --- | --- |
@@ -383,7 +385,7 @@ Nằm sau cờ `arena`, đang tắt trên bản công khai. Cách bật, giới 
   - Võ phu dựa mép trước Trận sư vẫn hơn 5 đến 6 điểm ở cả ba mức tay nghề. Các cặp còn lại từ kém 11 đến hơn 8 điểm.
   - Bật cờ `falls` thì gần như vậy: Kiếm Sĩ hơn tối đa 4 điểm, Võ phu trước Trận sư hơn 5 đến 7 điểm, lướt vào mép còn thắng 4 đến 30%.
 - **Cân bằng:** lời mời hoặc lượt tìm trận có lựa chọn này thì cả hai dùng số của nhân vật mới.
-- **Đấu hạng:** nằm sau cờ `ranked`, đang tắt. Điểm, danh hiệu, tro và kỳ đấu ở [trang riêng](ranked.md).
+- **Đấu hạng:** nằm sau cờ `ranked`, đang đóng cho tới khi có ít nhất 30 trận giữa người thật. Điểm, danh hiệu, tro và kỳ đấu ở [trang riêng](ranked.md).
 - **Đấu bóng:** máy điều khiển đồ của một người chơi khác, ở ba mức Mới, Quen, Giỏi. Không ghi kết quả. Khi tìm trận quá 60 giây mà chưa gặp ai, trang mời đấu bóng trong lúc chờ. Tìm được người thật thì trận với bóng dừng lại.
 
 Số của nhân vật mới, 200 HP:
@@ -398,7 +400,7 @@ Số của nhân vật mới, 200 HP:
 
 ### Bốn chiêu trong Võ Đài
 
-Nằm sau cờ `arena_skills`. Trận dùng luật này khi **cả hai** đều có `arena_skills`, `skills`, `falls` và cờ chiêu của lớp mình. Thiếu một cờ thì cả trận giữ bộ một chiêu, số liệu và kết quả y như trước. Bốn ô, tên chiêu, thứ cần có, hồi chiêu và sự kiện đều lấy từ bảng của lớp. Sàn đấu là [`Ring`](../../server/world/ring.ts), một `Zone` mà quái được thay bằng đối thủ, nên không có bộ luật thứ hai.
+Nằm sau cờ `arena_skills`, đang bật trên bản công khai từ 31/12/2026. Trận dùng luật này khi **cả hai** đều có `arena_skills`, `skills`, `falls` và cờ chiêu của lớp mình. Thiếu một cờ thì cả trận giữ bộ một chiêu, số liệu và kết quả y như trước. Bốn ô, tên chiêu, thứ cần có, hồi chiêu và sự kiện đều lấy từ bảng của lớp. Sàn đấu là [`Ring`](../../server/world/ring.ts), một `Zone` mà quái được thay bằng đối thủ, nên không có bộ luật thứ hai.
 
 Mỗi đòn gây sát thương được giữ lại ít nhất **40 khung** trước khi đánh. Trong lúc đó sàn hiện đúng vùng sẽ trúng, màu cảnh báo, đầy dần tới khung trúng:
 
@@ -436,7 +438,7 @@ Số của nhân vật mới, 200 HP, nằm trong bảng `skilled` của [`bouts
 
 ### Cân bằng trong Võ Đài
 
-Mục này nói về bộ một chiêu, khi tắt cờ `arena_skills`. Bộ bốn chiêu có [bảng riêng ở dưới](#cân-bằng-khi-có-đủ-bốn-chiêu).
+Mục này nói về bộ một chiêu, khi tắt cờ `arena_skills` hoặc khi một bên chưa đủ cờ. Bộ bốn chiêu có [bảng riêng ở dưới](#cân-bằng-khi-có-đủ-bốn-chiêu).
 
 Đo bằng `node scripts/verify/world-duels.mjs`, giữa hai nhân vật mới. Đây vẫn là người chơi giả lập, chưa có trận nào giữa người thật. Tỉ lệ là phần thắng của bên thứ nhất. Cột "Số cũ" đo bằng cùng cách, với số liệu của bãi Băng Hồ ở 200 HP, 1.800 trận mỗi ô. Cột "Số đang dùng" gộp ba lượt với ba bộ hạt giống khác nhau, 4.500 trận mỗi ô.
 
