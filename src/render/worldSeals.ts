@@ -49,6 +49,9 @@ export const ash: SparkRecipe = { ...chips, kind: 'mote', life: [0.7, 1.5], spee
 const CHEST = 1.2;
 /** The rim that floats over a circle: how high, how soon it is there, how bright it is between two beats, and how fast it goes round. */
 const FLOATS = { high: 0.85, after: 0.28, rests: 0.3, turns: 0.04 } as const;
+/** With depth: how much of their light the rims of his own keep, those of one circle and those of a wide one, which are as long as the
+ * picture is broad. */
+const CALM = { one: 0.82, wide: 0.62 } as const;
 /** Seconds the brush takes to close a circle: as long as it is before it goes off. */
 const DRAWN = array.first;
 /** Seconds that ink is ahead of the jade in a rim that has depth. The jade closes in the very frame in which the circle does. */
@@ -517,8 +520,8 @@ export class WorldSeals {
       power = c.share * (0.55 + 0.35 * beat) * lit;
     if (!c.inner) {
       // It snaps shut, and that is when it is brightest.
-      const locks = deep && written === 1 ? 1 + 1.2 * Math.exp(-9 * (age - DRAWN)) : 1;
-      this.rim(c, radius, tint, power * locks, left, ink, outer < 0.99);
+      const locks = deep && written === 1 ? 1 + 0.45 * Math.exp(-9 * (age - DRAWN)) : 1;
+      this.rim(c, radius, tint, power * locks * (deep && c.share === 1 ? lerp(CALM.one, CALM.wide, outer) : 1), left, ink, outer < 0.99);
       if (outer > 0.01) this.widened(c, size, outer, tint, power, left, beat, still ? 0 : now * BAND.turns);
     }
     if (deep && !c.inner && c.share === 1) this.rises(c, radius, tint, power, beat, age, jade, still ? 0 : now);
@@ -577,7 +580,7 @@ export class WorldSeals {
    * the system, so the middle stays free. */
   private widened(c: Circle, size: number, outer: number, tint: Color, power: number, left: number, beat: number, turn: number) {
     const radius = lerp(array.radius, grand.radius, outer) * size;
-    this.rim(c, radius, tint, power * outer, left, outer, outer >= 0.99);
+    this.rim(c, radius, tint, power * outer * (this.deep(c) && c.share === 1 ? CALM.wide : 1), left, outer, outer >= 0.99);
     const open = c.opens ?? 1;
     // What a rival has on the ground is nothing but a warning.
     if (open <= 0 || c.hostile) return;

@@ -98,7 +98,7 @@ export const boulders: ShardRecipe = { ...stones, life: [0.8, 1.5], size: [0.06,
 export const slivers: ShardRecipe = { life: [0.3, 0.6], size: [0.012, 0.028], stretch: [4, 9], speed: [4, 9], spread: 0.35, lift: [0.3, 1.8], scatter: 0.1, gravity: 10, tumble: false, glow: 0 };
 
 /** That of the open world, or the pieces of the Tower that stand for it. */
-export type Kit = Pick<WorldKit, 'arcs' | 'faces' | 'lights' | 'marks' | 'sparks' | 'splinters' | 'stamps' | 'walls' | 'plain'>;
+export type Kit = Pick<WorldKit, 'arcs' | 'faces' | 'lights' | 'marks' | 'now' | 'sparks' | 'splinters' | 'stamps' | 'walls' | 'plain'>;
 
 export class Layers {
   constructor(

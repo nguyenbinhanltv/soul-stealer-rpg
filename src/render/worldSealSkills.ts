@@ -33,8 +33,9 @@ const RUNS = glide.from - 2;
  * blow. */
 const SPREADS = [12, 24] as const;
 const OPENED = [24, 28] as const;
-/** And how much of its light is left once she has let it go. */
+/** And how much of its light is left once she has let it go. With depth the band is dark metal until the blow, and dims sooner. */
 const RESTS = 0.6;
+const DIMS = { waits: 0.5, rests: 0.36 } as const;
 const STROKES = 12;
 /** What hangs over a circle that is about to grow: how high its lowest ring is and how far they are apart, in how many frames they come down,
  * and for how many more they are seen on the ground. */
@@ -279,14 +280,14 @@ export class SealSkills {
     if (stage !== s.strikes) return;
     this.seals.grow(a.ring, grand.radius, now, !a.sure);
     if (this.deep(a)) {
-      this.seals.curtain(at, grand.radius, 2.6, 0.65, tint, 1.2 * power, now);
+      this.seals.curtain(at, grand.radius, 2.6, 0.65, tint, 0.9 * power, now);
     } else this.ring(a, at, array.radius, grand.radius + 0.2, 0.5, 0.22, tint, 1.1, 0.35, now);
     this.spray(a, at, grand.radius, 16);
     const many = few ? STROKES / 2 : STROKES;
     for (let i = 0; i < many; i++) {
       const way = (i / many) * TAU,
         foot = offset(at, way, grand.radius - 0.05);
-      this.seals.line('brushed', now + 0.008 * i, 0.5, foot, 0, offset(foot, way, 0.2), 1.3, 0.2, tint, 1.7 * power, 0.85 * share);
+      this.seals.line('brushed', now + 0.008 * i, 0.5, foot, 0, offset(foot, way, 0.2), 1.3, 0.2, tint, (this.deep(a) ? 1 : 1.7) * power, 0.85 * share);
     }
     if (!once) return;
     const hand = this.known.field.hands(a.id)?.[0],
@@ -420,7 +421,7 @@ export class SealSkills {
       frame = (now - a.born) * 60,
       circles = this.seals.of(a.ring);
     if (back >= 1 || frame > skills[a.skill].total + PATIENT * 60 || (a.stage === last[a.skill] && frame >= skills[a.skill].total)) {
-      for (const c of circles) Object.assign(c, { size: undefined, lit: undefined, outer: undefined, opens: undefined, glow: c.radius >= grand.radius ? RESTS : undefined });
+      for (const c of circles) Object.assign(c, { size: undefined, lit: undefined, outer: undefined, opens: undefined, glow: c.radius >= grand.radius ? (this.deep(a) ? DIMS.rests : RESTS) : undefined });
       return false;
     }
     // Nothing goes on before the region, or her own page, has said so.
@@ -446,7 +447,8 @@ export class SealSkills {
     for (const c of circles) {
       c.outer = waits ? smooth(...SPREADS, frame) * here : 1;
       c.opens = Math.max(0, Math.min(1, (frame - OPENED[0]) / (OPENED[1] - OPENED[0]))) * here;
-      c.glow = lerp(1, RESTS, smooth(skills.grand.cancelFrom, skills.grand.total, frame));
+      // The dark before the blow makes it great, so nothing on the ground may be brighter than that.
+      c.glow = this.deep(a) ? lerp(waits ? DIMS.waits : 1, DIMS.rests, waits ? 0 : smooth(0, 16, frame - frameOf('grand', stages.grand.strikes))) : lerp(1, RESTS, smooth(skills.grand.cancelFrom, skills.grand.total, frame));
     }
     if (this.deep(a)) this.presses(a, frame, here);
     this.wet(a, frame < frameOf('grand', stages.grand.opens) ? 1.2 * here : 0);

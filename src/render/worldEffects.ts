@@ -221,6 +221,7 @@ export class WorldEffects {
       if (e.type === 'palm') this.fists.palm(e, now, visibility);
       if (e.type === 'pulse') this.seals.pulse(e, now, visibility);
       if (e.type === 'fade') this.seals.fade(e, now, visibility);
+      if (e.type === 'broken') this.depths?.broken(e);
       if (e.type === 'broken') this.seals.spill(e, now, visibility);
       if (e.type === 'broken') this.crafts[e.by ?? 'sword'].broken?.(e, now);
       if (e.type === 'act') this.crafts[e.by ?? 'sword'].act(e, now, visibility);

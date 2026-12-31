@@ -20,6 +20,7 @@ import { STROKE } from './vfx/strokes';
 import { beats, crown, dropped, GREAT, greatAt, inkFall, newBearing, ONLY, OVER, STARTS, SwordRain } from './vfx/swordRain';
 import { beside } from './worldFists';
 import type { WorldKit } from './worldKit';
+import type { Bend } from './worldLens';
 
 /** What the view knows and the events do not say. */
 export interface Field {
@@ -41,6 +42,9 @@ export interface Field {
   shaken(shake: NonNullable<Marks['shake']>, face: number): void;
   /** Whoever stands here is struck, and his outline is lit in this colour for a moment. */
   lit?(at: Point, tint: Color): void;
+  /** Something great of his own is on its way, or has been broken off, and how it goes off: see worldLens.ts. */
+  hush?(deep: number): void;
+  gives?(kind: Bend, at: Point, to: Point, strength: number, back?: number): void;
 }
 /** Takes the real ones of his own along, see worldBlades.ts. */
 type Blades = { track(family: Family, at: Vector3, direction: Vector3, phase?: 'flight' | 'wheel'): void };
@@ -526,7 +530,7 @@ export class WorldSword {
     this.ring(at, 0.8, radius * 1.9, 0.95, 0.16, 0.9 * power, now);
     const face = faces.stamp(now, 1.9, at.x, at.z, radius * 1.25);
     face.tint.copy(COLORS.soul);
-    face.power = (deep ? 0.5 : 0.8) * power;
+    face.power = (deep ? 0.34 : 0.8) * power;
     face.cover = (deep ? 0.85 : 0.4) * share;
     if (by.hostile) face.from = WARNS;
     // With depth it is the star of the drum alone, and its points run out as far as the blow does.
@@ -537,12 +541,14 @@ export class WorldSword {
     for (let k = 0; k < ways; k++) {
       const facing = first + ((k + rand(-0.25, 0.25)) / ways) * TAU,
         from = offset(at, facing, 0.6);
-      longCut(this.strip, { ...from, facing, length: radius * rand(0.8, 1.3), delay: 0.02 * k, weight: 0.8, tint: COLORS.soul, power });
+      // Threads that run out along the ground, and none of the broad beams that burn white.
+      if (deep) this.bundle(from, 0.15, offset(at, facing, radius * rand(1, 1.35)), 0.6, 0.4, 0.5, 0.8 * power, -0.92, now + 0.02 * k);
+      else longCut(this.strip, { ...from, facing, length: radius * rand(0.8, 1.3), delay: 0.02 * k, weight: 0.8, tint: COLORS.soul, power });
     }
     sparks.burst(fountain, own ? 90 : 18, at.x, 0.1, at.z, 0, 1, 0, COLORS.slash);
     sparks.burst(needles, own ? 40 : 8, at.x, 0.4, at.z, 0, 0.6, 0, COLORS.soul);
     sparks.burst(motes, own ? 40 : 8, at.x, 0.6, at.z, 0, 0.8, 0, COLORS.soul, 1.2, 0.05);
-    this.flare(at, 2.2, deep ? 1.7 : 3, 0.9, 15);
+    this.flare(at, 2.2, deep ? 1.1 : 3, 0.9, 15);
   }
   /** False once nothing is left of it. */
   private drawRain(r: Rain, now: number, dt: number, still: boolean) {

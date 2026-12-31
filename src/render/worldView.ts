@@ -53,6 +53,7 @@ import { WorldEffects } from './worldEffects';
 import { Falls, WorldFeel } from './worldFeel';
 import { formOf, withCuts } from '../world/feel';
 import { Run } from './worldFists';
+import { Lens } from './worldLens';
 import { WorldLords } from './worldLords';
 import { WorldThreats } from './worldThreats';
 import type { WorldLink } from '../net/world';
@@ -151,6 +152,8 @@ export class WorldView {
   private readonly cast: WorldCast;
   private readonly governor: Governor;
   private readonly pipeline: PostPipeline;
+  /** What his own great skills do to the whole picture. */
+  private readonly lens = new Lens();
   readonly memory = new GpuMemory(this.canvas.getContext() as WebGL2RenderingContext);
   private readonly meter = new PassMeter(this.canvas);
   private readonly context: PondContext;
@@ -263,8 +266,10 @@ export class WorldView {
         }
         found?.actor.struck(tint);
       },
+      hush: (deep) => (deep ? this.lens.hush(deep, this.effects.kit.now) : this.lens.lets(this.effects.kit.now)),
+      gives: (kind, at, to, strength, back = 0) => this.lens.gives(kind, at, to, strength, back, this.effects.kit.now),
     };
-    this.effects.layered = flags.layers;
+    this.effects.layered = this.pipeline.slips = flags.layers;
     if (flags.feel)
       this.feel = new WorldFeel({
         trace: (e, whose) => this.effects.trace({ ...e, lands: e.lands! + this.passed }, this.predicted, whose, this.allies(this.shown)),
@@ -679,6 +684,7 @@ export class WorldView {
       this.lastArea = sceneId;
       this.flashes = [];
       this.effects.clear();
+      this.lens.clear();
       this.blades.clearMotion();
       for (const av of this.actors.values()) this.remove(av);
       this.actors.clear();
@@ -1014,7 +1020,7 @@ export class WorldView {
     // Both stand eight metres apart when a round begins, and on an upright phone both have to be seen.
     const zoom =
       (link.staged ? 1 : this.w < this.h ? (arena && frame.duel ? 2.25 : 1.45) : frame.duel ? 1.23 : hall && hall.kind !== 'giant' ? 1.14 : 1) *
-      (1 + this.room + stepBack(age, shareOf(this.settings.shake, !still), this.shake));
+      (1 + this.room + stepBack(age, shareOf(this.settings.shake, !still), this.shake) + this.lens.far(this.effects.kit.now, shareOf(this.settings.shake, !still)));
     this.camera.position.set(
       this.eye.x,
       shot.lift + Math.sin(shot.pitch) * shot.distance * zoom,
@@ -1130,6 +1136,7 @@ export class WorldView {
     feedback.hurt = Math.max(0, feedback.hurt - 2 * dt);
     feedback.drain = T.MathUtils.damp(feedback.drain, healthDrain(self.hp, self.max, !!frame.dead, frame.areaPreview), 5, dt);
     feedback.still = T.MathUtils.damp(feedback.still, underWater(frame) ? 0.45 : 0, 8, dt);
+    if (flags.layers) this.lens.draw(this.effects.kit.now, dt, this.pipeline, this.camera, shareOf(this.settings.shake, !still), !!this.threats.active.size, this.calm.matches);
     this.pipeline.render(this.scene, this.camera, palette, time);
     const g = this.g;
     g.clearRect(0, 0, this.w, this.h);
