@@ -669,8 +669,8 @@
     },
     "fist-f": {
       "file": "fist-f.glb",
-      "bytes": 2088980,
-      "sha256": "acab627c7207ebc39e3b0f0372cbde3f069e4b65523bdf282842c78947f8efee",
+      "bytes": 2094476,
+      "sha256": "77de66a7dc5c11426341231be553ec206eed1747b4f347088cb1a811d22c5f2a",
       "triangles": 34838,
       "vertices": 25648,
       "drawCalls": 7,
@@ -826,8 +826,8 @@
     },
     "fist-m": {
       "file": "fist-m.glb",
-      "bytes": 2100184,
-      "sha256": "1c7a7265ebbeb5d85136b972481c1941e8d6b896f692eabcac185dcdbc1cc506",
+      "bytes": 2100864,
+      "sha256": "e77a48d0906c75aa1b07743da4fa6d263fe3b4990af9f7ad0cb6b86e362dfeb5",
       "triangles": 34959,
       "vertices": 25008,
       "drawCalls": 7,
