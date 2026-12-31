@@ -277,7 +277,7 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 | --- | --- |
 | Keyboard, gamepad and thumbs reach every skill | `tests/keymap.test.ts`, `tests/world/skillButtons.test.ts`, `world-access.mjs` (`pad`, `glass`), `world-mobile.mjs` |
 | Keys of one's own are kept, on the way in and back | `world-access.mjs` (`keys`), `tests/keymap.test.ts` |
-| Whoever has played before hears once that keys, gamepad or thumbs have changed, a newcomer never | `tests/keymap.test.ts` |
+| Whoever has played before hears once that keys, gamepad or thumbs have changed, a newcomer never, and the time in which the page stands still does not count as reading | `tests/keymap.test.ts`, `tests/reading.test.ts` |
 | Nothing lies on anything else with a third column of thumbs and the book over the coin | `world-hub.mjs`, `world-layout.mjs`, `world-arena.mjs`, `world-access.mjs` (`warning`) |
 | A press that cannot be used says why | `tests/world/skills.test.ts` |
 | In the arena every blow is seen coming | `tests/world/arenaSkills.test.ts`, `world-arena-skills.mjs` |
