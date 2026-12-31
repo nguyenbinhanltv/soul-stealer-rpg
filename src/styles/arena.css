@@ -311,7 +311,7 @@
   }
   .world[data-touch='true'] .hud :is(.bout-sets, .bout-gear, .bout-sets__alike) {
     left: calc(var(--edge) + var(--stick) + 88px);
-    right: calc(var(--east) + 2 * var(--thumb) + var(--thumb-gap) + 12px);
+    right: calc(var(--east) + var(--thumbs) * (var(--thumb) + var(--thumb-gap)) - var(--thumb-gap) + 12px);
     width: auto;
     transform: none;
   }

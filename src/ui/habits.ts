@@ -58,8 +58,13 @@ export function tidings(veteran: boolean, thumbs = false): Tidings | null {
     what = hand.ground + (pad ? '.pad' : thumbs ? '.touch' : '');
   if (!first(what, veteran)) return null;
   const read = () => learn(what);
-  // Under the thumbs every button says what it is, so it is enough to know where those two went.
-  if (thumbs && !pad) return { title: (t) => t('keys.changedTouch'), line: (t) => [t('keys.touch'), ...(hand.ground === 'world' ? [t('keys.touchMap')] : [])].join(' · '), read };
+  if (thumbs && !pad) {
+    // Whoever came into the tower later has had these places from the start.
+    if (hand.ground === 'tower' && hand.calling) return null;
+    // Every button says what it is, so it is enough to know where those two went.
+    const lines = (t: Say) => [t('keys.touch', { cut: t(nameOf('slash', hand)) }), ...(hand.ground === 'world' ? [t('keys.touchMap')] : [])];
+    return { title: (t) => t('keys.changedTouch'), line: (t) => lines(t).join(' · '), read };
+  }
   const map = keymapOf(settings, hand, true),
     others = changed(settings, hand, !!pad);
   if (!others.length) return null;

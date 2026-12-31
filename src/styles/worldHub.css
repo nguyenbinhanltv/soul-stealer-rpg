@@ -113,6 +113,11 @@
   color: rgb(var(--danger-text));
   padding: 7px 14px;
 }
+/* The book stands on the other two buttons there, higher than the coin. */
+.world[data-keys][data-touch='false'] .hub-alert {
+  --three: calc(3 * 34px + 2 * var(--space-1) + 12px);
+  bottom: calc(var(--south) + var(--three));
+}
 @media (--small) {
   .world[data-touch='false'] .world-actions .button {
     font-size: var(--type-6);
@@ -275,10 +280,19 @@
     max-width: 132px;
   }
 }
+/* The third column of thumbs reaches under a row of three on the narrowest phone. */
+@media (orientation: portrait) and (max-width: 345px) {
+  .world[data-touch='true'][data-keys] .hub-tools {
+    max-width: 88px;
+  }
+}
 /* Too narrow for the readout beside the hexagons, so it stands above them, and the warning above it as ever. */
 @media (--upright) {
   .world[data-touch='false'] .hub-alert {
     bottom: 176px;
+  }
+  .world[data-keys][data-touch='false'] .hub-alert {
+    bottom: calc(96px + var(--three));
   }
   .world[data-touch='false'] .world-actions {
     bottom: 185px;

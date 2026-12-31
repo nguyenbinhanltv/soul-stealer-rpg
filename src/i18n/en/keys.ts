@@ -13,7 +13,7 @@ export default area({
   changed: 'Keys have changed',
   changedPad: 'Buttons have changed',
   changedTouch: 'Buttons have moved',
-  touch: 'Cut is in the lower corner, dash to its left',
+  touch: '{cut} is in the lower corner, dash to its left',
   touchMap: 'the circle at the top opens the map',
 
   up: 'Forward',

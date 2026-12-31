@@ -12,7 +12,7 @@ export default areaLike<typeof english>()({
   changed: 'Phím đã đổi',
   changedPad: 'Nút tay cầm đã đổi',
   changedTouch: 'Nút đã đổi chỗ',
-  touch: 'Chém ở góc dưới, Lướt ngay bên trái',
+  touch: '{cut} ở góc dưới, Lướt ngay bên trái',
   touchMap: 'chạm vòng tròn phía trên để mở bản đồ',
 
   up: 'Đi lên',

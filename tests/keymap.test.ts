@@ -333,11 +333,17 @@ describe('the line about changed keys', () => {
 
   it('says to a thumb where the buttons went, once in each mode', () => {
     const line = (language: Language) => tidings(true, true)!.line(speakers[language]);
-    expect([line('vi'), line('en')]).toEqual(['Chém ở góc dưới, Lướt ngay bên trái', 'Cut is in the lower corner, dash to its left']);
+    expect([line('vi'), line('en')]).toEqual(['Chém ở góc dưới, Lướt ngay bên trái', 'Slash is in the lower corner, dash to its left']);
     tidings(true, true)!.read();
     expect(tidings(true, true)).toBeNull();
     hud.set({ hand: handOf('seal') });
-    expect(line('vi')).toBe('Chém ở góc dưới, Lướt ngay bên trái · chạm vòng tròn phía trên để mở bản đồ');
+    expect(line('vi')).toBe('Vẽ phù ở góc dưới, Lướt ngay bên trái · chạm vòng tròn phía trên để mở bản đồ');
+    // In the tower the two who came later have never had them anywhere else.
+    drawer.clear();
+    hud.set({ hand: HANDS.fist });
+    expect(tidings(true, true)).toBeNull();
+    expect([...drawer]).toEqual([]);
+    hud.set({ hand: handOf('seal') });
     // With a gamepad in the other hand it is about that one.
     hud.set({ pad: 'xbox' });
     expect(tidings(true, true)!.title(speakers.en)).toBe('Buttons have changed');
