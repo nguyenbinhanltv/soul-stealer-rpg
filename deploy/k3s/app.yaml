@@ -252,9 +252,11 @@ spec:
                 secretKeyRef: { name: soul-stealer-rpg-world-access, key: WORLD_INVITE }
             - { name: WORLD_ORIGIN, value: "https://soul-stealer.alandev.io.vn" }
             - { name: WORLD_LIMIT, value: "4" }
+            # Matches at the same time in the arena, half of what the code allows: nobody has measured yet what this server can take.
+            - { name: WORLD_ARENA_LIMIT, value: "4" }
             # Open to everybody: the three classes, the ten realms they need, accounts, which are signed in to without a
             # fighter, and what the Tower keeps on them. The page has a switch of its own for that (src/flags.ts).
-            - { name: WORLD_FEATURES, value: "realm,classes,account,tower,gear,jobs,stature,relics" }
+            - { name: WORLD_FEATURES, value: "realm,classes,account,tower,gear,jobs,stature,relics,arena" }
             # Sign-in stays hidden until somebody has stored the client: scripts/k3s.sh google <file>
             - { name: WORLD_OIDC_ISSUER, value: "https://accounts.google.com" }
             - { name: WORLD_OIDC_LABEL, value: Google }
