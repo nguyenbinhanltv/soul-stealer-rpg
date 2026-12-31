@@ -573,29 +573,73 @@ describe('the boards of those who have sworn', () => {
       const body = { run, name: `Player ${player}`, ...reached(wave), calling: said, tape: taped({ ...reached(wave), calling, ...(vows.length && { vows }) }) };
       return { run, ...(await heard(player, run, await call('scores', { player, body }), said)) };
     };
-    const names = async (span: string) => (await board(span)).rows.map(({ name }) => name);
+    const names = async (span: string, calling = '') => ((await call(`scores?span=${span}${calling && `&calling=${calling}`}`)).answer as Board).rows.map(({ name }) => name);
     return { clock, shelf, call, ticket, trial, board, hand, names, store };
   }
 
-  it('are three, for everybody together, and such a run counts on no other', async () => {
+  it('are three for everybody together and three for each calling, and such a run counts on no other', async () => {
     const { board, hand, names, store, trial, call } = await sworn();
     expect(await trial()).toMatchObject({ vows: ['soulless', 'frail', 'hunted'] });
     await hand(1, 5, 'sword');
-    expect((await hand(1, 12, 'sword-frail')).answer).toMatchObject({ state: 'placed', sworn: { rules: 1, place: 1, total: 1 }, all: { place: 1, total: 1 }, ahead: null });
+    expect((await hand(1, 12, 'sword-frail')).answer).toMatchObject({ state: 'placed', sworn: { rules: 1, place: 1, total: 1, own: { calling: 'sword', place: 1, total: 1 } }, all: { place: 1, total: 1 }, ahead: null });
+    // The first of his own calling, with nobody of them before him.
     const second = (await hand(2, 9, 'fist-hunted')).answer;
-    expect(second).toMatchObject({ sworn: { rules: 1, place: 2, total: 2 }, ahead: { name: 'Player 1', wave: 12 } });
+    expect(second).toMatchObject({ sworn: { rules: 1, place: 2, total: 2, own: { calling: 'fist', place: 1, total: 1 } }, ahead: null });
     expect(second).not.toHaveProperty('own');
     await hand(1, 14, 'seal-soulless-hunted');
     await hand(1, 11, 'seal-soulless-frail-hunted');
-    // Worse than his own with as many rules, so nobody has to replay it.
-    expect((await hand(1, 10, 'seal-hunted')).answer).toMatchObject({ sworn: { rules: 1, place: 1, total: 2 } });
-    expect([await names('all'), await names('week'), await names('sworn-1'), await names('sworn-2'), await names('sworn-3')]).toEqual([['Player 1'], ['Player 1'], ['Player 1', 'Player 2'], ['Player 1'], ['Player 1']]);
+    // Worse than his own with as many rules, but the first of this calling.
+    expect((await hand(1, 10, 'seal-hunted')).answer).toMatchObject({ sworn: { rules: 1, place: 1, total: 2, own: { calling: 'seal', place: 1, total: 1 } } });
+    expect((await hand(3, 8, 'seal-frail')).answer).toMatchObject({ sworn: { rules: 1, place: 3, total: 3, own: { calling: 'seal', place: 2, total: 2 } }, ahead: { name: 'Player 1', wave: 10 } });
+    // Worse on both, so nobody has to replay it.
+    expect(store.improves(store.playerOf(keyOf(3)), reached(7), WEDNESDAY, null, 'seal-soulless')).toBe(false);
+    expect([await names('all'), await names('week'), await names('sworn-1'), await names('sworn-2'), await names('sworn-3')]).toEqual([['Player 1'], ['Player 1'], ['Player 1', 'Player 2', 'Player 3'], ['Player 1'], ['Player 1']]);
+    expect([await names('sworn-1', 'sword'), await names('sworn-1', 'fist'), await names('sworn-1', 'seal'), await names('sworn-2', 'seal'), await names('sworn-2', 'fist')]).toEqual([['Player 1'], ['Player 2'], ['Player 1', 'Player 3'], ['Player 1'], []]);
     expect((await board('all')).rows).toMatchObject([{ wave: 5 }]);
     expect((await board('sworn-2')).rows[0].details).toMatchObject({ calling: 'seal', vows: ['soulless', 'hunted'] });
-    // No page asks for one of a calling, and none is told of another span or number.
-    expect((await call('scores?span=sworn-1&calling=fist')).answer).toMatchObject({ calling: null, total: 2 });
+    expect([(await call('scores?span=sworn-1&calling=fist')).answer, await board('sworn-1')]).toMatchObject([{ calling: 'fist', total: 1 }, { calling: null, total: 3 }]);
+    // None is told of another span or number.
     for (const span of ['sworn', 'sworn-0', 'sworn-4', 'sworn:1']) expect((await call(`scores?span=${span}`)).status, span).toBe(400);
-    expect([...new Set([...store.export()].flat().map(({ span }) => span))].sort()).toEqual(['2026-12-21', 'all', 'sword:2026-12-21', 'sword:all', 'sworn:1', 'sworn:2', 'sworn:3']);
+    expect([...new Set([...store.export()].flat().map(({ span }) => span))].sort()).toEqual(['2026-12-21', 'all', 'fist:sworn:1', 'seal:sworn:1', 'seal:sworn:2', 'seal:sworn:3', 'sword:2026-12-21', 'sword:all', 'sword:sworn:1', 'sworn:1', 'sworn:2', 'sworn:3']);
+    // They are his like all the others.
+    store.rename(store.playerOf(keyOf(2)), 'Somebody');
+    expect(await names('sworn-1', 'fist')).toEqual(['Somebody']);
+    store.remove(store.playerOf(keyOf(2)));
+    expect([await names('sworn-1'), await names('sworn-1', 'fist')]).toEqual([['Player 1', 'Player 3'], []]);
+  });
+
+  it('of a calling are filled with what the release before has left, which had them for everybody alone', async () => {
+    const file = join(folder(), 'board.sqlite');
+    const { call, hand, names, store } = await sworn(new Store(file));
+    await hand(1, 12, 'seal-frail');
+    await hand(2, 9, 'fist-hunted');
+    await hand(2, 7, 'fist-frail-hunted');
+    await hand(3, 5, 'fist');
+    const lines = () => [...store.export()].flat().map(({ name, span, wave }) => `${name} ${span} ${wave}`).sort();
+    const whole = lines();
+    const old = new DatabaseSync(file);
+    const forget = () => old.prepare("DELETE FROM bests WHERE span GLOB '*:sworn:*'").run();
+    forget();
+    // The judge of that server may still have taken in a run which this one tells him about.
+    const player = store.playerOf(keyOf(2));
+    const told = store.standing(player, WEDNESDAY, null, 'fist-hunted');
+    expect(told).toMatchObject({ sworn: { rules: 1, place: 2, total: 2 }, ahead: null });
+    expect(told.sworn).not.toHaveProperty('own');
+    expect(await names('sworn-1', 'fist')).toEqual([]);
+    store.fill();
+    expect(lines()).toEqual(whole);
+    // What is there already and better stays, and nothing of it comes onto a usual board.
+    old.prepare("UPDATE bests SET wave = 3 WHERE span = 'sworn:1' AND name = 'Player 2'").run();
+    new Store(file).close();
+    expect(((await call('scores?span=sworn-1&calling=fist')).answer as Board).rows).toMatchObject([{ name: 'Player 2', wave: 9 }]);
+    expect([await names('all'), await names('all', 'fist')]).toEqual([['Player 3'], ['Player 3']]);
+    // An export or a copy of that server is filled in as well.
+    forget();
+    const again = new Store(':memory:');
+    again.restoreExport([...store.export()].flat());
+    expect(again.board('sworn-2', null, WEDNESDAY, 1, 'fist').rows).toMatchObject([{ name: 'Player 2', wave: 7 }]);
+    again.close();
+    old.close();
   });
 
   it('go by the tape, and only if the page has said the same', async () => {

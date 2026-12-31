@@ -144,9 +144,10 @@ export interface Standing {
   week: Place;
   /** After a trial, which counts for the board of its day and for no other. */
   day?: Place;
-  /** After a run of Tầng Kiếp, which counts for the board of those who had sworn as many rules, and for no other. */
-  sworn?: Place & { rules: number };
-  /** On the board of the trial after a trial, and on that of the sworn after a run of theirs. */
+  /** After a run of Tầng Kiếp, which counts for the board of those who had sworn as many rules, and for no other. `own`: the same
+   * among those of the calling he played it with. Left out by the server of the release before, which has only the first. */
+  sworn?: Place & { rules: number; own?: Place & { calling: Calling } };
+  /** On the board of the trial after a trial, and after a run of Tầng Kiếp on that of his own calling with as many rules. */
   ahead: Rival | null;
   /** The same places among those of the calling he played it with. Left out by a board from before there were any. */
   own?: { calling: Calling; all: Place; week: Place; day?: Place };
@@ -171,7 +172,8 @@ export interface BoardRow extends RunResult {
  */
 export interface Board {
   span: Span;
-  /** Null on the board of everybody, and left out by a server from before there was any other. */
+  /** Null on the board of everybody, and left out by a server from before there was any other. The one of the release before has those of
+   * Tầng Kiếp for everybody alone, and answers with that whoever is asked for. */
   calling?: Calling | null;
   /** The Monday it began on. Null for all time. */
   week: string | null;
