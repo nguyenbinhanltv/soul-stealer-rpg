@@ -286,7 +286,7 @@ flowchart LR
 
 **Mở** là người chơi đang có. **Đóng** là đã có trong code, chưa bật. Số ở cột PR là pull request của repo, đều merge từ 29 tới 31/12/2026.
 
-Mở cho người chơi: chọn lớp trong Tháp #293, ngôn ngữ và Hub #297, tài khoản #298, hồ sơ Tháp #299, trang bị, nghề và chỉ số #300, áo và ngọc #301, Võ Đài #302, bốn chiêu cùng phím, động tác, cảm giác đòn và cảnh vật #304. Các nhóm còn lại mở từng nhóm từ 31/12/2026 ([cách mở và cách đóng](mmorpg/operations.md#mo-nhom)).
+Mở cho người chơi: chọn lớp trong Tháp #293, ngôn ngữ và Hub #297, tài khoản #298, hồ sơ Tháp #299, trang bị, nghề và chỉ số #300, áo và ngọc #301, Võ Đài #302, bốn chiêu cùng phím, động tác, cảm giác đòn và cảnh vật #304, bốn chiêu trong Võ Đài #305. Ngày 31/12/2026, từng nhóm của Thế Giới Mở ([cách mở và cách đóng](mmorpg/operations.md#mo-nhom)): truyện #306, truyền dạy và bến nhà #307, phụ bản #308, sở trường #309, thú và tự săn #310, ải săn cùng cổng Tháp #311. Sau đó là Tầng Kiếp #312 và phần Tháp trên tài khoản #313.
 
 **Đợt 1: Nền chung**
 
@@ -367,7 +367,7 @@ Mở cho người chơi: chọn lớp trong Tháp #293, ngôn ngữ và Hub #297
 | 5f | Mốc cảnh và texture vẽ tay | XL | 5c, asset, câu 14 | **Chưa làm**, chờ asset | – |
 | 6a | Cân bằng lại PvE và PvP | M | Vf, Wd, 4e | Mở. Còn lệch: tổ bốn người cùng lớp | #296 |
 | 6b | Thử điện thoại thật và người chơi thật | M | 6a | **Một phần.** Đã thử điện thoại và chơi thử. Chưa thử tay cầm thật, Safari, Firefox | – |
-| 6c | Mùa đầu tiên, Tầng Kiếp, trang hồ sơ, ba việc trong ngày, cổng Tháp ở Bến Đèn | L | Vd, 4e, 6b | Mở: hồ sơ, bảng, việc trong ngày, cổng Tháp, Tầng Kiếp. **Đóng:** mùa | #288, #292, #295 |
+| 6c | Mùa đầu tiên, Tầng Kiếp, trang hồ sơ, ba việc trong ngày, cổng Tháp ở Bến Đèn | L | Vd, 4e, 6b | Mở: hồ sơ, bảng, việc trong ngày, cổng Tháp, Tầng Kiếp. **Đóng:** mùa | #288, #292, #295, #312 |
 | 6d | Cập nhật tài liệu cũ đã đổi luật | S | 6a | Xong | Bản cập nhật này |
 
 ### 3.3 Điều kiện bắt đầu

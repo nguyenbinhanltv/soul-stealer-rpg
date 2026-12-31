@@ -290,3 +290,21 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 | The ground speaks no louder than a warning in any season | `tests/light.test.ts`; pictures with the two values of `HK_TRY` above |
 | Scenery that is drawn at once is the same scenery, with its shadows | `tests/world/scenery.test.ts` |
 | Loading, frames and memory of graphics | `profile.mjs` with `budgets.mjs`, `world-profile.mjs`, `world-memory.mjs` |
+
+**`tower`, with `account` and `tower` on the server**
+
+| What has to hold | What shows it |
+| --- | --- |
+| Signing in, codes for a lost account, taking it back and deleting it | `world-account.mjs`, `world-identity.mjs` |
+| What is on this device is taken over once, after he has seen it, and can be undone | `tests/tower-link.test.ts`, `tests/world/tower.test.ts` with `WORLD_TEST_DB` |
+| The books of the live server balance after a day with it | `books` in `/healthz`, weighed anew once a day and written into `world_audit` |
+| From the open world into the Tower and back to the same spot | `world-tower-gate.mjs` |
+
+**`ordeal`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| A run with hard rules stands on its own boards and on no other | `tests/board.test.ts`, `tests/vows.test.ts` |
+| The boards of the release before are kept, and both servers can take turns on one file | `board-releases.mjs` |
+| The row in the lobby fits at every size | `world-lobby.mjs` |
+| The end of a run shows his place and the way on in a low window | `web.mjs --part screens`; pictures at 1280x720 and 844x390 |
