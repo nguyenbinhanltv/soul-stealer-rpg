@@ -105,6 +105,23 @@ Cờ `skills` của máy chủ (đang bật từ 31/12/2026, cùng cờ của c�
 - **Võ Đài** giữ bộ chiêu cũ, không báo lý do và không có số trận, khi tắt cờ [`arena_skills`](#bốn-chiêu-trong-võ-đài).
 - **Cân bằng:** Trận sư mất trận khi đỡ, lướt hoặc trúng đòn lúc đang vẽ. Người chơi giả lập luôn đỡ nên hạ trùm chậm hơn khoảng 10% khi chỉ có cờ `skills`. Có thêm `skills_seal` thì còn khoảng 6%. `seal.test.ts` đo cả hai trường hợp.
 
+### Q đứng yên
+
+Cờ `skills_still` (đang bật từ 1/1/2027) thay Q của cả ba lớp ở Thế Giới Mở, vì lướt đã lo việc áp sát. Q mới không dời chân người đánh, mà để lại một thứ ở chỗ đánh. E, R, F giữ nguyên. Võ Đài, tỉ thí và Tháp vẫn dùng Q cũ, ghi trong bảng của từng lớp ở dưới.
+
+| Lớp | Q | Hồi | Bị ngắt |
+| --- | --- | --- | --- |
+| Kiếm Sĩ | **Huyền Nguyệt** (`moon`): chém một vệt trăng rộng 4,2 m vào địch trong 6 m, hoặc cách 4 m khi không có ai. Trăng treo 4 giây. Bấm lần nữa thì trăng **khép** (`moon_shut`), đánh trong 1,65 m và làm tư thế lung lay thêm nhiều | 5,5 giây | Trước khung 16 |
+| Võ phu | **Thốn Lôi** (`thunder`): kình đi thẳng 4 m, rồi sấm nổ sau 30 khung ở chỗ kẻ trúng đầu tiên đang đứng, hoặc ở cuối đường. Mở Liên Hoàn như Song Kình | 3,5 giây | Trước khung 12 |
+| Trận sư | **Điểm Tinh** (`star`): chấm một ngôi sao trong 9 m, ưu tiên địch đứng ngoài trận. Sao ở lại 8 giây, mỗi nhịp của trận trong 12 m đánh cả đường nối tới sao. Có địch sát người thì sao rơi dưới chân và đẩy kẻ nhẹ ra 1,2 m | 6 giây | Trước khung 18 |
+
+- **Mã:** chiêu có `stays` trong bảng của lớp, luật ở tệp `*Rules.ts` của lớp, hình ở [`worldStills.ts`](../../src/render/worldStills.ts).
+- **Thốn Lôi** quay theo kẻ đã nhắm cho tới lúc đánh. Kẻ bị sấm bám mà chết thì sấm nổ ở chỗ người đó ngã.
+- **Cân bằng:** `node scripts/verify/world-balance.mjs --skills=fist --still --trips=60`, đủ bốn chiêu so với một chiêu, cả ba lớp dưới mức 8%. Võ phu đi nhóm hai săn chậm hơn Q cũ khoảng 3–6%, Trận sư đi nhóm bốn nhanh hơn khoảng 8–12%.
+- **Chơi thử qua máy chủ thật:** `node scripts/verify/world-still.mjs`, không cần CSDL.
+- **Hoạt ảnh** đang mượn clip có sẵn (`thrust`, `inscribe`), chưa có clip riêng.
+- **Đóng lại:** bỏ `skills_still` khỏi `WORLD_FEATURES`, Q cũ trở lại ngay.
+
 ### Bốn chiêu của Kiếm Sĩ
 
 Số nằm ở [`crafts/sword.ts`](../../src/world/crafts/sword.ts), luật ở [`crafts/swordRules.ts`](../../src/world/crafts/swordRules.ts), hình ở [`worldSword.ts`](../../src/render/worldSword.ts). Tắt `skills_sword` thì không có gì đổi. Trong Võ Đài chỉ dùng khi có thêm cờ `arena_skills`, xem [bốn chiêu trong Võ Đài](#bốn-chiêu-trong-võ-đài).

@@ -45,6 +45,39 @@ export const skills = {
     // He goes on through whoever he meets first.
     feel: { holds: [0, 5] },
   },
+  /** Huyền Nguyệt: one cut that opens far from him, across the way he looks, and hangs there as a moon until he shuts it or it fades. */
+  moon: {
+    button: 'q',
+    ...phases(16, 0, 12),
+    cancelFrom: always,
+    buffer: patient,
+    cooldown: 330,
+    clip: 'slash_2',
+    part: { from: 0, to: 14, takes: 28 },
+    rooted: true,
+    stays: true,
+    marks: {
+      hits: [16],
+      trail: [8, 16],
+      sparks: [16],
+      sound: [{ at: 0, name: 'recall', rate: 2.2, gain: 0.4 }, { at: 16, name: 'cleave', rate: 1.35 }],
+    },
+    feel: { holds: [4], flies: true, push: { at: 16, ...nudge } },
+  },
+  /** And how he shuts it, with one hand, whatever else he does. */
+  moon_shut: {
+    button: 'q',
+    ...phases(12, 0, 8),
+    cancelFrom: always,
+    buffer: patient,
+    cooldown: 0,
+    clip: 'cast',
+    part: { from: 6, to: 27, takes: 20 },
+    aloft: true,
+    stays: true,
+    marks: { hits: [12], sparks: [12], sound: [{ at: 0, name: 'recall', rate: 1.7, gain: 0.5 }, { at: 12, name: 'catch', rate: 0.85 }], shake: { at: 12, seconds: 0.13 } },
+    feel: { holds: [5], flies: true },
+  },
   /** Kiếm Luân. He goes on walking and cutting. One hand opens it on frames 0 to 6 of the clip and lets go on the rest. A light
    * blow does not break it. When he falls or staggers it is gone, and nothing is thrown. */
   wheel: {
@@ -126,8 +159,15 @@ export const flash = { from: flies, to: flown, reach: ISSEN.reach, beyond: ISSEN
 export const ways = { thrust: pass, issen: flash } as const;
 export const isWay = (anim: string): anim is keyof typeof ways => anim in ways;
 
+/** Huyền Nguyệt. It opens on the nearest enemy within `far` metres, or `ahead` of him: so wide to either side and so deep. Shut, it takes
+ * whoever stands within `shut` metres of its middle, and wears their stance down by `wears` more than such a blow does. It lasts so
+ * many ticks, but not once he is further than `holds` from it. Powers are in first cuts. */
+export const moon = { far: 6, ahead: 4, wide: 2.1, deep: 0.5, power: 0.4, shut: 1.65, close: 0.6, wears: 21, lasts: 240, holds: 12 } as const;
+
 /** How far each has come, as `act` tells it. `begins` is on the first frame. */
 export const stages = {
+  /** It opens, he has called it to shut, it does, and it fades without that. */
+  moon: { begins: 0, opens: 1, called: 2, shuts: 3, fades: 4 },
   /** He sets off, meets somebody, and has arrived. */
   thrust: { begins: 0, leaves: 1, meets: 2, arrives: 3 },
   /** It goes on turning, he lets go of it, or it is gone without that. */
@@ -139,6 +179,7 @@ export const stages = {
 } as const;
 /** What is heard of it then, if anything: those of the table, and of the wheel that it turns and flies apart. */
 const sounds: Record<keyof typeof stages, readonly (Heard | undefined)[]> = {
+  moon: [skills.moon.marks.sound[0], skills.moon.marks.sound[1], skills.moon_shut.marks.sound[0], skills.moon_shut.marks.sound[1], { at: 0, name: 'ash', gain: 0.5 }],
   thrust: skills.thrust.marks.sound,
   wheel: [skills.wheel.marks.sound[0], { at: 36, name: 'whirl' }, { at: 0, name: 'cleave', rate: 1.25 }],
   myriad: [skills.myriad.marks.sound[0], skills.myriad.marks.sound[1], skills.myriad.marks.sound[2], undefined, skills.myriad.marks.sound[3]],
@@ -147,15 +188,16 @@ const sounds: Record<keyof typeof stages, readonly (Heard | undefined)[]> = {
 /** The stages that his own page shows as soon as he is there, and in which frame that is. It is sure of them: whom he meets on his
  * way, or when the swords come down, only the region can say. */
 const sure: Partial<Record<string, readonly (readonly [stage: number, frame: number])[]>> = {
+  moon: [[stages.moon.begins, 0]],
   thrust: [[stages.thrust.begins, 0], [stages.thrust.leaves, pass.from]],
   myriad: [[stages.myriad.begins, 0]],
   issen: [[stages.issen.begins, 0], [stages.issen.leaves, flash.from], [stages.issen.opens, skills.issen.startup]],
 };
 export const led = (skill: string) => sure[skill];
 /** The stage in which the view of whoever does it answers, as the table says. */
-const shaking: Record<keyof typeof stages, number> = { thrust: stages.thrust.leaves, wheel: stages.wheel.flies, myriad: stages.myriad.falls, issen: stages.issen.opens };
+const shaking: Record<Exclude<keyof typeof stages, 'moon'>, number> = { thrust: stages.thrust.leaves, wheel: stages.wheel.flies, myriad: stages.myriad.falls, issen: stages.issen.opens };
 export const felt = (skill: string, stage: number) =>
-  skill in shaking && shaking[skill as keyof typeof shaking] === stage ? skills[skill as keyof typeof shaking].marks.shake : undefined;
+  skill === 'moon' ? (stage === stages.moon.shuts ? skills.moon_shut.marks.shake : undefined) : skill in shaking && shaking[skill as keyof typeof shaking] === stage ? skills[skill as keyof typeof shaking].marks.shake : undefined;
 export const heard = (skill: string, stage = 0) => (skill in sounds ? sounds[skill as keyof typeof sounds][stage] : undefined);
 
 /** `power` of every beat and `out` of letting go, in shares of the blades that turn in it. They are the two of Phi Kiếm, so nothing
@@ -196,6 +238,10 @@ export const fresh = () => ({
    * with the last one. */
   wheel: undefined as { began: number; over: boolean; flies?: number } | undefined,
   closed: 0,
+  /** Where it hangs, or will, which way he looked, on whom, and on which tick it shuts once he has called it. `over`: he has called it
+   * before it was there. And until when his hand is busy with that. */
+  moon: undefined as { began: number; at: Point; face: number; foe: string; over: boolean; shuts?: number } | undefined,
+  shut: 0,
   /** The way he goes in `thrust` or `issen`: where he set off, how fast, and whom he has met. */
   way: undefined as { skill: keyof typeof ways; began: number; from: Point; face: number; speed: number; foe: string; met: Set<string> } | undefined,
   rain: undefined as { began: number; at: Point; foe: string } | undefined,
@@ -203,18 +249,20 @@ export const fresh = () => ({
   warmed: 0,
 });
 /** What his own page is told of it. `wheel`: for how many ticks it has been turning, and `closing`: for how many more he lets go of
- * one. `open`: whose stance is broken, and for how many ticks more. */
-export type Seen = { heat: number; intent: number; wheel?: number; closing?: number; open?: [id: string, left: number][] };
+ * one. `open`: whose stance is broken, and for how many ticks more. `moon`: for how many ticks more it hangs, and `shutting`: for how
+ * many his hand is up for it. */
+export type Seen = { heat: number; intent: number; wheel?: number; closing?: number; open?: [id: string, left: number][]; moon?: number; shutting?: number };
 /** What there is to see of his hand while he has nothing else to do. The last frames are those in which he lets go. */
-export function handOf({ wheel, closing }: Partial<Seen>, tick: number) {
+export function handOf({ wheel, closing, shutting }: Partial<Seen>, tick: number) {
   const { holds, close } = skills.wheel;
   if (wheel) return { anim: 'wheel', until: tick - wheel + holds[1] + close.takes };
-  return closing ? { anim: 'wheel', until: tick + closing } : undefined;
+  if (closing) return { anim: 'wheel', until: tick + closing };
+  return shutting ? { anim: 'moon_shut', until: tick + shutting } : undefined;
 }
 
-/** R is the great one as soon as his intent is full, but he lets go of a wheel first. */
-export const turn = (slot: Slot, { intent = 0, wheel }: { intent?: number; wheel?: unknown }) =>
-  slot === 'r' && intent >= full && !wheel ? 'myriad' : undefined;
+/** R is the great one as soon as his intent is full, but he lets go of a wheel first. Q shuts a moon that hangs. */
+export const turn = (slot: Slot, { intent = 0, wheel, moon }: { intent?: number; wheel?: unknown; moon?: unknown }) =>
+  slot === 'q' ? (moon ? 'moon_shut' : 'moon') : slot === 'r' && intent >= full && !wheel ? 'myriad' : undefined;
 export function lacks(id: string, { craft, open }: Needs) {
   if (id === 'cast' && craft?.wheel) return 'blades';
   if (id === 'wheel' && !craft?.wheel && (craft?.heat ?? 0) < heat.ready) return 'heat';

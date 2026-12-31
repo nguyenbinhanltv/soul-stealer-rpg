@@ -6,9 +6,9 @@
 import { SLASH } from '../game/config';
 import { current, type Hero } from './build';
 import { array, moves, stroke } from './callings';
-import { chain, out, quake } from './crafts/fist';
-import { grand, stages as seals } from './crafts/seal';
-import { flash, myriad, pass, stages as swords, wheel } from './crafts/sword';
+import { chain, out, quake, thunder } from './crafts/fist';
+import { grand, shines, stages as seals, star } from './crafts/seal';
+import { flash, moon, myriad, pass, stages as swords, wheel } from './crafts/sword';
 import type { Feel } from './frames';
 import { enabled } from './journey';
 import { combos, frameData, moveOf, type Live } from './moves';
@@ -112,6 +112,8 @@ export function reaches({ anim, calling = 'sword', face }: Pick<Pose, 'anim' | '
       const metres = far ?? out.reach[1];
       return front(metres, out.half[Math.max(0, out.reach.findLastIndex((r) => r <= metres + 0.01))]);
     }
+    case 'thunder':
+      return beside(at, face, 0, thunder.reach, thunder.half);
     case 'quake':
       return front(quake.reach, Math.PI);
     case 'chain_thrust':
@@ -162,6 +164,13 @@ function told(e: Effect, p: Point): number | undefined {
       return amount === s.wheel.flies ? near(e, wheel.out, sword.wheel.feel.holds[0]) : undefined;
     case 'myriad':
       return amount === s.myriad.falls ? near(to, myriad.radius, sword.myriad.feel.holds.at(-1)!) : undefined;
+    case 'moon':
+      if (amount === s.moon.opens) return near(e, moon.wide, sword.moon.feel.holds[0]);
+      return amount === s.moon.shuts ? near(e, moon.shut, sword.moon_shut.feel.holds[0]) : undefined;
+    case 'star':
+      return amount === shines.falls ? near(e, star.radius, seal.star.feel.holds[0]) : undefined;
+    case 'thunder':
+      return amount === 1 ? near(e, far, fist.thunder.feel.holds[0]) : amount === 2 ? near(e, thunder.radius, fist.thunder.feel.holds[0]) : undefined;
     case 'ward_out':
       return amount === 1 ? near(e, far, fist.ward_out.feel.holds[0]) : undefined;
     case 'quake':

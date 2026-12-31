@@ -52,6 +52,7 @@ export const features = [
   'skills_sword',
   'skills_fist',
   'skills_seal',
+  'skills_still',
   'lords',
   'rift',
   'boards',
@@ -71,7 +72,7 @@ function withArts(on: Feature[]): Feature[] {
 /** The features a list of names turns on. Whoever writes 'arts' wants all three, also beside one of them. */
 export function requested(modes: string): Feature[] {
   const names = modes.split(',').map((s) => s.trim());
-  const on = features.filter((f) => modes === 'all' || names.includes(f));
+  const on: Feature[] = features.filter((f) => names.includes('all') || names.includes(f));
   const parts: Feature[] = names.includes('arts') ? Object.values(switches) : [];
   return withArts([...new Set([...on, ...parts])]);
 }
