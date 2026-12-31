@@ -29,26 +29,38 @@ const DASH = [
   [0.93, -0.636, 0.069, -4], [0.97, -0.58, 0.031, -1.5],
 ];
 
+/**
+ * How he carries the drawn sword in one hand. An arm that hangs has its thumb in front, so the blade leaves the fist
+ * forward, with its edge down; to trail it behind him he would have to wring the whole arm. At a walk the point hangs
+ * about 45 degrees down, as when a swordsman has shaken his blade clean. At a run the elbow bends and the point comes up.
+ * The arm swings against the leg beside it: the shoulder first, then the elbow, then the blade.
+ */
+const CARRY = {
+  walk: { sword: swung([-108, -53, 0.98], [-18, 7, 0], [0.04, 0.04, 0.04]), blade: swung([-10, -42], [0, -7], [0.07, 0.07]) },
+  run: { sword: swung([-118, -42, 0.865], [-25, 7, 0.014], [0.87, 0.87, 0.95]), blade: swung([-16, -18], [0, -4], [0.03, 0.03]) },
+  sprint: { sword: swung([-116, -43, 0.88], [-26, 8, 0.005], [0.85, 0.85, 1]), blade: swung([-16, -14], [-5, -7], [0.91, 0.91]) },
+};
+
 /** What is put right for the new figures, by clip. */
 const OWN = () => ({
   // Both feet slid when they came down, and never quite reached the ground.
-  run: clipOf(38, { ...RUN, foot_R: steps(STRIDE, -0.075, -5, 0), foot_L: steps(STRIDE, 0.075, 5, 0.5) }, true),
+  run: clipOf(38, { ...RUN, ...CARRY.run, foot_R: steps(STRIDE, -0.075, -5, 0), foot_L: steps(STRIDE, 0.075, 5, 0.5) }, true),
   // He bounced faster than anything falls, and his feet slid.
   sprint: clipOf(
     BEARING.sprint[0],
-    { ...BEARING.sprint[1], hips: twice([0, -0.02, -0.15], [0, -0.02, -0.1]), foot_R: steps(DASH, -0.075, -5, 0), foot_L: steps(DASH, 0.075, 5, 0.5) },
+    {
+      ...BEARING.sprint[1],
+      ...CARRY.sprint,
+      hips: twice([0, -0.02, -0.15], [0, -0.02, -0.1]),
+      foot_R: steps(DASH, -0.075, -5, 0),
+      foot_L: steps(DASH, 0.075, 5, 0.5),
+    },
     true,
   ),
-  // With his hips low he went on bent knees, and no foot pushed him off. The fist with the sword keeps off his thigh, and
-  // the arm swings against the leg beside it: the shoulder first, then the elbow, and the blade hangs behind.
+  // With his hips low he went on bent knees, and no foot pushed him off.
   walk: clipOf(
     BEARING.walk[0],
-    {
-      ...BEARING.walk[1],
-      hips: UPRIGHT.map(([t, up]) => [t, [-0.018 * Math.cos(2 * Math.PI * (t - 0.27)), 0, up]]),
-      sword: swung([-121, -51, 0.93], [-14, 3, 0.02], [0.04, 0.04, 0.14]),
-      blade: swung([-158, -30], [-8, 3], [0.18, 0.18]),
-    },
+    { ...BEARING.walk[1], ...CARRY.walk, hips: UPRIGHT.map(([t, up]) => [t, [-0.018 * Math.cos(2 * Math.PI * (t - 0.27)), 0, up]]) },
     true,
   ),
   // Between lying and squatting his hand goes over the raised knee, not through it.
