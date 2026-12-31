@@ -48,6 +48,7 @@ The groups from `arena_skills` on opened one after the other from 31 December 20
 | page | `fist_real` | The Brawler's own blows and skills as simulated dust, broken stone and breath, wherever they are drawn in layers | open | 31 December 2026 |
 | page | `seal_real` | The Seal Master's own circles cut into the ground, standing stones and flowing ink, wherever they are drawn in layers | open | 31 December 2026 |
 | page | `figures` | Six new figures, a man and a woman for each calling, and the choice between them in every mode | open | 1 January 2027 |
+| page | `felled` | Whoever is felled in the Open World is seen to fall and to burn away. That a small foe flinches when it is struck comes from the server and has no switch | open | 1 January 2027 |
 | page | `ordeal` | Tầng Kiếp: one to three hard rules for a run in the Tower, with boards of their own for everybody and for each calling | open | 31 December 2026 |
 | page | `pseudo` | Longer words with more accents, to see what does not fit. Does nothing in a build | closed | never: it is a tool |
 | server | `realm` | Ten realms and the three doors between them | open | 28 December 2026 |

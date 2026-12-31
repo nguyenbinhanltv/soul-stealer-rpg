@@ -36,6 +36,8 @@ export const DEFAULTS = {
   layers: true,
   /** The same for one's own three blows and Q, E, R and F in the Tower, see vfx/layered.ts. */
   tower_layers: true,
+  /** Whoever is felled in the open world is seen to fall and to burn away, and leaves ash. Without it he is gone in the picture after the blow. */
+  felled: true,
   /** What the fists of the player's own move is dust, stone and breath with weight in it, wherever his blows are drawn in layers, see
    * worldHeavy.ts. The pictures for it are fetched only then. */
   fist_real: true,
