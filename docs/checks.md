@@ -58,7 +58,7 @@ The rest of the open world opens in groups: `ground`, `story`, `people`, `runs`,
 | Script | What it covers | Time |
 | --- | --- | --- |
 | `world-title.mjs` | From the menu of the Tower into the world and back, a failed request, and a finger on the entry page of a phone with a gamepad | 2 min |
-| `world-lobby.mjs` | The lobby: guest, character, account, a server that is gone, every size in both languages, also with the way to Tầng Kiếp (switch `ordeal`) | 3 min |
+| `world-lobby.mjs` | The lobby: guest, character, account, a server that is gone, every size in both languages, with and without the way to Tầng Kiếp (switch `ordeal`) | 3 min |
 | `world-layout.mjs` | Everything on the screen at the narrowest sizes, in play and with a page open | 2 min |
 | `world-ways.mjs` | All groups of pages by one hand alone: keyboard, keyboard at 200 %, gamepad (a simulated one), thumb. In the lobby, a run of the Tower and the open world | 3 min |
 | `world-pages.mjs` | Every page of the menu at every size: nothing clipped, covered or out of reach. Then going back, locks, refusals and long prices (`foot`) | 6 min |
