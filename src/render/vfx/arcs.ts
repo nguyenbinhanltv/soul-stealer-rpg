@@ -2,6 +2,8 @@
 import { BufferGeometry, Color, Float32BufferAttribute, Vector3, type IUniform } from 'three';
 import type { RenderContext } from '../contracts';
 import { LiveBatch } from './batch';
+import type { Depth } from './depth';
+import { HAND, STROKES_GLSL, type Hand } from './hands';
 import { Pool, progress, type Timed } from './pool';
 import { effectMaterial, ORDER } from './shading';
 
@@ -29,6 +31,8 @@ export interface Arc extends Timed {
   power: number;
   readonly tint: Color;
   seed: number;
+  /** What it is made of, see hands.ts. Without depth all of them are sheets. */
+  hand: Hand;
 }
 
 const VERTEX = /* glsl */ `
@@ -37,6 +41,10 @@ attribute vec4 aSweep;  // from, to, roll, reach
 attribute vec4 aShape;  // width, thickness, gather, seed
 attribute vec4 aTime;   // age, sweep, fade, power
 attribute vec3 aTint;
+#ifdef DEEP
+attribute float aHand;
+varying float vHand;
+#endif
 varying vec4 vStroke;   // metres along, across (0 edge .. 1 inner), seconds since the tip passed, side
 varying vec4 vLook;     // seed, power, fade, position along
 varying vec3 vTint;
@@ -67,6 +75,9 @@ void main() {
   vStroke = vec4(s * abs(aSweep.y - aSweep.x) * aSweep.w, across, age, side);
   vLook = vec4(aShape.w, aTime.w, aTime.z, s);
   vTint = aTint;
+#ifdef DEEP
+  vHand = aHand;
+#endif
   gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
 }
 `;
@@ -75,11 +86,22 @@ const FRAGMENT = /* glsl */ `
 varying vec4 vStroke;
 varying vec4 vLook;
 varying vec3 vTint;
+#ifdef DEEP
+varying float vHand;
+${STROKES_GLSL}
+#endif
 void main() {
   float age = vStroke.z;
   if (age < 0.0) discard;
   float across = saturate(vStroke.y);
   float seed = vLook.x;
+#ifdef DEEP
+  if (vHand > 0.5) {
+    if (vHand > 1.5) bristles(vLook.w, vStroke.x, across, age, vLook.z, seed, vStroke.w, vLook.y, vTint);
+    else threads(vLook.w, vStroke.x, across, age, vLook.z, seed, vStroke.w, vLook.y, vTint);
+    return;
+  }
+#endif
   // The inner bristles lift off first, so the last thing left is the line of the edge.
   float gone = age / (vLook.z * mix(1.0, 0.42, pow(across, 0.6)));
   float broad = spread(texture2D(uNoise, vec2(vStroke.x * 0.045 + seed, across * 0.62 + seed * 7.0 + vStroke.w * 0.17), -0.6).r);
@@ -104,7 +126,7 @@ void main() {
 }
 `;
 
-const LAYOUT = { aPlace: 4, aSweep: 4, aShape: 4, aTime: 4, aTint: 3 };
+const LAYOUT = { aPlace: 4, aSweep: 4, aShape: 4, aTime: 4, aTint: 3, aHand: 1 };
 const ALONG = 60;
 const ACROSS = [-1, -0.62, -0.28, 0, 0.28, 0.62, 1];
 
@@ -128,15 +150,16 @@ export class Arcs {
   private readonly batch: LiveBatch;
   private readonly pool = new Pool<Arc>(18, () => ({
     born: 0, life: 1, at: new Vector3(), follow: null, attached: 0, lift: 0, facing: 0, from: 0, to: 0, roll: 0,
-    reach: 1, gather: 0, width: 0.5, thick: 0.1, sweep: 0.1, fade: 0.2, power: 1, tint: new Color(), seed: 0,
+    reach: 1, gather: 0, width: 0.5, thick: 0.1, sweep: 0.1, fade: 0.2, power: 1, tint: new Color(), seed: 0, hand: HAND.sheet,
   }));
 
   /** `low`: for wind close to the ground, which lies beneath the warnings and is not mirrored. */
-  constructor(ctx: Pick<RenderContext, 'scene'>, uniforms: Record<string, IUniform>, low = false) {
+  constructor(ctx: Pick<RenderContext, 'scene'>, uniforms: Record<string, IUniform>, low = false, depth?: Depth) {
+    const material = effectMaterial('arcs', { uNoise: uniforms.uNoise }, VERTEX, FRAGMENT);
     this.batch = new LiveBatch(ctx.scene, {
       name: 'arcs',
       shape: strokeShape(),
-      material: effectMaterial('arcs', { uNoise: uniforms.uNoise }, VERTEX, FRAGMENT),
+      material: depth?.wears(material) ?? material,
       layout: LAYOUT,
       capacity: this.pool.items.length,
       order: low ? ORDER.stroke : ORDER.arc,
@@ -157,6 +180,7 @@ export class Arcs {
     arc.thick = 0.1;
     arc.power = 1;
     arc.seed = Math.random();
+    arc.hand = HAND.sheet;
     return arc;
   }
 
@@ -186,6 +210,7 @@ export class Arcs {
       data[i++] = arc.tint.r;
       data[i++] = arc.tint.g;
       data[i++] = arc.tint.b;
+      data[i++] = arc.hand;
     }
     this.batch.flush();
   }

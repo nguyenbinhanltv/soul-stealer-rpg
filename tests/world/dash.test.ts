@@ -43,7 +43,7 @@ function page(own: boolean, rival = false, { allyFx = 'full', footwork = false }
       ...{ motion, predicted: motion.position, stamp: 0, settings: { allyFx } },
       effects: Object.assign(Object.create(WorldEffects.prototype), { kit, fists }),
     }) as unknown as { stamp: number; play(v: object, a: Pose, dt: number, own: boolean, link: object, time: number, stick: Point): void },
-    v = { root: new Group(), actor: { pose() {}, body: {}, progress: 0 }, target: undefined as Pose | undefined, glide: footwork && !own ? new Glide() : undefined };
+    v = { root: new Group(), actor: { pose() {}, outline() {}, body: {}, progress: 0 }, target: undefined as Pose | undefined, glide: footwork && !own ? new Glide() : undefined };
   let tick = -1;
   motion.turnsAtOnce = footwork && own;
   return {

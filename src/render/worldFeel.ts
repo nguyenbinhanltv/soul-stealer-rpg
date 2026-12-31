@@ -123,7 +123,7 @@ export class WorldFeel {
         left = (startup - now) / pace / HZ;
       if (feel.swing && !turns && !told && !over && passes(0)) this.hear(a, at, feel.swing, remote, frame);
       if (cut && !told && !over && passes(startup - TRACE)) {
-        const e: Effect = { ...swung(a, at), remote, lands: Math.max(0, left) };
+        const e: Effect = { ...swung(a, at, this.foes(a, me, frame, all)), remote, lands: Math.max(0, left) };
         if (remote && frame.duel?.opponents.includes(a.id)) e.hostile = true;
         use.trace = e;
         this.shown.push({ e, at: performance.now() / 1000 });

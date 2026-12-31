@@ -4,9 +4,11 @@ import type { CutForm } from '../game/types';
 import type { Sign } from './vfx/telegraphs';
 import { SLASH } from '../game/config';
 import { array, moves, type Calling } from '../world/callings';
+import { layered } from '../world/feel';
 import { combos } from '../world/moves';
 import { HZ, type Effect } from '../world/protocol';
 import { distance, offset, toward, type Point } from '../world/shore';
+import { HAND } from './vfx/hands';
 import { PIERCED, thrustNeedle } from './vfx/needles';
 import { whose } from './vfx/pool';
 import { COLORS, INK } from './vfx/shading';
@@ -14,11 +16,14 @@ import type { SparkRecipe } from './vfx/sparks';
 import { shapeSwing, swingOf } from './vfx/swings';
 import type { PondContext } from './world/water';
 import type { WorldBlades } from './worldBlades';
+import { WorldBlows } from './worldBlows';
+import { WorldDepths } from './worldDepths';
 import { FistSkills } from './worldFistSkills';
 import { ascend, puffs, WorldFists, type Run, type Stance } from './worldFists';
 import { WorldFlights } from './worldFlights';
 import { WorldInk, inkFor, shareFor } from './worldInk';
 import { WorldKit } from './worldKit';
+import { Glare } from './worldLayers';
 import { SealSkills } from './worldSealSkills';
 import { WorldSeals } from './worldSeals';
 import { WorldSword, type Field } from './worldSword';
@@ -93,6 +98,17 @@ export class WorldEffects {
   match = false;
   /** Whether his own finishing cut leaves a stroke of ink. */
   pure = false;
+  /** Whether his own blows are drawn in layers, as far as they have any. */
+  set layered(on: boolean) {
+    this.kit.depth.on = on;
+    // All of them share one second, so a blow and a skill together do not flash more often than one of them.
+    const glare = new Glare();
+    this.blows = this.fists.layers = this.seals.layers = on ? new WorldBlows(this.kit, this.light, this.ctx, this, glare) : undefined;
+    const depths = (this.depths = on ? new WorldDepths(this.kit, this.light, this.ctx, this, glare) : undefined);
+    this.flights.arrives = depths && ((e, now) => depths.arrives(e, now));
+  }
+  private blows?: WorldBlows;
+  private depths?: WorldDepths;
   /** Whether everybody has the other skills of his calling, too. */
   set skilled(skilled: boolean) {
     this.fists.dusty = skilled;
@@ -119,6 +135,8 @@ export class WorldEffects {
     this.kit.clearAir();
     this.tracks.clear();
     this.traces.clear();
+    this.blows?.clear();
+    this.depths?.clear();
   }
   hoof(at: Point, facing: number, side: number, winter: boolean) {
     this.tracks.step(at, facing, side, winter, this.kit.now);
@@ -180,7 +198,8 @@ export class WorldEffects {
     const cuts = { own: 0, others: 0 },
       hits = { own: 0, others: 0 };
     // A circle strikes everybody inside on the same beat.
-    const beats = events.filter((e) => e.type === 'pulse');
+    const beats = events.filter((e) => e.type === 'pulse'),
+      struck = new Map<Effect, number>();
     for (const e of events) {
       const d = distance(e, self);
       if (d > 19 || (e.remote && e.type === 'soul')) continue;
@@ -192,14 +211,17 @@ export class WorldEffects {
         continue;
       }
       whose.own = side === 'own';
-      this.ink.hit(e, now);
+      const deep = !!this.blows && !!e.cut && (layered(e.cut) || WorldDepths.strikes(e.cut));
+      if (!deep) this.ink.hit(e, now);
       const fist = e.by === 'fist',
         seal = e.by === 'seal';
+      if (this.depths && !e.remote && !e.hostile && e.told !== 'echo') this.depths.tell(e, now);
       if (e.type === 'ascend') ascend(e, now, visibility, kit, this.light.flash);
       if (e.type === 'rush') this.fists.rush(e, now, visibility);
       if (e.type === 'palm') this.fists.palm(e, now, visibility);
       if (e.type === 'pulse') this.seals.pulse(e, now, visibility);
       if (e.type === 'fade') this.seals.fade(e, now, visibility);
+      if (e.type === 'broken') this.depths?.broken(e);
       if (e.type === 'broken') this.seals.spill(e, now, visibility);
       if (e.type === 'broken') this.crafts[e.by ?? 'sword'].broken?.(e, now);
       if (e.type === 'act') this.crafts[e.by ?? 'sword'].act(e, now, visibility);
@@ -212,11 +234,16 @@ export class WorldEffects {
       if ((e.type === 'cast' && !seal) || e.type === 'soul' || e.type === 'bolt') this.flights.launch(e, now, allies);
       if (e.type === 'hit' || e.type === 'death' || e.type === 'parry' || e.type === 'heal' || e.type === 'fall') {
         if (hits[side]++ >= CROWD.hits) continue;
+        if (deep) {
+          const nth = struck.get(e.cut!) ?? 0;
+          struck.set(e.cut!, nth + 1);
+          (e.cut!.type === 'swing' ? this.blows! : this.depths!).lands(e, e.cut!, nth, now);
+        } else if (this.depths && e.type === 'hit' && e.amount && !e.remote && !e.hurt) this.depths.grazes(e, now);
         const parry = e.type === 'parry',
           gone = e.type === 'death',
           hit = e.type === 'hit',
           tint = inkFor(e);
-        if (this.light.flash) {
+        if (this.light.flash && !deep) {
           const light = kit.lights.add(
             parry && !e.by ? 'star' : 'halo',
             now,
@@ -265,7 +292,8 @@ export class WorldEffects {
   }
   /** The light in the air of a blade that has just struck. It is drawn from the moment the blade set off. */
   private cut(e: Effect, to: Point, power: number, near: number) {
-    const { now, arcs, lights, marks, sparks } = this.kit,
+    const { kit } = this,
+      { now, arcs, lights, marks, sparks } = kit,
       combo = e.amount === 3 ? 2 : e.amount === 2 ? 1 : 0,
       { seconds, lands } = combos.sword[combo],
       form: CutForm = e.form === 'narrow' ? 'thrust' : 'fall',
@@ -274,10 +302,13 @@ export class WorldEffects {
       delay = e.lands === undefined ? seconds * (start - lands) : e.lands - AHEAD,
       facing = toward(e, to),
       range = reachOf(e, to),
-      tint = inkFor(e);
+      tint = inkFor(e),
+      // A blade is a line, and what it pulls after it are threads: his own, and those of his friends.
+      threads = !!kit.depth?.on && !e.hostile;
+    if (layered(e)) this.blows?.swing(e, now);
     if (combo === 2 && form === 'thrust') {
       const { x, z } = e;
-      thrustNeedle(lights, marks, now, { x, y: 1, z, facing, range, delay, travel: seconds * travel, follow: null, tint, power });
+      thrustNeedle(lights, marks, now, { x, y: 1, z, facing, range, delay, travel: seconds * travel, follow: null, tint, power, threads });
       const tip = offset(e, facing, 2.2);
       sparks.burst(PIERCED, e.remote ? 3 : 10, tip.x, 1, tip.z, Math.sin(facing), 0.02, Math.cos(facing), tint, power, e.lands);
       return;
@@ -289,6 +320,7 @@ export class WorldEffects {
     arc.facing = facing;
     arc.tint.copy(tint);
     arc.power *= power * near;
+    if (threads) Object.assign(arc, { hand: HAND.threads, width: arc.width * 1.25, thick: 0.34, fade: arc.fade + 0.09 });
   }
   /** Metres around him in which a warning ends the stroke of ink. */
   get inked() {
