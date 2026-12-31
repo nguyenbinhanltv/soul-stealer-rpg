@@ -2,6 +2,7 @@
 import { Group, MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer } from 'three';
 import { enterLandscape, leaveLandscape } from './landscape';
 import { RULES } from 'virtual:rules';
+import { blowIn, type Blow } from './blow';
 import { cueDelay, stamp, type Presented } from './combatClock';
 import { compatible } from '../storage/compat';
 import { flushed } from '../storage/database';
@@ -144,6 +145,8 @@ export class GameApp implements GameCommands {
   readonly meter: PassMeter;
   readonly memory: GpuMemory;
   private readonly ledger = new Ledger();
+  /** The one that has felled him last. */
+  private blow: Blow | null = null;
   /** The seconds that went to hit-stop. */
   private readonly halts = new Recent<'hitstop'>();
   private readonly governor: Governor;
@@ -1515,6 +1518,7 @@ export class GameApp implements GameCommands {
     const tick = this.sim.state.tick;
     stamp(events, tick);
     if(this.playback)this.index?.events(events);
+    this.blow = blowIn(events, this.sim.state) ?? this.blow;
     // Score now so an input on the next catch-up step can answer this warning.
     if (this.training) for (const event of events) {
       if (event.type === 'enemyWindup' && event.attack === this.hud.get().practice?.pattern) this.training.beginWindup(tick);
@@ -1864,7 +1868,7 @@ export class GameApp implements GameCommands {
         this.input.enabled = false;
         this.endRun();
         if (this.sim.state.duel) this.settle(null);
-        else this.hud.set({ screen: 'dead', sample: this.training?.summary() ?? null, banner: null, downfall: this.ledger.downfall });
+        else this.hud.set({ screen: 'dead', sample: this.training?.summary() ?? null, banner: null, downfall: this.ledger.downfall, blow: this.blow });
         break;
       case 'duelWon':
         writeSouls(this.hud.get().souls);

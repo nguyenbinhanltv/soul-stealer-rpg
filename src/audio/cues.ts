@@ -1,11 +1,13 @@
 /** Which sound answers each event of the simulation. */
+import { flags } from '../flags';
 import { BIOME_ORDER, isBoss, LANTERNS } from '../game/config';
+import { clamp } from '../game/math';
 import { STAGES } from '../game/sealTable';
 import type { AttackId, BiomeId, BladeArchetype, CallingId, CutForm, DamageSource, GameEvent, LordKind } from '../game/types';
 import * as fist from '../world/crafts/fist';
 import * as seal from '../world/crafts/seal';
 import type { Heard } from '../world/frames';
-import type { SoundName } from './sounds';
+import { STRUCK, type SoundName } from './sounds';
 
 export interface Cue {
   sound: SoundName;
@@ -34,6 +36,13 @@ export function pitchOf(biome: BiomeId, step: number): number {
 
 /** Heavy attacks are heard coming. The light ones are frequent and quick, and only seen. */
 const WARNINGS: Partial<Record<AttackId, SoundName>> = { rush: 'warn', pounce: 'warn', croak: 'warn', grasp: 'warn', exhale: 'warn', slam: 'warn', cleave: 'warn', leap: 'warn', barrage: 'warn', summon: 'chimes', art: 'warn', cut: 'warn', iai: 'warn', swarm: 'chimes', reap: 'recall', bite: 'warn', breach: 'warn', coil: 'warn', jets: 'warn', palm: 'warn', dig: 'warn', sweep: 'warn', clap: 'warn', gnaw: 'warn', spit: 'warn', lash: 'warn', fires: 'warn', veil: 'chimes' };
+/** What is drawn on the ground is heard as well: a ring to leave, a strip to step off, a fan to go round, and shots, which nothing marks. */
+const TELLS: Partial<Record<AttackId, SoundName>> = {
+  slam: 'quake', leap: 'quake', palm: 'quake', dig: 'quake', gnaw: 'quake', pounce: 'quake', croak: 'quake', grasp: 'quake', coil: 'quake',
+  rush: 'draft', iai: 'draft', breach: 'draft', bite: 'draft', jets: 'draft', clap: 'draft', exhale: 'draft',
+  cleave: 'steel', cut: 'steel', sweep: 'steel', lash: 'steel',
+  barrage: 'embers', spit: 'embers', fires: 'embers',
+};
 /** Seconds the warning takes to swell. A quicker attack sounds higher and more urgent. */
 const SWELL = 0.55;
 /** How much louder a heavy attack is that nobody can see, and how loud a light one, which is silent otherwise. */
@@ -380,9 +389,11 @@ export function cueFor(event: GameEvent, unseen = false, calling: CallingId = 's
       return { sound: 'toggle', rate: event.enabled ? 1 : 0.75 };
     case 'enemyWindup': {
       // What he cannot see he has to hear, the light ones as well.
-      const sound = WARNINGS[event.attack] ?? (unseen ? 'warn' : undefined);
+      const tell = flags.tells ? TELLS[event.attack] : undefined, sound = tell ?? WARNINGS[event.attack] ?? (unseen ? 'warn' : undefined);
       if (!sound) return null;
-      const cue: Cue = { sound, rate: sound === 'warn' ? Math.min(1.6, Math.max(0.6, SWELL / event.duration)) : 0.5, x: event.x };
+      // A tell rises for as long as they wind up, so whoever listens knows when.
+      const rate = tell ? clamp(STRUCK / event.duration, 0.6, 2) : sound === 'warn' ? clamp(SWELL / event.duration, 0.6, 1.6) : 0.5;
+      const cue: Cue = { sound, rate, x: event.x };
       return unseen ? { ...cue, gain: WARNINGS[event.attack] ? UNSEEN.heavy : UNSEEN.light } : cue;
     }
     case 'enemyAttack': {

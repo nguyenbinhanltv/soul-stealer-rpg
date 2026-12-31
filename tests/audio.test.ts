@@ -31,7 +31,7 @@ describe('sounds', () => {
 
   it('stay small enough for a phone', () => {
     const seconds = [...rendered.values()].reduce((sum, samples) => sum + samples.length / RATE, 0);
-    expect(seconds).toBeLessThan(60);
+    expect(seconds).toBeLessThan(65);
   });
 
   it('the strings are in tune', () => {
@@ -69,7 +69,7 @@ describe('cues', () => {
 
   it('a heavy attack is heard before it lands, a light one is not', () => {
     const windup = (attack: 'slam' | 'claw') => cueFor({ type: 'enemyWindup', enemyId: 1, attack, x: 3, z: 0, duration: 1 });
-    expect(windup('slam')).toMatchObject({ sound: 'warn', x: 3 });
+    expect(windup('slam')).toMatchObject({ sound: 'quake', x: 3 });
     expect(windup('claw')).toBeNull();
   });
 
