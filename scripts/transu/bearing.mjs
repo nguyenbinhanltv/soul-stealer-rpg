@@ -92,8 +92,11 @@ const SPRINT = upright({
   sword: swap([-80, -8, 0.685], [2, 2, 0.005], 0.08),
   blade: swap([-163, -1], [2.5, 3], 0.16),
   elbow_R: still(-47),
-  hand: swap([20, -26, 0.8], [14, 5, 0.03], 0.1),
-  fingers: swap([4, 10, 40], [8, 5, 4], 0.14),
+  // The free arm swings against the leg on its side, up to the chest before her and past the hip behind.
+  hand: [[0.02, [42, -18, 0.586]], [0.27, [126, -18, 0.664]], [0.52, [70, -36, 0.57]], [0.77, [20, 14, 0.658]]],
+  elbow_L: still(-9),
+  fingers: [[0.05, [22, -16, 8]], [0.3, [60, -48, 10]], [0.55, [24, -22, 8]], [0.8, [-6, 34, 6]]],
+  curl: still(0.8),
 });
 
 /** Bent over the brush, which stands on its hair like a staff, with the other hand on her heart. */
