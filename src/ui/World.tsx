@@ -43,6 +43,7 @@ import { comeByGate } from './towerGate';
 import { controlsIn, exit, type Call, type Newcomer } from './WorldEntry';
 import { Choosing } from './WorldCalling';
 import { terms } from '../world/bouts';
+import type { BodyId } from '../world/bodies';
 import type { Calling } from '../world/callings';
 import { dashIn, frameData } from '../world/moves';
 import { direction, firstOnWay, leaf, quest, wardenStatus } from '../world/route';
@@ -161,7 +162,7 @@ function fieldHint(state?: Extract<Frame['warden'], { count: number }>): Saying 
 
 export default function World({ assets, newcomer, arena = false, call }: { assets: LoadedAssets; newcomer?: Newcomer; arena?: boolean; call?: Call }) {
   /** Before there is a fighter: the cards, or one calling tried at a dummy. */
-  const [choice, choose] = useState<{ calling?: Calling; trying?: boolean } | undefined>(newcomer && {});
+  const [choice, choose] = useState<{ calling?: Calling; body?: BodyId; trying?: boolean } | undefined>(newcomer && {});
   const forgeTab = useRef('');
   const portrait = useMediaQuery('(orientation: portrait)');
   const touchDevice = useMediaQuery('(pointer: coarse)');
@@ -313,7 +314,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
       .then(() => {
         if (!disposed) {
           load(1);
-          return newcomer ? engine.rehearse(...newcomer.callings) : engine.join(false, arena);
+          return newcomer ? engine.rehearse(newcomer.callings) : engine.join(false, arena);
         }
       })
       .catch(() => {
@@ -476,9 +477,9 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
     else send(arg);
   }
   const trying = choice?.trying;
-  const rehearse = (...who: Calling[]) =>
-    void game?.rehearse(...who).then(() => choose({ calling: choice?.calling, trying: who.length === 1 }));
-  const stage = () => rehearse(...newcomer!.callings);
+  const rehearse = (who: readonly Calling[], body = choice?.body) =>
+    void game?.rehearse(who, body).then(() => choose({ calling: choice?.calling, body, trying: who.length === 1 }));
+  const stage = (body?: BodyId) => rehearse(newcomer!.callings, body);
   hot.current = (k) => {
     if (!game || !frame || lost || blocked || status || stale) return;
     if (k.startsWith('set:')) {
@@ -752,7 +753,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                 <div className="world-row">
                   <Button onClick={() => openPage('plan')}>{t('field.plan')}</Button>
                   <Button onClick={() => openPage('realm')}>{t('glossary.realm')}</Button>
-                  {enabled(hero, 'classes') && <Button onClick={() => openPage('calling')}>{t('glossary.calling')}</Button>}
+                  {enabled(hero, 'classes') && <Button onClick={() => openPage('calling')}>{t(flags.figures && !hero.body ? 'entry.chooseBody' : 'glossary.calling')}</Button>}
                   {enabled(hero, 'story') && <Button onClick={() => openPage('story')}>{t('field.story')}</Button>}
                   {enabled(hero, 'story') && hero.journey?.heritage && (
                     <Button onClick={() => openPage('memories')}>{t('chronicle.memories')}</Button>
@@ -973,8 +974,10 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
             newcomer={newcomer!}
             calling={choice.calling}
             touch={touch}
-            pick={(calling) => choose({ calling })}
-            rehearse={() => rehearse(choice.calling!)}
+            body={choice.body}
+            pick={(calling) => choose({ calling, body: choice.body })}
+            turn={stage}
+            rehearse={() => rehearse([choice.calling!])}
             enter={() => {
               live.current = undefined;
               choose(undefined);
@@ -1252,7 +1255,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
               {!byWarden && announcement}
               {trying && (
                 <div className="world-actions">
-                  <button className="button display" onClick={stage}>
+                  <button className="button display" onClick={() => stage()}>
                     {t('field.stopTrying')}
                     {!touch && <KeyHint pad="start">Esc</KeyHint>}
                   </button>

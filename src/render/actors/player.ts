@@ -1,4 +1,4 @@
-/** The ronin: his body in the pose of the moment, his scarf, the selves he leaves behind, and the light of the souls in him. */
+/** The swordsman: his body in the pose of the moment, his scarf, the selves he leaves behind, and the light of the souls in him. */
 import { Color, MathUtils, Vector3 } from 'three';
 import { MADA, PLAYER } from '../../game/config';
 import { isPassing } from '../../game/issen';
@@ -6,6 +6,7 @@ import { isPiercing } from '../../game/thrust';
 import type { CutForm, PlayerState, SimState } from '../../game/types';
 import { flags } from '../../flags';
 import type { PlayerAnchors, RenderContext, SceneSystem } from '../contracts';
+import { learnsLate, type Figure } from '../figures';
 import { SOUL_COLOR } from '../palette';
 import { Afterimages, SOUL_GHOSTS } from './afterimages';
 import { Bearing, ROUND } from './bearing';
@@ -14,7 +15,7 @@ import { drawnAge, DrawnClock } from './clock';
 import { kitOf } from './figureMotion';
 import { tower } from './manners';
 import { bankOf, Lift } from './mounted';
-import { HAT, Outfit } from './outfit';
+import { gauzeOf, HAT, outfitOf, scarfOf, veil } from './outfit';
 import { PARRIES, RoninMotion, SLASHES, THIRDS, type Act, type Clip } from './roninMotion';
 import { RONIN_ORDER, Shade } from './shade';
 import { dampAngle, turnBetween } from './turns';
@@ -81,19 +82,24 @@ function gazeOf({ enemies, lockId, player }: Readonly<SimState>, x: number, z: n
 }
 
 /** `shape` is the body he shares with his reflection; it goes when he does. */
-export function createPlayer(ctx: RenderContext, shape: Shape): SceneSystem {
+export function createPlayer(ctx: RenderContext, shape: Shape, figure: Figure): SceneSystem {
   const { anchors, assets, scene } = ctx;
   const body = new Body(ctx, shape);
   const { model } = body;
-  const motion = new RoninMotion(body, assets.clips('ronin'));
+  const motion = new RoninMotion(body, assets.clips(figure));
   const sockets = SOCKETS.map(([anchor, bone]) => ({ to: anchors[anchor], bone: body.part(bone) }));
 
-  const outfit = new Outfit(ctx, body, SCARF_TINT);
-  const { scarf } = outfit;
-  const ghosts = new Afterimages(body, shape, assets.parts('ronin', HAT), SOUL_GHOSTS);
+  const outfit = outfitOf(ctx, body, figure, SCARF_TINT);
+  const scarf = scarfOf(outfit)?.scarf;
+  const gauze = gauzeOf(ctx, figure, RONIN_RIMS);
+  const thin = gauze && veil(body, gauze);
+  const ghosts = new Afterimages(body, shape, assets.parts(figure, HAT), SOUL_GHOSTS);
   const shade = new Shade(body);
-  scarf.mesh.renderOrder = RONIN_ORDER;
-  scene.add(model, scarf.mesh, ghosts.group);
+  scene.add(model, ghosts.group);
+  if (scarf) {
+    scarf.mesh.renderOrder = RONIN_ORDER;
+    scene.add(scarf.mesh);
+  }
 
   const clock = new DrawnClock();
   const at = new Vector3(Infinity, 0, 0);
@@ -110,10 +116,10 @@ export function createPlayer(ctx: RenderContext, shape: Shape): SceneSystem {
   let fallen = false;
   let sunk = 0;
   const lift = new Lift();
-  /** How he stands and goes between his moves. His clips for that come after the title, and only if they are to be seen. */
+  /** How he stands and goes between his moves. The ronin's clips for that come after the title, and only if they are to be seen. */
   let bearing: Bearing | undefined;
   const learn = () => {
-    motion.learn(kitOf(shape.bones().model, [...assets.clips('ronin'), ...assets.clips('bearing')], tower));
+    if (learnsLate(figure)) motion.learn(kitOf(shape.bones().model, [...assets.clips(figure), ...assets.clips('bearing')], tower));
     bearing = new Bearing({ turns: true, sprints: false });
   };
   /** Metres to whoever is nearest of those who are after him. */
@@ -171,7 +177,7 @@ export function createPlayer(ctx: RenderContext, shape: Shape): SceneSystem {
         if (risen) outfit.hang();
       }
       at.copy(next);
-      if (!bearing && flags.clips && assets.has?.('bearing')) learn();
+      if (!bearing && flags.clips && (!learnsLate(figure) || assets.has?.('bearing'))) learn();
       if (bearing) {
         const busy = sim.phase !== 'playing' || (player.action !== 'idle' && player.action !== 'run') || lift.aloft;
         const fights = sim.phase === 'playing' && ['slash', 'cast', 'guard', 'parry', 'issen', 'thrust', 'hurt'].includes(player.action);
@@ -193,6 +199,7 @@ export function createPlayer(ctx: RenderContext, shape: Shape): SceneSystem {
       for (const { to, bone } of sockets) to.setFromMatrixPosition(bone.matrixWorld);
       show += ((sim.phase === 'title' ? 1 : 0) - show) * (1 - Math.exp(-3 * dt));
       outfit.update(dt, facing, show);
+      if (thin) thin.visible = ctx.quality.level !== 'low';
       ghosts.update(dt, player.action === 'dash' || isPassing(player) || isPiercing(player), at);
 
       flash = Math.max(0, flash - dt * 5);
@@ -200,16 +207,21 @@ export function createPlayer(ctx: RenderContext, shape: Shape): SceneSystem {
       pulse *= Math.exp(-3.5 * dt);
       fervor += (sim.soul.fervor - fervor) * (1 - Math.exp(-4 * dt));
       const soft = blink > 0 ? 0.5 - 0.5 * Math.cos(blink * BLINK * Math.PI * 2) : 0;
-      body.fx.flash.value = scarf.fx.flash.value = Math.max(flash * flash * FLASH, soft * 0.06);
+      body.fx.flash.value = Math.max(flash * flash * FLASH, soft * 0.06);
       const glow = 0.95 * fervor * (0.9 + 0.1 * Math.sin(frame.time * 3.1)) + 1.1 * pulse + 0.7 * soft;
       body.setAura(SOUL_COLOR, glow);
       body.setGlow(SOUL_COLOR, MathUtils.lerp(EMBER.low, EMBER.high, Math.min(1, fervor + pulse)));
-      scarf.fx.aura.value.copy(SOUL_COLOR).multiplyScalar(glow * 0.5);
+      if (scarf) {
+        scarf.fx.flash.value = body.fx.flash.value;
+        scarf.fx.aura.value.copy(SOUL_COLOR).multiplyScalar(glow * 0.5);
+      }
     },
     dispose() {
       ghosts.dispose();
       shade.dispose();
       outfit.dispose();
+      gauze?.geometry.dispose();
+      gauze?.material.dispose();
       body.dispose();
       shape.dispose();
     },

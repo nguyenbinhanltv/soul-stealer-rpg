@@ -3,7 +3,7 @@ import { Scene } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { cueFor } from '../src/audio/cues';
 import { SOUNDS } from '../src/audio/sounds';
-import { AssetScheduler, family, groups } from '../src/engine/AssetScheduler';
+import { AssetScheduler, comesWith, family, groups } from '../src/engine/AssetScheduler';
 import { Feeling } from '../src/engine/feel';
 import { feelOf } from '../src/engine/fighters';
 import { CALLING_ORDER } from '../src/game/config';
@@ -11,11 +11,13 @@ import { createSim } from '../src/game/sim';
 import { lordOf } from '../src/game/signs';
 import type { CallingId, GameEvent, LordKind, SimState } from '../src/game/types';
 import { openingOf } from '../src/render/assets';
+import { callingIn, figureOf, FIGURES, figuresIn, reflectionOf } from '../src/render/figures';
 import { cuts } from '../src/render/bladed';
 import type { FrameInfo, RenderContext } from '../src/render/contracts';
-import { LATE_MODELS, Latecomer, OWN_MODELS } from '../src/render/late';
+import { LATE_MODELS, Latecomer, modelsOf } from '../src/render/late';
 import { Severed } from '../src/render/severed';
 import { heard, skills } from '../src/world/crafts/fist';
+import type { BodyId } from '../src/world/bodies';
 import type { Heard } from '../src/world/frames';
 import { FistBot } from './bot';
 import { Field, only } from './field';
@@ -35,12 +37,14 @@ const slash: GameEvent = { type: 'slash', x: 1, z: 0, facing: 0, combo: 0, form:
 describe('what is fetched for him', () => {
   it('every calling opens with its own models and nobody else\'s', () => {
     for (const calling of CALLING_ORDER) {
-      const opening = openingOf(calling);
-      for (const other of CALLING_ORDER) for (const model of OWN_MODELS[other]) expect(opening.includes(model), `${calling} ${model}`).toBe(other === calling);
+      const opening = openingOf(figureOf(calling));
+      for (const other of CALLING_ORDER) for (const model of modelsOf(figureOf(other))) expect(opening.includes(model), `${calling} ${model}`).toBe(other === calling);
+      // Nor with the other one of its own.
+      expect(figuresIn(calling).filter((figure) => opening.includes(figure))).toEqual([figureOf(calling)]);
       for (const model of LATE_MODELS) expect(opening).not.toContain(model);
     }
     // Nothing else tells them apart.
-    const common = CALLING_ORDER.map((id) => openingOf(id).filter((name) => !OWN_MODELS[id].includes(name)).sort());
+    const common = CALLING_ORDER.map((id) => openingOf(figureOf(id)).filter((name) => !modelsOf(figureOf(id)).includes(name)).sort());
     for (const all of common) expect(all).toEqual(common[0]);
   });
 
@@ -54,8 +58,8 @@ describe('what is fetched for him', () => {
     return sim;
   };
   /** All that is fetched if nobody asks for anything. */
-  const unasked = (opened: CallingId, { state }: { state: Readonly<SimState> }) => {
-    const plan = new AssetScheduler(opened);
+  const unasked = (calling: CallingId, { state }: { state: Readonly<SimState> }) => {
+    const plan = new AssetScheduler(figureOf(calling), {});
     const all: string[] = [];
     for (let pack = plan.next(state); pack; pack = plan.next(state)) {
       all.push(pack);
@@ -66,33 +70,54 @@ describe('what is fetched for him', () => {
 
   it('the ronin comes for the fist fighter only if his reflection is the next lord, and the fist fighter never comes for the ronin', () => {
     expect(unasked('sword', before('sword', 'dragon'))).toEqual(['lords', 'crowd', 'field']);
-    expect(unasked('sword', before('sword', 'rival'))).not.toContain('fist');
+    expect(unasked('sword', before('sword', 'rival')).filter((pack) => pack.startsWith('fist'))).toEqual([]);
     expect(unasked('fist', before('fist', 'dragon'))).toEqual(['lords', 'crowd', 'field']);
-    expect(unasked('fist', before('fist', 'rival'))[0]).toBe('sword');
+    expect(unasked('fist', before('fist', 'rival'))[0]).toBe(reflectionOf('fist'));
   });
 
   it('a fight waits for whoever plays, and for a rival or his soul', () => {
     const sim = before('fist', 'dragon');
-    const plan = new AssetScheduler('sword');
-    expect(plan.needed(sim.state)).toBe('fist');
-    plan.ready.add('fist');
+    const plan = new AssetScheduler(figureOf('sword'));
+    expect(plan.needed(sim.state)).toBe(figureOf('fist'));
+    plan.ready.add(figureOf('fist'));
     expect(plan.needed(sim.state)).toBeUndefined();
-    const alone = new AssetScheduler('fist');
+    const alone = new AssetScheduler(figureOf('fist'));
     sim.debug.spawn('rival', 3, 3);
-    expect(alone.needed(sim.state)).toBe('sword');
-    alone.ready.add('sword');
+    expect(alone.needed(sim.state)).toBe(reflectionOf('fist'));
+    alone.ready.add(reflectionOf('fist'));
     expect(alone.needed(sim.state)).toBeUndefined();
   });
 
+  it('whoever changes between man and woman waits for the other one, and so does whoever meets himself', () => {
+    const self: { body?: BodyId } = {};
+    const plan = new AssetScheduler(figureOf('fist'), self);
+    const { state } = before('fist', 'dragon');
+    expect(plan.needed(state)).toBeUndefined();
+    self.body = 'female';
+    expect(plan.needed(state)).toBe('fist-f');
+    plan.ready.add('fist-f');
+    expect(plan.needed(state)).toBeUndefined();
+    const mirror = new AssetScheduler(figureOf('sword', 'female'), self);
+    const met = before('sword', 'dragon');
+    met.debug.spawn('rival', 3, 3);
+    // Tâm Ma is whoever looks at him, and a man to everybody else.
+    expect(mirror.needed(met.state)).toBeUndefined();
+    expect([reflectionOf('sword', 'female'), reflectionOf('fist', 'female'), reflectionOf('seal')]).toEqual(['sword-f', 'sword-m', 'sword-m']);
+  });
+
   it('what is drawn of him alone waits for his own models', () => {
-    for (const name of ['fist figure', 'fist effects']) expect(groups[family(name) as keyof typeof groups]).toBe(OWN_MODELS.fist);
-    for (const name of ['sword figure', 'sword rival', 'sword myriad', 'guardian rival']) expect(groups[family(name) as keyof typeof groups]).toBe(OWN_MODELS.sword);
+    for (const figure of FIGURES) {
+      expect(family(`${figure} figure`)).toBe(figure);
+      expect(groups[figure]).toEqual(modelsOf(figure));
+      for (const calling of CALLING_ORDER) expect(comesWith(`${calling} effects`, figure)).toBe(callingIn(figure) === calling);
+    }
+    for (const name of ['rival', 'guardian rival']) for (const figure of figuresIn('sword')) expect(family(name, figure)).toBe(figure);
   });
 
   it('and is hidden and told nothing while somebody else plays', () => {
     const inner = { name: 'inner', onEvent: vi.fn(), update: vi.fn(), dispose: vi.fn() };
     const scene = new Scene();
-    const system = new Latecomer({ scene } as unknown as RenderContext, 'fist effects', () => inner, 'fist').open();
+    const system = new Latecomer({ scene } as unknown as RenderContext, 'fist effects', () => inner, ({ calling }) => calling === 'fist').open();
     const as = (calling: CallingId) => ({ calling }) as SimState;
     system.onEvent(slash, as('sword'));
     system.update({} as FrameInfo, as('sword'));

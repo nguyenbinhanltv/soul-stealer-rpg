@@ -4,12 +4,13 @@ import { allClips } from '../../scripts/ronin/clips.mjs';
 import { sealClips } from '../../scripts/transu/clips.mjs';
 import { fistClips } from '../../scripts/vophu/clips.mjs';
 import { manners, tower } from '../../src/render/actors/manners';
-import { clipOf, figures, stretches } from '../../src/render/worldActor';
+import { figureOf, FIGURES, rigOf } from '../../src/render/figures';
+import { clipOf, stretches } from '../../src/render/worldActor';
 import { downs, frameData } from '../../src/world/moves';
 
 const contract = JSON.parse(readFileSync(new URL('../../scripts/assets/contract.json', import.meta.url), 'utf8'));
 const table = Object.entries(frameData).flatMap(([calling, moves]) =>
-  Object.entries(moves).map(([pose, move]) => ({ name: calling + ' ' + pose, clips: contract[figures[calling]].clips, move })),
+  Object.entries(moves).map(([pose, move]) => ({ name: calling + ' ' + pose, clips: contract[figureOf(calling)].clips, move })),
 );
 const lasting = (seconds) => Math.round(seconds * 60);
 
@@ -24,7 +25,7 @@ it('is drawn with that clip', () => {
       calling,
       Object.keys(moves)
         .filter((anim) => !moves[anim].planned)
-        .map((anim) => anim + ' ' + clipOf({ calling, anim }, has(figures[calling]))),
+        .map((anim) => anim + ' ' + clipOf({ calling, anim }, has(figureOf(calling)))),
     ]),
   );
   const cuts = ['slash_1 slash_1', 'slash_2 slash_2', 'slash_3 slash_3', 'slash_3n thrust', 'slash_3w whirl', 'dash dash'];
@@ -44,7 +45,7 @@ it('is drawn with that clip', () => {
 it('shows that clip whichever way he is moved, the player himself as well', () => {
   for (const [calling, moves] of Object.entries(frameData))
     for (const { clip, planned } of Object.values(moves))
-      if (!planned) for (const [name, { states }] of Object.entries({ tower, own: manners[figures[calling]] })) expect(states, [calling, clip, name].join(' ')).toHaveProperty(clip);
+      if (!planned) for (const [name, { states }] of Object.entries({ tower, own: manners[rigOf(figureOf(calling))] })) expect(states, [calling, clip, name].join(' ')).toHaveProperty(clip);
 });
 
 it('keeps every mark inside the clip', () => {
@@ -57,7 +58,7 @@ it('keeps every mark inside the clip', () => {
 });
 
 it('falls, gets up and staggers in clips that last as long as the rules', () => {
-  for (const file of ['bearing', 'vophu', 'transu'])
+  for (const file of ['bearing', 'vophu', 'transu', ...FIGURES])
     for (const [clip, { total }] of Object.entries(downs)) expect(lasting(contract[file].clips[clip]), file + ' ' + clip).toBe(total);
 });
 
@@ -126,7 +127,7 @@ it('knows the clips as long as they are made', { timeout: 60000 }, () => {
   const made = { sword: allClips(used('sword')), fist: fistClips(), seal: sealClips() };
   for (const [calling, clips] of Object.entries(made))
     for (const clip of used(calling)) {
-      const wanted = contract[figures[calling]].clips[clip];
+      const wanted = contract[figureOf(calling)].clips[clip];
       expect(Math.abs(clips[clip]?.seconds - wanted), calling + ' ' + clip).toBeLessThan(1 / 60);
     }
 });

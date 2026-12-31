@@ -40,9 +40,11 @@ import { Ladder } from '../net/ladder';
 import { createActorSystems } from '../render/actors';
 import { Flinch } from '../render/actors/flinch';
 import { LoadedAssets } from '../render/assets';
-import { AssetScheduler, family, groups } from './AssetScheduler';
+import { AssetScheduler, comesWith, family, groups } from './AssetScheduler';
 import { fetchCalling } from '../render/callings';
-import { isCalling, Latecomer } from '../render/late';
+import { callingIn, figureOf, FIGURES, isFigure, learnsLate, STAND_IN, type Figure } from '../render/figures';
+import { Latecomer } from '../render/late';
+import { bodyOf, type BodyId } from '../world/bodies';
 import { Sight, threatsOf, waysTo } from '../render/beyond';
 import { CameraRig } from '../render/camera';
 import { foxAnchors } from '../render/actors/tails';
@@ -70,7 +72,7 @@ import { PLEDGE, type FightSample, type GameCommands, type HudState, type HudSto
 import type { Slot } from '../slots';
 import type { Reason } from '../world/crafts/craft';
 import { readArms, writeArms } from './arms';
-import { carriesBlades, readCalling, writeCalling } from './calling';
+import { carriesBlades, readBody, readCalling, writeBody, writeCalling } from './calling';
 import { enter, judge, readDuels, writeDuels } from './duels';
 import { ALWAYS, Feeling, LAST_OF_WAVE, type Feel } from './feel';
 import { canEnd, craftIn, feelOf, isResting, skillsIn } from './fighters';
@@ -345,9 +347,10 @@ export class GameApp implements GameCommands {
     this.motion.addEventListener('change', () => this.applySettings(), options);
     // The open world takes over what comes with the title, and there he is the swordsman.
     this.opened = prepareRuns ? readCalling() : 'sword';
-    this.hud.set({ screen: 'loading', progress: 0, error: null, calling: this.opened, vows: readVows() });
+    if (prepareRuns) this.self.body = readBody();
+    this.hud.set({ screen: 'loading', progress: 0, error: null, calling: this.opened, body: bodyOf(this.opened, this.self.body), vows: readVows() });
     this.readSaves();
-    this.scheduler = new AssetScheduler(this.opened);
+    this.scheduler = new AssetScheduler(figureOf(this.opened, this.self.body), this.self);
     if (this.opened !== 'sword') this.sim.toTitle(this.opened);
     this.applySettings();
     if (accountTower) {
@@ -435,11 +438,11 @@ export class GameApp implements GameCommands {
       }
       this.assets = assets;
       const { renderer, scene, camera, env, anchors } = this;
-      const ctx: RenderContext = { renderer, scene, camera, env, anchors, dragon: { present: false, mouth: new Vector3(), spine: [] }, giant: { present: false, mouth: new Vector3(), brow: new Vector3(), heart: new Vector3(), palms: [new Vector3(), new Vector3()], splashes: [] }, fox: foxAnchors(), stages: { own: new Stage(), rival: new Stage() }, meter: this.meter, panels: [], assets, quality: settingsFor(this.settings.quality, window.devicePixelRatio, this.governor.given), ...(flags.tower_layers && { lens: new TowerLens() }) };
+      const ctx: RenderContext = { self: this.self, renderer, scene, camera, env, anchors, dragon: { present: false, mouth: new Vector3(), spine: [] }, giant: { present: false, mouth: new Vector3(), brow: new Vector3(), heart: new Vector3(), palms: [new Vector3(), new Vector3()], splashes: [] }, fox: foxAnchors(), stages: { own: new Stage(), rival: new Stage() }, meter: this.meter, panels: [], assets, quality: settingsFor(this.settings.quality, window.devicePixelRatio, this.governor.given), ...(flags.tower_layers && { lens: new TowerLens() }) };
       this.post.slips = !!ctx.lens;
       ctx.waitingFor = name => {
         const { state } = this.sim;
-        return name.startsWith('guardian') ? !!state.guard.guardian : this.scheduler.needed(state) === family(name);
+        return name.startsWith('guardian') ? !!state.guard.guardian : comesWith(name, this.scheduler.needed(state));
       };
       this.ctx = ctx;
       const world = createWorldSystems(ctx);
@@ -462,7 +465,7 @@ export class GameApp implements GameCommands {
       this.startFrames();
       if (!this.prepareRuns) return;
       // Without them he only stands and runs as he always has, so nobody waits for them or hears that they did not come.
-      if (flags.clips) void assets.loadLate(this.abort.signal, undefined, ['bearing']).catch(() => {});
+      if (flags.clips && FIGURES.some(learnsLate)) void assets.loadLate(this.abort.signal, undefined, ['bearing']).catch(() => {});
       this.encounters = Promise.all([actors.loadBosses(), vfx.loadEffects()]).then(() => true, () => false);
       this.fetchLate(assets);
     } catch (error) {
@@ -475,14 +478,15 @@ export class GameApp implements GameCommands {
    * shut: it opens as for the swordsman and asks for the other as if he had just been chosen. */
   private async bring(report: (progress: number) => void): Promise<LoadedAssets> {
     const { signal } = this.abort;
-    const load = (calling: CallingId) => LoadedAssets.load(import.meta.env.BASE_URL, report, signal, calling);
+    const load = (figure: Figure) => LoadedAssets.load(import.meta.env.BASE_URL, report, signal, figure);
+    const own = figureOf(this.opened, this.self.body);
     try {
       await fetchCalling(this.opened);
-      return await load(this.opened);
+      return await load(own);
     } catch (error) {
-      if (signal.aborted || this.opened === 'sword') throw error;
-      this.scheduler = new AssetScheduler('sword');
-      return load('sword');
+      if (signal.aborted || own === STAND_IN) throw error;
+      this.scheduler = new AssetScheduler(STAND_IN, this.self);
+      return load(STAND_IN);
     }
   }
 
@@ -512,12 +516,12 @@ export class GameApp implements GameCommands {
       let hint = t('fight.paused', { seconds: pause });
       try {
         await assets.loadLate(signal, fraction => {
-          const preparing = t(isCalling(pack) ? `glossary.${pack}` : `short.${pack}`) + ' · ' + Math.floor(fraction * 100) + '%';
+          const preparing = t(isFigure(pack) ? `glossary.${callingIn(pack)}` : `short.${pack}`) + ' · ' + Math.floor(fraction * 100) + '%';
           if (this.hud.get().preparing !== preparing) this.hud.set({ preparing });
         }, groups[pack]);
         // A page from before the last release asks for code that is gone, and only another page helps.
         hint = t('carried.staleHint');
-        if (isCalling(pack)) await fetchCalling(pack);
+        if (isFigure(pack)) await fetchCalling(callingIn(pack));
       } catch {
         if (signal.aborted) return;
         this.hud.set({ preparing: hint });
@@ -549,7 +553,8 @@ export class GameApp implements GameCommands {
 
   private async prepareGroup(pack: ReturnType<typeof family>): Promise<void> {
     // The guardians come last, and with them whoever else has his models by then.
-    const comes = (name: string) => family(name) === pack || (pack === 'guardians' && this.scheduler.ready.has(family(name) as keyof typeof groups));
+    const comes = (name: string) =>
+      pack === 'guardians' ? family(name) === pack || [...this.scheduler.ready].some((ready) => comesWith(name, ready)) : comesWith(name, pack);
     const late = this.systems.filter((system) => system instanceof Latecomer).filter(({ name }) => comes(name));
     const encounters = new Group();
     encounters.name = 'encounters.' + pack;
@@ -1265,17 +1270,36 @@ export class GameApp implements GameCommands {
     this.become(calling);
   }
 
-  ownCalling(calling: CallingId): void {
+  ownCalling(calling: CallingId, body?: BodyId): void {
     if (!flags.tower_classes || this.sim.state.phase !== 'title') return;
     this.own = calling;
     // The next page opens with him, before anybody has been asked.
     writeCalling(calling);
     if (!this.picked) this.become(calling);
+    if (!body || !flags.figures) return;
+    writeBody(body);
+    if (!this.dressed) this.wear(body);
+  }
+
+  /** What only the picture asks for. No run, tape or board knows of it. */
+  private readonly self: { body?: BodyId } = {};
+  private dressed = false;
+  setBody(body: BodyId): void {
+    // Whoever fights stays as he is, and his models are there.
+    if (!flags.figures || this.sim.state.phase !== 'title') return;
+    this.dressed = true;
+    if (!this.own) writeBody(body);
+    this.wear(body);
+  }
+
+  private wear(body: BodyId): void {
+    this.self.body = body;
+    this.hud.set({ body });
   }
 
   private become(calling: CallingId): void {
     if (calling === this.hud.get().calling) return;
-    this.hud.set({ calling, best: this.bests[calling] ?? null });
+    this.hud.set({ calling, body: bodyOf(calling, this.self.body), best: this.bests[calling] ?? null });
     if (this.sim.state.phase === 'title') this.sim.toTitle(calling);
   }
 

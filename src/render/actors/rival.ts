@@ -1,13 +1,14 @@
 /**
- * Tâm Ma: the ronin's own body drawn in ink, with embers where his souls would
+ * Tâm Ma: the swordsman's own body drawn in ink, with embers where his souls would
  * be. It moves by his clips and a few of its own, leaves shapes of the night
  * where it dashes, and sends its shadows through him from all sides.
  */
-import { Color, MathUtils, Vector3 } from 'three';
+import { Color, MathUtils, Vector3, type Object3D } from 'three';
 import { ENEMIES, RIVAL } from '../../game/config';
 import type { EnemyState, SimState } from '../../game/types';
 import { cuts } from '../bladed';
 import type { FrameInfo, RenderContext, SceneSystem } from '../contracts';
+import type { Figure } from '../figures';
 import { HOSTILE_COLOR, SOUL_COLOR } from '../palette';
 import { Severed } from '../severed';
 import { Afterimages, INK_GHOSTS, type Pose } from './afterimages';
@@ -16,7 +17,7 @@ import { drawnAge } from './clock';
 import { EDGE, FLASH_RIM, gutter } from './enemyView';
 import { Flinch } from './flinch';
 import { Halves } from './halves';
-import { HAT, Outfit } from './outfit';
+import { HAT, outfitOf, scarfOf } from './outfit';
 import { RoninMotion, SLASHES, type Act, type Clip } from './roninMotion';
 import { dampAngle, turnBetween } from './turns';
 
@@ -126,7 +127,7 @@ export function missingShare(rival: EnemyState, alpha: number): number {
   return 0;
 }
 
-export function createRival(ctx: RenderContext, shape: Shape): SceneSystem {
+export function createRival(ctx: RenderContext, shape: Shape, figure: Figure): SceneSystem {
   const { assets, scene } = ctx;
   const body = new Body(ctx, shape);
   const { model, mesh } = body;
@@ -136,10 +137,12 @@ export function createRival(ctx: RenderContext, shape: Shape): SceneSystem {
     return material;
   });
   const severed = new Severed();
-  const motion = new RoninMotion(body, assets.clips('ronin'));
-  const outfit = new Outfit(ctx, body, SCARF_TINT);
-  const { scarf } = outfit;
-  const ghosts = new Afterimages(body, shape, assets.parts('ronin', HAT), INK_GHOSTS);
+  const motion = new RoninMotion(body, assets.clips(figure));
+  const outfit = outfitOf(ctx, body, figure, SCARF_TINT);
+  const { scarf, fx: scarfFx } = scarfOf(outfit) ?? {};
+  /** All of it that stands in the scene by itself. */
+  const figures: Object3D[] = scarf ? [model, scarf.mesh] : [model];
+  const ghosts = new Afterimages(body, shape, assets.parts(figure, HAT), INK_GHOSTS);
   const flinch = new Flinch();
   const at = new Vector3();
   const act: Act = { clip: 'title', legs: null, progress: 0, duration: 1, steady: false, again: false, vx: 0, vz: 0, gait: 'prowl', gaze: 0 };
@@ -169,7 +172,7 @@ export function createRival(ctx: RenderContext, shape: Shape): SceneSystem {
   halves.show(body);
   mesh.visible = true;
   model.scale.setScalar(1e-4);
-  scene.add(model, scarf.mesh, ghosts.group);
+  scene.add(...figures, ghosts.group);
 
   const enter = (rival: EnemyState) => {
     id = rival.id;
@@ -182,7 +185,7 @@ export function createRival(ctx: RenderContext, shape: Shape): SceneSystem {
     heat = alarm = 0;
     knelt = parted = false;
     halves.release();
-    scene.add(model, scarf.mesh);
+    scene.add(...figures);
   };
 
   const leave = () => {
@@ -190,7 +193,7 @@ export function createRival(ctx: RenderContext, shape: Shape): SceneSystem {
     cast.clear();
     parted = false;
     halves.release();
-    scene.remove(model, scarf.mesh);
+    scene.remove(...figures);
   };
 
   /** While it is nowhere, a shadow waits wherever one will come from. */
@@ -231,7 +234,7 @@ export function createRival(ctx: RenderContext, shape: Shape): SceneSystem {
     if (dying) strength *= 1.4 - t;
     const struck = flinch.update(rival.flash, frame.simDt);
     const less = missingShare(rival, frame.foeAlpha);
-    for (const { aura, dissolve, edge, flash } of [body.fx, outfit.fx]) {
+    for (const { aura, dissolve, edge, flash } of scarfFx ? [body.fx, scarfFx] : [body.fx]) {
       aura.value.copy(HOSTILE_COLOR);
       // What it had taken from him goes free.
       if (dying) aura.value.lerp(SOUL_COLOR, smooth(t, 0, 0.35));
@@ -241,8 +244,9 @@ export function createRival(ctx: RenderContext, shape: Shape): SceneSystem {
       flash.value = FLASH * struck;
     }
     body.setGlow(dying ? SOUL_COLOR : HOSTILE_COLOR, 1.2 + 2 * strength);
-    mesh.castShadow = scarf.mesh.castShadow = less < 0.55;
-    if (parted) outfit.fx.dissolve.value = smooth(rival.animTime, 0.05, SCARF_BURNS);
+    mesh.castShadow = less < 0.55;
+    if (scarf) scarf.mesh.castShadow = mesh.castShadow;
+    if (parted && scarfFx) scarfFx.dissolve.value = smooth(rival.animTime, 0.05, SCARF_BURNS);
   };
 
   return {

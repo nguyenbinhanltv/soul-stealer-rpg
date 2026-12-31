@@ -3,6 +3,7 @@ import type { Say } from '../i18n';
 import type { Gear } from '../game/schoolBuild';
 import type { Friend } from '../world/versus';
 import type { Farthest } from '../tower/profile';
+import type { BodyId } from '../world/bodies';
 import type { Calling } from '../world/callings';
 import type { RankBoard, BoardId, Standing } from '../world/ranks';
 import type { Dungeon } from '../world/runs';
@@ -22,6 +23,8 @@ export type Traveler = {
   area: string;
   /** Missing for whoever set out before there was a choice. They fight with the sword. */
   calling?: Calling;
+  /** Missing until he has chosen, see `bodyOf`. */
+  body?: BodyId;
   /** How many doors between the realms are behind them, where the server keeps realms. */
   passed?: number;
   /** Only where the server keeps the Tower on the account. */

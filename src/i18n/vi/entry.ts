@@ -45,6 +45,10 @@ export default areaLike<typeof english>()({
   become: 'Làm {calling}',
   notChosen: 'Chưa chọn lớp',
 
+  // A man or a woman
+  bodyFree: 'Đổi lúc nào cũng được khi không giao chiến. Chỉ đổi hình, sức mạnh giữ nguyên.',
+  chooseBody: 'Chọn nam hay nữ',
+
   // Taking up another class
   now: 'Đang là {calling}',
   changeIn: 'Đổi lớp được sau {n} ngày.',

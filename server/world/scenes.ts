@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { closed, equippedArt, placeWard, type Art, type Shown, type Walk } from '../../src/world/arts';
 import { canSpread, current, freshHero, requireRule, type Hero } from '../../src/world/build';
+import type { BodyId } from '../../src/world/bodies';
 import type { Calling } from '../../src/world/callings';
 import type { Fighter } from '../../src/world/hits';
 import { unlock } from '../../src/world/journey';
@@ -20,6 +21,7 @@ export type Pupil = {
   areaPreview?: boolean;
   /** Missing while there is no choice of a calling. */
   calling?: Calling;
+  body?: BodyId;
 };
 /** The three sets of the plan, all in +0 gear. An empty slot is tried with the set of the first art. */
 const sets = {
@@ -28,8 +30,8 @@ const sets = {
   ward: { root: 'focus', weapon: 'mist', charm: 'pearl', pair: ['crush', 'pierce'] },
 } as const;
 /** The loan of a scene. Nothing in it comes from the pupil, so a wealthy one has no easier lesson. */
-export function lend({ name, calling }: Pupil, art: Art | 'none'): Hero {
-  const h = freshHero(name, calling),
+export function lend({ name, calling, body }: Pupil, art: Art | 'none'): Hero {
+  const h = freshHero(name, calling, body),
     { pair, ...set } = sets[art === 'none' ? 'body' : art];
   h.xp = 20315;
   h.rootKnown = true;

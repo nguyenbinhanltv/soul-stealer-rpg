@@ -281,9 +281,58 @@ CALLINGS = {
          "|| e.source === 'issen' || e.source === 'crescent'"),
     ],
 }
+# The web has six new figures to be, a man and a woman of each calling, some of whom wear no
+# scarf. The desktop keeps the ronin.
+FIGURES = {
+    'actors/player': [
+        ('/** The swordsman: his body in the pose of the moment, his scarf, the selves he leaves behind, and the light of the souls in him. */\n',
+         '/** The ronin: his body in the pose of the moment, his scarf, the selves he leaves behind, and the light of the souls in him. */\n'),
+        ("import { learnsLate, type Figure } from '../figures';\n",
+         ''),
+        ("import { gauzeOf, HAT, outfitOf, scarfOf, veil } from './outfit';\n",
+         "import { HAT, Outfit } from './outfit';\n"),
+        ('export function createPlayer(ctx: RenderContext, shape: Shape, figure: Figure): SceneSystem {\n',
+         'export function createPlayer(ctx: RenderContext, shape: Shape): SceneSystem {\n'),
+        ('  const motion = new RoninMotion(body, assets.clips(figure));\n',
+         "  const motion = new RoninMotion(body, assets.clips('ronin'));\n"),
+        ('  const outfit = outfitOf(ctx, body, figure, SCARF_TINT);\n'
+         '  const scarf = scarfOf(outfit)?.scarf;\n'
+         '  const gauze = gauzeOf(ctx, figure, RONIN_RIMS);\n'
+         '  const thin = gauze && veil(body, gauze);\n'
+         '  const ghosts = new Afterimages(body, shape, assets.parts(figure, HAT), SOUL_GHOSTS);\n',
+         '  const outfit = new Outfit(ctx, body, SCARF_TINT);\n'
+         '  const { scarf } = outfit;\n'
+         "  const ghosts = new Afterimages(body, shape, assets.parts('ronin', HAT), SOUL_GHOSTS);\n"),
+        ('  scene.add(model, ghosts.group);\n'
+         '  if (scarf) {\n'
+         '    scarf.mesh.renderOrder = RONIN_ORDER;\n'
+         '    scene.add(scarf.mesh);\n'
+         '  }\n',
+         '  scarf.mesh.renderOrder = RONIN_ORDER;\n'
+         '  scene.add(model, scarf.mesh, ghosts.group);\n'),
+        ("  /** How he stands and goes between his moves. The ronin's clips for that come after the title, and only if they are to be seen. */\n",
+         '  /** How he stands and goes between his moves. His clips for that come after the title, and only if they are to be seen. */\n'),
+        ("    if (learnsLate(figure)) motion.learn(kitOf(shape.bones().model, [...assets.clips(figure), ...assets.clips('bearing')], tower));\n",
+         "    motion.learn(kitOf(shape.bones().model, [...assets.clips('ronin'), ...assets.clips('bearing')], tower));\n"),
+        ("      if (!bearing && flags.clips && (!learnsLate(figure) || assets.has?.('bearing'))) learn();\n",
+         "      if (!bearing && flags.clips && assets.has?.('bearing')) learn();\n"),
+        ("      if (thin) thin.visible = ctx.quality.level !== 'low';\n",
+         ''),
+        ('      body.fx.flash.value = Math.max(flash * flash * FLASH, soft * 0.06);\n',
+         '      body.fx.flash.value = scarf.fx.flash.value = Math.max(flash * flash * FLASH, soft * 0.06);\n'),
+        ('      if (scarf) {\n'
+         '        scarf.fx.flash.value = body.fx.flash.value;\n'
+         '        scarf.fx.aura.value.copy(SOUL_COLOR).multiplyScalar(glow * 0.5);\n'
+         '      }\n',
+         '      scarf.fx.aura.value.copy(SOUL_COLOR).multiplyScalar(glow * 0.5);\n'),
+        ('      gauze?.geometry.dispose();\n'
+         '      gauze?.material.dispose();\n',
+         ''),
+    ],
+}
 # What came last is taken out first.
-WEB = {name: [change for layer in (CALLINGS, THRUST, BEARING, SCENERY) for change in layer.get(name, [])]
-       for name in {**CALLINGS, **THRUST, **BEARING, **SCENERY}}
+WEB = {name: [change for layer in (FIGURES, CALLINGS, THRUST, BEARING, SCENERY) for change in layer.get(name, [])]
+       for name in {**FIGURES, **CALLINGS, **THRUST, **BEARING, **SCENERY}}
 
 # The lords of the open world also strike along an arc, and nobody in the pond
 # does. The desktop is given these files without it, see `without_lords`.

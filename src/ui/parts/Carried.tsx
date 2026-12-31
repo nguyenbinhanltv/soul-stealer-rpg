@@ -37,7 +37,7 @@ export function Character({ t, who }: { t: Say; who: Traveler }) {
     <section className="settings__part">
       <h3 className="menu__label">{t('saves.character')}</h3>
       <div className="page-who">
-        <Coin calling={who.calling} />
+        <Coin calling={who.calling} body={who.body} />
         <div>
           <bdi className="page-who__name display">{who.name}</bdi>
           <p className="page-soft">

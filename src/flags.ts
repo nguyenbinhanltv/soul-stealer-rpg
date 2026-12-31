@@ -42,6 +42,8 @@ export const DEFAULTS = {
   /** The circles of the player's own array master are cut into the ground, with stones that stand up out of it, and what she writes is ink that
    * flows, see worldArrays.ts. The pictures for it are fetched only then. */
   seal_real: true,
+  /** The six new figures: a man and a woman for each calling, and the choice between them. Without it everybody is drawn as before. */
+  figures: true,
   /** Whom he sets out as in the Tower. It only hides the choice: the rules know every calling with it or without. */
   tower_classes: true,
   /** Tầng Kiếp: whoever has come far enough may swear one to three hard rules before he sets out in the Tower, and the board has boards of

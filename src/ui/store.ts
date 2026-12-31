@@ -19,6 +19,7 @@ import type { MemoryReport } from '../render/gpuMemory';
 import type { PassCosts } from '../render/meter';
 import type { PaintStyle } from '../render/painting';
 import type { Slot } from '../slots';
+import type { BodyId } from '../world/bodies';
 import type { Reason, Seen } from '../world/crafts/craft';
 import type { Group, Stop } from './hub/way';
 import type { Told } from './notices';
@@ -210,6 +211,8 @@ export interface HudState {
   /** What he sets out with next time, and whom as. */
   arms: ArmsId;
   calling: CallingId;
+  /** And whether that is a man or a woman. */
+  body: BodyId;
   /** The rules of Tầng Kiếp that he has sworn for his next runs, whether he has come far enough for them, and whether the sheet on
    * which he swears lies over the title. */
   vows: readonly OathId[];
@@ -345,6 +348,7 @@ export const INITIAL_HUD: HudState = {
   duels: {},
   arms: 'pair',
   calling: 'sword',
+  body: 'male',
   vows: [],
   vowsOpen: false,
   vowsShown: false,
@@ -436,7 +440,9 @@ export interface GameCommands {
   /** Whom he sets out as from now on. On the title he then stands there himself. */
   setCalling(calling: CallingId): void;
   /** What his fighter in the open world is. He sets out as that, unless he has chosen another since the page was opened. */
-  ownCalling(calling: CallingId): void;
+  ownCalling(calling: CallingId, body?: BodyId): void;
+  /** Whether he is a man or a woman, in the picture alone. */
+  setBody(body: BodyId): void;
   /** Tầng Kiếp: the sheet on which he swears, and what he has sworn from now on. */
   showVows(open: boolean): void;
   swear(vows: readonly OathId[]): void;
