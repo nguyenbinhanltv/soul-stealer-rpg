@@ -301,11 +301,7 @@
     flex-basis: auto;
   }
   .tower .fallen__whom {
-    position: absolute;
-    overflow: hidden;
-    width: 1px;
-    height: 1px;
-    clip-path: inset(50%);
+    display: none;
   }
   .tower .fallen__briefly {
     display: inline;

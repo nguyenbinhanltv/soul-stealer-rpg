@@ -107,9 +107,7 @@ function Escape({ game, armed, alone }: { game: GameCommands; armed: boolean; al
       {alone && own && foe && (
         <Button onClick={() => game.duel(foe)}>
           <span className="fallen__whom">{t('run.faceAlone', { foe: calledWithin(t, foe) })}</span>
-          <span className="fallen__briefly" aria-hidden>
-            {t('record.duel')}
-          </span>
+          <span className="fallen__briefly">{t('record.duel')}</span>
         </Button>
       )}
     </div>
