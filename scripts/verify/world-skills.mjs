@@ -225,7 +225,7 @@ async function cost(browser, quality) {
         const skilled = round % 2 === 1;
         const { calls, script, whole, used } = seen[+skilled];
         const home = { x: M.places.gate.x, z: M.places.gate.z + 4 };
-        const stage = new Stage({ ...M, unlock: (hero, names) => M.unlock(dressed(hero), skilled ? [...names, 'skills', 'skills_' + calling] : names, 0) }, page, {
+        const stage = new Stage({ ...M, unlock: (hero, names) => M.unlock(dressed(hero), skilled ? [...names, 'skills', 'skills_' + calling, 'skills_still'] : names, 0) }, page, {
           callings: Array(FOUR).fill(calling),
           home,
           gap: 1.7,
