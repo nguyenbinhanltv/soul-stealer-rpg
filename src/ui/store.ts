@@ -233,6 +233,8 @@ export interface HudState {
   taken: readonly CallingId[] | null;
   /** The same of those who have sworn the rules of Tầng Kiếp, for whom it has boards of their own. */
   takesSworn: boolean | null;
+  /** It is the leaderboard of the release before, which has those for all callings together alone. */
+  swornMixed: boolean;
   /** The board has one for each season, and says when they are. */
   seasons: boolean;
   /** The board plays by newer rules than this page, and counts only the swordsman's runs by the old ones. */
@@ -357,6 +359,7 @@ export const INITIAL_HUD: HudState = {
   outdated: false,
   taken: null,
   takesSworn: null,
+  swornMixed: false,
   seasons: false,
   renewed: false,
   banner: null,

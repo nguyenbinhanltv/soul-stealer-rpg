@@ -2,14 +2,13 @@
 
 ## Tình trạng từ 31/12/2026
 
-**Nền và cả sáu nhóm của [Mở nhóm](operations.md#mo-nhom) đã mở cho mọi người.** `WORLD_FEATURES` trên trang thật: `realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,skills_fist,skills_seal,falls,arena_skills,story,routes,teaching,home,echoes,runs,arts,body_art,sword_bond,formations,pets,auto,hunts,lords,rift,boards,daily_tasks,tower_gate`, kèm `WORLD_ARENA_LIMIT=4`, bốn chỗ mỗi vùng và mã mời khi tạo nhân vật. Cờ của trang đã mở: `languages`, `hub`, `footwork`, `scenery`, `clips`, `tower`, `keys`, `feel`, `tower_classes`.
+**Nền và cả sáu nhóm của [Mở nhóm](operations.md#mo-nhom) đã mở cho mọi người.** `WORLD_FEATURES` trên trang thật: `realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,skills_fist,skills_seal,falls,arena_skills,story,routes,teaching,home,echoes,runs,arts,body_art,sword_bond,formations,pets,auto,hunts,lords,rift,boards,daily_tasks,tower_gate`, kèm `WORLD_ARENA_LIMIT=4`, bốn chỗ mỗi vùng và mã mời khi tạo nhân vật. Cờ của trang đã mở: `languages`, `hub`, `footwork`, `scenery`, `clips`, `tower`, `keys`, `feel`, `tower_classes`, `ordeal`.
 
 | Còn đóng | Chờ gì |
 | --- | --- |
 | `ranked`, rồi `season` | Ít nhất 30 trận giữa người thật. Mùa đầu tiên dài tám tuần, đi sau đấu hạng |
 | `guild`, `market` | Người trực |
 | `pvp` | Đã được `arena` thay, không mở lại đấu cũ ở hồ |
-| `ordeal` (Tầng Kiếp, cờ của trang) | Chốt độ khó |
 | `pseudo` (cờ của trang) | Là công cụ, không mở |
 
 Chủ dự án quyết ngày 30/12/2026: không cần sao lưu ngoài máy chủ, dữ liệu thật của thế giới mở bắt đầu lại từ đầu, chủ dự án đã thử điện thoại thật và chơi thử, đo sức chứa (bước 0b) để sau. Bước 5f (cảnh mốc và chất liệu vẽ tay) chờ tư liệu của chủ dự án.

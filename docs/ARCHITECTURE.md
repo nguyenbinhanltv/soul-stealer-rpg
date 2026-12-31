@@ -66,9 +66,9 @@ What the rules call things is English, and stays in `src/game/config.ts`, becaus
 
 ## Switches
 
-`src/flags.ts` lists what is built, and whether it is open to everybody. `?try=ordeal` in the address turns a closed one on for this tab, `?try=ordeal,pseudo` two, and `?try=-clips` shuts an open one, to see the game as it was before. The tab keeps what it was asked for across a reload, and an empty `?try=` forgets it. The name of one that has opened since does no harm there. All are read once. `pseudo` only works under `pnpm dev`: it makes every line of the dictionaries a third longer, with more accents and in brackets, so that what does not fit or is still in the code shows.
+`src/flags.ts` lists what is built, and whether it is open to everybody. `?try=pseudo` in the address turns a closed one on for this tab, and `?try=-clips,-scenery` shuts two open ones, to see the game as it was before. The tab keeps what it was asked for across a reload, and an empty `?try=` forgets it. The name of one that has opened since does no harm there. All are read once. `pseudo` only works under `pnpm dev`: it makes every line of the dictionaries a third longer, with more accents and in brackets, so that what does not fit or is still in the code shows.
 
-Open to everybody are `languages`, `hub` (not in the desktop build), `footwork`, `scenery`, `clips`, `tower`, `keys`, `feel` and `tower_classes`. Closed are `ordeal`, until its difficulty is settled, and `pseudo`, a tool.
+Open to everybody are `languages`, `hub` (not in the desktop build), `footwork`, `scenery`, `clips`, `tower`, `keys`, `feel`, `tower_classes` and `ordeal`. Closed is `pseudo`, a tool.
 
 The open world has switches of its own on the server: `WORLD_FEATURES`, read by `server/world/switches.ts`. Most name a feature of the fighter (`src/world/journey.ts`); `account`, `tower` and `season` are switches of the server, the last two need `account`, and `all` leaves all three out. A page shows what the server says is open, and a server that lacks a feature keeps what was saved under it.
 
@@ -302,7 +302,7 @@ As soon as one of a pair has reached the level, its twin is always among the thr
 
 - Whoever has left floor 25 behind him may swear them. The page asks that itself (`src/engine/vows.ts`), of its records and of the account. The board does not.
 - To the board he plays as `sword-frail-hunted` (`Self` in `server/protocol.ts`), which the tape has to bear out. A server from before takes that for a calling it does not know and turns the run down, so it never comes onto a usual board.
-- Three boards, `sworn-1` to `sworn-3`, by how many rules, for all callings together and for all time (`sworn:1` in the table). Such a run counts on no other board, for no season and for no record. For the tasks, the book and the ash of a receipt it is a run like any other: `Receipt.sworn` only keeps the world from proving it or letting it climb.
+- Boards of all time, `sworn-1` to `sworn-3`, by how many rules, each once for everybody and once for each calling (`sworn:1` and `fist:sworn:1` in the table). The callings do not come equally far with them (`docs/checks.md`), so the page opens that of his own calling, and the end of a run tells his place there first. The server that is live on 31 December 2026 has the first three alone: `Store.fill` puts its lines on the others when the server starts and an hour later, and a page that asks it for those of a calling is given those of everybody and shows no choice of a calling (`swornMixed`). Such a run counts on no other board, for no season and for no record. For the tasks, the book and the ash of a receipt it is a run like any other: `Receipt.sworn` only keeps the world from proving it or letting it climb.
 - The rules are weighed anew when they have to be, so `isLevel` and `compatible` hold such a run to the very same rules, whoever plays it.
 - The choice and the boards are behind the switch `ordeal`: `VowsButton` on the title and in the lobby, there in the row of the seasons, and the sheet `src/ui/screens/Vows.tsx`.
 

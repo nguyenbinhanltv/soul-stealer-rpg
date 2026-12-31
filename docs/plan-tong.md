@@ -2,7 +2,7 @@
 
 Cập nhật ngày 31/12/2026. **Chủ dự án đã duyệt toàn bộ plan ngày 29/12/2026**, mọi câu ở mục 7.2 làm theo đề xuất.
 
-**Đã làm xong cả sáu đợt, trừ hai bước:** đo sức chứa (0b, để sau) và cảnh lớn cho map (5f, chờ asset). Từ 31/12/2026 người chơi có đủ ba chế độ, ba lớp với bốn chiêu, hai ngôn ngữ, một sảnh và một tài khoản. **Đã làm nhưng còn đóng:** Võ Đài xếp hạng, mùa, Tầng Kiếp, bang và chợ. Việc kế tiếp là đủ 30 trận Võ Đài giữa người thật, rồi mở xếp hạng và mùa đầu tiên.
+**Đã làm xong cả sáu đợt, trừ hai bước:** đo sức chứa (0b, để sau) và cảnh lớn cho map (5f, chờ asset). Từ 31/12/2026 người chơi có đủ ba chế độ, ba lớp với bốn chiêu, hai ngôn ngữ, một sảnh và một tài khoản. **Đã làm nhưng còn đóng:** Võ Đài xếp hạng, mùa, bang và chợ. Việc kế tiếp là đủ 30 trận Võ Đài giữa người thật, rồi mở xếp hạng và mùa đầu tiên.
 
 Từng bước ở mục 3.2. Từng cờ ở [STATUS.md](STATUS.md#switches). Bằng chứng để mở cờ ở [checks.md](checks.md#what-the-switches-were-opened-on).
 
@@ -37,7 +37,7 @@ Ba chế độ chính, dùng chung **một nhân vật, một tài khoản, mộ
 
 | Chế độ | Sức mạnh tính theo | Hiện nay | Còn lại |
 |---|---|---|---|
-| **Tháp Vô Hạn** | Chuẩn, như nhau cho mọi người cùng lớp | Mở với ba lớp, bảng theo lớp, tiến trình theo tài khoản | Mùa đi sau Võ Đài xếp hạng. Tầng Kiếp chờ chốt độ khó |
+| **Tháp Vô Hạn** | Chuẩn, như nhau cho mọi người cùng lớp | Mở với ba lớp, bảng theo lớp, tiến trình theo tài khoản | Mùa đi sau Võ Đài xếp hạng |
 | **Thế Giới Mở** | Cảnh giới, chỉ số, trang bị | Mở trọn, trừ bang và chợ. Mỗi vùng 4 chỗ, tạo nhân vật cần mã mời | Đo sức chứa rồi nâng chỗ. Bang và chợ chờ người trực |
 | **Võ Đài 1v1** | Lấy từ Thế Giới Mở | Mở từ sảnh, 4 trận cùng lúc, chưa tính hạng | 30 trận người thật, rồi xếp hạng |
 
@@ -61,7 +61,7 @@ Mỗi đợt dừng ở một bản dùng được.
 | **3. Một giao diện, hai ngôn ngữ, một tài khoản** | Đổi chế độ không phải học lại. Chơi được trọn bằng tiếng Anh. Đổi máy không mất tiến trình Tháp | Xong, đang mở |
 | **4. Chiêu và động tác mới** | Q/E/R/F cho ba lớp, mỗi lớp có dáng riêng | Xong, đang mở |
 | **5. Cày sâu và map đẹp hơn** | Có nơi khó hơn, món đáng nhớ, trùm mới, cảnh đẹp hơn | Xong, đang mở. Còn đóng: bang, chợ. Chưa làm: 5f |
-| **6. Xếp hạng, mùa, ba lớp trong Tháp** | Ba lớp trong Tháp, hồ sơ, bảng, việc trong ngày. Mùa đầu tiên cho Tháp và Võ Đài, cùng ngày | Xong phần làm. Còn đóng: xếp hạng, mùa, Tầng Kiếp |
+| **6. Xếp hạng, mùa, ba lớp trong Tháp** | Ba lớp trong Tháp, hồ sơ, bảng, việc trong ngày. Mùa đầu tiên cho Tháp và Võ Đài, cùng ngày | Xong phần làm. Còn đóng: xếp hạng, mùa |
 
 Ước lượng ban đầu là 120–198 PR nhỏ. Thực tế dồn thành hơn 50 PR lớn hơn, từ [#247](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/247) trở đi.
 
@@ -77,7 +77,6 @@ Mọi câu hỏi ở mục 7.2 đã làm theo đề xuất. Ngày 30/12/2026 b�
 | Tìm người trực, người kiểm duyệt và nơi nhận báo động | Mở bang và chợ |
 | Asset hoặc ảnh tham chiếu cho map | Bước 5f |
 | Chọn luật chia công cho tổ bốn người: ai đứng trong 12 m cũng được tính, hay giữ như nay ([số đo](mmorpg/classes.md#thu-nhập-ở-thế-giới-mở)) | Ba lớp cày đều nhau khi đi bốn |
-| Chốt độ khó của Tầng Kiếp | Mở cờ `ordeal` |
 | Thử tay cầm thật, Safari và Firefox | Phần còn lại của bước 6b |
 
 Đã xong: bạn đã thử trên điện thoại thật và chơi thử một số buổi, ngày 30/12/2026. Không có số đo nào được ghi lại từ các buổi đó.
@@ -130,7 +129,7 @@ Không dùng tên "Luận Kiếm" cho PvP, vì Tháp đang dùng tên này cho p
 | Thước đo | Tầng cao nhất | Võ cảnh và Lực chiến | Hạng |
 | Một lần chơi | 12–24 phút | 10–40 phút | Hai hoặc ba hiệp, máy đấu đánh 30–88 giây mỗi hiệp |
 | Phần thưởng | Trang trí, danh hiệu, tro có trần | Mọi thứ làm nhân vật mạnh lên | Như Tháp |
-| Hiện trạng | Đang mở với ba lớp. Còn đóng: mùa, Tầng Kiếp | Đang mở. Còn đóng: bang, chợ | Đang mở từ sảnh. Còn đóng: xếp hạng |
+| Hiện trạng | Đang mở với ba lớp, cả Tầng Kiếp. Còn đóng: mùa | Đang mở. Còn đóng: bang, chợ | Đang mở từ sảnh. Còn đóng: xếp hạng |
 
 **Luật quan trọng nhất:** sức mạnh vĩnh viễn chỉ kiếm được ở Thế Giới Mở. Tháp và Võ Đài không bán đường tắt, nên người chỉ thích một chế độ không bị ép chơi chế độ khác.
 
@@ -164,11 +163,11 @@ Vũ khí khởi đầu mở bằng dấu quyết đấu (Khai Phong) được gi
 | Sóng vô tận, bốn mùa, năm trùm, tám phước lành, Huyết Thệ, điềm báo | Chỉ có Kiếm Sĩ | Ba lớp, mỗi lớp một bộ chỉ số chuẩn và phước lành riêng | 4e | Mở |
 | Bảng điểm toàn thời gian, tuần, ngày, có kiểm chứng | Chưa phân theo lớp | Bảng chung và ba bảng theo lớp. Máy chơi thử của ba lớp lệch nhau 0–7,1% số tầng, giới hạn là 10% | 4e | Mở |
 | Thử thách mỗi ngày | Không có mục tiêu dài hơn một tuần | **Mùa 8 tuần**, chung lịch với Võ Đài, thưởng danh hiệu ở tầng 10, 15, 20, 25 và 30 | 6c | Đóng, mở sau xếp hạng |
-| Huyết Thệ từ sóng 9 | Người giỏi phải chơi lại 20 phút dễ mới tới đoạn khó | **Tầng Kiếp**: vượt tầng 25 thì được bật từ một đến ba luật khó khi bắt đầu, có bảng riêng | 6c | Đóng, chờ chốt độ khó |
+| Huyết Thệ từ sóng 9 | Người giỏi phải chơi lại 20 phút dễ mới tới đoạn khó | **Tầng Kiếp**: vượt tầng 25 thì được bật từ một đến ba luật khó khi bắt đầu, có bảng riêng theo số luật và theo lớp | 6c | Mở |
 | "Wave" không có hình ảnh của một tòa tháp | Tên mới chưa khớp nội dung | Mỗi sóng gọi là một **tầng**, cứ năm tầng là tầng trùm. Chỉ đổi chữ, không đổi luật | 0 và 1b | Mở |
 | Kỷ lục lưu trong trình duyệt | Đổi máy là mất phần lớn | Hồ sơ Tháp theo tài khoản | 2b | Mở |
 
-Độ khó của Tầng Kiếp chưa chốt vì ba lớp lệch nhau nhiều: máy chơi giỏi lên tầng 27–28 khi không có luật nào, còn 13, 8 và 18 (Kiếm Sĩ, Võ phu, Trận sư) khi bật cả ba ([số đo](checks.md#rules-alone)).
+Với Tầng Kiếp ba lớp lệch nhau nhiều: máy chơi giỏi lên tầng 27–28 khi không có luật nào, còn 13, 8 và 18 (Kiếm Sĩ, Võ phu, Trận sư) khi bật cả ba ([số đo](checks.md#rules-alone)). Vì vậy mỗi lớp có bảng riêng, mở sẵn cho người của lớp đó, còn luật chơi giữ nguyên.
 
 ### 2.4 Thế Giới Mở
 
@@ -368,7 +367,7 @@ Mở cho người chơi: chọn lớp trong Tháp #293, ngôn ngữ và Hub #297
 | 5f | Mốc cảnh và texture vẽ tay | XL | 5c, asset, câu 14 | **Chưa làm**, chờ asset | – |
 | 6a | Cân bằng lại PvE và PvP | M | Vf, Wd, 4e | Mở. Còn lệch: tổ bốn người cùng lớp | #296 |
 | 6b | Thử điện thoại thật và người chơi thật | M | 6a | **Một phần.** Đã thử điện thoại và chơi thử. Chưa thử tay cầm thật, Safari, Firefox | – |
-| 6c | Mùa đầu tiên, Tầng Kiếp, trang hồ sơ, ba việc trong ngày, cổng Tháp ở Bến Đèn | L | Vd, 4e, 6b | Mở: hồ sơ, bảng, việc trong ngày, cổng Tháp. **Đóng:** mùa, Tầng Kiếp | #288, #292, #295 |
+| 6c | Mùa đầu tiên, Tầng Kiếp, trang hồ sơ, ba việc trong ngày, cổng Tháp ở Bến Đèn | L | Vd, 4e, 6b | Mở: hồ sơ, bảng, việc trong ngày, cổng Tháp, Tầng Kiếp. **Đóng:** mùa | #288, #292, #295 |
 | 6d | Cập nhật tài liệu cũ đã đổi luật | S | 6a | Xong | Bản cập nhật này |
 
 ### 3.3 Điều kiện bắt đầu
@@ -650,7 +649,7 @@ Rollback: cờ `arena` riêng. Tắt giữa trận thì hủy trận, không ai 
 |---|---|---|
 | 6a | Chạy lại bộ cân bằng PvE và PvP, chỉnh hồi chiêu và sát thương. **Kết quả ngày 30/12/2026:** cả chín ô của Võ Đài trong 45–55%; đi một mình hoặc đi hai, ba lớp cày cách nhau dưới 10%; Trận sư giữ cự ly ở đường cổng từng kém 10,57%, nay 7,7%. **Chưa đạt:** tổ bốn người cùng một lớp, lệch 18,9–27,7%, chờ bạn quyết định luật chia công. Luật tỉ thí cũ ở Băng Hồ vẫn lệch bốn trên chín cặp và đang đóng | M |
 | 6b | Thử trên điện thoại thật và với người chơi thật. **Đã thử** ngày 30/12/2026, không ghi số đo. **Còn lại:** tay cầm thật, Safari, Firefox, và các mã Thế Giới Mở cần người thật (mục 10) | M |
-| 6c | Trang hồ sơ chung, ba việc trong ngày và cổng Tháp ở Bến Đèn (quyết định 17): **đang mở**. **Mùa đầu tiên** cho Tháp và Võ Đài cùng ngày, và Tầng Kiếp: đã làm, còn đóng | L |
+| 6c | Trang hồ sơ chung, ba việc trong ngày và cổng Tháp ở Bến Đèn (quyết định 17), và Tầng Kiếp: **đang mở**. **Mùa đầu tiên** cho Tháp và Võ Đài cùng ngày: đã làm, còn đóng | L |
 | 6d | Cập nhật `docs/ARCHITECTURE.md`, `STATUS.md`, `README.md`, và các mục đã đổi luật nêu ở mục 10 | S |
 
 ---
@@ -1505,7 +1504,7 @@ Các bài `tests/world/` ở đây cần CSDL thử (`WORLD_TEST_DB`). Chưa ai 
 - **Sức chứa.** Chưa đo production chịu được bao nhiêu người và bao nhiêu trận.
 - **Thiết bị.** Tay cầm thật, Safari và Firefox chưa thử. Điện thoại đã thử nhưng không có số đo khung hình, nhiệt và pin.
 - **Google thật.** Từ khi mở tài khoản ngày 31/12/2026, chưa thử đăng nhập trên hai máy hay xóa nhân vật bằng tài khoản thật.
-- **Số còn là đề xuất:** điểm hạng, tro của trận hạng và danh hiệu ([ranked.md](mmorpg/ranked.md)). Độ khó của Tầng Kiếp cũng chưa chốt.
+- **Số còn là đề xuất:** điểm hạng, tro của trận hạng và danh hiệu ([ranked.md](mmorpg/ranked.md)).
 - Tôi chưa xem trực tiếp video tham chiếu, chỉ đọc ghi chép đã có.
 
 **Chiêu và động tác**

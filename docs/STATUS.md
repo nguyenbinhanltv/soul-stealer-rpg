@@ -28,7 +28,7 @@ An independent review before release reported 15 faults. All of them have been d
 
 ## Switches
 
-What is built, and whether everybody has it: all switches of the page and all features of the server stand here. One of the page opens with its default in `src/flags.ts`; `?try=ordeal` in the address opens it for one tab and `?try=-ordeal` shuts it. A feature of the server opens with its name in `WORLD_FEATURES` in `deploy/k3s/app.yaml`, in groups that can be closed again: [operations.md](mmorpg/operations.md#mo-nhom). What each was opened on is in [checks.md](checks.md#what-the-switches-were-opened-on). `tests/switches.test.ts` fails when one is missing here, or stands here otherwise than in those two files.
+What is built, and whether everybody has it: all switches of the page and all features of the server stand here. One of the page opens with its default in `src/flags.ts`; its name in the address, as `?try=clips`, opens it for one tab, and `?try=-clips` shuts it. A feature of the server opens with its name in `WORLD_FEATURES` in `deploy/k3s/app.yaml`, in groups that can be closed again: [operations.md](mmorpg/operations.md#mo-nhom). What each was opened on is in [checks.md](checks.md#what-the-switches-were-opened-on). `tests/switches.test.ts` fails when one is missing here, or stands here otherwise than in those two files.
 
 The groups from `arena_skills` on opened one after the other from 31 December 2026.
 
@@ -43,7 +43,7 @@ The groups from `arena_skills` on opened one after the other from 31 December 20
 | page | `footwork` | Legs and torso apart and feet that stay on the ground, for everybody in the Open World | open | 31 December 2026 |
 | page | `clips` | Ways of their own for the Brawler and the Seal Master to guard, dash, call, die and greet, and for all three to stand, walk and turn | open | 31 December 2026 |
 | page | `scenery` | Light from the sky of the season, mist on the ground, and stone, wood, earth and snow drawn as such | open | 31 December 2026 |
-| page | `ordeal` | Tầng Kiếp: one to three hard rules for a run in the Tower, with boards of their own | closed | not yet: its difficulty has to be settled first |
+| page | `ordeal` | Tầng Kiếp: one to three hard rules for a run in the Tower, with boards of their own for everybody and for each calling | open | 31 December 2026 |
 | page | `pseudo` | Longer words with more accents, to see what does not fit. Does nothing in a build | closed | never: it is a tool |
 | server | `realm` | Ten realms and the three doors between them | open | 28 December 2026 |
 | server | `classes` | The three callings of the Open World | open | 28 December 2026 |
@@ -108,6 +108,6 @@ The groups from `arena_skills` on opened one after the other from 31 December 20
 2. Measure what the live server carries, then raise its limits.
 3. Play on more real phones, with a real gamepad, in Safari and in Firefox, then tune difficulty and controls.
 4. Listen to it on phone speakers and headphones, then adjust the mix in `src/audio/sounds.ts`.
-5. `guild` and `market`, once somebody is on duty for them. `ordeal`, once its difficulty is settled: with all three rules the middle floor of an expert falls from 28 to 13 for the Swordsman, to 8 for the Brawler and to 18 for the Seal Master ([checks.md](checks.md#rules-alone)).
+5. `guild` and `market`, once somebody is on duty for them.
 6. Landmarks and hand-painted textures for the Open World wait for pictures or models from the owner. Twelve further pieces of play there are built and stay off behind `WORLD_AREA_PREVIEW` ([operations.md](mmorpg/operations.md)).
 7. New models, rigs, clips and effects for the foes and lords of the Tower: [rebuild-plan.md](rebuild-plan.md). The ronin and his flying weapons are in the game ([flying-blades-plan.md](flying-blades-plan.md), [soul-swords-plan.md](soul-swords-plan.md)); the rest of it is not part of the present plan, [plan-tong.md](plan-tong.md).

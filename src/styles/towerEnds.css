@@ -6,7 +6,9 @@
 /* --- How it has ended --- */
 
 .tower .fallen {
-  --margin: 48px;
+  /* In a low window the air goes first, so that his place is in sight after a run with many gifts. */
+  --margin: clamp(32px, 8.9vh - 32px, 48px);
+  --air: clamp(var(--space-5), 3.34vh - 14px, var(--space-7));
   display: grid;
   grid-template: none / minmax(0, 700px);
   align-content: safe center;
@@ -37,7 +39,7 @@
 .tower .fallen__result {
   display: grid;
   gap: var(--space-3);
-  padding-bottom: var(--space-7);
+  padding-bottom: var(--air);
   color: var(--text-soft);
 }
 .tower .fallen__result > * {
@@ -88,7 +90,7 @@
 .tower .fallen > :is(.fallen__figures, .laurels, .fallen__entry, .arms__ahead) {
   width: auto;
   margin: 0;
-  padding-block: var(--space-7);
+  padding-block: var(--air);
   border: 0;
   border-top: 1px solid var(--rule);
 }
@@ -148,11 +150,19 @@
   flex-flow: row wrap;
   align-items: center;
   gap: 0 var(--space-9);
-  padding-top: var(--space-7);
+  padding-top: var(--air);
   border-top: 1px solid var(--rule);
 }
 .tower .fallen .menu__actions .button--primary {
   margin: 0;
+}
+/* Whatever there is to tell, the way on stays in sight. */
+.tower .fallen > .menu__actions {
+  position: sticky;
+  bottom: calc(-1 * var(--bottom));
+  margin-bottom: calc(-1 * var(--bottom));
+  padding-bottom: var(--bottom);
+  background: linear-gradient(90deg, rgb(var(--ink)) 75%, transparent);
 }
 .tower .fallen .button:not(.button--primary) {
   color: var(--text);
@@ -170,6 +180,7 @@
 @media (--side) {
   .tower .fallen {
     --margin: 14px;
+    --air: var(--space-7);
     grid-template: auto auto 1fr auto / minmax(0, 1fr) minmax(0, 1fr);
     align-content: stretch;
     justify-content: stretch;
@@ -220,6 +231,7 @@
 @media (--upright) {
   .tower .fallen {
     --margin: 22px;
+    --air: var(--space-7);
     background: rgb(var(--ink) / 0.9);
   }
   .tower .fallen > dl.fallen__figures {
@@ -227,14 +239,10 @@
     gap: var(--space-3) var(--space-6);
   }
 }
-/* Whatever there is to tell, the way on stays in sight. */
 @media (--side), (--upright) {
   .tower .fallen > .menu__actions {
-    position: sticky;
-    bottom: calc(-1 * var(--bottom));
     gap: 0 var(--space-6);
-    margin-bottom: calc(-1 * var(--bottom));
-    padding: var(--space-5) 0 var(--bottom);
+    padding-top: var(--space-5);
     background: rgb(var(--ink));
   }
 }
