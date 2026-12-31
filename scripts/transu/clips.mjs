@@ -154,8 +154,9 @@ const INSCRIBE = base({
 const SPRINT = {
   ...RUN,
   curl: still(0.8),
-  sword: [[0.02, [-64, -50, 0.66]], [0.27, [-52, -42, 0.62]], [0.52, [-46, -38, 0.66]], [0.77, [-54, -46, 0.7]]],
-  blade: [[0.02, [2, 34]], [0.27, [12, 42]], [0.52, [18, 36]], [0.77, [10, 28]]],
+  // The fist goes out and up while the knee under it does: it used to run into the thigh, and was pushed out of it.
+  sword: [[0.02, [-57, -40, 0.712]], [0.27, [-52, -36, 0.65]], [0.52, [-58, -21, 0.655]], [0.77, [-61, -29, 0.76]]],
+  blade: [[0.02, [13, 40]], [0.27, [10, 34]], [0.52, [12, 26]], [0.77, [9, 29]]],
 };
 
 const FIRST = { slash_1: [22 / 60, STROKE_1], slash_2: [22 / 60, STROKE_2] };
