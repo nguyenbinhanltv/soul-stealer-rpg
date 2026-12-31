@@ -741,7 +741,7 @@ it('puts two searches together only if both want the same', () =>
     expect(a.view!.match).toMatchObject({ even: true, sides: [{ id: 'a' }, { id: 'c' }] });
     expect(b.view!.search).toBeDefined();
   }));
-it('goes on searching for whoever has met nobody for a minute, until they stop it themselves', () =>
+it('goes on searching for whoever has met nobody, also behind the match with a machine, until they stop it themselves', () =>
   arenaTest({}, async (w) => {
     const a = w.join('a', { arena: true }),
       b = w.join('b', { arena: true });
@@ -749,10 +749,13 @@ it('goes on searching for whoever has met nobody for a minute, until they stop i
     await a.act('vs:open:slash');
     await b.act('vs:open:slash:even');
     await b.act('vs:leave');
-    await w.step(60 * HZ + 4);
+    await w.step(29 * HZ);
     expect(a.view!.search).toBeDefined();
     expect(b.view!.search).toBeUndefined();
     expect(b.view!.peers).toMatchObject([{ id: 'a' }]);
+    await w.step(3 * HZ);
+    expect(a.view).toMatchObject({ match: { machine: 'new' }, search: { since: expect.any(Number) } });
+    expect(b.view!.match).toBeUndefined();
     for (const p of [a, b]) expect(p.notes.join()).not.toContain('dừng tìm');
   }));
 it('lets nobody do anything of the world in there, but always lets them name trouble', () =>

@@ -280,7 +280,9 @@ function Seek({ hero, frame, send, view, arms, bring, called }: Pick<Props, 'her
           [t('arena.medals'), count(medals)],
         ]}
       />
-      <p>{t(arms.even ? 'arena.ruleEven' : 'arena.rule', { n: searching.near })}</p>
+      <p>
+        {t(arms.even ? 'arena.ruleEven' : 'arena.rule', { n: searching.near })} {t('arena.machineRule', { n: searching.machine })}
+      </p>
       <Button primary onClick={() => send('vs:open:' + arms.blade + (arms.even ? ':even' : '') + device)}>
         {t('arena.seek')}
       </Button>

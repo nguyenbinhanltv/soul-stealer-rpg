@@ -126,9 +126,9 @@ export type Corner = Rival & {
   /** With all four skills, which goes by another table. */
   arts?: true;
 };
-/** `shade`: the second side is a shadow, which the server plays with the gear of a real fighter. It has a name only if that
- * one lends it. */
-export type Pairing = { id: string; even?: true; ranked?: true; shade?: true; sides: [Corner, Corner] };
+/** `shade`: the second side is played by the server. It is a shadow with the gear of a real fighter, and has a name only if
+ * that one lends it, or with `machine` nobody's: as strong as the first side, and this good. */
+export type Pairing = { id: string; even?: true; ranked?: true; shade?: true; machine?: Level; sides: [Corner, Corner] };
 /** How a match ended, for the two who fought it. */
 export type Outcome = Pairing &
   Pick<Match, 'score' | 'winner' | 'forfeited' | 'idle'> & {
@@ -171,8 +171,9 @@ export type Search = {
   /** Whose shadow would fight meanwhile. */
   shade?: Pick<Rival, 'name' | 'calling' | 'might'>;
 };
-/** How the search widens, in hundredths and seconds, and when a shadow is offered. */
-export const searching = { near: 5, far: 10, widens: 20, shade: 60 };
+/** How the search widens, in hundredths and seconds. After so many of them without anybody a machine takes the place of the
+ * stranger, and whoever looks for a match for the place is offered a shadow. */
+export const searching = { near: 5, far: 10, widens: 20, machine: 30, shade: 60 };
 /** By how many hundredths the stronger is ahead, in whole ones and never less than it is. */
 export const apart = (a: number, b: number) => Math.ceil((100 * Math.abs(a - b)) / Math.min(a, b) - 1e-9);
 /** Everybody from the first number to the second is within that many hundredths of this strength, and nobody else. */

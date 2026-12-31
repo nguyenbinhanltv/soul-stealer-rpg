@@ -386,7 +386,8 @@ Nằm sau cờ `arena`, mở trên bản công khai từ 31/12/2026, lúc đầu
   - Bật cờ `falls` thì gần như vậy: Kiếm Sĩ hơn tối đa 4 điểm, Võ phu trước Trận sư hơn 5 đến 7 điểm, lướt vào mép còn thắng 4 đến 30%.
 - **Cân bằng:** lời mời hoặc lượt tìm trận có lựa chọn này thì cả hai dùng số của nhân vật mới.
 - **Đấu hạng:** nằm sau cờ `ranked`, đang đóng cho tới khi có ít nhất 30 trận giữa người thật. Điểm, danh hiệu, tro và kỳ đấu ở [trang riêng](ranked.md).
-- **Đấu bóng:** máy điều khiển đồ của một người chơi khác, ở ba mức Mới, Quen, Giỏi. Không ghi kết quả. Khi tìm trận quá 60 giây mà chưa gặp ai, trang mời đấu bóng trong lúc chờ. Tìm được người thật thì trận với bóng dừng lại.
+- **Đấu với máy:** tìm trận thường quá 30 giây mà chưa gặp ai thì tự vào đấu với máy. Máy mạnh đúng bằng người chơi, lớp và vũ khí ngẫu nhiên, luôn ghi rõ là máy. Người dưới ba trận với người thật gặp mức Mới, còn lại gặp mức Quen; thắng thì lần sau máy giỏi hơn một mức, thua thì kém đi một mức. Vẫn tìm người thật trong lúc đấu. Không ghi kết quả.
+- **Đấu bóng:** máy điều khiển đồ của một người chơi khác, ở ba mức Mới, Quen, Giỏi. Không ghi kết quả. Vào từ thẻ Bóng lúc nào cũng được. Khi tìm trận đấu hạng quá 60 giây mà chưa gặp ai, trang mời đấu bóng trong lúc chờ. Tìm được người thật thì trận với bóng dừng lại.
 
 Số của nhân vật mới, 200 HP:
 

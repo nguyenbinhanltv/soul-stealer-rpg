@@ -657,7 +657,9 @@ It runs in a process of its own beside the regions (`server/world/arena.ts`), on
 - The gateway moves somebody there as between two regions. The place in the world is where he comes back to, and nobody keeps it free.
 - A match has a room from the count to the result (`arenaRoom.ts`), and a round of it is a `Spar` (`spar.ts`). `WORLD_ARENA_LIMIT` is how many there are at once, 8 unless said; the live server has 4 until somebody has measured what it takes.
 - `queue.ts` only decides who is brought together: within 5 hundredths of strength, 10 after 20 seconds (`searching` in `src/world/versus.ts`). Somebody further off can be offered, and both have to agree.
-- After 60 seconds without anybody a shadow is offered (`shadow.ts`). Shadows take at most half of the rooms.
+- After 30 seconds without anybody a machine begins the match by itself (`machineFor` in `shadow.ts`): a random calling and blade, exactly as strong as the player, and called a machine everywhere. It begins as a beginner for whoever has fewer than three matches with real people, and otherwise practised; for the rest of the visit it plays one step better after each match the player wins, and one worse after each they lose. The search goes on behind it, somebody real calls the player away, and with the end of the match the search ends too. Nothing of it is written down.
+- A search for a match that counts never brings a machine. After 60 seconds it offers a shadow, the gear of a real fighter, to fight meanwhile.
+- Machines and shadows together take at most half of the rooms.
 
 ## Lords in the open world
 

@@ -777,7 +777,7 @@
 }
 .world .hub-search__way li[style] {
   position: absolute;
-  transform: translateX(-20%);
+  transform: translateX(-50%);
 }
 .world .hub-search__way li[data-on='true'] {
   color: var(--text);

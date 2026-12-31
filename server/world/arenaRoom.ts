@@ -21,9 +21,10 @@ import type { Arms } from './referee';
 import { armed, fielded, handOf, Mind, type Fielded } from './shadow';
 import { Spar } from './spar';
 
-/** One of the two. A player keeps the sets they came with, whatever changes out there. A shadow has only the one. */
+/** One of the two. A player keeps the sets they came with, whatever changes out there. A shadow and a machine have
+ * only the one. */
 export type Contestant = { id: string; hero?: Hero; arms: Arms; auto: boolean; session: boolean; gear?: Fielded; title?: Title };
-type Terms = { even?: boolean; ranked?: true; shade?: Level; waits?: [Wait, Wait]; areaPreview?: true };
+type Terms = { even?: boolean; ranked?: true; shade?: Level; machine?: true; waits?: [Wait, Wait]; areaPreview?: true };
 
 /** A match has its room from the count to the result. What both brought and how the rounds went belong to the room, and a
  * `Spar` is one round of it. */
@@ -59,7 +60,7 @@ export class Room {
     return this.sides[side].hero?.active ?? 0;
   }
   private enter(tick: number, begins?: number): [Spar, Pairing] {
-    const { even, ranked, shade, areaPreview } = this.terms,
+    const { even, ranked, shade, machine, areaPreview } = this.terms,
       // A shadow has no hero of its own. It goes by whatever its opponent knows.
       arts = this.sides.every(({ hero }) => !hero || hasArts(hero)),
       brought = this.sides.map((s, i) => s.gear ?? fielded(s.id, s.hero!, s.arms, even, this.worn[i])),
@@ -86,6 +87,7 @@ export class Room {
         ...(even && { even }),
         ...(ranked && { ranked }),
         ...(shade && { shade: true as const }),
+        ...(machine && { machine: shade }),
         sides: [this.shown(gear, 0), this.shown(gear, 1)],
       },
     ];

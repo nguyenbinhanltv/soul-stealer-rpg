@@ -1,4 +1,4 @@
-/** Whom one can fight in the arena: a stranger that is searched for, a friend, or a shadow meanwhile. */
+/** Whom one can fight in the arena: a stranger that is searched for, a friend, or a machine or a shadow meanwhile. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Say } from '../i18n';
 import { useT } from '../i18n/useT';
@@ -44,10 +44,12 @@ export interface Arms {
 /** How far the search has come: the clock, whom it can meet by now, and what comes next. */
 export function Searching({ search, others = 0, hero, tick, send }: { search: Search; others?: number; hero: Hero; tick: number; send: Send }) {
   const t = useT('world'),
-    { near, far, widens, shade } = searching,
+    { near, far, widens } = searching,
     waited = Math.max(0, (tick - search.since) / HZ),
+    // What comes if nobody does. In a match for the place no machine ever stands.
+    last = search.ranked ? searching.shade : searching.machine,
     [a, b] = span(search.might, search.reach).map(count),
-    share = (seconds: number) => (100 * Math.min(shade, seconds)) / shade + '%';
+    share = (seconds: number) => (100 * Math.min(last, seconds)) / last + '%';
   // On a phone the button that begins it, and whatever else he has scrolled to, may lie far below the top of the page.
   const part = useRef<HTMLElement>(null);
   // Newer browsers answer with a promise, which is nothing to clean up with.
@@ -70,10 +72,14 @@ export function Searching({ search, others = 0, hero, tick, send }: { search: Se
               {t('arena.widens', { time: clock(widens), n: far })}
             </li>
           )}
-          <li data-on={waited >= shade}>{t('arena.shadeAt', { time: clock(shade) })}</li>
+          <li data-on={waited >= last}>{t(search.ranked ? 'arena.shadeAt' : 'arena.machineAt', { time: clock(last) })}</li>
         </ol>
       </div>
-      <p className="hub-soft">{others ? t('arena.others', { n: others }) : t('arena.alone')}</p>
+      {/* In one line, or the button below it would leave the screen of a phone. */}
+      <p className="hub-soft">
+        {others ? t('arena.others', { n: others }) : t('arena.alone')}
+        {!search.ranked && !search.wide && '. ' + (waited < last + 1 ? t('arena.machineSoon', { n: Math.max(1, Math.ceil(last - waited)) }) : t('arena.machineWaits'))}
+      </p>
       <Button onClick={() => send('vs:leave')}>{t('arena.stop')}</Button>
     </section>
   );

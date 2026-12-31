@@ -304,6 +304,7 @@ export default area({
   // Those without a fighter of their own
   gone: 'A fighter who left',
   shade: 'Shadow',
+  machine: 'Bot',
   shadeOf: 'Shadow · {name}',
   giang: 'Master Giang',
   ferryman: 'The ferryman',

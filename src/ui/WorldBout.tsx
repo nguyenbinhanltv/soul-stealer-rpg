@@ -21,9 +21,9 @@ export const facing = (match: Pairing, me: string) => {
   const side = sideOf(match, me);
   return [match.sides[side], match.sides[1 - side]] as const;
 };
-/** A shadow is called what it is, and only then after whoever lends it their name. */
-export const nameIn = (t: Say, { shade }: Pick<Pairing, 'shade'>, { name }: Pick<Rival, 'name'>) =>
-  !shade ? name : name ? t('arena.shadowOf', { name }) : t('arena.shadow');
+/** A machine and a shadow are called what they are, and a shadow only then after whoever lends it their name. */
+export const nameIn = (t: Say, { shade, machine }: Pick<Pairing, 'shade' | 'machine'>, { name }: Pick<Rival, 'name'>) =>
+  machine ? t('arena.machine') : !shade ? name : name ? t('arena.shadowOf', { name }) : t('arena.shadow');
 /** The share of health that each has taken from the other. */
 export const tally = ({ score, side }: { score: [number, number]; side: Side }) => ({ mine: score[side], theirs: score[1 - side] });
 export const standing = ({ round = 1, wins = [0, 0], side }: DuelView) => ({ n: round, mine: wins[side], theirs: wins[1 - side] });

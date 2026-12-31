@@ -6,7 +6,7 @@ Nằm sau tính năng `ranked` của máy chủ, đang tắt trên bản công k
 
 ## Luật
 
-- **Ai chơi được:** người đã liên kết tài khoản, từ 480 tu vi, và tự chọn **Đấu hạng** trước khi tìm trận. Đấu thường, mời bạn, đấu bóng và trận có Lực chiến cân bằng không tính hạng.
+- **Ai chơi được:** người đã liên kết tài khoản, từ 480 tu vi, và tự chọn **Đấu hạng** trước khi tìm trận. Đấu thường, mời bạn, đấu bóng, đấu với máy và trận có Lực chiến cân bằng không tính hạng.
 - **Cách đấu:** ba hiệp, bằng Lực chiến của chính mình. Hàng chờ ghép người gần điểm hạng nhất trước, rồi tới Lực chiến. Đấu lại sau một trận hạng là trận thường.
 - **Điểm hạng:** theo Elo. Ai cũng bắt đầu từ 1.000, một trận đổi tối đa 32 điểm, và điểm không xuống dưới 100. Năm trận đầu tính gấp đôi. Có một điểm chung và một điểm riêng cho từng lớp.
 - **Lực chiến:** người mạnh hơn được coi như có thêm điểm, nên thắng thì được ít và thua thì mất nhiều. Mức cộng lấy từ [bảng đo chênh lệch](classes.md#cân-bằng-trong-võ-đài). Mức 42% lấy từ số đo cũ hơn. Xa hơn nữa chưa ai đo, nên giữ nguyên.

@@ -46,6 +46,7 @@ export default areaLike<typeof english>()({
 
   rule: `Thắng hai trong ba hiệp. Đối thủ lệch ${names.power} tối đa {n}%.`,
   ruleEven: 'Thắng hai trong ba hiệp. Đối thủ cũng chọn cân bằng.',
+  machineRule: 'Quá {n} giây chưa có ai thì bạn đấu với máy.',
   seek: 'Tìm trận',
   searching: 'Đang tìm',
   range: `${names.power} từ {a} đến {b}`,
@@ -55,8 +56,11 @@ export default areaLike<typeof english>()({
   within: 'lệch {n}%',
   widens: '{time} nới {n}%',
   shadeAt: '{time} đấu bóng',
+  machineAt: '{time} máy',
   others: { other: '{n} người khác đang tìm' },
   alone: 'Chưa có ai khác đang tìm',
+  machineSoon: 'Sau {n} giây đấu với máy.',
+  machineWaits: 'Sàn cho máy đang kín, có sàn trống là vào ngay.',
   stop: 'Hủy tìm',
   stopped: 'Vừa kết nối lại · Việc tìm trận đã dừng',
 
@@ -71,6 +75,9 @@ export default areaLike<typeof english>()({
   weaker: 'yếu hơn bạn {n}%',
   alike: 'ngang sức',
 
+  machine: 'Máy',
+  machineFound: 'Đấu với máy',
+  machineText: 'Vẫn đang tìm. Có người thật là bạn sang trận đó ngay.',
   shade: 'Đấu bóng',
   shadow: 'Bóng',
   shadowOf: 'Bóng của {name}',
@@ -139,6 +146,7 @@ export default areaLike<typeof english>()({
   setWith: 'HP {health}, đòn {blow}',
 
   kindEven: `${names.arena}, cân bằng`,
+  kindMachine: `${names.arena}, đấu với máy, tay nghề {level}. Không ghi kết quả.`,
   kindShade: `${names.arena}, đấu bóng. Không ghi kết quả.`,
   kindShadeOf: `${names.arena}, đấu với bóng của {name}. Không ghi kết quả.`,
   won: 'Thắng {mine}–{theirs}',

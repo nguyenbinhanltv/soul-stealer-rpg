@@ -101,8 +101,9 @@ const figures = new Map(
 );
 /** What a room calls somebody who has just gone, while the place is still kept. */
 export const DEPARTED = 'Đã rời';
-/** The shadow of the arena, `Bóng` or `Bóng · An`, whichever its fighter allows. */
+/** Whom the server plays in the arena: `Máy`, or a shadow, `Bóng` or `Bóng · An`, whichever its fighter allows. */
 const shade = (name: string): Said => {
+  if (name === 'Máy') return thing('machine');
   const [, whose] = name.split(' · ');
   return whose ? say('things.shadeOf', { name: whose }) : thing('shade');
 };
