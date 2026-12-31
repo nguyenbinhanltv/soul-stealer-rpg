@@ -28,6 +28,7 @@ function Meters({ craft, t }: { craft: Seen; t: Say }) {
 export const seal: Look = {
   skills: {
     shift: { name: 'keys.shift', short: 'world.shift', icon: 'swap', says: 'world.saysShift' },
+    star: { name: 'keys.star', short: 'world.star', icon: 'star', says: 'world.saysStar' },
     inscribe: { name: 'keys.sealSkill', short: 'world.inscribe', icon: 'array', says: 'world.saysInscribe' },
     grand: { name: 'keys.grand', short: 'world.grand', icon: 'widen', says: 'world.saysGrand', takes: 'world.takesBeats' },
     unseal: { name: 'keys.unseal', short: 'world.unseal', icon: 'burst', says: 'world.saysUnseal', takes: 'world.takesCircle' },

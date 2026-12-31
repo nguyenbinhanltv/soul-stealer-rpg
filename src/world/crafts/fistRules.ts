@@ -1,6 +1,7 @@
 /** What the region does with the skills of a fist fighter: Hộ Thể, Địa Chấn and Liên Hoàn. Every number is in fist.ts. */
 import { current } from '../build';
 import { driveOff } from '../reactions';
+import { HZ } from '../protocol';
 import { distance, offset, toward } from '../shore';
 import type { Skill } from '../skills';
 import type { Mob, Zone } from '../zone';
@@ -8,7 +9,7 @@ import { along, begin, here, sign, strike, strip } from './common';
 import { shown, type Stroke } from '../lords';
 import type { Adept, Rules } from './rules';
 import {
-  beat, behind, chain, faced, familyOf, full, gains, handOf, isChain, lacks, lastsFor, looks, more, out, quake, skills, spans, stages, ward,
+  beat, behind, thunder, chain, faced, familyOf, full, gains, handOf, isChain, lacks, lastsFor, looks, more, out, quake, skills, spans, stages, ward,
   type Chain, type Seen,
 } from './fist';
 
@@ -77,6 +78,48 @@ function burstOut(z: Zone, p: Adept) {
   for (const m of before(z, p, out.reach[notches], out.half[notches])) strike(z, p, 'ward_out', asked ? began : 0, m, out.power[notches], { family });
   z.spent(p);
   z.act(p, 'ward_out', began, stages.ward_out.opens, p, offset(p, p.face, out.reach[notches]), family);
+}
+
+/** Thốn Lôi. What its two blows are worth is settled when he begins, like the two of Song Kình. */
+function gather(z: Zone, p: Adept, skill: Skill) {
+  const powers = current(p.hero).pair.map((family, i) => z.charge(p, family, i).power),
+    reply = z.t - p.riposteAt <= 4 * HZ ? p.riposteId : '';
+  p.riposteId = '';
+  begin(z, p, skill);
+  turnTo(z, p, 'thunder');
+  p.craft.bolts.push({ began: z.t, powers, reply });
+  z.act(p, 'thunder', z.t, stages.thunder.begins, p, offset(p, p.face, thunder.reach), systemOf(p, 'thunder'));
+}
+function roll(z: Zone, p: Adept) {
+  const { craft } = p,
+    { startup, echo } = skills.thunder,
+    { pair } = current(p.hero);
+  if (!craft.bolts.length) return;
+  const hits = (foes: Mob[], nth: number, { began, powers, reply }: (typeof craft.bolts)[number]) => {
+    for (const m of foes) {
+      const hit = z.land(m, p, { family: pair[nth], power: powers[nth], ...(!nth && { reply, replyAt: p.riposteAt }) }, !nth);
+      if (hit) Object.assign(hit, { own: 'thunder', began });
+    }
+  };
+  for (const b of craft.bolts) {
+    const at = z.t - b.began,
+      marked = z.mobs.get(b.foe ?? '');
+    // Whoever comes nearer brings it along, and where he falls it stays.
+    if (marked && z.plain(marked)) b.at = here(marked);
+    if (at === startup) {
+      const end = offset(p, p.face, thunder.reach),
+        struck = along(z, p, p, end, thunder.half);
+      b.at = here(struck[0] ?? end);
+      b.foe = struck[0]?.id;
+      hits(struck, 0, b);
+      z.spent(p);
+      z.act(p, 'thunder', b.began, stages.thunder.strikes, p, b.at, pair[0]);
+    } else if (at === startup + echo) {
+      hits(z.targets(p, thunder.radius, b.at), 1, b);
+      z.act(p, 'thunder', b.began, stages.thunder.answers, b.at!, undefined, pair[1]);
+    }
+  }
+  craft.bolts = craft.bolts.filter(({ began }) => z.t - began < startup + echo);
 }
 
 const { quake: q } = stages,
@@ -171,6 +214,7 @@ export const fist: Rules = {
     const { craft } = p,
       { id } = skill;
     if (lacks(id, p)) return z.refuse(p, skill, true);
+    if (id === 'thunder') return gather(z, p, skill);
     if (id === 'ward') return raise(z, p, skill);
     if (id === 'quake') {
       begin(z, p, skill);
@@ -192,6 +236,7 @@ export const fist: Rules = {
     if (craft.link && craft.link.until <= z.t) craft.link = undefined;
     hold(z, p);
     burstOut(z, p);
+    roll(z, p);
     shake(z, p);
     follow(z, p);
     drive(z, p);
@@ -212,6 +257,7 @@ export const fist: Rules = {
     const { craft } = p;
     if (skill === 'ward') craft.ward = undefined;
     if (skill === 'ward_out') craft.out = undefined;
+    if (skill === 'thunder') craft.bolts = craft.bolts.filter(({ at }) => at);
     if (skill === 'quake') {
       // One that he only winds up is not there yet, and an older one still answers.
       if (craft.quakes.some(({ began }) => z.t - began < falls)) craft.quakes.pop();
@@ -226,17 +272,20 @@ export const fist: Rules = {
     // The ground answers without him, but not for the dead.
     if (!p.dead) return;
     for (const { at, began } of craft.quakes) z.act(p, 'quake', began, q.gone, at);
+    for (const { at, began } of craft.bolts) if (at) z.act(p, 'thunder', began, stages.thunder.gone, at);
     craft.quakes = [];
+    craft.bolts = [];
     craft.link = craft.driven = undefined;
     craft.blows = 0;
   },
   left(_z, { craft }) {
     craft.ward = craft.out = craft.chain = craft.driven = undefined;
     craft.quakes = [];
+    craft.bolts = [];
   },
   landed(z, p, _m, { family, own }) {
     const { craft } = p,
-      by = own === 'ward_out' || own === 'quake' ? own : !own && family ? 'rush' : undefined;
+      by = own === 'ward_out' || own === 'quake' ? own : (!own || own === 'thunder') && family ? 'rush' : undefined;
     if (by) craft.link = { by, until: z.t + chain.window, family: family! };
     // The ground does not feed itself.
     if (own === 'quake') return;

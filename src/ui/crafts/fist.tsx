@@ -31,10 +31,11 @@ function Meters({ craft, t }: { craft: Seen; t: Say }) {
 export const fist: Look = {
   skills: {
     rush: { name: 'keys.fistSkill', short: 'world.rush', icon: 'rush', says: 'world.saysRush' },
+    thunder: { name: 'keys.thunder', short: 'world.thunder', icon: 'thunder', says: 'world.saysThunder' },
     ward: { name: 'keys.ward', short: 'world.ward', icon: 'ward', says: 'world.saysWard' },
     ward_out: { name: 'keys.wardOut', short: 'world.wardOut', icon: 'release', says: 'world.saysWardOut', takes: 'world.takesWard' },
     quake: { name: 'keys.quake', short: 'world.quake', icon: 'quake', says: 'world.saysQuake', takes: 'world.takesBlows' },
-    chain_thrust: { name: 'keys.chainThrust', short: 'world.chainThrust', icon: 'drive', says: 'world.saysChainThrust', takes: 'world.takesRush', outside: 'world.saysChainGuard' },
+    chain_thrust: { name: 'keys.chainThrust', short: 'world.chainThrust', icon: 'drive', says: 'world.saysChainThrust', takes: 'world.takesRush', outside: 'world.saysChainGuard', still: { says: 'world.saysChainThrustStill', takes: 'world.takesThunder' } },
     chain_push: { name: 'keys.chainPush', short: 'world.chainPush', icon: 'push', says: 'world.saysChainPush', takes: 'world.takesWardOut', outside: 'world.saysChainGuard' },
     chain_whirl: { name: 'keys.chainWhirl', short: 'world.chainWhirl', icon: 'spin', says: 'world.saysChainWhirl', takes: 'world.takesQuake', outside: 'world.saysChainGuard' },
   },
@@ -42,7 +43,7 @@ export const fist: Look = {
   waits: { f: { name: 'keys.chain', short: 'world.chain', icon: 'chain' } },
   slots: { q: 'keys.fistSkill', e: 'keys.ward', r: 'keys.quake', f: 'keys.chain' },
   reasons: { blows: 'world.noBlows', hit: 'world.noHit', ward: 'world.noWard', held: 'world.armsBusy' },
-  lit: (id, _, usable) => usable && id !== 'rush' && id !== 'ward',
+  lit: (id, _, usable) => usable && id !== 'rush' && id !== 'thunder' && id !== 'ward',
   gauges: { e: Ward, r: Blows, f: Link },
   Meters,
   shares: { e: ({ ward }) => ward && standing(ward), r: charged, f: ({ link }) => (link ? Math.min(1, link[1] / chain.window) : 0) },

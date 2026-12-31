@@ -31,7 +31,7 @@ export function actor(id: string, kind: Kind, pos: Point, hp: number): Pose {
 /** `closes`: it is not the first blow of its rush. */
 type Palm = { at: number; began: number; closes: boolean; family: Family; target: string; power: number; tier: number; reply: string; replyAt: number };
 /** All the skills of his calling. They need the four slots. */
-export const craftFor = (h: Hero): Own | undefined => (enabled(h, 'skills') && enabled(h, switchOf[callingOf(h)]) ? fresh() : undefined);
+export const craftFor = (h: Hero): Own | undefined => (enabled(h, 'skills') && enabled(h, switchOf[callingOf(h)]) ? fresh(enabled(h, 'skills_still')) : undefined);
 export const player = (id: string, h: Hero, pos: Point = origin) => {
   const stats = resolveHero(h);
   return {

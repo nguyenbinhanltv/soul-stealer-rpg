@@ -91,9 +91,9 @@ async function open(browser, quality) {
       let seen = 0;
       const dressed = (hero) => Object.assign(hero, body && { body: body === 'both' ? ['male', 'female'][seen++ % 2] : body });
       /** Everybody has everything his calling can have, and stands in the shore or on the ice. */
-      const world = (area) => ({
+      const world = (area, stays) => ({
         ...M,
-        unlock: (hero) => M.unlock(dressed(hero), M.features, 0),
+        unlock: (hero) => M.unlock(dressed(hero), stays ? [...M.features, 'skills_still'] : M.features, 0),
         Zone: class {
           constructor(_, epoch, preview) {
             return new M.Zone(area, epoch, preview);
@@ -119,7 +119,7 @@ async function pictures(browser) {
           const urls = await page.evaluate(
             async ({ calling, ground, large, pair, skill, who }) => {
               const { M, Stage, page, scenes, view, world } = window;
-              const { after = [], again, first = 0, foes, frames, lasts = 0, needs = {}, of = skill, open, slot, struck } = scenes[skill];
+              const { after = [], again, first = 0, foes, frames, lasts = 0, needs = {}, of = skill, open, slot, struck, stays } = scenes[skill];
               const START = Math.max(1.2, first / 60 + 0.2);
               const [w, h] = [view.w, view.h];
               const scale = large ? 1 : 640 / w;
@@ -140,7 +140,7 @@ async function pictures(browser) {
                 pressed.add(at);
                 return key;
               };
-              const stage = new Stage(world(ground === 'snow' ? 'lake' : 'shore'), page, {
+              const stage = new Stage(world(ground === 'snow' ? 'lake' : 'shore', stays), page, {
                 callings: [calling, calling],
                 home,
                 gap: 3.4,

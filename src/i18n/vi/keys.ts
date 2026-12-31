@@ -47,6 +47,11 @@ export default areaLike<typeof english>()({
   chainPush: 'Đẩy Sơn',
   chainWhirl: 'Toàn Phong',
   shift: 'Di Trận',
+  // With the switch `skills_still`, on Q.
+  moon: 'Huyền Nguyệt',
+  moonShut: 'Khép Nguyệt',
+  thunder: 'Thốn Lôi',
+  star: 'Điểm Tinh',
   grand: 'Đại Trận',
   unseal: 'Khai Trận',
   wheelWorld: hub.map,

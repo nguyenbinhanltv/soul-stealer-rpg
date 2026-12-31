@@ -26,6 +26,7 @@ import { WorldKit } from './worldKit';
 import { Glare } from './worldLayers';
 import { SealSkills } from './worldSealSkills';
 import { WorldSeals } from './worldSeals';
+import { isStill, WorldStills } from './worldStills';
 import { WorldSword, type Field } from './worldSword';
 import { InkStroke } from './worldStroke';
 import { Traces } from './worldTraces';
@@ -86,6 +87,8 @@ export class WorldEffects {
   private readonly seals: WorldSeals;
   private readonly sword: WorldSword;
   private readonly crafts: Record<Calling, Craft>;
+  /** What a Q leaves out there that keeps his feet where they are. */
+  private readonly stills: WorldStills;
   private readonly flights: WorldFlights;
   private readonly ink: WorldInk;
   private readonly stroke: InkStroke;
@@ -125,6 +128,7 @@ export class WorldEffects {
     this.seals = new WorldSeals(kit, light);
     this.sword = new WorldSword(kit, light, ctx, blades, this);
     this.crafts = { sword: this.sword, fist: new FistSkills(kit, light, this.fists, this), seal: new SealSkills(kit, light, this.seals, this) };
+    this.stills = new WorldStills(kit, light, ctx, this, this.fists, this.seals);
     this.flights = new WorldFlights(ctx, kit, blades);
     this.ink = new WorldInk(kit);
     this.stroke = new InkStroke(ctx.scene);
@@ -132,6 +136,7 @@ export class WorldEffects {
   clear() {
     this.flights.clear();
     for (const craft of Object.values(this.crafts)) craft.clear?.();
+    this.stills.clear();
     this.ink.reset();
     this.kit.clearAir();
     this.tracks.clear();
@@ -191,6 +196,9 @@ export class WorldEffects {
   opened(open: readonly (readonly [string, number])[], self: Point, ready: boolean) {
     this.sword.opened(open, self, ready, this.kit.now);
   }
+  private craftOf({ by = 'sword', skill }: Effect): Craft {
+    return isStill(skill) ? this.stills : this.crafts[by];
+  }
   /** `allies`: how much he wants to see of what others do. */
   receive(events: Effect[], self: Point, allies?: Strength) {
     const { kit } = this,
@@ -224,8 +232,8 @@ export class WorldEffects {
       if (e.type === 'fade') this.seals.fade(e, now, visibility);
       if (e.type === 'broken') this.depths?.broken(e);
       if (e.type === 'broken') this.seals.spill(e, now, visibility);
-      if (e.type === 'broken') this.crafts[e.by ?? 'sword'].broken?.(e, now);
-      if (e.type === 'act') this.crafts[e.by ?? 'sword'].act(e, now, visibility);
+      if (e.type === 'broken') this.craftOf(e).broken?.(e, now);
+      if (e.type === 'act') this.craftOf(e).act(e, now, visibility);
       if (e.type === 'cast' && seal) this.seals.place(e, now, visibility);
       if (e.type === 'swing' && e.by && !e.hostile && cuts[side]++ < CROWD.cuts) this[fist ? 'fists' : 'seals'].strike(e, now, visibility);
       else if (e.type === 'swing' && e.to && (!e.by || e.hostile) && !e.told && cuts[side]++ < CROWD.cuts)
@@ -346,6 +354,7 @@ export class WorldEffects {
     this.traces.draw(kit.now, dt);
     this.flights.draw(kit.now);
     for (const craft of Object.values(this.crafts)) craft.draw?.(kit.now, still);
+    this.stills.draw(kit.now, still);
     this.ink.draw(kit.now, player, fields);
     this.tracks.draw(kit.now);
     this.stroke.draw(kit.now, this.ctx.camera.position, warned);

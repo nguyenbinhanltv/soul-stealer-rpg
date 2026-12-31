@@ -60,7 +60,9 @@ export const features = [
   'tower_gate',
   'ranked',
 ] as const;
-export type Feature = (typeof features)[number];
+/** Tried out on one machine, and never part of 'all'. `skills_still`: Q keeps his feet where they are, see `stays` in frames.ts. */
+export const trials = ['skills_still'] as const;
+export type Feature = (typeof features)[number] | (typeof trials)[number];
 /** 'arts' alone is all three of its parts, and one of the parts brings 'arts' with it. */
 function withArts(on: Feature[]): Feature[] {
   const parts = Object.values(switches),
@@ -71,7 +73,7 @@ function withArts(on: Feature[]): Feature[] {
 /** The features a list of names turns on. Whoever writes 'arts' wants all three, also beside one of them. */
 export function requested(modes: string): Feature[] {
   const names = modes.split(',').map((s) => s.trim());
-  const on = features.filter((f) => modes === 'all' || names.includes(f));
+  const on: Feature[] = [...features.filter((f) => names.includes('all') || names.includes(f)), ...trials.filter((f) => names.includes(f))];
   const parts: Feature[] = names.includes('arts') ? Object.values(switches) : [];
   return withArts([...new Set([...on, ...parts])]);
 }

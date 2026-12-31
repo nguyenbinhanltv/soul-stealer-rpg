@@ -5,12 +5,13 @@ import type { Family } from './build';
 import type { Form } from './feel';
 import { leap, lunge, moves, rush, stride } from './callings';
 import { gaitOf, groundOf, lackOf, type Needs } from './crafts/craft';
-import { behind, faced, guardsOut, isChain, looks, out, skills as fists, spans } from './crafts/fist';
-import { between, chosen, glide, isWork, landing, turned, words, type Work } from './crafts/seal';
-import { headed, isWay, myriad, opening, pace, pass, past, ways } from './crafts/sword';
+import { behind, faced, guardsOut, isChain, looks, out, skills as fists, spans, thunder } from './crafts/fist';
+import { between, chosen, glide, isWork, landing, starred, turned, words, type Work } from './crafts/seal';
+import { spot } from './crafts/spot';
+import { headed, isWay, moon, myriad, opening, pace, pass, past, ways } from './crafts/sword';
 import { combos, frameData, isDown, moveOf, outOf, second, secondsOf, warning } from './moves';
 import { blowOf, HZ, key, type Effect, type Frame, type Input, type Pose } from './protocol';
-import { heldFor, homeOf, pressed, refusal, refusedFor, restOf, skillIn, strikesAt, type Skill } from './skills';
+import { heldFor, homeOf, letsGo, pressed, refusal, refusedFor, restOf, skillIn, strikesAt, type Skill } from './skills';
 import { constrain, distance, move, offset, origin, ringCenter, ringRadius, toward, type Point } from './shore';
 import { nextBlow, strokesIn } from './lords';
 import { threatened } from './telegraph';
@@ -306,7 +307,7 @@ export class LocalMotion {
       row = f.duel?.strokes && rowOf(f, self),
       winds = !!row && (ahead(f, self, tick) ?? 0) > 0;
     // Letting go of something has no rest of its own.
-    let rest = slot && skill?.id !== 'ward_out' ? restOf(f, self, slot) : 0;
+    let rest = slot && !letsGo(skill?.id) ? restOf(f, self, slot) : 0;
     if (skill && f.rests) {
       // What will be left of it when the region hears of the press.
       rest = Math.max(0, rest - Math.round(at - f.tick));
@@ -377,8 +378,18 @@ export class LocalMotion {
       const wish = turns(data) ? Math.atan2(x, z) : this.heading(f, self),
         foes = all.filter((a) => this.minds(f, a)),
         far = looks(skill.id),
-        metres = skill.id === 'ward_out' ? out.reach[f.craft!.ward![1]] : isChain(skill.id) ? spans[skill.id] : 0;
+        metres = skill.id === 'ward_out' ? out.reach[f.craft!.ward![1]] : skill.id === 'thunder' ? thunder.reach : isChain(skill.id) ? spans[skill.id] : 0;
       return goesAhead(skill, faced(self, wish, turns(data), foes, far), metres, isChain(skill.id) ? f.craft!.link![2] : undefined);
+    }
+    // The region says when it shuts, whatever else he does meanwhile.
+    if (skill?.id === 'moon_shut') return;
+    if (skill && (skill.id === 'moon' || skill.id === 'star')) {
+      if (rest || self.until > tick) return;
+      const wish = turns(data) ? Math.atan2(x, z) : this.heading(f, self),
+        foes = all.filter((a) => this.minds(f, a)),
+        put = skill.id === 'moon' ? spot(this.position, wish, turns(data), foes, moon) : starred(this.position, wish, turns(data), foes, f.craft?.circles ?? []);
+      goesAhead(skill, put.face, 0).to = put.at;
+      return;
     }
     if (skill && isWork(skill.id)) {
       if (rest || self.until > tick || lackOf(calling, skill.id, { craft: f.craft, place })) return;

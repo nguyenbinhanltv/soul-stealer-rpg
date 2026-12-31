@@ -28,7 +28,7 @@ function skillsFor(zone: Zone, p: Fighter): Pick<Frame, 'rests' | 'refused' | 'r
     rests: restsOf(p, zone.t),
     ...(refused && refused.until > zone.t && { refused: [refused.slot, refused.why] }),
     ...(rings.length && { rings }),
-    ...(isAdept(p) && { craft: ask('seen', zone, p) ?? {} }),
+    ...(isAdept(p) && { craft: { ...ask('seen', zone, p), ...(p.craft.still && { still: true }) } }),
   };
 }
 

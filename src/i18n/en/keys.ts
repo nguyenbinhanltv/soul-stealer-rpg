@@ -52,6 +52,11 @@ export default area({
   chainWhirl: 'Toàn Phong (whirlwind)',
   // Those of a master of seals.
   shift: 'Di Trận (circle swap)',
+  // With the switch `skills_still`, on Q.
+  moon: 'Huyền Nguyệt (hanging moon)',
+  moonShut: 'Khép Nguyệt (closing moon)',
+  thunder: 'Thốn Lôi (inch thunder)',
+  star: 'Điểm Tinh (star mark)',
   grand: 'Đại Trận (great circle)',
   unseal: 'Khai Trận (circle burst)',
   wheelWorld: hub.map,

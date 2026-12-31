@@ -12,14 +12,15 @@ import { Encounter } from '../../server/world/encounter';
 import { Interest } from '../../server/world/interest';
 
 /** What the tests of the callings share: open ground, a careful player, and how long one of each takes. `whole`: with all the
- * skills of his calling, and not only the first one. */
-export function fighter(calling: Calling, pair?: [Family, Family], grown = false, four = true, whole = false) {
+ * skills of his calling, and not only the first one. `still`: with the Q that does not carry him. */
+export function fighter(calling: Calling, pair?: [Family, Family], grown = false, four = true, whole = false, still = false) {
   const h = freshHero('Lam', calling);
   if (grown) {
     Object.assign(h, { xp: 108000, rootKnown: true, owned: Object.keys(recipes) });
     Object.assign(h.presets[0], { root: 'focus', weapon: 'sun', charm: 'coal' });
   }
   unlock(h, features.filter((f) => (four || f !== 'skills') && (whole || !f.startsWith('skills_'))), 0);
+  if (still) unlock(h, [...features, 'skills_still'], 0);
   // Every calling has a mastery of its own, so it is given once that is told apart.
   if (grown) h.mastery = { slash: 960, pierce: 960, crush: 960 };
   if (pair) h.presets[0].pair = pair;
@@ -47,8 +48,8 @@ export function field(h: Hero, ...at: [Kind, number, number][]) {
 export type Spot = [Kind, number, number];
 type Told = Pick<Effect, 'type' | 'skill' | 'amount'> & { at: number };
 /** Somebody with all of his skills on open ground, and enemies who only stand there. */
-export function stand(calling: Calling, pair: [Family, Family], foes: Spot[]) {
-  const f = field(fighter(calling, pair, false, true, true), ...foes),
+export function stand(calling: Calling, pair: [Family, Family], foes: Spot[], still = false) {
+  const f = field(fighter(calling, pair, false, true, true, still), ...foes),
     { p, z, mobs } = f;
   p.immune = 0;
   p.face = 0;

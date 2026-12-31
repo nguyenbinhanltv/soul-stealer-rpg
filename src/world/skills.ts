@@ -11,17 +11,20 @@ export type Skill = { id: string; slot: Slot; move: Live };
 /** What he has of his calling's own, on the server or on his page. Without it he has only the one skill that everybody starts with. */
 type Craft = Own | Seen;
 
-function listed(calling: Calling): readonly Skill[] {
-  const moves = Object.entries<Move>(frameData[calling]);
+/** Those that carry him, whose place the ones take that keep his feet where they are. */
+const carries = { sword: 'thrust', fist: 'rush', seal: 'shift' } as const satisfies Record<Calling, string>;
+function listed(calling: Calling, still = false): readonly Skill[] {
+  const moves = Object.entries<Move>(frameData[calling]).filter(([id, { stays }]) => (still ? id !== carries[calling] : !stays));
   return SLOTS.flatMap((slot) =>
     moves.filter(([, { button, planned }]) => button === slot && !planned).map(([id, move]) => ({ id, slot, move: move as Live })),
   );
 }
 const whole: Record<Calling, readonly Skill[]> = { sword: listed('sword'), fist: listed('fist'), seal: listed('seal') };
+const still: Record<Calling, readonly Skill[]> = { sword: listed('sword', true), fist: listed('fist', true), seal: listed('seal', true) };
 const first = (calling: Calling) => whole[calling].filter(({ move }) => move === second[calling]);
 const alone: Record<Calling, readonly Skill[]> = { sword: first('sword'), fist: first('fist'), seal: first('seal') };
 /** Those that he has, in the order of their keys. */
-export const skillsOf = (calling: Calling = 'sword', craft?: Craft) => (craft ? whole : alone)[calling];
+export const skillsOf = (calling: Calling = 'sword', craft?: Craft) => (!craft ? alone : craft.still ? still : whole)[calling];
 /** The one that a press of this slot would use now. */
 export function skillIn(calling: Calling = 'sword', slot: Slot, craft?: Craft) {
   const here = skillsOf(calling, craft).filter((skill) => skill.slot === slot),
@@ -41,6 +44,8 @@ export const slotsOf = (calling: Calling = 'sword', craft?: Craft) => (craft ? s
 export const homeOf = (calling: Calling = 'sword') => second[calling].button!;
 /** In a match a skill that hurts is held for so many ticks before it does, so that it is seen coming. The others begin at once. */
 export const heldFor = ({ id, move }: Pick<Skill, 'id' | 'move'>) => (id === 'issen' ? flash.notice : warning(move));
+/** A second press for something that is there already, which has no rest of its own. */
+export const letsGo = (id?: string) => id === 'ward_out' || id === 'moon_shut';
 /** The frame in which it first does something to somebody. */
 export const strikesAt = ({ id, move }: Pick<Skill, 'id' | 'move'>) => (id === 'wheel' ? wheel.beat : move.startup);
 
