@@ -199,8 +199,14 @@ it('never brings together two who have blocked each other, also when the block c
     await seconds(w, 1);
     expect(a.view!.search!.wide).toBeUndefined();
     expect(b.view!.search!.wide).toBeUndefined();
-    await seconds(w, 60);
-    expect(a.view!.match).toBeUndefined();
+    // After half a minute each of them gets a machine instead, which is no reason to meet the other one either.
+    for (let i = 0; i < 60; i++) {
+      await seconds(w, 1);
+      for (const { view } of [a, b]) {
+        expect(view!.search?.wide).toBeUndefined();
+        expect(view!.match?.sides.map((s) => s.id) ?? []).not.toEqual(expect.arrayContaining(['a', 'b']));
+      }
+    }
   }));
 it('writes the difference on both screens before two who are far apart can meet, and needs both', () =>
   arenaTest({}, async (w) => {
