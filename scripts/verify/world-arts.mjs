@@ -56,6 +56,9 @@ async function enter(name, at, size, change = () => {}) {
         { right } = panel.getBoundingClientRect();
       return [...panel.querySelectorAll('button, p, summary')].flatMap((e) => {
         const r = e.getBoundingClientRect();
+        // What a row that scrolls sideways hides is a swipe away.
+        for (let row = e.parentElement; row && row !== panel; row = row.parentElement)
+          if (row.scrollWidth > row.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(row).overflowX)) return [];
         if (!r.width) return [];
         const small = e.tagName !== 'P' && r.height < 38;
         const wide = r.right > right + 1 && !e.closest('.hub-groups[data-beyond~="right"]');

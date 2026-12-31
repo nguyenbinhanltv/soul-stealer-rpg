@@ -10,8 +10,8 @@ import { localActions } from '../../src/ui/WorldPanels';
 
 /** What the public server has switched on. */
 const value = readFileSync('deploy/k3s/app.yaml', 'utf8').match(/name: WORLD_FEATURES, value: "([^"]*)"/)?.[1] ?? '';
-// `account` is a switch of the server alone, no fighter knows of it.
-const flags = value.split(',').filter((f) => f && f !== 'account') as Feature[];
+// `account` and `tower` are switches of the server alone, no fighter knows of them.
+const flags = value.split(',').filter((f) => f && !['account', 'tower'].includes(f)) as Feature[];
 
 it('switches on only what exists, with what it needs', () => {
   expect(features.filter((f) => flags.includes(f))).toHaveLength(flags.length);
