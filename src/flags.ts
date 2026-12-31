@@ -13,23 +13,23 @@ export const DEFAULTS = {
   /** Longer words with more accents, to see what does not fit. It does nothing in a build. */
   pseudo: false,
   /** In the open world everybody moves as one does oneself: legs and torso apart, and feet that stay on the ground. */
-  footwork: false,
+  footwork: true,
   /** Light from the sky of the season, mist on the ground, and stone, wood, earth and snow that are drawn as such. */
-  scenery: false,
+  scenery: true,
   /**
    * Võ phu and Trận sư guard, dash, call, die and greet in ways of their own. Without it they do these as the ronin does.
    * All three stand ready near a foe, walk, sprint and turn on the spot, the ronin in the Tower as well, for which the page
    * fetches bearing.glb. Being thrown down and shaken is not behind it: that is seen wherever the server has `falls`.
    */
-  clips: false,
+  clips: true,
   /** The Tower on the account: what was reached there is on every device, and its runs bring ash to the open world. */
   tower: false,
   /** Q, E, R and F are the four skills in every mode, and the open world has keys of its own for its pages. It belongs with
    * the feature `skills` of the server, so that nobody has to change his habits twice. */
-  keys: false,
+  keys: true,
   /** A blow in the open world is felt: the two whom it concerns keep their pose for a moment, its trace is brightest when it lands,
    * the weapon is heard as it is swung, and the view gives a little for one's own. */
-  feel: false,
+  feel: true,
   /** Whom he sets out as in the Tower. It only hides the choice: the rules know every calling with it or without. */
   tower_classes: true,
   /** Tầng Kiếp: whoever has come far enough may swear one to three hard rules before he sets out in the Tower, and the board has boards of
