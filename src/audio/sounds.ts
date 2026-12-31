@@ -156,10 +156,10 @@ export const SOUNDS = {
     gain: 0.3, rest: 0.12, vary: 0.04, echo: 0.15, vital: true,
   },
   // Four that say what is drawn on the ground. Each is loudest at `STRUCK` seconds, which is when the blow lands.
-  /** A ring to get out of: stone that grinds its way up. */
+  /** A ring to get out of: stone that grinds its way up. The grinding is for small speakers, which leave out the rest. */
   quake: {
-    build: () => make(1.08, (o) => tone(o, { gain: 0.5, attack: STRUCK, decay: 0.035, from: 58, to: 118, glide: 0.8, grit: 0.9 }), (o) => tone(o, { at: 0.45, gain: 0.5, attack: STRUCK - 0.45, decay: 0.035, from: 87, to: 160, glide: 0.4, grit: 0.6 }), (o) => air(o, { seed: 47, gain: 0.55, attack: STRUCK, decay: 0.035, from: 150, to: 620, sweep: STRUCK, focus: 1.1 })),
-    gain: 0.36, rest: 0.12, vary: 0.02, echo: 0.12, vital: true,
+    build: () => make(1.08, (o) => tone(o, { gain: 0.4, attack: STRUCK, decay: 0.035, from: 58, to: 118, glide: 0.8, grit: 0.9 }), (o) => tone(o, { at: 0.45, gain: 0.35, attack: STRUCK - 0.45, decay: 0.035, from: 174, to: 330, glide: 0.4, grit: 0.8 }), (o) => air(o, { seed: 47, gain: 5, attack: STRUCK, decay: 0.035, from: 200, to: 560, sweep: STRUCK, focus: 1.4 })),
+    gain: 0.5, rest: 0.12, vary: 0.02, echo: 0.12, vital: true,
   },
   /** A strip to step off: wind that whistles through a crack. */
   draft: {
