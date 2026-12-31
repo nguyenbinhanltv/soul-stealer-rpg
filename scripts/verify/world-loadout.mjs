@@ -32,7 +32,7 @@ try {
     // Stay below the three-commands-per-second server budget.
     await wait(360);
   };
-  await page.keyboard.press('q');
+  await p.ask('book');
   await act('Lướt Kiếm');
   await act('36 tro', 36);
   await act('240 tro', 240);

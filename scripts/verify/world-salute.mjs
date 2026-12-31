@@ -32,7 +32,7 @@ try {
   await b.page.getByText('Thành viên · 1/4').waitFor();
   assert.equal(await b.page.getByRole('button', { name: 'Thi lễ' }).count(), 0);
   await b.page.getByRole('button', { name: 'Đóng' }).tap();
-  await a.page.keyboard.press('x');
+  await a.ask('party');
   await a.page.getByRole('button', { name: 'Thi lễ', exact: true }).click();
   await until(() => a.self.anim === greetingClip && observed()?.anim === greetingClip, 'Greeting not replicated', 3000);
   await wait(860);

@@ -113,6 +113,11 @@
   color: rgb(var(--danger-text));
   padding: 7px 14px;
 }
+/* The book stands on the other two buttons there, higher than the coin. */
+.world[data-keys][data-touch='false'] .hub-alert {
+  --three: calc(3 * 34px + 2 * var(--space-1) + 12px);
+  bottom: calc(var(--south) + var(--three));
+}
 @media (--small) {
   .world[data-touch='false'] .world-actions .button {
     font-size: var(--type-6);
@@ -266,6 +271,10 @@
   }
 }
 @media (--upright-tight) {
+  /* On the narrowest phone the third column of thumbs, empty or not, reaches under a row of three, so there they stand two by two. */
+  .world[data-touch='true'][data-keys] .hub-tools {
+    max-width: min(132px, 100vw - var(--edge) - var(--east) - 3 * (var(--thumb) + var(--thumb-gap)));
+  }
   .world[data-touch='true'] .hub-tools button:first-child {
     order: 2;
   }
@@ -279,6 +288,9 @@
 @media (--upright) {
   .world[data-touch='false'] .hub-alert {
     bottom: 176px;
+  }
+  .world[data-keys][data-touch='false'] .hub-alert {
+    bottom: calc(96px + var(--three));
   }
   .world[data-touch='false'] .world-actions {
     bottom: 185px;

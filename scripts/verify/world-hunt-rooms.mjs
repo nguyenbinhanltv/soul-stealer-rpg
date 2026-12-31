@@ -77,7 +77,7 @@ async function steer(p) {
     }
   }
   if (foes.some((a) => a.warn > frame.tick && a.warn - frame.tick < 14)) await p.page.keyboard.press('KeyJ', { delay: 30 });
-  else if (frame.cast <= 0 && foes[0] && d < 9) await p.page.keyboard.press('KeyK', { delay: 30 });
+  else if (frame.cast <= 0 && foes[0] && d < 9) await p.ask('second', { delay: 30 });
 }
 const free = async (p) => {
   for (const code of p.held) await p.page.keyboard.up(code);

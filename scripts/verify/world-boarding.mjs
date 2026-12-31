@@ -17,7 +17,7 @@ try {
   const crew = [captain, guest];
   const button = (p, name) => p.page.getByRole('button', { name, exact: true });
   for (const p of crew) p.page.setDefaultTimeout(10000);
-  await captain.page.keyboard.press('x');
+  await captain.ask('party');
   await button(captain, 'Mời').click();
   await button(guest, 'Đồng hành').tap();
   await button(guest, 'Đồng ý').tap();

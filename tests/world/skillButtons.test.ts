@@ -64,7 +64,7 @@ describe('the buttons of a swordsman', () => {
     const old = [{ slot: 'e', id: 'cast' }];
     expect(shown(frame())).toMatchObject(old);
     expect(face('cast', 'sword', undefined, speakers.vi)).toEqual({ icon: 'volley', label: 'Phi kiếm' });
-    Object.assign(flags, DEFAULTS);
+    Object.assign(flags, { keys: false });
     const all = frame({ heat: 100, intent: 100 });
     expect(craftOf(all)).toBeUndefined();
     expect(shown(all)).toMatchObject(old);
@@ -279,7 +279,7 @@ describe('the page of techniques', () => {
   it('is the old one without them, or with the old keys', async () => {
     const old = ['Chém', 'Đỡ đòn', 'Phi kiếm', 'Lướt'];
     expect(await page()).toMatchObject({ names: old, chosen: expect.stringMatching(/Phóng kiếm vào địch trong tầm\. Nguyệt Đao · Phá Sơn/) });
-    Object.assign(flags, DEFAULTS);
+    Object.assign(flags, { keys: false });
     expect((await page({ heat: 0, intent: 0 })).names).toEqual(old);
   });
   it('says of every skill of every calling what it takes', async () => {

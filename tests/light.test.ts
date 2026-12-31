@@ -105,7 +105,7 @@ describe('scenery that is drawn as what it is', () => {
     expect(plain.key).toBe(without.key);
     expect(plain.material.defines).toEqual(without.material.defines);
     expect(plain.code).not.toContain('uSkyLight');
-    expect(new Environment('spring').season).toBeUndefined();
+    expect(new Environment('spring', false, false).season).toBeUndefined();
   });
 
   it('takes the light of the sky instead of the plain one, below the same limit', () => {

@@ -1,5 +1,6 @@
 import type { Pose } from '../world/protocol';
 import type { Notice } from './hub/Frame';
+import { afterReading } from './reading';
 
 /** What was found, what is saved, what the party says, and what was refused. */
 export const LOOT = 0,
@@ -18,7 +19,7 @@ export const looming = (bosses: (Pose | undefined)[], tick: number) =>
 export class Notes {
   private on?: Note;
   private next?: Note;
-  private timer?: ReturnType<typeof setTimeout>;
+  private halt?: () => void;
   private held = false;
   constructor(private readonly show: (notice?: Notice) => void) {}
 
@@ -48,16 +49,16 @@ export class Notes {
     return this.held && note.weight < PARTY;
   }
   clear() {
-    clearTimeout(this.timer);
+    this.halt?.();
     this.on = this.next = undefined;
     this.show(undefined);
   }
   dispose() {
-    clearTimeout(this.timer);
+    this.halt?.();
   }
   private advance() {
     const { next } = this;
-    clearTimeout(this.timer);
+    this.halt?.();
     this.on = undefined;
     if (next && !this.waits(next)) {
       this.next = undefined;
@@ -65,16 +66,13 @@ export class Notes {
     } else this.show(undefined);
   }
   private put(note: Note) {
-    clearTimeout(this.timer);
+    this.halt?.();
     this.on = note;
     const refused = note.weight === REFUSED;
     this.show({ text: note.text, refused, again: note.again });
-    this.timer = setTimeout(
-      () => {
-        note.read?.();
-        this.advance();
-      },
-      refused || note.read ? 6000 : 3500,
-    );
+    this.halt = afterReading(refused || note.read ? 6000 : 3500, () => {
+      note.read?.();
+      this.advance();
+    });
   }
 }

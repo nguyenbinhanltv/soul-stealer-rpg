@@ -117,7 +117,7 @@ try {
     const view = () => players[0].frame.rift;
     await until(() => !view() || view().got > 1 || view().left < 30, 'The bar stands still', 40000);
     await shots('middle');
-    await players[0].page.keyboard.press('KeyR');
+    await players[0].ask('map');
     await wait(700);
     await players[0].shot('rift-' + area + '-desk-map');
     await players[0].page.keyboard.press('Escape');

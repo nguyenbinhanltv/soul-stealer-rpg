@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:net';
 import { strict as assert } from 'node:assert';
 import { chromium, webkit } from 'playwright';
-import { preview } from 'vite';
+import { preview, runnerImport } from 'vite';
 import { docker, serve, temporaryDatabase, until } from './world-fixture.mjs';
 import { decodeFrame } from '../../src/world/wire.ts';
 import { unpack } from '../../src/world/protocol.ts';
@@ -44,6 +44,23 @@ export const faults = (selector) => {
   }
   return out;
 };
+
+/** The one table of keys that the page has as well, read once from the sources. */
+let table;
+const readTable = async () => {
+  const [commands, hands] = await Promise.all(['commands', 'hands'].map((name) => runnerImport('src/engine/' + name + '.ts', { configFile: false, logLevel: 'error' })));
+  return { ...commands.module, ...hands.module };
+};
+/** The key for a command of `src/engine/commands.ts` in the open world as this page has it now, whether the switch `keys` is open or not,
+ * and with what was chosen in its settings. `second` is the skill that everybody of his calling has. */
+export async function keyOf(page, command, calling) {
+  const { keymapOf, handOf, ownKey } = await (table ??= readTable());
+  const [fresh, kept] = await page.evaluate(() => [document.querySelector('.world').hasAttribute('data-keys'), localStorage.getItem('hon-kiem.settings')]);
+  return ownKey(keymapOf({ keys: {}, ...JSON.parse(kept)?.chosen }, handOf(calling), fresh), command);
+}
+
+/** The same skill under a thumb, in either layout. */
+export const thumbOf = (calling) => `.touch__buttons .thumb--volley:is(:not([data-slot]), [data-slot="${calling === 'fist' ? 'q' : 'e'}"])`;
 
 /** HK_PORT, and for a second world beside the first the two ports after its own. */
 let worlds = 0;
@@ -264,6 +281,8 @@ export async function launch({
         await press(shared.first());
         await page.locator('.world-panel').getByRole('button', { name }).first().click({ timeout: ms });
       };
+      /** Presses the key for a command, wherever it lies on this page. */
+      player.ask = async (command, options) => page.keyboard.press(await keyOf(page, command, player.hero?.calling), options);
       /** Presses a button of the book. With the relics open a card shows the change first, and he agrees to it. */
       player.pay = async (button) => {
         const { version } = player.hero,

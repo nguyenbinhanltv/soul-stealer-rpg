@@ -48,7 +48,8 @@ async function enter(name, at, size, change = () => {}) {
   };
   p.foes = () => [...p.slots.values()].filter((m) => ['brute', 'husk'].includes(m.kind) && m.hp > 0);
   p.arts = () => p.hero.journey.arts;
-  /** Nothing may be wider than the page, and what is tapped has to be large enough for a finger. */
+  /** Nothing may be wider than the page, but for the strip of groups, which scrolls and fades out where more follow.
+   * What is tapped has to be large enough for a finger. */
   p.fits = async () => {
     const bad = await p.page.evaluate(() => {
       const panel = document.querySelector('.world-panel'),
@@ -60,7 +61,8 @@ async function enter(name, at, size, change = () => {}) {
           if (row.scrollWidth > row.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(row).overflowX)) return [];
         if (!r.width) return [];
         const small = e.tagName !== 'P' && r.height < 38;
-        return r.right > right + 1 || small ? [e.textContent.slice(0, 40) + ' ' + Math.round(r.height)] : [];
+        const wide = r.right > right + 1 && !e.closest('.hub-groups[data-beyond~="right"]');
+        return wide || small ? [e.textContent.slice(0, 40) + ' ' + Math.round(r.height)] : [];
       });
     });
     assert.deepEqual(bad, []);
@@ -167,7 +169,7 @@ async function lessons() {
         far = Math.hypot(x, z) > 1.7;
       await steer(far ? [x > 0.6 && 'd', x < -0.6 && 'a', z > 0.6 && 's', z < -0.6 && 'w'].filter(Boolean) : []);
       if (prey !== bearer && !far) await c.page.keyboard.press('j');
-      if (prey !== bearer) await c.page.keyboard.press('k');
+      if (prey !== bearer) await c.ask('second');
       if (!far && shots++ === 3) await c.shot('arts-lantern-fight-844');
       return false;
     },

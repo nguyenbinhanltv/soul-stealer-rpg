@@ -146,7 +146,7 @@ try {
   await player.context.close();
   const lake = await f.server.create('Linh', { x: 0, z: 78, area: 'lake' }, ['bamboo', 'gate', 'ferry']);
   player = await f.play(lake);
-  await player.page.keyboard.press('r');
+  await player.ask('map');
   await player.page.locator('.world-atlas').waitFor();
   await check('lake', panel);
   await player.page.setViewportSize({ width: 390, height: 844 });

@@ -169,7 +169,7 @@ async function lane({ guest, kind, from, to }) {
         await keys.press('j', { delay: 30 });
       } else if (!run.shield && !frame.cast && frame.tick - cast > 22) {
         cast = frame.tick;
-        await keys.press('e', { delay: 30 });
+        await p.ask('second', { delay: 30 });
       }
     }
     await steer();

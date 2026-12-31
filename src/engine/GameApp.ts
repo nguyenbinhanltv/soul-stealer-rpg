@@ -1002,8 +1002,8 @@ export class GameApp implements GameCommands {
 
   /** Whoever has played before hears which keys are no longer where they were, until he has had the time to read it. */
   private tellKeys(): void {
-    if (!flags.keys || (!this.hud.get().pad && matchMedia('(pointer: coarse)').matches)) return;
-    const news = tidings(Object.keys(this.bests).length > 0);
+    if (!flags.keys) return;
+    const news = tidings(Object.keys(this.bests).length > 0, matchMedia('(pointer: coarse)').matches);
     if (news) this.announce(notices.keys(news));
   }
 

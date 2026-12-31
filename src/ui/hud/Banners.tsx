@@ -8,6 +8,7 @@ import { useVoice } from '../voice';
 import { inWords } from '../notices';
 import { Brush } from '../parts/Brush';
 import { hud, type HudBanner } from '../store';
+import { afterReading } from '../reading';
 import { needs } from './queue';
 
 type Kind = HudBanner['kind'];
@@ -95,8 +96,7 @@ function Banner({ banner, className, dispatch }: BannerProps) {
   // Newer notes can push it out before its time is over.
   useEffect(() => {
     if (!banner.read) return;
-    const timer = setTimeout(banner.read, needs(banner));
-    return () => clearTimeout(timer);
+    return afterReading(needs(banner), banner.read);
   }, [banner]);
   return (
     <div className={className} data-kind={kind} style={{ animationDuration: `${hold}ms` }}>

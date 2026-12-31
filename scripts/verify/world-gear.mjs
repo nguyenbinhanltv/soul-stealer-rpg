@@ -32,7 +32,7 @@ try {
     return [...copy.querySelectorAll('p')].map(p => p.textContent).join('\n');
   });
   const near = () => [...b.slots.values()].find(p => p.id === a.me);
-  await page.keyboard.press('q');
+  await a.ask('book');
   await page.locator('.world-panel .choice').first().getByText('Trang bị', {exact:true}).tap();
   const pinned = async () => {
     const foot = page.locator('.hub-foot .world-confirm');
@@ -116,7 +116,7 @@ try {
   const smithView = await f.play(smith, phone);
   const screen = smithView.page;
   screen.setDefaultTimeout(6000);
-  await screen.keyboard.press('q');
+  await smithView.ask('book');
   await screen.locator('.world-panel .choice').first().getByText('Trang bị', {exact:true}).tap();
   await screen.getByRole('button',{name:'Cường hóa',exact:true}).tap();
   const note = screen.getByText(/Nhẹ chân · Chuyên né/);

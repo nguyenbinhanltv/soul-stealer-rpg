@@ -83,7 +83,7 @@ try {
     40,
   );
   const before = { x: a.self.x, z: a.self.z };
-  await a.page.keyboard.press('k');
+  await a.ask('second');
   await until(() => a.self.anim === 'rush', 'No rush', 2500, 5);
   await steer();
   await near(a, 'fist-rush');

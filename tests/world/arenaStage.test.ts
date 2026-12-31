@@ -19,6 +19,7 @@ function stage(floor?: T.Mesh, kept?: KeptShadow) {
       let mesh = shapes.get(a + n);
       if (!mesh) {
         const solid = new T.BoxGeometry(1, 2, 1).translate(0, 1, 0);
+        solid.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(72).fill(1), 3));
         shapes.set(a + n, (mesh = new T.Mesh(solid, new T.MeshStandardMaterial({ name: 'M_Stone' }))));
         mesh.name = n;
       }

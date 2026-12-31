@@ -66,7 +66,7 @@ try {
     }
   };
   const workshop = async () => {
-    await p.page.keyboard.press('q');
+    await p.ask('book');
     await panel().locator('.choice').first().getByText('Trang bị', { exact: true }).tap();
     await btn('Cường hóa').tap();
   };

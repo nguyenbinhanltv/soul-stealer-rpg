@@ -46,7 +46,7 @@ try {
   await until(async () => {
     assert(!p.frame.dead, 'Died at the first camp');
     if (p.hero.xp >= 2880) return true;
-    await page.keyboard.press(p.frame.cast ? 'KeyJ' : 'KeyE', { delay: 48 });
+    await p.ask(p.frame.cast ? 'slash' : 'second', { delay: 48 });
     return false;
   }, 'No camp receipt', 20000, 250);
   await journal();

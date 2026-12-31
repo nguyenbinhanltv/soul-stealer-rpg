@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
 import { camps, offset, places } from '../../src/world/shore.ts';
-import { launch } from './world-browser.mjs';
+import { launch, thumbOf } from './world-browser.mjs';
 import { until } from './world-fixture.mjs';
 
 const check = process.argv.includes('--check');
@@ -101,7 +101,7 @@ async function exercise(p, i, title) {
     await button('Tiếp tục một mình').tap();
     await until(() => p.frame.run?.step === 1, 'Chưa tới song vệ');
     await page.locator('.boss [role=meter]').nth(1).waitFor();
-    await page.locator('.touch__buttons .thumb--volley').tap();
+    await page.locator(thumbOf()).tap();
     await until(() => p.frame.cast > 0, 'Chưa phóng kiếm');
   } else if (i === 3) assert.equal(p.self.calling, 'fist');
   else if (i === 4) {

@@ -127,7 +127,7 @@ try {
       await keys.press('j', { delay: 35 });
       lastHit = frame.tick;
     } else if (foe && frame.cast === 0 && frame.tick - lastShot > 20) {
-      await keys.press('e', { delay: 35 });
+      await p.ask('second', { delay: 35 });
       lastShot = frame.tick;
     }
   }
@@ -135,7 +135,7 @@ try {
   record('forge');
   assert(distance(p.self, origin) < 5);
   assert(p.hero.xp >= 180 && p.hero.ash >= 36 && p.hero.rootKnown);
-  await keys.press('q', { delay: 75 });
+  await p.ask('book', { delay: 75 });
   const old = p.hero;
   await p.pay(page.getByRole('button', { name: '36 tro', exact: true }));
   await until(() => p.hero.owned.includes('link'), 'Forge did not settle');

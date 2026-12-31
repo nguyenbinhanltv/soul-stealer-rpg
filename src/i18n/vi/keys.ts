@@ -11,6 +11,9 @@ export default areaLike<typeof english>()({
   moved: '{name} giờ ở phím {key}.',
   changed: 'Phím đã đổi',
   changedPad: 'Nút tay cầm đã đổi',
+  changedTouch: 'Nút đã đổi chỗ',
+  touch: '{cut} ở góc dưới, Lướt ngay bên trái',
+  touchMap: 'chạm vòng tròn phía trên để mở bản đồ',
 
   up: 'Đi lên',
   left: 'Sang trái',

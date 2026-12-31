@@ -64,13 +64,18 @@ try {
     await wait(460);
   };
   const menu = page.getByRole('dialog');
-  await press(3);
-  await page.locator('.world-atlas').waitFor({ timeout: 5000 });
+  // With four skills on it the gamepad has one button for the last page, and goes on from there to the next group.
+  const four = (await page.locator('.ui.world').getAttribute('data-keys')) !== null;
+  const open = async (button, shown) => {
+    await press(four ? 8 : button);
+    for (let i = 0; four && i < 7 && !(await shown.isVisible()); i++) await press(5);
+    await shown.waitFor({ timeout: 5000 });
+  };
+  await open(3, page.locator('.world-atlas'));
   await p.shot('pad-map');
   await press(1);
   await menu.waitFor({ state: 'hidden', timeout: 4000 });
-  await press(4);
-  await page.getByText('Chọn đường tu luyện').waitFor({ timeout: 4000 });
+  await open(4, page.getByText('Chọn đường tu luyện'));
   await press(1);
   await menu.waitFor({ state: 'hidden', timeout: 4000 });
   await page.evaluate(() => {
