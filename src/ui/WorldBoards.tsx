@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { flags } from '../flags';
 import { useT } from '../i18n/useT';
 import { Ladder } from '../net/ladder';
-import { chosen } from '../world/callings';
+import { chosen, type Calling } from '../world/callings';
 import { enabled } from '../world/journey';
 import { doorsOf } from '../world/runs';
 import { ArenaBoard } from './arena/Board';
@@ -19,16 +19,16 @@ import { hud } from './store';
 import type { AdventureProps } from './WorldAdventure';
 
 /** What the server of the leaderboard keeps. Nothing of the open world counts there. */
-function Tower() {
+function Tower({ own }: { own?: Calling }) {
   const t = useT('world');
   const [shelf, fetch] = useState<Shelf>();
   const { session } = useSession(true).known;
   useEffect(() => {
-    const ladder = new Ladder(hud, false);
+    const ladder = new Ladder(hud, false, undefined, own);
     fetch({ openLadder: (span, from) => void ladder.load(span, from), extendLadder: (where) => void ladder.extend(where), turnLadder: (calling) => void ladder.load(hud.get().ladder.span, 1, calling) });
     void ladder.load('all');
     return () => ladder.dispose();
-  }, []);
+  }, [own]);
   return (
     <>
       <SpanChoice onChange={(span) => shelf?.openLadder(span)} />
@@ -55,7 +55,7 @@ export function WorldBoards({ hero, tab, frame }: AdventureProps) {
     // What the server does not keep yet has no tab here.
     ...(kept && { realm: () => <WorldBoard {...reading} /> }),
     ...(kept && enabled(hero, 'runs') && { dungeons: () => <WorldBoard {...reading} doors={doors} first={last} /> }),
-    ...(flags.hub && { tower: () => <Tower /> }),
+    ...(flags.hub && { tower: () => <Tower own={chosen(hero)} /> }),
     ...(flags.hub && enabled(hero, 'arena') && { arena: () => (enabled(hero, 'ranked') ? <ArenaBoard mode="world" /> : <Shut mode="world" why="noRanks" />) }),
   };
   const first: BoardId = frame.arena ? 'arena' : kept ? 'realm' : 'tower';

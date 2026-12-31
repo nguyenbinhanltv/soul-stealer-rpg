@@ -37,6 +37,7 @@ export default area({
   nobodyDay: 'Nobody has taken this trial yet. The first one leads.',
   nobodyThatDay: 'Nobody took the trial that day.',
   nobodyVowed: 'Nobody has set out with {rules} yet. The first run leads.',
+  nobodyVowedAs: 'No {name} has set out with {rules} yet. The first run leads.',
   away: 'The leaderboard cannot be reached.',
   again: 'Try again',
 
@@ -51,6 +52,9 @@ export default area({
   placedDay: '{place} of {among} in the trial of the day',
   placedAs: 'As a {name}: {place} of {among}',
   placedVowed: '{place} of {among} in Tribulation with {rules}',
+  // Of the same run: first among his own class, then among everybody
+  placedVowedAs: 'As a {name}: {place} of {among} in Tribulation with {rules}',
+  placedAll: 'All classes: {place} of {among}',
   first: '{n}st',
   second: '{n}nd',
   third: '{n}rd',

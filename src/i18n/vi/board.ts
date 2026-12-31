@@ -37,6 +37,7 @@ export default areaLike<typeof english>()({
   nobodyDay: 'Hôm nay chưa ai thử. Người đầu tiên sẽ đứng đầu.',
   nobodyThatDay: 'Ngày đó không ai thử.',
   nobodyVowed: 'Chưa ai chơi với {rules}. Lượt đầu tiên sẽ đứng đầu.',
+  nobodyVowedAs: 'Chưa có {name} nào chơi với {rules}. Lượt đầu tiên sẽ đứng đầu.',
   away: 'Chưa nối được bảng xếp hạng.',
   again: 'Thử lại',
 
@@ -49,6 +50,8 @@ export default areaLike<typeof english>()({
   placedDay: `Hạng {place} trên {among} ở ${names.daily}`,
   placedAs: 'Riêng {name}: hạng {place} trên {among}',
   placedVowed: `Hạng {place} trên {among} ở ${names.vowed} {rules}`,
+  placedVowedAs: `Riêng {name}: hạng {place} trên {among} ở ${names.vowed} {rules}`,
+  placedAll: 'Mọi lớp: hạng {place} trên {among}',
   first: '{n}',
   second: '{n}',
   third: '{n}',

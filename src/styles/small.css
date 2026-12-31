@@ -249,6 +249,10 @@
     margin: 12px 0 20px;
     gap: 6px 22px;
   }
+  /* The controls beside it are wider for one calling than for another. It may not move what somebody is about to press. */
+  .title:has(.title__calling):not(:has(.arms)) .title__start {
+    max-width: 420px;
+  }
   /* Whoever has marks from duels knows the controls, and there is no room for both. */
   .title:has(.arms) {
     grid-template:

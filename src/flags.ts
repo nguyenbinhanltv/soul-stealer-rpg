@@ -34,7 +34,7 @@ export const DEFAULTS = {
   tower_classes: true,
   /** Tầng Kiếp: whoever has come far enough may swear one to three hard rules before he sets out in the Tower, and the board has boards of
    * its own for that. It hides the choice and those boards: the rules, the tapes and the server know it with it or without. */
-  ordeal: false,
+  ordeal: true,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;

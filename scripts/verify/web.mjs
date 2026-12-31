@@ -5897,13 +5897,15 @@ async function playHub(game) {
   await sheet.getByRole('button', { name: /^Settings/ }).focus();
   await press('south');
   await comesTo('Settings');
-  await sheet.locator('.keys__one', { hasText: 'Dash' }).focus();
+  const dash = sheet.locator('.keys__one', { hasText: 'Dash' });
+  const next = await dash.evaluate((row) => row.closest('li').nextElementSibling.querySelector('.keys__one').textContent);
+  await dash.focus();
   await press('south');
   const waiting = await sheet.locator('.keys__ask').count();
   await press('down');
   const keys = await page.evaluate(() => JSON.stringify(window.__HON_KIEM__.hud.get().settings.keys));
   const { focus } = await seen();
-  check('a gamepad leaves a row that waits for a key without choosing one', waiting === 1 && keys === '{}' && /^Volley/.test(focus) && !(await sheet.locator('.keys__ask').count()), `${keys} ${focus}`);
+  check('a gamepad leaves a row that waits for a key without choosing one', waiting === 1 && keys === '{}' && focus === next && !(await sheet.locator('.keys__ask').count()), `${keys} ${focus}`);
   await press('start');
   const closed = await comesTo('Menu');
   await press('start');

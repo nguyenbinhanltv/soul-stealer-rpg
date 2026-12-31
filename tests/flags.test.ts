@@ -27,7 +27,7 @@ describe('switches', () => {
   it('are off until they are ready for everybody', () => {
     expect(flagsFor('')).toEqual(DEFAULTS);
     // Whoever opens one for everybody writes it down here first. It may be shut again without a word.
-    const ready = ['tower_classes', 'languages', 'hub', 'keys', 'feel', 'footwork', 'clips', 'scenery'];
+    const ready = ['tower_classes', 'languages', 'hub', 'keys', 'feel', 'footwork', 'clips', 'scenery', 'ordeal'];
     expect(OPEN.filter((name) => !ready.includes(name))).toEqual([]);
   });
   it('are turned on by name, and a name that nothing has is let go', () => {
