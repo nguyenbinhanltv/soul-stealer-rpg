@@ -171,7 +171,7 @@ export class Rift {
     const raised = this.foes(z).filter((m) => this.raised(m, now));
     now.over = z.t;
     for (const m of raised) {
-      if (z.visible(m)) z.emit('death', m, z.areaPreview ? Number(m.id.slice(1)) : undefined);
+      if (z.visible(m)) z.felled(m);
       Object.assign(m, { hp: 0, warn: 0, target: '', credit: {}, respawn: z.t + rest });
     }
   }

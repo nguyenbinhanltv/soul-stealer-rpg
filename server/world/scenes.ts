@@ -529,7 +529,7 @@ class Paths extends Scene {
     if (a && b && (both ? a !== b : a === foes[0].id && b === a)) {
       for (const m of both ? foes : [foes[0]]) {
         m.hp = 0;
-        z.emit('death', m);
+        z.felled(m);
       }
       return true;
     }
