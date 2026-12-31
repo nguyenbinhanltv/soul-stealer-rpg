@@ -54,8 +54,9 @@ const strike = async (kind) => {
     // Whoever has not been fetched yet is waited for.
     if (hud.get().awaits || tick % 60 === 0) await new Promise((done) => setTimeout(done, hud.get().awaits ? 100 : 0));
     const { player, enemies, telegraphs, phase } = sim.state;
-    // Whatever the others are about to do, he shall live through.
-    const others = enemies.some((foe) => foe.kind !== by && foe.attack) || telegraphs.some(({ ownerId }) => !enemies.some(({ id }) => id === ownerId));
+    // Nobody else takes part, and what falls out of the sky he shall live through.
+    for (let i = enemies.length; i--; ) if (enemies[i].kind !== by) enemies.splice(i, 1);
+    const others = telegraphs.some(({ ownerId }) => !enemies.some(({ id }) => id === ownerId));
     player.autoSlash = false;
     if (phase === 'playing') Object.assign(player, { hp: others ? player.maxHp : 1, mail: 0 });
     app.frame(1 / 60, false);
