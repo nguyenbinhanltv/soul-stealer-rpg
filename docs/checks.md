@@ -319,6 +319,13 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 | It is loudest within a tenth of a second of the blow, however long that is wound up, and the four voices lie apart | `tests/tells.test.ts` |
 | They can be told apart by ear, on the speaker of a phone as well | nobody but a listener |
 
+**`winded`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| The mark stands around a foe exactly when the rules make a blow do more to him, and he can be struck | `tests/winded.test.ts`, for every kind but the gate, whose doors show it |
+| It reads beside the mark of the blades and over the warnings, on stone and on snow, and runs down with his opening | pictures of `node scripts/verify/tower-winded.mjs`, also with `--season winter` |
+
 **`layers`**
 
 | What has to hold | What shows it |

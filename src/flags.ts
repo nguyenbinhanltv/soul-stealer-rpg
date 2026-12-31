@@ -55,6 +55,8 @@ export const DEFAULTS = {
   escapes: true,
   /** In the Tower a heavy blow is heard by what is drawn on the ground for it, and is loudest as it lands. Without it they all share one sound. */
   tells: true,
+  /** In the Tower whoever is out of breath after his blow, and takes a third more, has a mark around him that runs down with his opening. */
+  winded: true,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;

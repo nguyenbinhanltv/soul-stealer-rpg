@@ -2,6 +2,7 @@ import { createSchoolMarks } from './school';
 import { Latecomer } from '../late';
 /** Everything combat throws into the air. Each effect reads the simulation and writes into shared batches. */
 import type { RenderContext, SceneSystem } from '../contracts';
+import { flags } from '../../flags';
 import { effectsOf, ofCalling } from '../callings';
 import { createArts } from './arts';
 import { createBars } from './bars';
@@ -28,6 +29,7 @@ import { createSwordLayers } from './layered';
 import { createLunge } from './lunge';
 import { createLightning } from './lightning';
 import { createLockOn } from './lockon';
+import { createWinded } from './winded';
 import { createLotuses } from './lotuses';
 import { createMotions } from './motions';
 import { createMyriad } from './myriad';
@@ -68,6 +70,7 @@ export function createVfxSystems(ctx: RenderContext) {
     createSchoolMarks(kit),
     createTelegraphs(kit),
     createLockOn(kit),
+    ...(flags.winded ? [createWinded(kit)] : []),
     createPointing(kit),
     createShockwaves(kit),
     createSlashes(kit),
