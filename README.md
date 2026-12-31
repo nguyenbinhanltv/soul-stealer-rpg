@@ -6,7 +6,7 @@
 
 Nothing to install, and the Infinite Tower plays without an account. It needs WebGL 2 with hardware acceleration, and plays with keyboard and mouse, with a gamepad or by touch, in English and in Vietnamese.
 
-[![The title screen: the ronin on the stone platform, his blades fanned out behind him](docs/images/title.jpg)](https://soul-stealer.alandev.io.vn)
+[![The lobby: the Infinite Tower, the Open World and the Arena on the left, the three classes below them, and the ronin on the stone platform with his blades fanned out behind him](docs/images/title.jpg)](https://soul-stealer.alandev.io.vn)
 
 *Hồn Kiếm* means "soul sword" in Vietnamese. `soul-stealer-rpg` is the name of the repository and of its deployment.
 
@@ -74,6 +74,10 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 
 | | |
 |---|---|
+| ![A bare-chested fighter inside a jagged green ring, his arms raised against a white fox whose red circle closes round him](docs/images/brawler.jpg) | ![A great blue circle with a jagged rim bursts under a dragon of water, while a woman in white stands clear of the red strips of its waves](docs/images/seal-master.jpg) |
+| The Brawler guards against the fox | The Seal Master bursts her great circle |
+| ![The ronin before a stone tower among cherry trees at Bến Đèn, with a map in the corner and an errand under it](docs/images/open-world.jpg) | ![Two fighters on dark flagstones above a rough sea, one of them on his knees, the score of the match between their names at the top](docs/images/arena.jpg) |
+| The Open World, at the door to the Tower | The Arena, won by two rounds to none |
 | ![Blades circling the ronin, each at the head of a broad stroke of ink](docs/images/blade-wheel.jpg) | ![The stone warden calling giant blossoms down on the pond](docs/images/warden.jpg) |
 | The blade wheel | The warden's art of spring |
 | ![A stone brute bursting along glowing cracks](docs/images/counter.jpg) | ![Red strips on the ground showing where the reflection will cut](docs/images/reflection.jpg) |
@@ -122,7 +126,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Riding the sword along the shore | He leaps off, and it shoots on |
 | ![The ronin alone on a pond that has risen over the stones, in the middle of a dark whirl of clouds that the water mirrors](docs/images/ordeal.jpg) | ![A bolt of lightning striking the raised sword of the ronin and running on into every one of his flying blades, inside a wide red ring](docs/images/ordeal-caught.jpg) |
 | Độ Kiếp: the clouds close over him | Dẫn Lôi: the great bolt goes into his blades |
-| ![A page of the book: the horned head of a blue dragon above dark water, a list of names on the left and its story on the right](docs/images/book.jpg) | ![The same page with a red strip across the water, along which the dragon will strike at the ronin](docs/images/book-moves.jpg) |
+| ![A page of the book: the horned head of a blue dragon above dark water, a list of names on the left and its story on the right](docs/images/book.jpg) | ![The same page with a red strip across the water, along which the dragon rises to strike](docs/images/book-moves.jpg) |
 | Vạn Hồn Lục, the book of souls | It shows what it does |
 | ![A white crane with black wing tips leaning into a turn beside the ronin and his fan of swords](docs/images/crane.jpg) | ![The crane, wings folded, falling on a husk that has raised its claw behind the ronin](docs/images/crane-stoops.jpg) |
 | Linh Hạc, the spirit crane, circles above him | It watches his back |
@@ -148,7 +152,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Huyết Thệ: the black lotus gives and takes | Sworn, for the rest of the run |
 | ![Glowing furrows and craters in the round stone floor, blue where the ronin struck and red where a foe did](docs/images/scars-fresh.jpg) | ![The same furrows and craters, cold and dark, with light catching their edges](docs/images/scars.jpg) |
 | Kiếm Ngân: the stone remembers | For a while |
-| ![The title with the controls listed as gamepad buttons](docs/images/gamepad-title.jpg) | ![The pause menu with the shapes of a PlayStation controller](docs/images/gamepad.jpg) |
+| ![A fight on the stone platform, with the shapes of a PlayStation controller under each skill](docs/images/gamepad-play.jpg) | ![The menu over a fight that waits, its way out named after the Options button](docs/images/gamepad.jpg) |
 | With a gamepad in hand | Every maker's own names |
 | ![The ronin pointing with two fingers, five swords round him, each tied by a thread of light to a sign over a foe of its own](docs/images/point.jpg) | ![The first swords are on their way, one of them behind a dragon of ink, and the others wait](docs/images/point-away.jpg) |
 | Kiếm Chỉ: a foe for every blade | And each finds its own |
@@ -162,7 +166,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Hộ Pháp: its soul stands up, and serves him | The warden opens the mountain |
 | ![A dragon of blue light leaps out of the water and over the ronin's head into a crowd of drowned husks](docs/images/guard-dragon.jpg) | ![Lines of light run from the ronin through six foes on an autumn evening, all struck in the same moment](docs/images/guard-rival.jpg) |
 | The dragon leaps | His reflection has gone ten steps |
-| ![The soul of the giant skeleton towers behind the ronin, and its hands of blue light meet on a crowd in front of him](docs/images/guard-giant.jpg) | ![A page of the book: the skull and the ribs of the skeleton before a pink sky, with its tale on the right](docs/images/book-giant.jpg) |
+| ![The soul of the giant skeleton towers behind the ronin, and its hands of blue light meet on a crowd in front of him](docs/images/guard-giant.jpg) | ![A page of the book: the skull and the ribs of the skeleton before a violet sky, with its tale on the right](docs/images/book-giant.jpg) |
 | The skeleton brings its palms together | And has a page in the book of souls |
 
 ## Controls
