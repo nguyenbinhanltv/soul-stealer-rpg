@@ -108,12 +108,14 @@ export default areaLike<typeof english>()({
   foxCamp: 'Cáo trúc · {place} còn quái',
 
   // What somebody fell to
+  fellBy: '{who} · {how}',
   fellSweep: 'Quét rộng · Lướt qua mép quạt',
   fellQuake: 'Chấn địa · Ra ngoài vòng',
   fellGate: 'Quỷ Môn quét dọc · Lướt ngang qua mép',
   fellWisp: 'Đạn hồn · Lướt lúc vòng khép',
   fellBrute: 'Nện đất · Ra sau lưng',
   fellHusk: 'Cào · Đỡ khi quạt khép',
+  fellBamboo: 'Tre đổ · Lướt ngang',
 
   // Of the last visit
   lastKept: 'Lần lưu gần nhất',

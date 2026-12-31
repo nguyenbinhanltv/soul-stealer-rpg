@@ -7,7 +7,7 @@ import { wornRelics } from './relics';
 import type { Reason } from './skills';
 import type { Slot } from '../slots';
 import { origin, type Point } from './shore';
-import { say, textOf, thing, type PlainCode } from './say';
+import { say, textOf, thing, type Saying } from './say';
 import { isLord } from './lords';
 
 export function actor(id: string, kind: Kind, pos: Point, hp: number): Pose {
@@ -112,7 +112,7 @@ export const player = (id: string, h: Hero, pos: Point = origin) => {
     blessing: 0,
     nextBlessing: 0,
     dead: 0,
-    fallen: undefined as PlainCode | undefined,
+    fallen: undefined as Saying | undefined,
     lessonUntil: 0,
     combat: 0,
     hitAt: 0,
