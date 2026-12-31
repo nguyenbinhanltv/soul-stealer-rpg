@@ -1,4 +1,4 @@
-/** Keeps the best run of every player, for all time, for each season, for each week and for the trial of each day, among everybody and among those of his calling, and for all time among those who had sworn as many rules of Tầng Kiếp, in one SQLite file. */
+/** Keeps the best run of every player, for all time, for each season, for each week, for the trial of each day and for each number of rules sworn in Tầng Kiếp, among everybody and among those of his calling, in one SQLite file. */
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -109,7 +109,7 @@ const OF_DAY = 'day-';
 /** And the board of a season by its number, after this. No server throws these away, however old they are or it is. */
 const OF_TERM = 'term-';
 /** And the board of those who had sworn as many rules of Tầng Kiếp by their number, after this. For an older server it is that of a
- * calling it does not know, which it shows nowhere and leaves as it is. */
+ * calling it does not know, which it shows nowhere and leaves as it is, and so is that of a calling among them: `fist:sworn:2`. */
 const OF_VOWS = 'sworn:';
 /**
  * The board of one calling is called like the one of everybody, after the name of the calling: `sword:all`, `sword:day-2026-12-24`.
@@ -299,12 +299,11 @@ export class Store {
   }
 
   /** The boards a run counts for, by when it was handed in: those of everybody, and the same among his calling. A trial has its
-   * own: everybody plays the same, and as often as he likes. So has whoever had sworn something, among all callings. */
+   * own: everybody plays the same, and as often as he likes. So has whoever had sworn something. */
   private spansOf(at: number, day: string | null, self: Self): string[] {
     const { calling, sworn } = known(self);
-    if (sworn) return [OF_VOWS + sworn];
-    const term = day ? undefined : termAt(this.terms(), at);
-    const spans = day ? [OF_DAY + day] : ['all', weekOf(at), ...(term ? [OF_TERM + term.number] : [])];
+    const term = day || sworn ? undefined : termAt(this.terms(), at);
+    const spans = sworn ? [OF_VOWS + sworn] : day ? [OF_DAY + day] : ['all', weekOf(at), ...(term ? [OF_TERM + term.number] : [])];
     return [...spans, ...spans.map((span) => boardOf(span, calling))];
   }
 
@@ -414,13 +413,13 @@ export class Store {
    * What stands on the boards of everybody and not yet on those of a calling, because it came from a server or a copy that had none.
    * Some players at a time, each by itself on the disk: another server that has the file open can write in between.
    */
-  private fill(): void {
+  fill(): void {
     for (let last = ''; ; ) {
       const until = this.one<{ player: string | null }>('SELECT max(player) AS player FROM (SELECT DISTINCT player FROM bests WHERE player > :last ORDER BY player LIMIT :most)', { last, most: LINES_AT_ONCE })?.player;
       if (!until) return;
       this.run(
         `INSERT INTO bests (${LINE}) SELECT player, calling || ':' || span, name, wave, points, kills, time, at, proven, details
-           FROM bests WHERE player > :last AND player <= :until AND instr(span, ':') = 0 ${OR_BETTER}`,
+           FROM bests WHERE player > :last AND player <= :until AND (instr(span, ':') = 0 OR span GLOB '${OF_VOWS}*') ${OR_BETTER}`,
         { last, until },
       );
       last = until;
@@ -428,7 +427,7 @@ export class Store {
   }
 
   private trim(at: number, day: string | null, sworn: number): void {
-    if (sworn) return this.cut(OF_VOWS + sworn, `span = '${OF_VOWS}${sworn}'`);
+    if (sworn) return this.cut(OF_VOWS + sworn, `'${OF_VOWS}${sworn}' IN (span, ${BARE})`);
     if (day) {
       const span = OF_DAY + day;
       const beyond = this.count(span) - MOST_A_DAY;
@@ -437,7 +436,7 @@ export class Store {
     }
     // The board of a season stays as it is when the season has ended, so nobody falls off it for falling off that of all time. Nor does
     // anybody fall off those of the sworn for that.
-    this.cut('all', `${BARE} NOT GLOB '${OF_TERM}*' AND span NOT GLOB '${OF_VOWS}*'`);
+    this.cut('all', `${BARE} NOT GLOB '${OF_TERM}*' AND span NOT GLOB '*${OF_VOWS}*'`);
     const term = latestAt(this.terms(), at);
     if (term) this.cut(OF_TERM + term.number, `${BARE} = '${OF_TERM}${term.number}'`);
   }
@@ -543,20 +542,21 @@ export class Store {
       const placed = (span: string) => this.placeOf(player, boardOf(span, of));
       return { all: placed('all'), week: placed(weekOf(now)), ...(day && { day: placed(OF_DAY + day) }) };
     };
-    const among = places(null), board = sworn ? OF_VOWS + sworn : day ? OF_DAY + day : 'all', { place, total } = this.placeOf(player, board);
+    const among = places(null), vowed = OF_VOWS + sworn, board = sworn ? boardOf(vowed, calling) : day ? OF_DAY + day : 'all', { place, total } = this.placeOf(player, board);
     const [next] = place > 1 ? this.top(board, 1, place - 1) : [];
     return {
       state: 'placed',
       ...among,
       ahead: next ? { name: next.name, wave: next.wave, points: next.points } : null,
-      ...(sworn ? { sworn: { rules: sworn, place, total } } : calling && { own: { calling, ...places(calling) } }),
+      // The server of the release before may have entered it, which knows only the board of everybody.
+      ...(sworn ? { sworn: { rules: sworn, ...this.placeOf(player, vowed), ...(calling && place > 0 && { own: { calling, place, total } }) } } : calling && { own: { calling, ...places(calling) } }),
     };
   }
 
   /** A page of it, from a place on or around the player. */
   board(span: Span, player: string | null, now: number, from: number | 'me' = 1, calling: Calling | null = null): Board {
     if (isOfTerms(span)) return this.boardOfTerm(span, player, now, from, calling);
-    if (isOfVows(span)) return { span, calling: null, week: null, day: null, ...this.shown(now), earlier: null, later: null, ...this.page(OF_VOWS + span.slice(-1), player, from) };
+    if (isOfVows(span)) return { span, calling, week: null, day: null, ...this.shown(now), earlier: null, later: null, ...this.page(boardOf(OF_VOWS + span.slice(-1), calling), player, from) };
     const trials = isOfTrials(span);
     /** The board of this kind that is still open. */
     const latest = span === 'all' ? null : trials ? OF_DAY + dayOf(now) : weekOf(now);
