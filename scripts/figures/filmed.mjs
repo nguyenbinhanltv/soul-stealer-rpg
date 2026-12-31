@@ -75,7 +75,7 @@ function pchip(P) {
 /** Name of the clip: which take, and which frame of it is seen at which frame of the clip. */
 export const PLAN = {
   idle: { stands: true, id: 'x-idle', loop: [20, 74], seam: 20 }, stance: { low: -0.03, stands: true, id: 'x-stance', loop: [20, 74], seam: 20 },
-  walk: { low: 0.035, id: 'm-walk', loop: [19, 50], seam: 6, goes: true }, run: { back: 0.05, wide: 1.2, duty: 0.21, id: 'm-run', loop: [18, 38], seam: 5, goes: true, only: true }, sprint: { lean: 30, id: 'g-sprint', loop: [61, 82], seam: 5, goes: true }, prowl: { wide: 1.5, duty: 0.4, id: 'g-prowl', loop: [67, 103], seam: 6, goes: true },
+  walk: { faces: 15, knees: 15, ankle: 30, stays: 0.045, clear: 0.04, low: 0.035, id: 'm-walk', loop: [19, 50], seam: 6, goes: true }, run: { stays: 0.045, meets: 0.045, mid: -0.03, knees: 18, toes: 22, looks: 4, lifts: 5, wide: 1, duty: 0.25, id: 'm-run', loop: [18, 38], seam: 5, goes: true, only: true }, sprint: { faces: 12, toes: 14, knees: 10, ankle: 35, stays: 0.06, lifts: 5, eases: 2, slack: 0.01, lean: 30, id: 'g-sprint', loop: [61, 82], seam: 5, goes: true }, prowl: { wide: 1.5, duty: 0.4, id: 'g-prowl', loop: [67, 103], seam: 6, goes: true },
   slash_1: { hits: [7], in: 0, out: [12,22,0.9], home: 9, id: 'm-punch', map: [[0, 17.5], [4, 19], [7, 23], [22, 36]] }, slash_2: { hits: [7], in: 4, out: [11,22,0.9], push: [[7, 0.1]], home: 9, id: 'm-cross', map: [[0, 2], [7, 7.5], [13, 8.4], [22, 10.4]] }, slash_3: { hits: [10], in: 0, out: [17,30,0.9], push: [[10, 0.17]], home: 13, id: 'm-push', map: [[0, 16], [4, 22], [10, 33], [20, 45], [30, 60]] },
   thrust: { steps: { right: [0, 4.5], left: [3.5, 9] }, hits: [10], in: 0, out: [17,30,0.85], push: [[10, 0.2]], home: 13, id: 'm-thrust', map: [[0, 24], [10, 32.5], [20, 45], [30, 58]] }, whirl: { in: 3, out: null, home: 12, id: 'g-whirl', map: [[0, 46], [10, 57], [20, 72], [30, 84]] },
   rush: { hits: [12, 22], in: 0, out: [25,30,0.35], still: 12, home: 22, id: 'm-rush', map: [[0, 0], [12, 6], [17, 7.5], [22, 10.5], [30, 13]] },
@@ -351,6 +351,29 @@ function clip(name, plan, was, note) {
     note.off = [Math.min(...off), Math.max(...off)].map((v) => +(v * 100).toFixed(1));
   }
   let feet = frames.map((f) => { const place = placed(f.spin, f.hips); return { left: footOf(f.spin, place, 'left'), right: footOf(f.spin, place, 'right') }; });
+  // Where he looks straight ahead the reader still has his trunk turned to the right, by some 15 degrees, over feet that go straight.
+  if (plan.faces) for (const { spin } of frames) for (const j of PARTS) {
+    const share = /Leg$|Foot$|Toes$/.test(j) ? 0 : j === 'head' ? 0.4 : j === 'neck' ? 0.7 : 1;
+    if (share) spin[j] = new Q().setFromAxisAngle(Y, plan.faces * share * RAD).multiply(spin[j]);
+  }
+  // The hips of the reader jump: from 18 degrees to one side to 12 to the other within three frames, and stand still. They drag the leg on the ground along. Eased, they turn as far as they carry him.
+  if (plan.eases) {
+    const first = frames[0].spin.hips, turns = frames.map(({ spin }) => (spin.hips.dot(first) < 0 ? spin.hips.toArray().map((v) => -v) : spin.hips.toArray()));
+    const eased = [0, 1, 2, 3].map((c) => smooth(turns.map((q) => q[c]), plan.eases, loop));
+    frames.forEach(({ spin }, k) => (spin.hips = new Q(...eased.map((c) => c[k])).normalize()));
+  }
+  // Whoever runs carries his head upright and looks where he goes. The reader has it bowed and on his right shoulder in every frame alike, by over twenty degrees: that goes, and how it moves stays.
+  if (plan.looks !== undefined) {
+    const held = (j) => frames.map(({ spin }) => { const ahead = new V(0, 0, 1).applyQuaternion(spin[j]), side = new V(1, 0, 0).applyQuaternion(spin[j]); return { ahead, down: Math.asin(-ahead.y) / RAD, aside: Math.asin(side.y / Math.hypot(ahead.x, ahead.z)) / RAD }; });
+    const mean = (list, key) => list.reduce((sum, f) => sum + f[key], 0) / n, up = mean(held('head'), 'down') - plan.looks;
+    for (const [j, share] of [['neck', 0.5], ['head', 1]]) {
+      const was = held(j), aside = mean(was, 'aside');
+      frames.forEach(({ spin }, k) => {
+        const { ahead } = was[k], across = new V(1, 0, 0).applyAxisAngle(Y, Math.atan2(ahead.x, ahead.z));
+        spin[j] = new Q().setFromAxisAngle(across, -up * share * RAD).multiply(new Q().setFromAxisAngle(ahead, -aside * RAD)).multiply(spin[j]);
+      });
+    }
+  }
   // Somebody who stands or fights has a sole on the ground in every frame. What the video says about the height is a little off.
   if (!plan.lies) {
     const low = feet.map((f) => Math.min(f.left.low, f.right.low)), sorted = [...low].sort((a, b) => a - b), base = sorted[Math.floor(low.length * 0.15)];
@@ -398,23 +421,43 @@ function clip(name, plan, was, note) {
       f.leg(side, { ...held[k][side], [key]: foot });
       return f.legs[side];
     };
+    // A shin leans only so far over a flat foot, or the ankle gives: whoever goes on over it lifts his heel, at about a third of the pace.
+    if (plan.ankle) for (const side of ['left', 'right']) {
+      const key = side === 'left' ? 'foot_L' : 'foot_R', bent = (k, pitch) => {
+        const f = new Figure();
+        f.spin = { hips: frames[k].spin.hips }; f.place = { hips: frames[k].hips };
+        f.leg(side, { ...held[k][side], [key]: held[k][side][key].with(4, pitch) });
+        return Math.asin(-new V(0, 0, 1).applyQuaternion(f.spin[side + 'Foot']).dot(f.place[side + 'Foot'].clone().sub(f.place[side + 'LowerLeg']).normalize())) / RAD;
+      };
+      const up = frames.map((_, k) => {
+        let e = held[k][side][key][4];
+        if (e < 0) return 0;
+        while (held[k][side].firm && e < 50 && bent(k, e) > plan.ankle) e += 0.5;
+        return e;
+      });
+      // One that comes down does so on its heel, and one that goes is let go of softly.
+      const down = smooth(held.map((h) => (h[side].firm ? 1 : 0)), 1.6, loop);
+      smooth(up, 1.6, loop).forEach((e, k) => { const foot = held[k][side][key]; if (foot[4] >= 0) foot[4] += Math.max(0, e - foot[4]) * Math.min(1, 2 * down[k]); });
+    }
+    // A leg that is all but straight can no longer be aimed (see tread), and its foot jumps aside. Slack keeps it bent by that much more.
+    const slack = plan.slack ?? 0;
     // A foot that is left behind gives way at the heel first,
     for (const side of ['left', 'right']) {
       const key = side === 'left' ? 'foot_L' : 'foot_R';
       const up = frames.map(({ hips }, k) => {
         if (held[k][side].firm < 0.5 || -held[k][side][key][1] > hips.z + 0.02) return 0;
-        let e = 0;
-        while (e < 50 && reach(k, side, 0, e) > 0.985) e += 2.5;
+        let e = plan.stays ? Math.max(0, held[k][side][key][4]) : 0;
+        while (e < 50 && reach(k, side, 0, e) > 0.985 - slack) e += 2.5;
         return e;
       });
-      const wide = smooth(up.map((_, k) => near(up, k)), 1.6, loop);
+      const wide = smooth(plan.stays ? up : up.map((_, k) => near(up, k)), 1.6, loop);
       note.heel = Math.max(note.heel ?? 0, Math.round(Math.max(...wide)));
       wide.forEach((e, k) => e > 1 && (held[k][side][key][4] = Math.max(held[k][side][key][4], e)));
     }
     // and then the hips come down.
     const drop = frames.map((_, k) => {
       let d = 0;
-      while (d < 0.16 && ['left', 'right'].some((side) => held[k][side].firm >= 0.5 && reach(k, side, d) > 0.99)) d += 0.004;
+      while (d < 0.16 && ['left', 'right'].some((side) => held[k][side].firm >= 0.5 && reach(k, side, d) > 0.99 - slack)) d += 0.004;
       return d;
     });
     const soft = smooth(drop.map((_, k) => near(drop, k)), 1.6, loop);
@@ -565,6 +608,16 @@ function hands(figure, was, name) {
   }
 }
 
+/**
+ * A knee looks over its toes. The straighter a leg, the less a video says where its knee points: there the reader had it turned
+ * out by 50 degrees more than the foot under it, where a bent one is seen 10 to 25 off. `most` is as far as it goes, softly.
+ */
+const over = (knee, toes, most) => { if (!most) return knee; const off = ((((knee - toes + 180) % 360) + 360) % 360) - 180; return toes + most * Math.tanh(off / most); };
+/** How high a pitched foot has to be for the tips of its toes to be at `high`, in metres: in the air they hang down with it (Figure.leg, where they bend by 40 degrees). */
+const above = (high, pitch) => {
+  const flat = Math.max(0, pitch - 40), dips = (lift) => (SOLE.tip - SOLE.ball) * Math.max(0, Math.sin((flat + (pitch * 0.8 - flat) * sm((lift - 0.01) / 0.06)) * RAD) - Math.sin(flat * RAD));
+  return !high || pitch <= 0 ? high : high + dips(high + dips(high));
+};
 /** Feet as the figure of the game takes them. One that stands does not slide, turn over or hover. */
 function planted(feet, plan, loop, note) {
   const n = feet.length, out = Array.from({ length: n }, () => ({})), wrap = (i) => (loop ? ((i % n) + n) % n : Math.min(n - 1, Math.max(0, i)));
@@ -592,6 +645,12 @@ function planted(feet, plan, loop, note) {
     };
     bridge(false, 3); bridge(true, plan.goes ? 5 : 2);
     if (plan.goes) down.forEach((d, i) => d && speeds.push(-vz[i]));
+    // A foot that pushes off is on the ground for as long as it goes back with it, though the video has it a little above. The pace is told without it.
+    if (plan.stays) for (let k = 0; k < 2 * n; k++) { const i = wrap(k); if (!down[i] && down[wrap(k - 1)] && low[i] < plan.stays && vz[i] < -0.15) down[i] = true; }
+    // And one that comes down is there as soon as it goes back about as fast as the ground.
+    if (plan.meets) for (let k = 2 * n; k > 0; k--) { const i = wrap(k); if (!down[i] && down[wrap(k + 1)] && low[i] < plan.meets && vz[i] < -1) down[i] = true; }
+    // Feet go where he goes. The reader turns the right one out by 30 degrees on the ground and by near 60 behind him, over a left one that goes straight.
+    if (plan.toes) yaw.forEach((v, i) => (yaw[i] = over(v, 0, plan.toes)));
     per[side] = { x, z, low, yaw, pitch, down, f };
   }
   // A gait that has to go faster than in the video: longer steps, and less time on the ground for each.
@@ -603,7 +662,9 @@ function planted(feet, plan, loop, note) {
     const when = (k) => { let u = (((k - c + n / 2) % n) + n) % n - n / 2; const a = Math.abs(u); return c + Math.sign(u) * (a < e / 2 ? (a * d) / e : d / 2 + ((a - e / 2) * (n - d)) / (n - e)); };
     const seen = (list) => Array.from({ length: n }, (_, k) => { const t = when(k), i = Math.floor(t), w = t - i; return list[wrap(i)] * (1 - w) + list[wrap(i + 1)] * w; });
     const steps = Array.from({ length: n }, (_, k) => o.f[wrap(Math.round(when(k)))]);
-    Object.assign(o, { x: seen(o.x), z: seen(o.z).map((z) => mean + (z - mean) * plan.wide - (plan.back ?? 0)), low: seen(o.low), yaw: seen(o.yaw), pitch: seen(o.pitch), f: steps, down: Array.from({ length: n }, (_, k) => { const u = (((k - c + n / 2) % n) + n) % n - n / 2; return Math.abs(u) <= e / 2; }) });
+    Object.assign(o, { x: seen(o.x), z: seen(o.z).map((z) => mean + (z - mean) * plan.wide), low: seen(o.low), yaw: seen(o.yaw), pitch: seen(o.pitch), f: steps, down: Array.from({ length: n }, (_, k) => { const u = (((k - c + n / 2) % n) + n) % n - n / 2; return Math.abs(u) <= e / 2; }) });
+    // Whoever runs straight on sets both feet down alike: in the middle of the time on the ground the one is as far before or behind his hips as the other.
+    if (plan.mid !== undefined) { const there = o.z.filter((_, k) => o.down[k]), off = plan.mid - there.reduce((a, b) => a + b, 0) / there.length; o.z = o.z.map((z) => z + off); }
   }
   if (plan.duty) { speeds.length = 0; for (const side of ['left', 'right']) { const { z, down } = per[side]; down.forEach((d, i) => d && down[wrap(i + 1)] && speeds.push((z[i] - z[wrap(i + 1)]) * FPS)); } }
   speeds.sort((a, b) => a - b);
@@ -624,7 +685,7 @@ function planted(feet, plan, loop, note) {
       const inner = r.slice(Math.floor(r.length * 0.2), Math.ceil(r.length * 0.8) || 1), mid = (r.length - 1) / 2;
       const mx = inner.reduce((s, i) => s + x[i], 0) / inner.length, mz = inner.reduce((s, i, k) => s + z[i] + (pace * (r.indexOf(i) - mid)) / FPS, 0) / inner.length;
       const my = inner.reduce((s, i) => s + yaw[i], 0) / inner.length, mp = inner.reduce((s, i) => s + pitch[i], 0) / inner.length;
-      const put = (i, k, share) => { if (share <= w[i]) return; w[i] = share; if (firm) { ay[i] = my; if (plan.down) ap[i] = Math.min(38, mp); } ax[i] = mx; az[i] = mz - (pace * (k - mid)) / FPS; };
+      const put = (i, k, share) => { if (share <= w[i]) return; w[i] = share; if (firm || plan.stays) ay[i] = my; if (firm) { if (plan.down) ap[i] = Math.min(38, mp); } ax[i] = mx; az[i] = mz - (pace * (k - mid)) / FPS; };
       r.forEach((i, k) => put(i, k, 1));
       const EASE = 5;
       for (let e = 1; e < EASE; e++) {
@@ -633,6 +694,12 @@ function planted(feet, plan, loop, note) {
         if (loop || b < n) put(wrap(b), r.length - 1 + e, sm(1 - e / EASE));
       }
     }
+    // The game takes a sole less than two centimetres up for one that stands, and holds it there. So a foot in the air is well above that until it is where it comes down.
+    const air = Array(n).fill(0);
+    if (plan.clear && runs.length) for (let i = 0; i < n; i++) {
+      const far = (way) => { let d = 0; while (d < n && !runs.some((r) => r.includes(wrap(i + way * d)))) d++; return d; };
+      air[i] = plan.clear * Math.min(sm(far(-1) / 2), sm(far(1) / 3));
+    }
     (note.feet ??= {})[key] = runs.map((r) => `${r[0]}-${r.at(-1)}`).join(' ');
     let last = null;
     // The knee points where it pointed a moment ago, and turns from there.
@@ -640,12 +707,12 @@ function planted(feet, plan, loop, note) {
     const soft = ['x', 'y', 'z'].map((c) => smooth(knees.map((v) => v[c]), 1.8, loop));
     for (let i = 0; i < n; i++) {
       const k = w[i], bx = x[i] + (ax[i] - x[i]) * k, bz = z[i] + (az[i] - z[i]) * k;
-      // A sole that lies almost flat lies flat.
+      // A sole that lies almost flat lies flat. A foot that stays to the end is off the ground before it goes forward.
       const turn = yaw[i] + (ay[i] - yaw[i]) * k, tilt = pitch[i] + (ap[i] - pitch[i]) * k, p = tilt * (1 - k * (1 - sm((Math.abs(tilt) - (firm ? 16 : 6)) / 14)));
       const o = new V(soft[0][i], soft[1][i], soft[2][i]).normalize();
       Object.assign((out[i][side] = out[i][side] ?? {}), {
-        [`foot_${key}`]: [bx, -bz, Math.max(0, low[i] * (1 - k)), turn, p],
-        [`knee_${key}`]: Math.atan2(o.x, o.z) / RAD, firm: k, knee_rise: Math.asin(Math.max(-1, Math.min(1, o.y))) / RAD,
+        [`foot_${key}`]: [bx, -bz, Math.max(above(air[i], p), low[i] * (1 - (plan.stays ? k ** (plan.lifts ?? 3) : k))), turn, p],
+        [`knee_${key}`]: over(Math.atan2(o.x, o.z) / RAD, turn, plan.knees), firm: k, knee_rise: Math.asin(Math.max(-1, Math.min(1, o.y))) / RAD,
       });
     }
   }
