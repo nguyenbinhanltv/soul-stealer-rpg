@@ -117,6 +117,8 @@ export const DEFAULTS = {
   blossoms: true,
   /** The great bell stands on laid stones with a lotus carved into them, and no longer on a plain round. */
   plinth: true,
+  /** The stones in the middle can be made out under the flood of the dragon. It needs `scenery`. */
+  drowned: true,
   /** Rocks of the open world and around the arena are split blocks that lean on each other. It needs `scenery`. */
   crags: true,
   /** In the Tower the blows of foes and lords leave their own stroke in the air and their own mark on the ground. */

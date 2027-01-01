@@ -43,7 +43,7 @@ Trận đánh diễn ra trên **một hồ nước đổi theo mùa**. Mỗi t�
 | T5 | Điềm báo: bão, huyết nguyệt, nhật thực | 8 | 8 | 8 | 8 | 8,5 | 8,1 | **8,5** |
 | T6 | Tầng trùm | 8 | 8 | 7 | 8 | 8,5 | 7,9 | **8,5** |
 | T7 | Chuyển mùa giữa các tầng | 8 | 8 | 7 | 8,5 | 8 | 7,9 | 8,1 |
-| T8 | Mối nguy trên sàn: hố băng, xoáy, nước dâng | | | | | | chưa chấm | chưa chấm |
+| T8 | Mối nguy trên sàn: hố băng, xoáy, nước dâng | 7,5 | 7,5 | 7,5 | 8 | 8,5 | 7,8 | **8,6** |
 | T9 | Bốn xưởng Tứ Nghệ | | | | | | của chủ game | không đụng tới |
 
 Trong lời giao việc có mà game không có: kiến trúc nhiều tầng chồng nhau, cổng dịch chuyển giữa các tầng. Chỗ của chúng ở đây là T7 (đổi mùa) và hoa sen sau mỗi đợt.
@@ -103,7 +103,7 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 7. T3, T7: bờ hồ, chuyển mùa.
 8. ~~A4: cảnh quanh sàn.~~ Xong ở vòng 10. Còn A1: mặt sàn.
 9. W4, W8: chỗ giáp hai mùa, bến đò. ~~W10: cây cỏ.~~ Xong ở vòng 11. ~~W6: các mốc.~~ Xong ở vòng 12.
-10. ~~T5: điềm báo.~~ Xong ở vòng 9. Còn chụp và chấm T8, A5, C3.
+10. ~~T5: điềm báo.~~ Xong ở vòng 9. ~~T8: mối nguy trên sàn.~~ Xong ở vòng 13. Còn chụp và chấm A5, C3, và bốn xưởng T9.
 
 ## Giới hạn
 
@@ -128,7 +128,8 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 | 9 | Tháp: trăng trên mặt hồ (T5), kéo theo T2 và T3 | T5 8,1 → 8,5 · T2 8,5 → 8,6 · T3 7,9 → 8,2 | `0c243c23` |
 | 10 | Lôi Đài: cảnh quanh sàn (A4) | A4 7,8 → 8,6 | `60dd1044` |
 | 11 | Thế Giới Mở và Tháp: cây anh đào (W10, kéo theo T3) | W10 8,0 → 8,5 · T3 8,2 → 8,3 | `589eda01` |
-| 12 | Thế Giới Mở và Tháp: bệ đá của chuông lớn (W6) | W6 8,0 → 8,5 | `COMMIT12` |
+| 12 | Thế Giới Mở và Tháp: bệ đá của chuông lớn (W6) | W6 8,0 → 8,5 | `41e9b7f0` |
+| 13 | Tháp: nước dâng của Giao Long (T8) | T8 7,8 → 8,6 | `COMMIT13` |
 
 ### Vòng 0 · mốc gốc
 
@@ -311,6 +312,18 @@ Từ đây bộ kiểm của mỗi lần phát hành chạy thêm ba mục này.
 - **Điểm** W6 (khối, liệu, sáng, đọc, máy): 8,6 / 8,5 / 8,2 / 8,4 / 9.
 - **Số** (lệnh vẽ / nghìn tam giác / MB): mức cao sân chuông 48 / 256 / 159, lò rèn 87 / 526 / 163, xưởng trống 114 / 1345 / 185. Mức vừa lò rèn 83 / 503 / 144. Mức thấp 36 đến 44 / 173 đến 241 / 67 đến 69.
 - **Thời gian mỗi khung**, mức cao 1920×1080, đo xen kẽ lúc máy bận 100 % (nay / gốc, ms): xưởng trống P50 13,2 / 12,4, P95 17,7 / 17,7, khung tốt nhất 10,9 / 10,5. Số này gồm cả 12 vòng.
+
+### Vòng 13 · nước dâng của Giao Long
+
+- **Yếu ở đâu:** chụp ba mối nguy trên sàn. Hố băng và xoáy đọc rõ. Lúc nước dâng thì cả đài đá biến thành một mảng tối phẳng: không thấy mình đứng đâu trên đài, không thấy giữa đài ở đâu.
+- **Làm gì:** nước chỉ dâng cao hai đốt ngón tay, nên nhìn xuyên được. Trong bán kính 3 đến 5 m quanh tâm, mặt nước cho thấy đá ở dưới, sẫm đi vì ướt. Chỗ có bóng người, trăng và sóng thì nước vẫn che. Mê cung của hồ ly và thiên kiếp giữ mặt nước phẳng như gương, như trước.
+- **Đã thử rồi bỏ:** cho thấy một nửa màu đá. Đẹp nhưng vệt đỏ kém nổi: 44,3 so với 51,5.
+- **Vệt đỏ so với nền** (ΔE trong CIE Lab, mức cao): trước 51,5, nay 50,2. Đá khô mùa xuân là 34,4.
+- **File:** `src/render/world/water.ts`; công tắc `drowned`. Vẫn một chương trình shader cho cả hồ. Kịch bản chụp có thêm `tower-holes`, `tower-whirls`, `tower-flood`, `tower-flood-fight`.
+- **Điểm** T8 (khối, liệu, sáng, đọc, máy): 8,6 / 8,7 / 8,5 / 8,6 / 8,5.
+- **Số** (lệnh vẽ / nghìn tam giác / MB): mức cao 81 đến 93 / 948 đến 1015 / 172, như khi tắt công tắc. Mức vừa 83 / 743 / 143. Mức thấp 50 đến 57 / 369 đến 411 / 111.
+- **Thời gian mỗi khung**, mức cao 1920×1080, đo xen kẽ lúc máy bận 100 % (nay / gốc, ms): P50 12,6 / 11,8, P95 18,4 / 18,6, khung tốt nhất 9,8 / 9,0; lúc đánh nhau P50 12,6 / 12,4, P95 17,7 / 18,4, khung tốt nhất 9,0 / 9,2. Số này gồm cả 13 vòng.
+- **Chưa kiểm:** chưa chơi thật trận Giao Long trong cảnh này; phần `dragon` của `verify:web` chạy ở lượt kiểm trước khi phát hành.
 
 ## Cách đo lại
 

@@ -11,6 +11,7 @@ import { lightFormat } from '../targets';
  */
 import {
   CircleGeometry,
+  CustomBlending,
   Frustum,
   HalfFloatType,
   LinearFilter,
@@ -18,15 +19,20 @@ import {
   MathUtils,
   Matrix4,
   Mesh,
+  NormalBlending,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
   PerspectiveCamera,
   Plane,
   ShaderMaterial,
+  SrcAlphaFactor,
   UniformsLib,
   UniformsUtils,
   Vector2,
   Vector3,
   Vector4,
   WebGLRenderTarget,
+  ZeroFactor,
 } from 'three';
 import { GIANT, ICE, ISSEN } from '../../game/config';
 import { openness } from '../../game/ice';
@@ -40,6 +46,9 @@ import { LOCAL_LIGHT_GLSL } from '../stylized';
 const RIPPLES = 14;
 /** How high the water stands over the stones while the dragon is about, hardly higher than their tops; seconds to rise and to ebb, and how far the sheet reaches. */
 const FLOOD = { level: 0.019, rises: 2.4, ebbs: 3.4, reach: 9.6, under: 0.0025 };
+/** How much of the stones is seen through the flood in their middle, how much darker the water is there, and from where to where it is lost. The pond has
+ * its own sheet from there on. */
+const SEEN = { share: 0.27, darkens: 0.7, from: 3.0, until: 5.0 };
 /** Seconds in which it is over the stones and gone again: for the fox it only wells up. */
 type Tide = Pick<typeof FLOOD, 'rises' | 'ebbs'>;
 const HUSHED: Tide = { rises: 0.75, ebbs: 1.5 };
@@ -358,7 +367,20 @@ ${BED_GLSL}  body *= mix(vec3(1.), uWorkshopWater.rgb, uWorkshopWater.a);
   }
   // Where more of the light is that of a lamp, less of it goes out.
   if (uHush.w > 0.0) c *= mix(hushAt(p), 1.0, smoothstep(0.12, 0.8, lamp.g / (lamp.g + 0.6)));
-  gl_FragColor = vec4(c, 1.0);
+  float covers = 1.0;
+  #ifdef SEEN
+  // Two fingers of water hide no stone. What shines on it does, and so does water that is still and mirrors everything.
+  float seen = drowned * (1.0 - ice) * (1.0 - smoothstep(0.0, 0.3, uStill)) * (1.0 - smoothstep(${SEEN.from.toFixed(1)}, ${SEEN.until.toFixed(1)}, length(p) + (fine - 0.5) * 0.9));
+  seen *= (1.0 - smoothstep(0.08, 0.5, max(c.r, max(c.g, c.b)))) * (0.75 + 0.5 * grit);
+  #if defined(REFLECT) && defined(MOONPATH)
+  // Whoever stands there is in the mirror, which is what tells water from a floor.
+  seen *= 1.0 - 0.8 * smoothstep(0.1, 0.7, mirrored.a);
+  #endif
+  // Wet stone is dark, and a warning needs it to be.
+  c *= 1.0 - ${SEEN.darkens.toFixed(2)} * seen;
+  covers -= ${SEEN.share.toFixed(2)} * seen;
+  #endif
+  gl_FragColor = vec4(c, covers);
   #include <fog_fragment>
 }
 `;
@@ -426,7 +448,7 @@ export function createPond(ctx: PondContext, arena?: Pick<RenderContext, 'anchor
     uniforms,
     lights: true,
     fog: true,
-    defines: { RIPPLES, HOLES: ICE.hole.most, ...(ctx.quality.reflection > 0 && { REFLECT: '' }), ...(env.kept && { KEPT: '' }), ...(flags.shallows && env.season && { BED: '' }), ...(flags.moonpath && env.season && arena && { MOONPATH: '' }) },
+    defines: { RIPPLES, HOLES: ICE.hole.most, ...(ctx.quality.reflection > 0 && { REFLECT: '' }), ...(env.kept && { KEPT: '' }), ...(flags.shallows && env.season && { BED: '' }), ...(flags.moonpath && env.season && arena && { MOONPATH: '' }), ...(flags.drowned && env.season && arena && { SEEN: '' }) },
   });
   const water = new Mesh(ctx.assets.parts('diorama', 'water')[0].geometry, material);
   water.name = 'water';
@@ -439,6 +461,13 @@ export function createPond(ctx: PondContext, arena?: Pick<RenderContext, 'anchor
   sheet.name = 'flood';
   sheet.visible = false;
   sheet.receiveShadow = true;
+  if ('SEEN' in material.defines) {
+    // Only this sheet lets something through, and it is drawn once that is there. The pond keeps the same program.
+    Object.assign(material, { blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor });
+    sheet.renderOrder = 1;
+    sheet.onBeforeRender = () => void (material.blending = CustomBlending);
+    sheet.onAfterRender = () => void (material.blending = NormalBlending);
+  }
   scene.add(sheet);
   let flood = 0;
 
