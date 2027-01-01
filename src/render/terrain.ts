@@ -11,14 +11,14 @@ import type { BiomeId } from '../game/types';
 /** Metres that one step of the plan stands for: a trail from its middle outwards, and how far that is told at all. */
 export const PLAN = { reach: 12 };
 
-/** What grows over the soil in each season, in its shade and at its tips, and what the trails are of. No hue here is one of a warning. */
-export const TERRAIN: Record<BiomeId, { shade: string; turf: string; tip: string; path: string; stone: string }> = {
-  spring: { shade: '#2f4238', turf: '#4f6a4c', tip: '#8ea377', path: '#857a72', stone: '#8d8c8b' },
-  summer: { shade: '#22372a', turf: '#426336', tip: '#8aa055', path: '#7d785f', stone: '#85897c' },
-  autumn: { shade: '#262a28', turf: '#3d4239', tip: '#6c6d5c', path: '#6a645c', stone: '#7a7874' },
-  winter: { shade: '#3a4c5e', turf: '#7289a0', tip: '#b4c6d6', path: '#5d6873', stone: '#7c8996' },
+/** What grows over the soil in each season, in its shade and at its tips, and what the trails are of, and what has fallen on it. No hue here is one of a warning. */
+export const TERRAIN: Record<BiomeId, { shade: string; turf: string; tip: string; path: string; stone: string; fallen: string }> = {
+  spring: { shade: '#2f4238', turf: '#4f6a4c', tip: '#8ea377', path: '#857a72', stone: '#8d8c8b', fallen: '#c3a1a8' },
+  summer: { shade: '#22372a', turf: '#426336', tip: '#8aa055', path: '#7d785f', stone: '#85897c', fallen: '#7c8a4c' },
+  autumn: { shade: '#262a28', turf: '#3d4239', tip: '#6c6d5c', path: '#6a645c', stone: '#7a7874', fallen: '#b8873a' },
+  winter: { shade: '#3a4c5e', turf: '#7289a0', tip: '#b4c6d6', path: '#5d6873', stone: '#7c8996', fallen: '#8b9cae' },
 };
-const PARTS = ['shade', 'turf', 'tip', 'path', 'stone'] as const;
+const PARTS = ['shade', 'turf', 'tip', 'path', 'stone', 'fallen'] as const;
 
 /** What a surface needs to be drawn as such ground. `size`: metres that the plan covers from edge to edge. */
 export interface Terrain {
@@ -26,6 +26,8 @@ export interface Terrain {
   size: number;
   /** The one season of an area that has only one. */
   only?: BiomeId;
+  /** Whether petals and leaves lie on it. */
+  fallen?: boolean;
 }
 
 export function terrainUniforms({ plan, size, only }: Terrain): Record<string, IUniform> {
@@ -57,6 +59,7 @@ export const TERRAIN_SURFACE = /* glsl */ `
   vec3 stSeasons = vec3(0.0, smoothstep(1.6, -1.6, stAt.x + 28.0), 0.0);
   stSeasons.z = (1.0 - stSeasons.y) * smoothstep(1.6, -1.6, stAt.y - 20.0);
   stSeasons.x = 1.0 - stSeasons.y - stSeasons.z;
+  float stSeasonFall = 0.7 * stSeasons.x + stSeasons.z;
 
   // Short strokes of a fine brush, in two ways that take turns.
   vec2 stWay = vec2(stP.x * 0.88 + stP.z * 0.47, stP.z * 0.88 - stP.x * 0.47);
@@ -101,6 +104,24 @@ export const TERRAIN_SURFACE = /* glsl */ `
   diffuseColor.rgb = mix(stSoilColour, stGreen, stTurf);
   stTone *= 1.0 - 0.75 * max(stTurf, stStone);
   stDamp *= 1.0 - max(stTurf, stPath);
+  #ifdef ST_FALLEN
+  // Petals in spring and leaves in autumn lie in drifts, and never where somebody is warned of a blow.
+  float stDrifts = smoothstep(0.50, 0.64, stClods.g * 0.55 + stBroad.b * 0.45) * smoothstep(0.02, 0.30, stPlan.g) * stSeasonFall;
+  if (stDrifts > 0.0) {
+    vec4 stLeaf = texture2D(uNoise, stWay.yx * 0.72 + 0.57 + (stClods.ba - 0.5) * 0.11);
+    float stLying = (1.0 - smoothstep(0.16, 0.20, stLeaf.g)) * step(0.62 - 0.30 * stDrifts, stLeaf.r + 0.1 * stDrifts);
+    diffuseColor.rgb = mix(diffuseColor.rgb, ST_OF(uGround_fallen) * (0.45 + 1.0 * stLeaf.r), stLying * 0.9);
+    diffuseColor.rgb *= 1.0 - 0.35 * (smoothstep(0.30, 0.20, stLeaf.g) - stLying) * stDrifts;
+  }
+  // The low sun comes in between the trunks: long streaks of it on the ground, and cool shade beside them. Never as bright
+  // where there is fighting.
+  if (stSeasons.z > 0.0) {
+    vec2 stRay = vec2(stP.x * 0.936 - stP.z * 0.351, stP.x * 0.351 + stP.z * 0.936);
+    float stSun = texture2D(uNoise, stRay * vec2(0.0125, 0.071) + 0.21).r * 0.7 + texture2D(uNoise, stRay * vec2(0.05, 0.19) + 0.63).r * 0.3;
+    stSun = smoothstep(0.47, 0.60, stSun) * (0.45 + 0.55 * smoothstep(0.10, 0.42, stPlan.g));
+    diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.80, 0.90, 1.06), vec3(1.72, 1.50, 1.14), stSun), stSeasons.z);
+  }
+  #endif
   // Turf stands a little higher than the soil, and its edge catches the light.
   stSlope = mix(stSlope, vec3(stClods.b - 0.5, 0.0, stClods.a - 0.5) * 0.5, stTurf);
   stSlope += vec3(stClods.b - 0.5, 0.0, stClods.a - 0.5) * (1.3 * (stInk + stLip));

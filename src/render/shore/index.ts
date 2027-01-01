@@ -80,7 +80,7 @@ export class Shore {
       rim: 0.18,
       detail: scenery ? 1 : 1.5,
       grain: 'earth',
-      terrain: this.plan && { plan: this.plan, size: EXTENT, only: lake ? 'winter' : undefined },
+      terrain: this.plan && { plan: this.plan, size: EXTENT, only: lake ? 'winter' : undefined, fallen: flags.dusk && !lake },
       lamp: 0.62,
       snow: lake,
     });

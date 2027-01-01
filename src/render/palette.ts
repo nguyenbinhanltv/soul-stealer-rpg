@@ -229,6 +229,15 @@ export function copyPalette(from: BiomePalette): BiomePalette {
   return out as unknown as BiomePalette;
 }
 
+/**
+ * Dusk in autumn: the low sun stays warm, and what it does not reach takes the blue of the sky away from it. With shade as orange as the
+ * light, stone, earth, leaves and figures were all one colour. `sun`: how much stronger it shines
+ * for that while no omen stands in the sky. Under the red one a warning has nothing to spare.
+ */
+const DUSK: Partial<Record<BiomeId, { sun: number; colors: Partial<Record<KeysOf<Color>, Color>> }>> = {
+  autumn: { sun: 1.15, colors: { key: c('#ffbd85'), hemiSky: c('#838ba9'), hemiGround: c('#151a27'), fog: c('#2b242d'), shadowTint: c('#05070f') } },
+};
+
 /** The light of a season under an omen, or under a quiet sky. */
 export function paletteOf(biome: BiomeId, omen: OmenId | null): BiomePalette {
   const palette = copyPalette(PALETTES[biome]);
@@ -236,6 +245,11 @@ export function paletteOf(biome: BiomeId, omen: OmenId | null): BiomePalette {
   if (cool) {
     palette.waterDeep.copy(cool.waterDeep);
     palette.waterShallow.copy(cool.waterShallow);
+  }
+  const dusk = flags.dusk && DUSK[biome];
+  if (dusk) {
+    for (const [key, color] of Object.entries(dusk.colors) as [KeysOf<Color>, Color][]) palette[key].copy(color);
+    if (!omen) palette.keyIntensity *= dusk.sun;
   }
   if (!omen) return palette;
   const { share, colors, scale, set } = VEILS[omen];

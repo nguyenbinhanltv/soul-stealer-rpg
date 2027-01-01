@@ -74,6 +74,7 @@ The groups from `arena_skills` on opened one after the other from 31 December 20
 | page | `shallows` | Shallow water shows what lies under it, and that of autumn is cool under its red sky | open | 1 January 2027 |
 | page | `floes` | The way over the frozen water is made of plates of broken ice, and along its banks lie those that the ice has pushed up | open | 1 January 2027 |
 | page | `banks` | Wet ground with stones in it and a line of foam lies over the edge of every water of the Open World | open | 1 January 2027 |
+| page | `dusk` | In autumn what the low sun does not reach is blue instead of orange, and leaves and petals lie on the ground of the Open World | open | 1 January 2027 |
 | page | `pseudo` | Longer words with more accents, to see what does not fit. Does nothing in a build | closed | never: it is a tool |
 | server | `realm` | Ten realms and the three doors between them | open | 28 December 2026 |
 | server | `classes` | The three callings of the Open World | open | 28 December 2026 |

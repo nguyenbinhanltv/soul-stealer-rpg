@@ -284,7 +284,10 @@ export function stylize<M extends MeshStandardMaterial>(material: M, env: Enviro
   if (turns) defines.ST_TURN = '';
   if (softNormals) defines.ST_SOFT = '';
   if (env.season && detail > 0 && grain) defines.ST_GRAIN = defines[`ST_${grain.toUpperCase()}`] = '';
-  if (terrain && defines.ST_EARTH !== undefined) defines.ST_TERRAIN = '';
+  if (terrain && defines.ST_EARTH !== undefined) {
+    defines.ST_TERRAIN = '';
+    if (terrain.fallen) defines.ST_FALLEN = '';
+  }
   material.defines = defines;
 
   const controls: FxUniforms = {
