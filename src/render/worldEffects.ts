@@ -293,9 +293,10 @@ export class WorldEffects {
         if (fist && e.type === 'heal' && !e.remote) this.fists.mend(e, now);
         if (seal && parry) this.seals.block(e, now, visibility);
         if (seal && e.type === 'heal' && !e.remote) this.seals.mend(e, now);
-        if (hit && !e.hurt)
+        // A rival whom her circle strikes is touched as anybody is: it is her own, though he is not.
+        if (hit && (!e.hurt || e.cut?.type === 'pulse'))
           for (const pulse of beats)
-            if (distance(pulse, e) <= (pulse.radius ?? array.radius) + 0.4) this.seals.touch(e, pulse.family!, now, visibility);
+            if (distance(pulse, e) <= (pulse.radius ?? array.radius) + 0.4) this.seals.touch({ ...e, hostile: undefined }, pulse.family!, now, visibility);
         if (!e.remote && !e.by && (parry || e.type === 'heal')) {
           const ring = kit.lights.add('ring', now, 0.35, e.x, 1.1, e.z, parry ? 1.18 : 0.65);
           ring.tint.copy(tint);

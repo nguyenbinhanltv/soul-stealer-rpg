@@ -204,7 +204,7 @@ export class ShineFists extends Glow {
     return this.point.set(x, y, z);
   }
   /** His fists, or about where they are if nobody can say. */
-  private hand(e: Point, face: number, right: boolean): Point & { y: number } {
+  protected hand(e: Point, face: number, right: boolean): Point & { y: number } {
     const found = this.known.field.hands('')?.[right ? 1 : 0];
     return found ? { x: found.x, y: found.y, z: found.z } : { ...offset(offset(e, face, 0.8), face + Math.PI / 2, right ? -0.15 : 0.15), y: 0.95 };
   }

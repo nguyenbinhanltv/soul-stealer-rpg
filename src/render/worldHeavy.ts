@@ -7,7 +7,7 @@
  * It says nothing about where a skill reaches or when it strikes, like worldBlows.ts and worldDepths.ts, which ask here first.
  */
 import { Color } from 'three';
-import { chain, notchesOf, out, quake, stages as fists } from '../world/crafts/fist';
+import { chain, notchesOf, out, quake, stages as fists, thunder } from '../world/crafts/fist';
 import type { Effect } from '../world/protocol';
 import { distance, offset, type Point } from '../world/shore';
 import { rand } from './vfx/math';
@@ -187,7 +187,24 @@ export class HeavyFists extends Layers {
       return this.exhale(now + frames(14), e, face, 1 + 0.15 * n);
     }
     if (skill === 'quake') return this.quake(e, stage, face, now);
+    if (skill === 'thunder' && this.shine) return this.thunder(e, stage, face, now);
     if (skill === 'chain_thrust' || skill === 'chain_push' || skill === 'chain_whirl') this.link(skill, e, stage, face, now);
+  }
+
+  /** Thốn Lôi, with the flag `shine`: only his foot says how hard it was, until the ground jumps where it thunders. */
+  private thunder(e: Effect, stage: number, face: number, now: number) {
+    const s = fists.thunder;
+    if (stage === s.strikes) {
+      this.stamp(now, offset(e, face, 0.3), face, 1.5);
+      this.through('jab', now, offset(e, face, 0.9), face, 0.5, 0.42, { ink: 0.3, heat: 0.7 });
+      this.breaks('rift', now + frames(1), offset(e, face, 0.7), face, thunder.reach / 3.6, 1.6, 0.7);
+      this.throws(grit, 9, now, offset(e, face, 1), face, 0.5, 0.95, 0.25, 3);
+    } else if (stage === s.answers) {
+      this.breaks('pit', now, e, rand(0, TAU), thunder.radius / 1.32, 2.6, 0.95);
+      this.puff('slam', now + frames(1), e, 0, { size: 0.62, life: 1.15, tint: EARTH, cover: 0.85, ink: 0.3, from: 0.12, pace: 0.5 });
+      this.throws(grit, 20, now, e, 0, Math.PI, 1.1, 0.5, 6);
+      this.throws(stones, 12, now, e, 0, Math.PI, 1, 0.5, 5);
+    }
   }
 
   /** Địa Chấn: everything goes down with him. Then nothing, four times, and the ground gives it back. */
