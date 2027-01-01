@@ -62,6 +62,7 @@ The groups from `arena_skills` on opened one after the other from 31 December 20
 | page | `foils` | In the Tower the sign on the ground springs apart where a blow has broken an attack off, and flares up where it has not; the cut sounds higher or duller to match | open | 1 January 2027 |
 | page | `lamps` | In the Tower every lord felled in the run leaves a paper lotus with a flame on the pond, twenty at most. Only to be seen | open | 1 January 2027 |
 | page | `mends` | In the Tower health that comes back, 5 or more at once, is seen on him and on his bar, and heard. Only to be seen and heard | open | 1 January 2027 |
+| page | `amounts` | In the Tower the words over a lotus say how much its blessing gives, from what to what, and his page how much those he has do. The numbers are taken from the rules, which stay as they are | open | 1 January 2027 |
 | page | `pseudo` | Longer words with more accents, to see what does not fit. Does nothing in a build | closed | never: it is a tool |
 | server | `realm` | Ten realms and the three doors between them | open | 28 December 2026 |
 | server | `classes` | The three callings of the Open World | open | 28 December 2026 |
