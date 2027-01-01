@@ -7,6 +7,7 @@ import { ShaderChunk, type WebGLProgramParametersWithUniforms } from 'three';
 import { rewrite } from './actors/patch';
 import { KEPT_SHADOW_GLSL, OTHER_SHADOW_GLSL } from './keptShadow';
 import { SKY_LIGHT_GLSL } from './season';
+import { TERRAIN_PARS, TERRAIN_SNOW, TERRAIN_SURFACE } from './terrain';
 
 /** A `bank` is rock and earth in one body, told apart by the colours that it is painted with. */
 export const GRAINS = ['stone', 'wood', 'earth', 'bank'] as const;
@@ -31,6 +32,7 @@ float stDamp = 0.0;
 #define ST_BARE 0.50
 #define ST_WHITE 0.98
 #endif
+${TERRAIN_PARS}
 `;
 
 /**
@@ -103,12 +105,16 @@ const SURFACE = /* glsl */ `
       // Small stones lie where it is dry.
       float stPebble = (1.0 - smoothstep(0.13, 0.24, stGrit.g)) * smoothstep(0.50, 0.40, stLow);
       float stLoose = stNear * smoothstep(0.30, 0.62, stClods.r);
-      stClay += (stGrit.r - 0.5) * 0.22 * stNear + stPebble * 0.20 * stLoose;
+      stClay += (stGrit.r - 0.5) * 0.22 * stNear;
+      #ifndef ST_TERRAIN
+      stClay += stPebble * 0.20 * stLoose;
+      #endif
       stRuts += (stGrit.ba - 0.5) * (0.24 - 0.18 * stDamp) * stLoose;
     }
     stDamp *= stSoil;
     stTone = mix(stTone, stClay, stSoil);
     stSlope = mix(stSlope, vec3(stRuts.x, 0.0, stRuts.y), stSoil);
+    ${TERRAIN_SURFACE}
   }
   #endif
   diffuseColor.rgb *= 1.0 + stTone * uStDetail;
@@ -134,7 +140,7 @@ const SHEEN = /* glsl */ `
 
 const SNOW: readonly (readonly [string, string])[] = [
   // The ground lies below the height at which the pond keeps stones free of it.
-  ['stCover *= smoothstep(0.0, 0.12, vStWorld.y + 0.05);', '#ifndef ST_EARTH\n  stCover *= smoothstep(0.0, 0.12, vStWorld.y + 0.05);\n  #endif'],
+  ['stCover *= smoothstep(0.0, 0.12, vStWorld.y + 0.05);', '#ifndef ST_EARTH\n  stCover *= smoothstep(0.0, 0.12, vStWorld.y + 0.05);\n  #endif' + TERRAIN_SNOW],
   // Level ground is covered nearly everywhere, and keeps darker than what stands on it.
   ['(stGrit - 0.5) * 1.4) * stSnow;', '(stGrit - ST_BARE) * 1.4) * stSnow;'],
   ['smoothstep(0.35, 0.65, stGrit)), stCover);', 'smoothstep(0.35, 0.65, stGrit)) * ST_WHITE, stCover);'],

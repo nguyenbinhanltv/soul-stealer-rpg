@@ -1,0 +1,147 @@
+# Vòng lặp đồ họa bản đồ · trạng thái
+
+Ba chế độ: Tháp Vô Hạn, Thế Giới Mở, Lôi Đài 1v1. Bắt đầu ngày 1 tháng 1 năm 2027, từ `main` ở `deb17f5c`.
+
+[Thang điểm](#thang-điểm) · [Kiểm kê và điểm](#kiểm-kê-và-điểm) · [Hàng đợi](#hàng-đợi) · [Nhật ký](#nhật-ký) · [Cách đo lại](#cách-đo-lại)
+
+## Dừng khi nào
+
+Khi mọi hạng mục bản đồ đạt từ 8,5 trở lên, không có lỗi build và lỗi lúc chạy. Không có giới hạn số vòng.
+Một vòng chỉ được giữ khi trung bình năm tiêu chí của hạng mục vừa sửa đạt từ 8,5 và không có gì tệ đi. Nếu không thì gỡ ra.
+
+## Thang điểm
+
+Viết trước khi sửa dòng nào. Tôi tự chấm, nhìn ảnh thật của bản production: cùng chỗ, cùng mùa, cùng mức chất lượng, cùng cỡ cửa sổ, trước và sau.
+
+| Tiêu chí | 2 | 5 | 8 | 10 |
+| --- | --- | --- | --- | --- |
+| **Hình khối và bố cục** | Không nhận ra là gì, hoặc là khối tạm | Nhận ra được, nhưng trống, đều hoặc cắt cứng | Rõ ngay từ góc máy chơi, có chính có phụ, mép tự nhiên | Nhìn một lần là nhớ, không bớt được gì |
+| **Chất liệu và shader** | Một màu phẳng, vân bị kéo, thấy đường nối | Có vân nhưng nhòe hoặc lặp | Phân biệt được đá, đất, cỏ, nước, tuyết; nổi khối dưới ánh sáng; không thấy lặp | Như vẽ tay ở cả gần lẫn xa |
+| **Ánh sáng và không khí** | Phẳng, không có nguồn sáng | Có sáng tối nhưng một màu trùm hết | Có lớp gần, giữa, xa; sáng ấm và lạnh tách nhau; mắt đi đúng chỗ | Mỗi mùa có không khí riêng mà vẫn rõ |
+| **Dễ đọc khi chơi** | Dấu báo đòn hoặc nhân vật bị chìm | Đọc được nhưng phải tìm | Nhân vật, quái, dấu báo, lối đi đọc được ngay, ở cả bốn mùa | Nền còn giúp đọc nhanh hơn |
+| **Hiệu năng** | Trên 25 ms hoặc vượt ngân sách bộ nhớ | Dưới 16,7 ms, sát ngân sách | Dưới 10 ms, trong ngân sách lệnh vẽ và bộ nhớ | Dưới 5 ms, còn dư nhiều |
+
+Hiệu năng chấm theo thời gian một khung ở mức cao, 1920×1080, trên RTX 3060 Ti, lấy giá trị tốt nhất của từng khung qua nhiều lượt vì máy này chạy chung với việc khác. Ngân sách: 150, 280, 450 MB cho thấp, vừa, cao; 156 chương trình shader; lệnh vẽ theo `scripts/verify`.
+
+**Không đo được ở đây:** Apple Silicon và điện thoại thật. Không suy đoán.
+**Không có lệnh lint** trong `package.json`. Theo lời dặn thì ghi lại và không tự thêm.
+
+## Kiểm kê và điểm
+
+Cột theo thứ tự: hình khối, chất liệu, ánh sáng, dễ đọc, hiệu năng, trung bình. Điểm gốc chấm từ `artifacts/gfx/base` (mức cao, 1280×720).
+
+### Tháp Vô Hạn
+
+Trận đánh diễn ra trên **một hồ nước đổi theo mùa**. Mỗi tầng là một đợt quái, không phải một tầng nhà chồng lên nhau. Từ `deb17f5c`, đường lên còn ghé bốn xưởng của Tứ Nghệ.
+
+| Mã | Hạng mục | Khối | Liệu | Sáng | Đọc | Máy | TB gốc | TB nay |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| T1 | Đài đá giữa hồ | 9 | 8,5 | 8 | 9 | 8,5 | 8,6 | 8,6 |
+| T2 | Mặt nước và độ sâu | 7 | 7,5 | 6,5 | 8,5 | 8,5 | 7,6 | 7,6 |
+| T3 | Bờ hồ, cây, cổng khi nhìn về bắc | 8 | 7,5 | 7 | 8,5 | 8,5 | 7,9 | 7,9 |
+| T4 | Bầu trời và màn mở đầu | 9 | 8,5 | 9 | 9 | 8,5 | 8,8 | 8,8 |
+| T5 | Điềm báo: bão, huyết nguyệt, nhật thực | 8 | 8 | 8 | 8 | 8,5 | 8,1 | 8,1 |
+| T6 | Tầng trùm | 8 | 8 | 7 | 8 | 8,5 | 7,9 | 7,9 |
+| T7 | Chuyển mùa giữa các tầng | 8 | 8 | 7 | 8,5 | 8 | 7,9 | 7,9 |
+| T8 | Mối nguy trên sàn: hố băng, xoáy, nước dâng | | | | | | chưa chấm | chưa chấm |
+| T9 | Bốn xưởng Tứ Nghệ | | | | | | của chủ game | không đụng tới |
+
+Trong lời giao việc có mà game không có: kiến trúc nhiều tầng chồng nhau, cổng dịch chuyển giữa các tầng. Chỗ của chúng ở đây là T7 (đổi mùa) và hoa sen sau mỗi đợt.
+
+### Thế Giới Mở
+
+Một bờ sông ba mùa (xuân, hạ, thu) và một mặt hồ mùa đông. Mặt đất phẳng, không có độ cao. Camera luôn nhìn chếch xuống, nên đất chiếm phần lớn khung hình và trời hầu như không thấy lúc chơi.
+
+| Mã | Hạng mục | Khối | Liệu | Sáng | Đọc | Máy | TB gốc | TB nay |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| W1 | Mặt đất theo mùa | 4 | 4,5 | 5,5 | 7 | 9 | 6,0 | **8,5** |
+| W2 | Đường mòn | 3 | 3,5 | 5 | 3 | 9 | 4,7 | **8,6** |
+| W3 | Mép nước ở bến và trước Tháp | 5 | 5 | 6 | 6 | 8,5 | 6,1 | 6,1 |
+| W4 | Chỗ giáp hai mùa | 5 | 5 | 5 | 6 | 9 | 6,0 | 8,1 |
+| W5 | Cầu băng và bờ hồ mùa đông | 4 | 4 | 6 | 6 | 8,5 | 5,7 | 5,7 |
+| W6 | Các mốc: đền, rừng trúc, cổng, cầu, chuông | 8 | 7,5 | 7,5 | 8 | 9 | 8,0 | 8,0 |
+| W7 | Cây, cỏ, đá, băng | 7 | 7 | 7 | 7,5 | 8,5 | 7,4 | 7,4 |
+| W8 | Bến đò | 8,5 | 8,5 | 8 | 8,5 | 8 | 8,3 | 8,3 |
+| W9 | Ánh sáng mùa thu | 6 | 6 | 5 | 6,5 | 9 | 6,5 | 6,5 |
+
+Tầm vẽ và LOD nằm trong cột Máy: ô 32 m, ngoài 66 m không vẽ, cây và đèn đá đổi sang hình đơn giản khi xa. Trong lời giao việc có mà game không có: địa hình cao thấp, bầu trời nhìn thấy lúc chơi.
+
+### Lôi Đài 1v1
+
+Một sàn đá tròn bán kính 12 m trên mặt hồ đóng băng ban đêm. Mép sàn là ranh giới.
+
+| Mã | Hạng mục | Khối | Liệu | Sáng | Đọc | Máy | TB gốc | TB nay |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1 | Mặt sàn | 7 | 6 | 5 | 7,5 | 9 | 6,9 | 6,9 |
+| A2 | Vành ranh giới | 5 | 5,5 | 5 | 5 | 9 | 5,9 | 5,9 |
+| A3 | Ánh sáng cho hai đấu thủ | 5 | 6 | 4,5 | 6 | 9 | 6,1 | 6,1 |
+| A4 | Cảnh quanh sàn: cổng, chuông, cờ, đèn | 8 | 7,5 | 7 | 8 | 8,5 | 7,8 | 7,8 |
+| A5 | Vết chém, vết nứt còn lại trên sàn | | | | | | chưa chấm | chưa chấm |
+
+### Lớp chung
+
+| Mã | Hạng mục | Khối | Liệu | Sáng | Đọc | Máy | TB gốc | TB nay |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| C1 | Chất liệu đá, gỗ, tuyết | 8,5 | 8,5 | 8,5 | 8,5 | 8,5 | 8,5 | 8,5 |
+| C2 | Hậu kỳ: bloom, tone, viền tối | 8,5 | 8,5 | 8,5 | 8,5 | 8,5 | 8,5 | 8,5 |
+| C3 | Bản đồ nhỏ và mốc trong thế giới | | | | | | chưa chấm | chưa chấm |
+| C4 | Dấu báo đòn | 9 | 8,5 | 8,5 | 9 | 8,5 | 8,7 | 8,7 |
+
+Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới Mở 6,5 · Lôi Đài 6,7.
+
+## Hàng đợi
+
+Điểm thấp và ảnh hưởng nhiều đến lúc chơi thì đứng trước, xen kẽ ba chế độ.
+
+1. ~~W1 và W2: mặt đất, đường mòn.~~ Xong ở vòng 1.
+2. A1 và A2: mặt sàn và vành Lôi Đài.
+3. T2: nước và độ sâu của hồ.
+4. W5: cầu băng, bờ hồ.
+5. A3: ánh sáng cho hai đấu thủ, lấy từ sân chứ không sửa chất liệu nhân vật.
+6. W3, W4: mép nước, chỗ giáp hai mùa.
+7. T3, T6, T7: bờ hồ, tầng trùm, chuyển mùa.
+8. W9, W7, W6, W8.
+9. A4, T5, rồi chụp và chấm T8, A5, C3.
+
+## Giới hạn
+
+- Không đụng `src/game/` và `server/`. Số ngẫu nhiên của cảnh không lấy từ bộ sinh số của luật chơi.
+- Nhân vật, clip và viền sáng trên nhân vật nằm ngoài phạm vi.
+- Bốn xưởng Tứ Nghệ là việc của chủ game.
+- Các quyết định cũ trong `docs/web-perf-report.md` vẫn giữ.
+
+## Nhật ký
+
+| Vòng | Chế độ, hạng mục | Trước → sau | Commit |
+| --- | --- | --- | --- |
+| 0 | Kiểm kê, thang điểm, bộ chụp `scripts/verify/map-gfx.mjs` | mốc gốc | cùng commit với vòng 1 |
+| 1 | Thế Giới Mở: mặt đất và đường mòn (W1, W2), kéo theo W4 | W1 6,0 → 8,5 · W2 4,7 → 8,6 · W4 6,0 → 8,1 | `feat(map-gfx): turf and trails…` |
+
+### Vòng 0 · mốc gốc
+
+- **Ảnh:** 42 cảnh cố định của ba chế độ, mức cao, 1280×720, từ bản production của `deb17f5c`.
+- **Số gốc** (lệnh vẽ / nghìn tam giác / MB): Tháp 75 đến 115 / 727 đến 1397 / 170 đến 187. Thế Giới Mở 42 đến 85 / 216 đến 534 / 162 đến 165. Lôi Đài 51 đến 68 / 352 đến 382 / 148.
+- **Thời gian** ở 1920×1080, mức cao, khung tốt nhất / P50 / P95 (ms), lúc card đang bận 39 % vì việc khác: Tháp mùa hạ 9,3 / 11,4 / 16,2; trại đầu 7,2 / 9,4 / 17,9; đền 7,1 / 9,5 / 16,8; bờ băng 8,6 / 12,2 / 17,9; Lôi Đài 7,7 / 9,9 / 17,7. Mỗi khung ở đây phải chờ card vẽ xong, nên số này cao hơn lúc chơi.
+- **Thấy gì:** Thế Giới Mở yếu nhất. Đất là vệt màu nhòe, đường mòn gần như không thấy. Cầu băng trông như hình tạm. Sàn Lôi Đài một màu xanh xám, hai đấu thủ nhỏ và chìm. Nước trong Tháp phủ một màu, mùa thu nước và đá gần như cùng tông.
+
+### Vòng 1 · mặt đất và đường mòn của Thế Giới Mở
+
+- **Yếu ở đâu:** đất là vệt màu nhòe, lối mòn gần như không thấy, hai mùa giáp nhau bằng một dải mờ.
+- **Tìm hiểu:** trộn lớp theo độ cao. Lớp nào có độ cao cộng trọng số lớn hơn thì thắng trong một dải hẹp, nên mép cỏ tự nhiên và sắc ([GameDev.net](https://www.gamedev.net/tutorials/_/technical/graphics-programming-and-theory/advanced-terrain-texture-splatting-r3287/), [TerrainHeightBlend-Shader](https://github.com/unitycoder/TerrainHeightBlend-Shader)). Mép gắt là do hai độ cao chênh nhau quá nhiều.
+- **Làm gì:** cỏ có viền mực và gờ sáng, nét cọ đậm nhạt theo từng mảng; đất trần có vết nứt; lối mòn có đá phẳng viền mực; hai mùa gặp nhau theo đường lượn. Một bản đồ 256² cho biết chỗ nào là lối mòn và chỗ nào cỏ dày. Đất để trống quanh trại và các mốc để dấu báo đòn vẫn rõ.
+- **File:** `src/render/terrain.ts`, `src/render/shore/survey.ts` (mới); `grain.ts`, `stylized.ts`, `shore/index.ts`, `shore/wilds.ts`; công tắc `terrain`; `tests/world/terrain.test.ts`.
+- **Điểm** (khối, liệu, sáng, đọc, máy): W1 8,5 / 8,5 / 8 / 8,5 / 9. W2 8,5 / 8,5 / 8 / 9 / 9. W4 8 / 8 / 7,5 / 8 / 9, chưa đạt nên còn trong hàng đợi. Lần chấm đầu W1 chỉ được 8,4 vì nét cỏ đều như mưa rơi; đã sửa rồi chấm lại.
+- **Số:** lệnh vẽ và tam giác không đổi; thêm nhiều nhất 1 MB. Ở 1920×1080 mức cao, đo xen kẽ với bản gốc (card rảnh), `world-way` P50 5,8 so với 6,0 ms, P95 7,0 so với 7,0. Mức vừa 1440×900 ×1,5: 173 đến 174 MB trên ngân sách 280. Mức thấp: 69 đến 70 MB trên 150.
+- **Dấu báo đòn** (ΔE trong CIE Lab, càng cao càng rõ): xuân 32,5 → 33,8; thu 38,0 → 37,5. Hai lần chụp cùng một bản thu cũng lệch nhau 0,3.
+- **Kiểm tra:** typecheck, assets:check, build đạt. Chạy trọn bộ test lúc máy bận 100 %: 32 bài hỏng. Một lỗi thật (chưa khai `terrain` trong `tests/flags.test.ts`), hai bài của `tests/switches.test.ts` vướng lúc tôi đang sửa công tắc, số còn lại hết giờ 5 giây hoặc hỏng theo. Chạy lại riêng 14 file đó thì đạt hết, 8 file trong số đó với hạn 40 giây. `verify:web`: 7 mục hỏng lúc máy bận, chạy lại riêng với `--patience 4` thì đạt hết.
+- **Lỗi có sẵn, không do vòng này:** `world-memory.mjs` dừng ở dòng 92 (người chơi khác rời đi mà card không nhả đủ 40 MB). Bản gốc `deb17f5c` cũng dừng đúng ở đó. Các ngân sách trước dòng đó đều đạt.
+- **Chưa kiểm tra:** Apple Silicon, điện thoại thật.
+
+## Cách đo lại
+
+```bash
+pnpm build:world                                            # gói máy chủ
+VITE_WORLD=1 npx vite build --outDir artifacts/world-web    # bản web có đủ ba chế độ
+HK_POSTGRES=postgresql://… node scripts/verify/map-gfx.mjs --out artifacts/gfx/sau
+HK_POSTGRES=postgresql://… node scripts/verify/map-gfx.mjs --out artifacts/gfx/gio --time --against artifacts/gfx/web-base --only world-camp
+```

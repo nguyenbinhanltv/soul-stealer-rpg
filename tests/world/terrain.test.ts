@@ -1,0 +1,57 @@
+import { Color, MeshStandardMaterial, ShaderLib, SRGBColorSpace, UniformsUtils, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
+import { expect, it } from 'vitest';
+import { Environment } from '../../src/render/environment';
+import { EXTENT } from '../../src/render/shore/ground';
+import { survey } from '../../src/render/shore/survey';
+import { stylize } from '../../src/render/stylized';
+import { PLAN, TERRAIN } from '../../src/render/terrain';
+import { camps, distance, places, trails, type Point } from '../../src/world/shore';
+
+const clear = [...camps, ...Object.values(places)],
+  plan = survey(trails('shore', false), clear),
+  { data, width } = plan.image as { data: Uint8Array; width: number };
+/** Metres from the nearest trail, and how thickly it grows, as the plan has it where `p` is. */
+const read = (p: Point) => {
+  const at = (v: number) => Math.floor(((v + EXTENT / 2) / EXTENT) * width),
+    i = (at(p.z) * width + at(p.x)) * 4;
+  return { trail: (data[i] / 255) * PLAN.reach, grows: data[i + 1] / 255 };
+};
+
+it('finds every trail where the ink map has it', () => {
+  for (const way of trails('shore', false))
+    for (let k = 1; k < way.length; k++)
+      for (const t of [0, 0.3, 0.7, 1]) {
+        const p = { x: way[k - 1].x + (way[k].x - way[k - 1].x) * t, z: way[k - 1].z + (way[k].z - way[k - 1].z) * t };
+        // Half a step to each side, and no more.
+        expect(read(p).trail).toBeLessThan(1);
+      }
+  // Far out in the corner there is none.
+  expect(read({ x: 140, z: 100 }).trail).toBeCloseTo(PLAN.reach, 1);
+});
+it('keeps the ground bare wherever a fight has its place', () => {
+  for (const c of clear) for (const [x, z] of [[0, 0], [3, 0], [0, -3]]) expect(read({ x: c.x + x, z: c.z + z }).grows).toBe(0);
+  let some = 0;
+  for (let x = -150; x < 150; x += 7) for (let z = -105; z < 105; z += 7) if (!clear.some((c) => distance(c, { x, z }) < 9)) some += read({ x, z }).grows / 1e3;
+  expect(some).toBeGreaterThan(0.3);
+});
+it('has no colour in any season that means danger', () => {
+  for (const [season, colours] of Object.entries(TERRAIN)) for (const [part, colour] of Object.entries(colours)) {
+    // Red, orange and amber belong to a warning. Earth and straw are of these hues, but never as strong.
+    const { h, s } = new Color(colour).getHSL({ h: 0, s: 0, l: 0 }, SRGBColorSpace);
+    if (h < 0.2 || h > 0.86) expect(s, `${season} ${part}`).toBeLessThan(0.22);
+  }
+});
+it('is a surface of its own, and only where the scenery is', () => {
+  const program = (scenery: boolean, terrain: boolean) => {
+    const material = stylize(new MeshStandardMaterial(), new Environment('spring', true, scenery), { detail: 1, grain: 'earth', ...(terrain && { terrain: { plan, size: EXTENT } }) }),
+      shader = { ...ShaderLib.standard, uniforms: UniformsUtils.clone(ShaderLib.standard.uniforms) } as unknown as WebGLProgramParametersWithUniforms;
+    material.onBeforeCompile(shader, null as unknown as WebGLRenderer);
+    return { on: 'ST_TERRAIN' in material.defines!, key: material.customProgramCacheKey(), uniforms: shader.uniforms };
+  };
+  expect(program(true, true).on).toBe(true);
+  expect(program(false, true).on).toBe(false);
+  expect(program(true, true).key).not.toBe(program(true, false).key);
+  expect(program(true, true).uniforms.uPlan.value).toBe(plan);
+  // One colour for each of the three seasons of the shore.
+  expect(program(true, true).uniforms.uGround_turf.value).toHaveLength(3);
+});
