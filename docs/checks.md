@@ -333,6 +333,28 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 | Whoever shields the others, and nobody else, carries it, and it goes down with him | `tests/banners.test.ts` |
 | It stands over the heads of a crowd and beside his bar, on every kind that can bear a shield | pictures of `node scripts/verify/tower-banner.mjs` |
 
+**`moonlit`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| Only in a storm and in an eclipse, only in a fight, and always around him | `tests/moonlit.test.ts` |
+| His outline is whole on dark stone, for all three callings, and warnings are as clear in that light as outside of it | pictures of `node scripts/verify/tower-moonlit.mjs`, with `--try=-moonlit` beside them |
+
+**`overhead`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| Whatever is drawn on the ground for a heavy blow is heard, and loudest as it strikes, whoever draws it. Light blows stay silent | `tests/overhead.test.ts`, which also plays a run of every calling |
+| Lightning has a voice of its own, told apart from the other four by its colour | `tests/tells.test.ts` |
+| In the real page the hum of a bolt is loudest within a tenth of a second of the strike | `node scripts/verify/tower-overhead.mjs` |
+
+**`regrip`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| A fight that was stopped goes on as soon as he walks or presses something, and without that after 1.5 seconds | `tests/regrip.test.ts` |
+| In the real page, with a finger and with keys: it starts within 0.15 seconds of the touch, nothing waits while nobody is about, and the ring is gone once it goes on | `node scripts/verify/tower-regrip.mjs` |
+
 **`layers`**
 
 | What has to hold | What shows it |
