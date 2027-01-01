@@ -931,6 +931,8 @@ async function playIaido(game) {
   const told = until(() => document.querySelector('.notes')?.textContent.includes('Cư Hợp'), undefined, 15_000).then(() => true, () => false);
   await page.evaluate(() => {
     const { state, debug } = window.__HON_KIEM__.sim;
+    // One of his blades would be faster than he is, and that foe is gone before the cut.
+    state.blades.length = 0;
     Object.assign(state.player, { x: 0, z: 1.5, vx: 0, vz: 0, facing: 0.3, autoSlash: true });
     window.__DRAWS__.length = 0;
     // Three come at him together; the fourth stands behind his back.
