@@ -21,6 +21,9 @@ export interface Cue {
   after?: number;
 }
 
+/** He asks for a skill that he cannot use yet: a dull knock on wood, lower than any stroke of the music. */
+export const BARRED: Readonly<Cue> = { sound: 'rim', rate: 0.5, gain: 2.6 };
+
 /** Semitones above the root. Each has the fifth, so fanfares fit all four. */
 export const SCALES: Record<BiomeId, readonly number[]> = {
   spring: [0, 2, 5, 7, 9],
