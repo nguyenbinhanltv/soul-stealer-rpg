@@ -75,7 +75,7 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | gate | 9 | 8 | 6.5 | 8.5 | 8 | 8.0 | 8.0 | The wind can hardly be seen |
 | elites | – | – | – | – | – | – | – | Not judged yet |
 | warden | 8.5 | 9 | 8.5 | 8.5 | 8.5 | 7.8 | **8.6** | Cleave done; barrage, leap and summon not looked at in the second phase |
-| rival | 7 | 8 | 6.5 | 7.5 | 7.5 | 7.3 | 7.3 | Coat shines like rose plastic, cut hardly seen |
+| rival | 7 | 8.5 | 8.5 | 8.5 | 7.5 | 7.3 | 8.0 | Coat shines like rose plastic |
 | dragon | 7.5 | 8 | 7 | 8.5 | 8.5 | 7.9 | 7.9 | Bite without a mark, mane of flat slabs |
 | giant | 9 | 8.5 | 8 | 8.5 | 7.5 | 8.3 | 8.3 | Dust of the sweep thin |
 | fox | 6.5 | 8 | 8 | 8.5 | 8 | 7.8 | 7.8 | Paws are blobs, body smooth |
@@ -85,7 +85,7 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 
 Lords and frequent foes first, then the lowest score.
 
-1. rival: cut, then the sheen of the coat
+1. rival: the sheen of the coat
 2. mada: hair
 3. wisp: muzzle and hit of the ball
 4. fox: paws
@@ -139,3 +139,19 @@ Lords and frequent foes first, then the lowest score.
 **Numbers.** 20 mixed foes 146 (152) → 149 (152) draw calls; programs 156 → 156; memory 178.9 → 178.9 MB, the same over six climbs; P50 14.9 ms, P95 22.3 ms under load, as before.
 
 **Seen in** spring and summer at high, autumn at high in the second phase with the cut that comes back, winter at low. Not seen: yellow warnings, a real phone.
+
+### 3 · rival, the three cuts (effect)
+
+**Weakness.** His cuts were the ronin's own in red, drawn over a red sector: a tenth of a second of red on red.
+
+**Research.** He is the ronin in ink, so his stroke should be the negative of the ronin's: where that one is light with nothing between its threads, this one is black with a thin edge. The brush of round 2 gives it once its embers are left out; they now come in only with a strong stroke, so the warden keeps them and the demon has none.
+
+**Change.** All three cuts are drawn with the brush, fade over 0.44 to 0.48 s instead of 0.24 to 0.28 s, throw ink to the side they swing to, and leave a furrow: bent round him after the first two, straight ahead after the one from above.
+
+**Files.** `src/render/vfx/{arcs,scars,slashes}.ts`.
+
+**Scores of the layer.** S 5 → 9, A 7 → 8.5, V 5 → 9, I 5 → 9, P 8.5 → 8.5; average 6.1 → **8.8**.
+
+**Numbers.** No new program, batch or texture: one instance in `arcs`, one in `scars`, 14 to 19 particles for each cut.
+
+**Seen in** spring at high, summer at high and winter at low in the second phase with the whole chain of three. Not seen: yellow warnings, a real phone.

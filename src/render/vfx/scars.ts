@@ -294,10 +294,19 @@ export function createScars(kit: Kit): SceneSystem {
     leave({ kind: 'cut', x: foe.x + Math.sin(facing) * away, z: foe.z + Math.cos(facing) * away, yaw: facing + (way * Math.PI) / 2, size: CLEFT.half, angle: way / CLEFT.radius, wide: 0.16, delay: 0.03, drawn: 0.19, tint: COLORS.hostile, glow: 0.6 });
   };
 
+  /** The ronin's reflection cuts as deep as he does, and round himself where he goes round. */
+  const mirrored = (foe: EnemyState, combo: 0 | 1 | 2, sim: Readonly<SimState>) => {
+    const warning = sim.telegraphs.find((t) => t.ownerId === foe.id), facing = warning?.facing ?? foe.facing, reach = warning?.radius ?? 3.1;
+    const way = combo === 2 ? 0 : combo === 0 ? 1 : -1, size = combo === 2 ? reach * 0.42 : reach * 0.62, radius = reach * 0.84;
+    const away = way ? radius - (0.25 * size * size) / radius : reach * 0.6;
+    leave({ kind: 'cut', x: foe.x + Math.sin(facing) * away, z: foe.z + Math.cos(facing) * away, yaw: facing + (way * Math.PI) / 2, size, angle: way / radius, wide: way ? 0.04 : 0.07, delay: 0.02, drawn: 0.08, tint: COLORS.hostile, glow: 0.6 });
+  };
+
   /** What a claw takes out of the stone, on the side where the hand comes down. */
   const clawed = (e: Event<'enemyAttack'>, sim: Readonly<SimState>) => {
     const foe = sim.enemies.find(({ id }) => id === e.enemyId);
     if (foe && e.attack === 'cleave') return cleft(foe, sim);
+    if (foe && e.attack === 'cut' && sim.rival) return mirrored(foe, sim.rival.combo, sim);
     if (!foe || e.attack !== 'claw') return;
     const way = foe.facing + CLAW.turn;
     const away = (foe.height / CLAW.tall) * CLAW.away;

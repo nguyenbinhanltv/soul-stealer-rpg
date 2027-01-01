@@ -120,10 +120,11 @@ void brushed(float s, float along, float across, float age, float fade, float se
   float lead = exp(-age * 20.0);
   float warm = exp(-age * 6.5);
   float edge = exp(-pow(across / 0.045, 2.0)) * (1.0 - smoothstep(0.7, 1.0, gone)) * smoothstep(0.0, 0.05, s);
-  float ember = pow(fine, 4.0) * (1.0 - across);
+  // Only a strong one carries embers in its hairs; the others are ink and nothing else.
+  float ember = pow(fine, 4.0) * (1.0 - across) * smoothstep(0.85, 1.1, power);
   vec3 light = kindle(tint) * (edge * (0.5 * warm + 3.0 * lead) + body * ember * (0.25 + 1.6 * lead))
     + tint * (edge * 1.1 + body * exp(-across * 9.0) * 0.55) * warm;
-  paint(light * power, max(body * (0.86 - 0.25 * across), edge * 0.5));
+  paint(light * power, max(body * (0.9 - 0.25 * across), edge * 0.5));
 }
 void main() {
   float age = vStroke.z;
