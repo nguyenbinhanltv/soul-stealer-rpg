@@ -78,20 +78,20 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | rival | 9 | 8.5 | 8.5 | 9 | 8.5 | 7.3 | **8.7** | Lining of the coat still a little pale from one side; swarm and art not judged yet |
 | dragon | 7.5 | 8 | 7 | 8.5 | 8.5 | 7.9 | 7.9 | Bite without a mark, mane of flat slabs |
 | giant | 9 | 8.5 | 8 | 8.5 | 7.5 | 8.3 | 8.3 | Dust of the sweep thin |
-| fox | 6.5 | 8 | 8 | 8.5 | 8 | 7.8 | 7.8 | Paws are blobs, body smooth |
+| fox | 8.5 | 8 | 8 | 8.5 | 8 | 7.8 | 8.2 | Pounce and lash leave light but no furrow; rump bare under the tails |
 | workshop foes and lords | 9 | – | – | – | – | – | – | Portraits seen, blows not judged yet |
 
 ## Queue
 
 Lords and frequent foes first, then the lowest score.
 
-1. fox: paws
-2. toad: eyes and skin
-3. dragon: bite
-4. kasa: trace of the rush
-5. gate: wind
-6. elites: judge, then the weakest
-7. workshop foes: judge, then the weakest
+1. toad: eyes and skin
+2. dragon: bite
+3. kasa: trace of the rush
+4. gate: wind
+5. elites: judge, then the weakest
+6. workshop foes: judge, then the weakest
+7. fox: marks of pounce and lash
 8. warden: barrage, leap, summon in the second phase
 9. rival: swarm and art
 10. giant, brute, spider: the last tenths
@@ -201,3 +201,19 @@ Lords and frequent foes first, then the lowest score.
 **Numbers** in turns with the build before the loop: 12 wisps 127 (129) → 127 (129) calls, 1,101,758 → 1,101,904 triangles; 20 mixed 146 (152) → 149 (152); 156 programs, 178.9 MB, the same over six climbs. P50 11.9 → 10.1 ms for 12 wisps, which is the load of the PC and not a gain.
 
 **Seen in** spring at high, winter at low. Not seen: a ball that ends over the pond, the end of a zone with many balls in the air, a real phone.
+
+### 7 · fox, coat and paws (model)
+
+**Weakness.** A ruff of locks in front and behind it a smooth white tube; four sticks that end in balls.
+
+**Research.** Fur in a low polygon style is made of overlapping cards, and a card must lie across the normal of the skin. The first two attempts kept the lock of the ruff, whose flat side faces the sky: on her flanks it stood like a fin and showed as a white scratch. With the normal of the skin as the second axis it lies down, and its underside can go, which halves its triangles. Wide cards looked like the leaves of an artichoke; 2.5 cm by 21 cm reads as fur.
+
+**Change.** 99 locks in nine rows from the withers to the tails, breeches on the thighs, feathers behind the forelegs; four toes and four claws on each paw. The skin below is a fifth coarser, since the coat hides it.
+
+**Files.** `scripts/blender/models/fox.py`, `public/assets/{fox.glb,manifest.json}`, and the record of files for the desktop build (`docs/ue5/*`, `tests/ue5-assets.test.mjs`), written anew as it was for the bell. Bones, clips and sockets are the same.
+
+**Scores of the layer** (V is the depth of the surface here). S 6.5 → 9, A 8.5 → 8.5, V 6.5 → 8.5, I 8.5 → 8.5, P 8 → 8; average 7.6 → **8.5**.
+
+**Numbers.** 21,990 → 22,756 triangles (limit 23,000), 3 draws as before, file 1194 → 1251 KB; 116.9 MB at low, the same over six climbs. `assets:check` 0.
+
+**Seen in** spring at high from six sides, winter at low with lash and pounce. She is also a lord of the Open World, where the same model is drawn: its tests passed, it was not looked at there. Not seen: summer, autumn, a real phone.
