@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { Queue, reach, type Seeker } from '../../server/world/queue';
+import { evenFor, Queue, reach, type Seeker, type Wait } from '../../server/world/queue';
 import { HZ } from '../../src/world/protocol';
 import { apart, searching, span } from '../../src/world/versus';
 import { dice } from './duels';
@@ -11,11 +11,11 @@ function queue(people: Record<string, Person | number>, fits = (_a: string, _b: 
   const all = new Map(
     Object.entries(people).map(([id, p]) => [
       id,
-      { rating: 0, session: true, ready: true, busy: false, ...(typeof p === 'number' ? { might: p } : p) } as Seeker,
+      { rating: 0, fair: 0, session: true, ready: true, busy: false, ...(typeof p === 'number' ? { might: p } : p) } as Seeker,
     ]),
   );
   const q = new Queue((id) => all.get(id), fits);
-  const seek = (id: string, t = 0, more: { even?: boolean; ranked?: true; party?: string[] } = {}) =>
+  const seek = (id: string, t = 0, more: { even?: boolean; ranked?: true; both?: true; party?: string[] } = {}) =>
     q.seek(id, { arms: { blade: 'slash' }, even: false, party: [id], ...more }, t);
   /** Looks at everything as the arena does, and lets those go who begin a match. */
   const look = (t: number) => {
@@ -94,6 +94,43 @@ it('keeps those who play for a place apart from those who do not', () => {
   expect(look(2).pairs).toEqual([]);
   seek('c', 3, { ranked: true });
   expect(look(4).pairs).toEqual(['ac']);
+});
+it('joins both ladders for whoever takes either, by the rules of the one who does not, or who has waited longer', () => {
+  const ranked = true as const,
+    both = true as const;
+  const met = (a: object, b: object, people: Record<string, Person | number> = { a: 1000, b: 1000 }) => {
+    const { q, seek } = queue(people);
+    seek('a', 0, { ranked, ...a });
+    seek('b', 1, { ranked, ...b });
+    const waits = ['a', 'b'].map((id) => q.waits.get(id)!) as [Wait, Wait];
+    expect(evenFor(waits[1], waits[0])).toBe(evenFor(...waits));
+    return [q.match(2).length, evenFor(...waits)];
+  };
+  expect(met({ even: true }, {})).toEqual([0, undefined]);
+  expect(met({ even: true }, { both })).toEqual([1, true]);
+  expect(met({ both }, { even: true })).toEqual([1, true]);
+  expect(met({ even: true, both }, {})).toEqual([1, false]);
+  expect(met({ even: true, both }, { both })).toEqual([1, true]);
+  expect(met({ both }, { even: true, both })).toEqual([1, false]);
+  // Strength only matters where it goes into the match.
+  const apart = { a: 1000, b: 1900 };
+  expect(met({ even: true }, { both }, apart)).toEqual([1, true]);
+  expect(met({ both }, { even: true, both }, apart)).toEqual([0, false]);
+  // Nobody is brought into a match for a place who looks for one without.
+  const { seek, look } = queue({ a: 1000, b: 1000 });
+  seek('a', 0, { even: true });
+  seek('b', 0, { ranked, both });
+  expect(look(seconds(30)).pairs).toEqual([]);
+});
+it('goes by the points of the ladder that a match would be for', () => {
+  const ranked = true as const;
+  const { seek, look } = queue({
+    a: { might: 1000, rating: 1500, fair: 1000 },
+    b: { might: 1000, rating: 1500, fair: 1400 },
+    c: { might: 1000, rating: 900, fair: 1010 },
+  });
+  for (const id of 'abc') seek(id, 0, { ranked, even: true });
+  expect(look(0).pairs).toEqual(['ac']);
 });
 it('never brings together who has blocked, who is of one party, or who wants something else', () => {
   const blocked = queue({ a: 1000, b: 1000 }, () => false);

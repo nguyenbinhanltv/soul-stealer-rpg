@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode }
 import type { Say } from '../../i18n';
 import { useT } from '../../i18n/useT';
 import type { Hero } from '../../world/build';
+import { picksClass } from '../../world/journey';
 import { thrown, type Blows, type Counted } from '../../world/tally';
 import { advantage, changed, leftIn, share, timedOut, verdictOf } from '../../world/verdict';
 import { apart, type ArenaView, type Corner, type Outcome, type Round, type Side } from '../../world/versus';
@@ -12,9 +13,11 @@ import { Meter } from '../parts/Meter';
 import { Menu } from '../screens/Menu';
 import type { Notice } from '../hub/Frame';
 import { clock, count, sideOf } from '../WorldBout';
-import { beside, useDevice } from '../WorldRivals';
+import { beside, termsOf, useDevice } from '../WorldRivals';
 import { kept, useWords } from '../words';
+import { ladderOf } from '../../world/ranks';
 import { RankChange, rankedOrder, verdictOn } from './Ranked';
+import { standingOn } from './streams';
 import { useRematch } from './rematch';
 
 /** What kind of match it was. Whose shadow it was is only said if that one has lent the name. */
@@ -23,7 +26,7 @@ const kind = (t: Say, { shade, machine, even, ranked }: Outcome, name: string) =
     ? t('arena.kindMachine', { level: t(`arena.${machine}`).toLowerCase() })
     : shade && name
       ? t('arena.kindShadeOf', { name })
-      : t(shade ? 'arena.kindShade' : even ? 'arena.kindEven' : ranked ? 'ranked.kindOf' : 'glossary.arena');
+      : t(shade ? 'arena.kindShade' : ranked ? (even ? 'ranked.kindFair' : 'ranked.kindOf') : even ? 'arena.kindEven' : 'glossary.arena');
 /** What the server says about the match has all been said already, except that the first one a day with somebody earns a medal. */
 function recorded({ journey }: Hero, { id }: Outcome) {
   const { last, pairs } = journey!.record!,
@@ -214,6 +217,8 @@ interface ResultProps {
   busy: boolean;
   /** How well the shadow played. */
   level: string;
+  /** He would take a match on either ladder. */
+  both?: boolean;
   notice?: Notice;
   /** Somebody else waits for an answer. */
   called: boolean;
@@ -226,7 +231,7 @@ interface ResultProps {
   exit: () => void;
   shift: (offset: number) => void;
 }
-export function Result({ last, me, hero, counted, view, touch, open, busy, level, notice, called, safety, send, close, exit, shift }: ResultProps) {
+export function Result({ last, me, hero, counted, view, touch, open, busy, level, both, notice, called, safety, send, close, exit, shift }: ResultProps) {
   const t = useT('world'),
     device = useDevice(),
     ref = useRef<HTMLElement>(null),
@@ -235,7 +240,8 @@ export function Result({ last, me, hero, counted, view, touch, open, busy, level
     foe = last.sides[1 - side],
     name = last.machine ? t('arena.machine') : last.shade ? t('arena.shadow') : foe.name,
     wins = { mine: last.score[side], theirs: last.score[1 - side] },
-    about = { last, side, name };
+    about = { last, side, name },
+    place = standingOn(view, ladderOf(last));
   const words = useWords(hero),
     { entry, medal } = recorded(hero, last),
     ash = verdictOn(hero, last)?.ash,
@@ -269,7 +275,8 @@ export function Result({ last, me, hero, counted, view, touch, open, busy, level
     ? t(last.winner === side ? 'arena.victory' : 'arena.defeat')
     : t(last.winner === null ? 'arena.drawn' : last.winner === side ? 'arena.won' : 'arena.lost', wins);
   const search = () => {
-    send(last.ranked ? rankedOrder(blade, device) : `vs:open:${blade}${last.even ? ':even' : ''}${device}`);
+    const terms = { even: !!last.even, calling: last.sides[side].calling };
+    send(last.ranked ? rankedOrder(hero, { blade, ...terms, both }, device) : `vs:open:${blade}${termsOf(hero, terms)}${device}`);
     close();
   };
   const enter = (e: KeyboardEvent) => {
@@ -292,10 +299,13 @@ export function Result({ last, me, hero, counted, view, touch, open, busy, level
             <h2 className="result__title display" id="result-title">
               {title}
             </h2>
+            {last.even && picksClass(hero) && (
+              <p className="result__soft">{t('arena.asClasses', { mine: t(`glossary.${last.sides[side].calling}`), theirs: t(`glossary.${foe.calling}`) })}</p>
+            )}
             <p>{why(t, last, side, me, name, counted)}</p>
           </header>
           {last.rounds.length > 0 && <Rounds rounds={last.rounds} side={side} />}
-          <RankChange hero={hero} last={last} standing={view?.standing} />
+          <RankChange hero={hero} last={last} standing={place} />
         </div>
         <div className="result__more">
           {!last.even && (changed(last) ? <MightEach {...about} /> : <Might {...about} />)}
@@ -329,7 +339,7 @@ export function Result({ last, me, hero, counted, view, touch, open, busy, level
                   hint={is === 'barred' ? hint : undefined}
                   sending={busy}
                   // The next one for the place goes by the points after this one.
-                  disabled={last.ranked && !view?.standing}
+                  disabled={last.ranked && !place}
                   onClick={search}
                 >
                   {t('arena.another')}

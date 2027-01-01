@@ -4,12 +4,13 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { DEFAULTS, flags } from '../src/flags';
 import { load } from '../src/i18n';
 import type { Company, Session } from '../src/net/account';
-import { arenaDoor, newcomerOf, stageOf, worldDoor, worthALook, type Known } from '../src/ui/lobby/doors';
+import { arenaDoor, newcomerOf, stageOf, streamOf, worldDoor, worthALook, type Known } from '../src/ui/lobby/doors';
 import type { LobbyProps } from '../src/ui/lobby/Lobby';
 import { Title } from '../src/ui/screens/Title';
 import { TowerHub } from '../src/ui/screens/TowerHub';
 import { hud, INITIAL_HUD, type GameCommands } from '../src/ui/store';
 import { FORMER, VERSION } from '../src/world/protocol';
+import type { Ladder } from '../src/world/ranks';
 import { stage } from './world/stage';
 
 const session = (more: Partial<Session> = {}) => ({ v: VERSION, invite: false, name: null, callings: ['sword', 'fist', 'seal'], provider: 'Google', ...more }) as Session;
@@ -42,6 +43,7 @@ describe('the way on', () => {
     ['a guest where nobody can sign in', session({ account: null, provider: undefined }), 'make', 'make'],
     ['an account without a character', session({ account: { codes: 0 } as Session['account'] }), 'make', 'make'],
     ['nobody, where accounts are closed', session(), 'make', 'make'],
+    ['a character made for the arena alone', { ...owner, arenaOnly: true }, 'code', 'open'],
     ['a character that is to be deleted', { ...owner, leaving: 1 }, 'look', 'look'],
     ['a character that has moved', { ...owner, moved: {} as Session['moved'] }, 'look', 'look'],
     ['a character whose account was just recovered', { ...owner, account: { codes: 3, until: 1 } }, 'open', 'open'],
@@ -50,6 +52,15 @@ describe('the way on', () => {
   ])('for %s', (_, who, world, arena) => {
     expect(worldDoor(here(who))).toBe(world);
     expect(arenaDoor(here(who))).toBe(arena);
+  });
+
+  it('has two ways into the arena where an account is enough, and only one of them takes a fighter of the open world', () => {
+    const only = { ...owner, arenaOnly: true, even: true };
+    expect((['even', 'own'] as const).map((of) => arenaDoor(here(only), of))).toEqual(['open', 'code']);
+    // Before that there is one way, and it does not ask.
+    expect(arenaDoor(here({ ...only, even: undefined }), 'own')).toBe('open');
+    for (const of of ['even', 'own'] as const) expect([{ ...owner, even: true }, { ...guest, even: true }].map((who) => arenaDoor(here(who), of))).toEqual(['open', 'sign']);
+    expect([owner, only, guest].map(streamOf)).toEqual(['own', 'even', 'even']);
   });
 
   it('leads past what is only worth a look', () => {
@@ -69,6 +80,15 @@ describe('the way on', () => {
     expect(newcomerOf(session({ callings: undefined }))).toBeUndefined();
   });
 
+  it('asks nobody with an account for an invitation into the arena, where that is enough', () => {
+    const bare = session({ invite: true, account: { codes: 0 } as Session['account'] }),
+      callings = ['sword', 'fist', 'seal'];
+    expect(newcomerOf({ ...bare, even: true }, true)).toEqual({ callings, invite: false, confirm: false, arena: true });
+    // Into the open world it takes one all the same, and so it does where the arena is not open like that, or without an account.
+    for (const [who, arena] of [[{ ...bare, even: true }, false], [bare, true], [{ ...bare, account: null, even: true }, true]] as const)
+      expect(newcomerOf(who, arena)).toEqual({ callings, invite: true, confirm: false });
+  });
+
   it('knows no stage where the server keeps no realms', () => {
     expect(stageOf(fighter)).toMatchObject({ rank: 3, phase: 1 });
     expect(stageOf({ ...fighter, passed: undefined })).toBeUndefined();
@@ -83,10 +103,11 @@ async function lobby(reply: Reply, { world = true, touch = false, passed, ...pat
   hud.set(patch);
   const asked: string[] = [];
   const sent: unknown[] = [];
-  const now = { reply, friends: undefined as Company | undefined };
+  const now = { reply, friends: undefined as Company | undefined, waiting: undefined as Record<Ladder, number> | undefined };
   /** `line`: what the answer waits for. `torn`: something answers that is not the server. */
   const post = { ok: true, status: 200, data: {} as object, line: undefined as Promise<void> | undefined, torn: false };
   vi.stubGlobal('fetch', async (path: string, { body }: RequestInit = {}) => {
+    if (path === '/world/waiting') return { ok: !!now.waiting, status: now.waiting ? 200 : 404, json: async () => now.waiting };
     if (path === '/world/friends') return { ok: !!now.friends, status: now.friends ? 200 : 503, json: async () => now.friends };
     sent.push(body ? JSON.parse(String(body)) : 'who');
     if (now.reply === 'off') throw new TypeError('Failed to fetch');
@@ -368,7 +389,7 @@ describe('friends', () => {
     expect(page.said()).toContain('LiênSeal Master, 1,100, 10% stronger than youInvite');
     const [, busy] = page.each('LI').map((row) => row.children[0] as unknown as { attributes: Record<string, string>; disabled?: boolean });
     expect('disabled' in busy.attributes || busy.disabled).toBeTruthy();
-    await page.press('Equal both use standard stats');
+    await page.press('Balanced both use standard stats');
     await page.press('LiênSeal Master, 1,100, 10% stronger than youInvite');
     expect(page.sent).toEqual(['who', { action: 'continue' }]);
     expect(page.join).toHaveBeenCalledExactlyOnceWith(undefined, true, { id: 'b', even: true });
@@ -530,6 +551,74 @@ describe('the arena', () => {
     await unlinked.choose('Arena');
     await unlinked.press('Sign in with Google');
     expect(unlinked.sent.at(-1)).toEqual({ action: 'link' });
+  });
+
+  it('leads somebody with nothing but an account straight to a class', async () => {
+    const store = vi.fn();
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: store });
+    const visitor = await lobby({ ...guest, invite: true, arena: true, even: true });
+    expect(visitor.mode('Arena')!.textContent).toBe('ArenaAll you need is an account');
+    expect(visitor.mode('Arena')!.attributes['data-shut']).toBeUndefined();
+    await visitor.choose('Arena');
+    await visitor.press('Sign in with Google');
+    expect(visitor.sent.at(-1)).toEqual({ action: 'signin' });
+    // So that the lobby opens there when they are back.
+    expect(store).toHaveBeenCalledWith('hk-world-mode', 'arena');
+    await visitor.leave();
+    vi.resetModules();
+    const signed = await lobby(session({ invite: true, account: { codes: 8 } as Session['account'], arena: true, even: true }));
+    await signed.choose('Arena');
+    await signed.press('Make a characterEnter');
+    expect(signed.join).toHaveBeenCalledExactlyOnceWith({ callings: ['sword', 'fist', 'seal'], invite: false, confirm: false, arena: true }, true);
+  });
+
+  it('shows both ways into the arena, with what each takes and how many look there, and keeps the one that is chosen', async () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value) });
+    vi.stubGlobal('document', { hidden: false, activeElement: null, documentElement: { lang: 'en' } });
+    const place = { rating: 1212, played: 7, costs: 2, term: null };
+    const page = await lobby({ ...owner, arena: true, even: true, fair: place });
+    page.now.waiting = { own: 0, even: 3 };
+    await page.choose('Arena');
+    await page.pass(0);
+    const cards = () => page.each('BUTTON').filter((b) => b.attributes.class === 'lobby__stream');
+    expect(cards().map((b) => page.text(b))).toEqual([
+      'BalancedStandard stats, any class Cliff, 1,2123 players searching',
+      'Open WorldYour character and gearNobody is searching',
+    ]);
+    // Somebody with a fighter of there finds that one chosen.
+    expect(cards().map((b) => b.attributes['aria-pressed'])).toEqual(['false', 'true']);
+    await page.press(cards()[0].textContent!);
+    expect(cards().map((b) => b.attributes['aria-pressed'])).toEqual(['true', 'false']);
+    expect(kept.get('hk-world-stream')).toBeUndefined();
+    await page.press('Enter the ArenaEnter');
+    expect(page.join).toHaveBeenCalledExactlyOnceWith(undefined, true);
+    expect(kept.get('hk-world-stream')).toBe('even');
+  });
+
+  it('shows no such cards where there is one way only, and nothing is asked for them', async () => {
+    const page = await lobby({ ...owner, arena: true });
+    await page.choose('Arena');
+    await page.pass(0);
+    expect(page.find('lobby__streams')).toBeUndefined();
+    expect(page.text(page.find('lobby__box')!)).toContain('You fight as your Open World character');
+  });
+
+  it('takes an invitation later from somebody who was only let in there', async () => {
+    const page = await lobby({ ...owner, invite: true, arena: true, even: true, arenaOnly: true });
+    expect(page.mode('Open World')!.textContent).toBe('Open WorldNeeds an invite code');
+    await page.choose('Open World');
+    expect(page.text(page.find('lobby__box')!)).toContain('So far Sương can only enter the Arena.');
+    await page.press('Enter an invite code');
+    expect(page.entry).toHaveBeenCalledOnce();
+    expect(page.join).not.toHaveBeenCalled();
+    await page.choose('Arena');
+    // With equal numbers they can go on, and for the other way it takes what the open world takes.
+    await page.press(page.each('BUTTON').find((b) => b.textContent!.startsWith('Open WorldNeeds a character there'))!.textContent!);
+    expect(page.text(page.find('lobby__acts')!)).toContain('Enter an invite code');
+    await page.press(page.each('BUTTON').find((b) => b.textContent!.startsWith('BalancedStandard stats'))!.textContent!);
+    await page.press('Enter the ArenaEnter');
+    expect(page.join).toHaveBeenCalledExactlyOnceWith(undefined, true);
   });
 });
 

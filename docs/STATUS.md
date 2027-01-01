@@ -44,7 +44,7 @@ The groups from `arena_skills` on opened one after the other from 31 December 20
 | page | `clips` | Ways of their own for the Brawler and the Seal Master to guard, dash, call, die and greet, and for all three to stand, walk and turn | open | 31 December 2026 |
 | page | `scenery` | Light from the sky of the season, mist on the ground, and stone, wood, earth and snow drawn as such | open | 31 December 2026 |
 | page | `layers` | One's own blows and skills drawn in layers, in a hand of its own for each calling, in the Open World and the Arena | open | 31 December 2026 |
-| page | `shine` | Light, height and held poses for one's own blows of fists and of the brush and for all skills of both but their Q, in the Open World, in the Arena and in the Tower. What a rival does looks as before | open | 1 January 2027 |
+| page | `shine` | Light, height and held poses for one's own blows of fists and of the brush and for all skills of both, in the Open World, in the Arena and in the Tower, and Huyền Nguyệt made of threads like every other cut. A calling's two Q, the one of the Open World and the former one, look like one another, and a rival in the Arena shows a hit as an enemy does. What a rival does looks as before | open | 1 January 2027 |
 | page | `tower_layers` | The same in the Tower | open | 31 December 2026 |
 | page | `fist_real` | The Brawler's own blows and skills as simulated dust, broken stone and breath, wherever they are drawn in layers | open | 31 December 2026 |
 | page | `seal_real` | The Seal Master's own circles cut into the ground, standing stones and flowing ink, wherever they are drawn in layers | open | 31 December 2026 |
@@ -111,7 +111,9 @@ The groups from `arena_skills` on opened one after the other from 31 December 20
 | server | `boards` | The boards of the realms and of the times in the dungeons | open | 31 December 2026 |
 | server | `daily_tasks` | Three tasks a day, in whichever mode | open | 31 December 2026 |
 | server | `tower_gate` | A gate at Bến Đèn into the Tower and back | open | 31 December 2026 |
-| server | `ranked` | Matches for a rank | closed | not yet: waits for 30 matches between real people |
+| server | `ranked` | Matches for a rank | closed | not yet: opens as a trial, together with the ladder of equal numbers |
+| server | `arena_even` | The Arena for whoever has nothing but an account, and equal numbers for both in a match without gear | closed | not yet: opens with the owner's word |
+| server | `ranked_even` | Matches with equal numbers for a rank on a ladder of their own | closed | not yet: opens on the day of `ranked` |
 | server | `season` | Seasons and their titles | closed | not yet: follows `ranked`, eight weeks long |
 | server | `guild` | Guilds and what they build | closed | not yet: wants somebody on duty |
 | server | `market` | The market and trading by hand | closed | not yet: wants somebody on duty |
@@ -137,7 +139,7 @@ The groups from `arena_skills` on opened one after the other from 31 December 20
 
 ## Next
 
-1. At least 30 matches in the Arena between real people, counted by `scripts/verify/world-matches.mjs`. Then `ranked` opens ([ranked.md](mmorpg/ranked.md)), and after it `season`, with a first season of eight weeks ([seasons.md](mmorpg/seasons.md)).
+1. Two ladders in the Arena, one of them for whoever has nothing but an account ([vo-dai-hai-luong.md](mmorpg/vo-dai-hai-luong.md)). `ranked` then opens as a trial ([ranked.md](mmorpg/ranked.md)). The first season of eight weeks begins after at least 30 matches between real people, counted by `scripts/verify/world-matches.mjs` ([seasons.md](mmorpg/seasons.md)).
 2. Measure what the live server carries, then raise its limits.
 3. Play on more real phones, with a real gamepad, in Safari and in Firefox, then tune difficulty and controls.
 4. Listen to it on phone speakers and headphones, then adjust the mix in `src/audio/sounds.ts`.

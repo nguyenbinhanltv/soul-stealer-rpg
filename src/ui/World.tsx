@@ -9,7 +9,7 @@ import type { LoadedAssets } from '../render/assets';
 import { serverNow } from '../net/world';
 import { crowded, huntPrompt } from '../world/hunts';
 import { readyPrompt } from '../world/runs';
-import { current, presetCount, type Area, type Hero } from '../world/build';
+import { current, type Area, type Hero } from '../world/build';
 import { apart as gapOf } from '../world/versus';
 import { HZ, type Frame, type Pose, type Signal } from '../world/protocol';
 import { Tally } from '../world/tally';
@@ -54,13 +54,13 @@ import { Plate } from './arena/Plate';
 import { useRead } from './arena/read';
 import { Result } from './arena/Result';
 import { WorldArena } from './WorldArena';
-import { clock, nameIn, whole } from './WorldBout';
+import { classOn, clock, nameIn, whole } from './WorldBout';
 import { remaining, useArms } from './WorldRivals';
 import { WorldGate } from './WorldGate';
 import { inRift, RiftStrip } from './WorldRift';
 import { forPin, Forge, gateText, localActions, MapPanel, Party, type Team } from './WorldPanels';
 import { callingOf } from '../world/callings';
-import { enabled } from '../world/journey';
+import { enabled, setsIn } from '../world/journey';
 import { hasStature, profile, reached } from '../world/progression';
 import { waitingSouls } from '../world/relics';
 import { joined, listed, readSaid, say, sign, thing, type Saying, type Word } from '../world/say';
@@ -212,6 +212,8 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
   const seeking = useRef({ on: false, cut: false, wide: false, shade: false });
   const [heard, setPing] = useState<Signal>();
   const signalTimer = useRef(0);
+  /** As whom he fights in a match, for what is said while it lasts. */
+  const standsAs = useRef<Calling>(undefined);
   const first = useRef<Visit | null>(null);
   const known = useRef<Hero>(undefined);
   /** The lord whose treasure has not been shown yet, and the soul that is being taken in. */
@@ -221,7 +223,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
   useKeyboardInset();
   useEffect(() => {
     let disposed = false;
-    const read = (said: Word) => wordsNow(app.current?.link.hero)(said);
+    const read = (said: Word) => wordsNow(app.current?.link.hero, standsAs.current)(said);
     const toast = (said: Word, weight: number) => {
       notes.current!.add(read(said), weight, undefined, () => read(said));
     };
@@ -242,6 +244,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
           else if (search?.shade && !shade) toast(say('arena.meanwhile'), PARTY);
           seeking.current = { on: !!search, cut: false, wide: !!search?.wide, shade: !!search?.shade };
           setEnded(last?.home ? last : undefined);
+          standsAs.current = classOn(m.view, app.current?.link.me);
           setFights(m.view);
         }
         if (m.op === 'friends') setFriends(m.view);
@@ -257,6 +260,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
           setTeam(undefined);
           setPing(undefined);
           blows.current!.miss();
+          standsAs.current = undefined;
           setFights(undefined);
           setFriends(undefined);
           seeking.current.cut = true;
@@ -336,8 +340,9 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
   // Between a lost connection and the next frame the last one stays, and with it whatever is open or typed.
   const stale = !!live.current && !me;
   const { hero, frame, self, actors = [] } = live.current ?? {};
-  const t = useLines(hero),
-    v = useWords(hero);
+  const fightsAs = classOn(fights, self?.id),
+    t = useLines(hero, fightsAs),
+    v = useWords(hero, fightsAs);
   const notice = note && { ...note, text: note.again?.() ?? note.text },
     ping = useMemo(() => heard && { ...heard, text: v(callOf(heard)) }, [heard, v]);
   /** In the arena there is no way to go, nobody to talk to and nothing to pick up. */
@@ -354,6 +359,8 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
   const sending = pending.current.sending(performance.now()),
     busy = !!sending;
   const send = (s: string) => {
+    // There is nowhere else for them to go to.
+    if (s === 'arena:leave' && link?.arenaOnly) return exit();
     if (status || lost || stale || !pending.current.take(s, performance.now())) return;
     if (isSaved(s)) notes.current!.clear();
     link?.action(s);
@@ -484,7 +491,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
     if (!game || !frame || lost || blocked || status || stale) return;
     if (k.startsWith('set:')) {
       const set = Number(k.slice(4));
-      if (pausing && !menu && set < presetCount(hero!)) send('vs:set:' + set);
+      if (pausing && !menu && set < setsIn(hero!, fights?.match?.even)) send('vs:set:' + set);
       return;
     }
     if (choice) {
@@ -505,7 +512,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
     if (k === 'Escape' && result && !menu) return closeResult();
     if (pausing && !menu && (k === 'next' || k === 'previous')) {
       const own = fights?.match?.set ?? 0,
-        all = presetCount(hero!);
+        all = setsIn(hero!, fights?.match?.even);
       if (all > 1) send('vs:set:' + ((own + (k === 'next' ? 1 : all - 1)) % all));
       return;
     }
@@ -718,7 +725,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
       return (
         <>
           <p>{t('worldSettings.shared')}</p>
-          <SettingsPage mode="world" game={game} touch={touch} preview={!!frame.areaPreview} sound={game.level} reset={() => game.resetSettings()} calling={enabled(hero, 'classes') ? callingOf(hero) : undefined} />
+          <SettingsPage mode="world" game={game} touch={touch} preview={!!frame.areaPreview} sound={game.level} reset={() => game.resetSettings()} calling={enabled(hero, 'classes') ? (fightsAs ?? callingOf(hero)) : undefined} />
         </>
       );
     if (page === 'arena') return <WorldArena {...fields} view={fights} friends={friends} arms={arms} bring={bring} />;
@@ -981,7 +988,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
             enter={() => {
               live.current = undefined;
               choose(undefined);
-              game.join();
+              game.join(false, !!newcomer!.arena);
             }}
           />
         ) : (
@@ -1284,6 +1291,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                 view={apart ? fights : undefined}
                 open={!menu && !status && !stale && !frame.dead}
                 level={arms.level}
+                both={arms.both}
                 notice={notice}
                 called={!!asked}
                 safety={

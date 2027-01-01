@@ -2,6 +2,9 @@
  * With the switch `skills_still`: what the Q of each calling leaves out there while he stays where he is. A moon that hangs until it
  * is shut, thunder that follows a blow, and a star that a line joins with the circle next to it. All three say where they reach: so
  * wide is the ring on the ground.
+ *
+ * With the flag `shine` the player's own are drawn like everything else he does: a fist leaves violet sparks in whom it meets, a star has the
+ * colour of its system, see worldShine.ts, and a moon is made of threads, as every cut is.
  */
 import { Color, Vector3 } from 'three';
 import { felt as fistFelt, skills as fists, stages as fistStages, thunder } from '../world/crafts/fist';
@@ -11,14 +14,19 @@ import { secondsOf } from '../world/frames';
 import type { Effect } from '../world/protocol';
 import { distance, offset, toward, type Point } from '../world/shore';
 import type { Arc } from './vfx/arcs';
+import { longCut } from './vfx/cuts';
+import { HAND } from './vfx/hands';
 import { rand, smooth } from './vfx/math';
 import { whose } from './vfx/pool';
 import { COLORS, WET } from './vfx/shading';
 import type { SparkRecipe } from './vfx/sparks';
+import { bundle } from './vfx/threads';
 import { AIR, beside, CHEST, chips, DUST, puffs, type WorldFists } from './worldFists';
+import { SYSTEMS, THUNDER } from './worldGlow';
 import { inkFor } from './worldInk';
 import type { WorldKit } from './worldKit';
 import { drops, type WorldSeals } from './worldSeals';
+import type { Shine } from './worldShine';
 import type { Field } from './worldSword';
 
 type Id = 'moon' | 'star' | 'thunder';
@@ -54,6 +62,8 @@ interface Left {
   tint: Color;
   /** The crescent and the ring under it, or what lies where it will thunder: all of it ends when it does. `seed`: they are still those. */
   pieces: { piece: Piece; seed: number }[];
+  /** So many sparks of the thunder that will come have run over whom it clings to. */
+  sparks: number;
 }
 
 /** One piece of a bolt. It is there all at once and fades as a whole, so it is drawn anew for each frame. */
@@ -69,7 +79,7 @@ export class WorldStills {
     private readonly kit: WorldKit,
     private readonly light: { readonly flash: number },
     private readonly ctx: { readonly env: { flash(x: number, y: number, z: number, tint: Color, strength: number, seconds: number, reach: number): void } },
-    private readonly known: { readonly field: Field },
+    private readonly known: { readonly field: Field; readonly shine?: Shine },
     private readonly fists: WorldFists,
     private readonly seals: WorldSeals,
   ) {}
@@ -80,6 +90,8 @@ export class WorldStills {
   private power(share: number) {
     return share * (0.5 + 0.5 * this.light.flash);
   }
+  /** What others do is drawn as it was. */
+  private lit = ({ hostile, remote }: Effect) => (remote || hostile ? undefined : this.known.shine);
   private who = (e: Effect) => (e.remote ? (e.actor ?? 'other' + e.who) : '');
   private flare(at: Point, high: number, tint: Color, strength: number, seconds: number, reach: number) {
     if (whose.own && this.light.flash) this.ctx.env.flash(at.x, high, at.z, tint, strength * this.light.flash, seconds, reach);
@@ -94,7 +106,7 @@ export class WorldStills {
   private keep(e: Effect, skill: Id, at: Point, seconds: number, now: number, share: number, tint: Color, pieces: Piece[], { comes, foe }: Pick<Left, 'comes' | 'foe'> = {}) {
     const id = this.who(e);
     if (!comes) this.drop(id, skill, now);
-    this.left.push({ id, skill, comes, began: e.began, at: { x: at.x, z: at.z }, foe, born: now, ends: now + seconds, share, own: !e.remote, tint: tint.clone(), pieces: pieces.map((piece) => ({ piece, seed: piece.seed })) });
+    this.left.push({ id, skill, comes, began: e.began, at: { x: at.x, z: at.z }, foe, born: now, ends: now + seconds, share, own: !e.remote, tint: tint.clone(), pieces: pieces.map((piece) => ({ piece, seed: piece.seed })), sparks: 0 });
   }
   /** Whatever of this he had there goes out within a moment. */
   private drop(id: string, skill: Id, now: number, within = 0.12, coming = false) {
@@ -152,6 +164,8 @@ export class WorldStills {
       { arcs, lights, sparks, plain } = this.kit,
       tint = e.hostile ? COLORS.hostile : COLORS.soul,
       power = this.power(share),
+      // As with every cut: a line, and what it pulls after it are threads. Only a rival's is a sheet.
+      threads = !!this.known.shine && !e.hostile,
       face = toward(e, e.to ?? e),
       crescent = (reach: number, half: number, sweep: number, fade: number, roll: number, width: number, bright: number, side = 1): Arc => {
         const arc = arcs.add(now, sweep, fade),
@@ -159,6 +173,7 @@ export class WorldStills {
         arc.at.set(middle.x, CRESCENT.high, middle.z);
         Object.assign(arc, { facing: face, from: -half * side, to: half * side, reach, width, roll, thick: 0.16, gather: 0.1, power: bright * power });
         arc.tint.copy(tint);
+        if (threads) Object.assign(arc, { hand: HAND.threads, thick: 0.3 });
         return arc;
       };
     if (seen) return;
@@ -170,10 +185,20 @@ export class WorldStills {
       cut.at.set(e.x, CHEST, e.z);
       Object.assign(cut, { facing: face, from: 1.2, to: -1.2, reach: 1.7, width: 0.42, roll: CRESCENT.leans, power: 0.9 * power });
       cut.tint.copy(tint);
+      if (threads) {
+        // He pulls it out of the air around him, and it runs there as a bundle that closes to one line.
+        Object.assign(cut, { hand: HAND.threads, width: 0.6, thick: 0.34, fade: 0.3 });
+        const from = offset(e, face, 0.9),
+          flies = 0.16 + this.waits(e);
+        bundle(lights, from, CHEST, e.to, CRESCENT.high, 0.5, flies + 0.22, tint, 1.2 * power, 0.94, now + startup - 0.14);
+      }
       this.sent(e, 'moon', offset(e, face, 0.9), CRESCENT.high, startup, now, share, tint, 0.16, 1.2 * power, [cut]);
     } else if (stage === s.opens) {
       const lasts = secondsOf(moon.lasts),
-        body = crescent(CRESCENT.reach, CRESCENT.half, 0.09, lasts, CRESCENT.leans, 0.62, 1.25),
+        // Threads go slack before they go out, and it is called off long before that.
+        bodies = threads
+          ? [crescent(CRESCENT.reach, CRESCENT.half, 0.09, lasts * 1.35, CRESCENT.leans, 1, 1.15), crescent(CRESCENT.reach - 0.1, CRESCENT.half * 0.94, 0.11, lasts * 1.35, CRESCENT.leans + 0.1, 0.72, 0.9), crescent(CRESCENT.reach + 0.07, CRESCENT.half * 0.9, 0.1, lasts * 1.35, CRESCENT.leans - 0.09, 0.8, 0.7)]
+          : [crescent(CRESCENT.reach, CRESCENT.half, 0.09, lasts, CRESCENT.leans, 0.62, 1.25)],
         // How far it takes them when it shuts.
         ground = this.ring(e, moon.shut * 0.98, moon.shut, lasts, 0.05, tint, 0.5 * power, 0.22 * share, now, 0.04);
       crescent(CRESCENT.reach + 0.12, CRESCENT.half + 0.1, 0.07, 0.24, CRESCENT.leans, 1, 1.5);
@@ -182,7 +207,7 @@ export class WorldStills {
         const p = offset(e, face + (side * Math.PI) / 2, moon.wide * 0.8);
         sparks.burst(splinters, share < 1 ? 2 : 7, p.x, CRESCENT.high, p.z, Math.sin(face), 0.2, Math.cos(face), tint, power);
       }
-      this.keep(e, 'moon', e, lasts, now, share, tint, [body, ground]);
+      this.keep(e, 'moon', e, lasts, now, share, tint, [...bodies, ground]);
       this.flare(e, 1.2, tint, 1.1, 0.3, 6);
     } else if (stage === s.called) {
       const close = secondsOf(swords.moon_shut.startup);
@@ -195,8 +220,13 @@ export class WorldStills {
         arc.at.set(e.x, CRESCENT.high, e.z);
         Object.assign(arc, { facing: face, from: side * 0.15, to: side * (Math.PI + 0.1), reach: moon.shut, width: 0.85, roll: CRESCENT.leans * 0.6, thick: 0.16, gather: 0.05, power: 1.5 * power });
         arc.tint.copy(tint);
+        if (!threads) continue;
+        Object.assign(arc, { hand: HAND.threads, width: 1.15, thick: 0.34, fade: 0.46 });
+        // And what was between them is cut, across the way he looks and along it.
+        const way = face + side * 0.72;
+        longCut({ clock: this.kit, glints: lights, marks: this.kit.marks, sparks }, { ...offset(e, way, -moon.shut * 1.15), facing: way, length: moon.shut * 2.3, delay: 0.02 + 0.02 * side, weight: 0.9, tint, power });
       }
-      this.ring(e, 0.3, moon.shut * 1.25, 0.45, 0.16, tint, 1.1 * power, 0.4 * share, now);
+      if (!threads) this.ring(e, 0.3, moon.shut * 1.25, 0.45, 0.16, tint, 1.1 * power, 0.4 * share, now);
       if (this.light.flash) {
         const flash = lights.add('star', now, 0.28, e.x, CRESCENT.high, e.z, 1.7);
         flash.tint.copy(tint);
@@ -217,7 +247,8 @@ export class WorldStills {
   private thunder(e: Effect, stage: number, now: number, share: number, seen: boolean) {
     const s = fistStages.thunder,
       { lights, marks, sparks, plain } = this.kit,
-      tint = inkFor(e),
+      shine = this.lit(e),
+      tint = shine ? THUNDER : inkFor(e),
       power = this.power(share);
     if (stage === s.strikes) {
       const to = e.to ?? e,
@@ -242,6 +273,7 @@ export class WorldStills {
         this.keep(e, 'thunder', to, lies, now, share, tint, [closes, glows], { foe });
       }
       if (seen) return;
+      if (shine) return shine.sends(e, face, now);
       const from = beside(e, face, 0.35);
       this.fists.streak('cut', now, 0.3, from, end, 0.12, AIR, 1.8 * power);
       this.fists.streak('comet', now, 0.24, from, end, 0.14, tint, 1.2 * power);
@@ -257,6 +289,7 @@ export class WorldStills {
     if (stage === s.gone) return this.drop(this.who(e), 'thunder', now);
     if (stage !== s.answers || seen) return;
     this.drop(this.who(e), 'thunder', now, 0.02);
+    if (shine) return shine.thunders(e, now);
     // It comes down in pieces, and the last of them stands right where it was marked.
     let x = e.x + rand(-1, 1) * BOLT.strays * 1.6,
       z = e.z + rand(-1, 1) * BOLT.strays * 1.6;
@@ -302,22 +335,24 @@ export class WorldStills {
   /** Điểm Tinh. */
   private star(e: Effect, stage: number, now: number, share: number, seen: boolean) {
     const { lights, marks, sparks } = this.kit,
-      tint = e.hostile ? COLORS.hostile : inkFor(e),
+      shine = this.lit(e),
+      tint = e.hostile ? COLORS.hostile : shine ? SYSTEMS[e.family ?? 'slash'] : inkFor(e),
       power = this.power(share);
     if (seen) return;
     if (stage === shines.begins) {
       if (!e.to) return;
+      if (shine) return shine.throws(e, e.to, toward(e, e.to), secondsOf(seals.star.startup) + this.waits(e), now);
       // One drop of ink, thrown from where the tip of her brush will be.
       this.sent(e, 'star', offset(e, toward(e, e.to), 0.8), 0.15, secondsOf(seals.star.startup), now, share, tint, 0.13, 1.2 * power);
     } else if (stage === shines.falls) {
       const at = e.to ?? e;
-      this.ring(at, 0.2, star.radius, 0.4, 0.14, tint, 1.1 * power, 0.4 * share, now);
+      if (!shine) this.ring(at, 0.2, star.radius, 0.4, 0.14, tint, 1.1 * power, 0.4 * share, now);
       for (let i = 0, many = share < 1 ? 5 : 14; i < many; i++) {
         const a = (i / many) * TAU,
           p = offset(at, a, 0.45);
         sparks.burst(drops, 2, p.x, 0.12, p.z, Math.sin(a), 0.8, Math.cos(a), WET, share);
       }
-      if (this.light.flash) {
+      if (this.light.flash && !shine) {
         const flash = lights.add('star', now, 0.26, at.x, 0.45, at.z, 1.5);
         flash.tint.copy(tint);
         Object.assign(flash, { power: 1.5 * power, pull: 1 });
@@ -328,8 +363,10 @@ export class WorldStills {
       blot.tint.copy(WET);
       Object.assign(blot, { power: 0.2, cover: 0.85 * share });
       this.keep(e, 'star', at, lasts, now, share, tint, [blot]);
-      this.flare(at, 0.8, tint, 1.2, 0.3, 6);
+      if (shine) this.joins(e, 'star', shine.falls(e, at, toward(e, at), lasts, now));
+      else this.flare(at, 0.8, tint, 1.2, 0.3, 6);
     } else if (stage === shines.beats && e.to) {
+      if (shine) return shine.runs(e, e.to, e.family ?? 'slash', now);
       const middle = { x: (e.x + e.to.x) / 2, z: (e.z + e.to.z) / 2 },
         line = marks.add('wake', now, 0.42, middle.x, middle.z, star.half);
       line.tint.copy(tint);
@@ -348,8 +385,10 @@ export class WorldStills {
     for (let i = this.left.length - 1; i >= 0; i--) if (now > this.left[i].ends) this.end(i, now, 0.12);
     for (const l of this.left) {
       if (l.comes) continue;
-      const foe = l.foe && this.known.field.where(l.foe);
+      const foe = l.foe ? this.known.field.where(l.foe) : undefined,
+        shine = l.own ? this.known.shine : undefined;
       if (foe) for (const { piece, seed } of l.pieces) if (piece.seed === seed) Object.assign(piece, { x: foe.x, z: foe.z });
+      if (shine && l.skill === 'thunder') l.sparks = shine.clings(foe ?? l.at, now - l.born, l.sparks, now);
       if (l.skill !== 'star') continue;
       whose.own = l.own;
       const age = now - l.born,
@@ -357,7 +396,7 @@ export class WorldStills {
         beat = still ? 0.5 : 0.5 + 0.5 * Math.sin(age * 4),
         power = this.power(l.share) * here;
       if (here <= 0) continue;
-      this.kit.faces.show(l.at.x, 0.055, l.at.z, 0.62, 0, Math.PI / 2, still ? 0 : age * 0.5, here, l.tint, (0.75 + 0.2 * beat) * power, 0.4 * l.share * here);
+      if (!shine) this.kit.faces.show(l.at.x, 0.055, l.at.z, 0.62, 0, Math.PI / 2, still ? 0 : age * 0.5, here, l.tint, (0.75 + 0.2 * beat) * power, 0.4 * l.share * here);
       this.from.set(l.at.x, 0.42, l.at.z);
       // It burns without a flicker for whoever wants no flashes.
       this.kit.lights.draw('star', this.from, 0.5 + (this.light.flash ? 0.06 * beat : 0.03), 0, l.tint, 0.8 * power, 0.2 * l.share * here, 0.5);

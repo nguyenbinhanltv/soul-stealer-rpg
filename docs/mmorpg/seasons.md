@@ -1,6 +1,6 @@
 # Mùa
 
-Tháp Vô Hạn và Võ Đài có **chung một lịch mùa**. Trang này là nơi duy nhất ghi luật của mùa. Luật đấu hạng nằm ở [trang riêng](ranked.md), cách mở mùa ở [trang vận hành](operations.md#mua).
+Tháp Vô Hạn và cả hai luồng của Võ Đài có **chung một lịch mùa**. Trang này là nơi duy nhất ghi luật của mùa. Luật đấu hạng nằm ở [trang riêng](ranked.md), cách mở mùa ở [trang vận hành](operations.md#mua).
 
 Trong mã, mùa tên là `term`, vì `season` đã là mùa của cảnh vật. Lịch và cách tính nằm ở [`server/terms.ts`](../../server/terms.ts), danh hiệu ở [`src/world/terms.ts`](../../src/world/terms.ts), chữ ở `src/i18n/{vi,en}/seasons.ts`.
 
@@ -9,7 +9,7 @@ Cờ `season` của máy chủ đang tắt trên bản công khai. **Chưa có m
 ## Người chơi thấy gì
 
 - **Bảng của Tháp** có thêm mục *Mùa*, cho mọi người và cho từng lớp. Trang ghi tên mùa, còn bao lâu và kết thúc lúc nào. Mũi tên dẫn về các mùa trước.
-- **Bảng của Võ Đài** ghi cùng những lời đó và cũng xem lại được các mùa trước.
+- **Bảng của Võ Đài** ghi cùng những lời đó và cũng xem lại được các mùa trước, ở từng [luồng](vo-dai-hai-luong.md).
 - **Hồ sơ** ghi tầng xa nhất của mùa bên cạnh tầng xa nhất từ trước tới nay, còn mấy tầng nữa thì tới danh hiệu kế tiếp, và các danh hiệu đã có.
 - **Giữa hai mùa** trang ghi mùa trước kết thúc lúc nào và mùa sau bắt đầu lúc nào, nếu đã có ngày.
 - Bảng mọi thời điểm, bảng tuần và mọi thứ của Thế Giới Mở **không mất gì** khi mùa đổi. Chỉ điểm hạng của Võ Đài bắt đầu lại, như [luật đấu hạng](ranked.md) đã ghi.
@@ -42,7 +42,7 @@ Mùa nào đang chạy chỉ do đồng hồ của máy chủ nhận quyết đ�
 
 ## Danh hiệu
 
-Mỗi mùa để lại nhiều nhất hai danh hiệu, một của Tháp và một của Võ Đài. Danh hiệu là một tên và một khung quanh ảnh nhân vật. Không bán, không làm mạnh thêm.
+Mỗi mùa để lại nhiều nhất ba danh hiệu: một của Tháp, một của luồng Thế Giới Mở và một của luồng Cân bằng. Danh hiệu là một tên và một khung quanh ảnh nhân vật. Không bán, không làm mạnh thêm.
 
 | Tầng xa nhất trong mùa | Danh hiệu | Tiếng Anh |
 | ---: | --- | --- |
@@ -52,13 +52,13 @@ Mỗi mùa để lại nhiều nhất hai danh hiệu, một của Tháp và m�
 | 25 | Canh Tư | Fourth Watch |
 | 30 | Canh Năm | Fifth Watch |
 
-Của Võ Đài là danh hiệu cao nhất đã giữ trong mùa, tính từ trận hạng thứ năm, theo [bảng ở trang đấu hạng](ranked.md#luật).
+Của Võ Đài là danh hiệu cao nhất đã giữ trong mùa, tính từ trận hạng thứ năm, theo [bảng ở trang đấu hạng](ranked.md#luật). Mỗi luồng tính riêng: ba trận ở luồng này và hai trận ở luồng kia thì chưa có danh hiệu nào.
 
 - **Cần tài khoản, và chỉ tính các lượt chơi sau khi đăng nhập.** Lượt của khách vẫn lên bảng, nhưng **đăng nhập sau đó cũng không đem lượt cũ vào danh hiệu**: trang chỉ giữ lại một lượt để đổi phiếu khi trình duyệt đã biết một tài khoản lúc gửi lượt (`wanted` trong `src/net/tower.ts`). Riêng trình duyệt đã nối với một tài khoản rồi đăng xuất thì vẫn giữ, và lượt vào tài khoản đó nếu đăng nhập lại trong bảy ngày. Trang nói điều này với khách, chỉ trong lúc một mùa đang chạy và chỉ ở nơi có thể đăng nhập. Khi bảng ghi tầng cao hơn tầng của tài khoản, Hồ sơ nói rõ tài khoản đang ở tầng nào.
 - **Chỉ lượt có phiếu mới tính** cho danh hiệu của Tháp, vì thế giới mở không hỏi bảng xếp hạng ai là ai. Danh hiệu của Tháp vì vậy cần cả tính năng `tower`.
 - **Trao khi người đó ghé lại** sau lúc hết mùa. Hỏi bao nhiêu lần, từ bao nhiêu máy cũng chỉ có một.
 - **Chỉ lên, không xuống.** Phiếu có hạn bảy ngày, nên một phiếu tới muộn còn có thể nâng danh hiệu của mùa vừa hết.
-- **Hiện cạnh tên** ở sảnh là danh hiệu đã chọn trong Hồ sơ. Chưa chọn thì là danh hiệu đấu hạng đang giữ, rồi tới danh hiệu mới nhất của các mùa. Nút trong Hồ sơ đánh dấu đúng danh hiệu của mùa đang hiện. Bấm lại nút đó thì **không hiện** nữa, và lựa chọn này được giữ. Danh hiệu của mùa sau thì lại hiện, vì người đó chưa nói gì về nó. Người khác chưa thấy danh hiệu của mùa: bảng xếp hạng không biết tài khoản, và trước trận Võ Đài vẫn chỉ hiện danh hiệu đấu hạng.
+- **Hiện cạnh tên** ở sảnh là danh hiệu đã chọn trong Hồ sơ. Chưa chọn thì là danh hiệu đấu hạng đang giữ, rồi tới danh hiệu mới nhất của các mùa. Ai đang giữ danh hiệu ở cả hai luồng thì có nút để chọn một. Lựa chọn này nằm trong trình duyệt, nên máy khác lại hiện cái cao hơn. Nút trong Hồ sơ đánh dấu đúng danh hiệu của mùa đang hiện. Bấm lại nút đó thì **không hiện** nữa, và lựa chọn này được giữ. Danh hiệu của mùa sau thì lại hiện, vì người đó chưa nói gì về nó. Người khác chưa thấy danh hiệu của mùa: bảng xếp hạng không biết tài khoản, và trước trận Võ Đài vẫn chỉ hiện danh hiệu đấu hạng.
 - Hai tài khoản nhập làm một thì giữ cái cao hơn của mỗi mùa. Xóa tài khoản thì mất theo.
 
 ## Dữ liệu
@@ -67,7 +67,7 @@ Của Võ Đài là danh hiệu cao nhất đã giữ trong mùa, tính từ tr�
 | --- | --- |
 | `world_rank_term` (PostgreSQL) | Lịch của cả hai chế độ, thêm cột `name` ở phiên bản 12 |
 | `world_term_climb` | Lượt xa nhất có phiếu của mỗi tài khoản, mỗi mùa, mỗi lớp. Ghi cả khi cờ `season` tắt |
-| `world_term_honour` | Danh hiệu đã trao. Cột `worn`: đúng là đã chọn để hiện, sai là không muốn hiện, trống là chưa nói gì |
+| `world_term_honour` | Danh hiệu đã trao, với `mode` là `tower`, `arena` (luồng Thế Giới Mở) hoặc `even` (luồng Cân bằng). Cột `worn`: đúng là đã chọn để hiện, sai là không muốn hiện, trống là chưa nói gì |
 | `terms`, `calendar` (tệp SQLite của bảng xếp hạng) | Lịch đã nghe lần cuối, và nghe lúc nào |
 | `bests` với `span` là `term-<số>` hoặc `<lớp>:term-<số>` | Bảng của từng mùa |
 
@@ -80,8 +80,8 @@ Bảng xếp hạng hỏi `GET /world/terms` mỗi phút, tại địa chỉ `WO
 | Lệnh | Thử gì |
 | --- | --- |
 | `tests/boardSeasons.test.ts` | Bảng của Tháp qua hai mùa, lượt đang trên đường lúc hết mùa, đồng hồ lùi một giờ, thế giới mở hoặc bảng xếp hạng nghỉ, mùa bị bỏ, lượt do bản trước ghi |
-| `tests/world/seasons.test.ts` | Cần `WORLD_TEST_DB`. Hai mùa trọn vẹn với cả hai chế độ, trận đang đấu lúc hết mùa, danh hiệu hỏi mười lần và từ hai tiến trình cùng lúc, lệnh của người vận hành |
+| `tests/world/seasons.test.ts` | Cần `WORLD_TEST_DB`. Hai mùa trọn vẹn với Tháp và cả hai luồng, trận đang đấu lúc hết mùa, danh hiệu hỏi mười lần và từ hai tiến trình cùng lúc, lệnh của người vận hành |
 | `tests/seasonsPage.test.ts` | Các trang bằng hai ngôn ngữ, lời nhắc khách, và Hồ sơ khi một hoặc cả hai máy chủ không trả lời |
 | `scripts/verify/world-seasons.mjs` | Trình duyệt thật với cả hai máy chủ thật: trong mùa, ngày cuối, giữa hai mùa, lịch không hỏi lại được |
 | `scripts/verify/board-releases.mjs` | Bản trước mở tệp của bản này và ngược lại |
-| `scripts/verify/world-restore.mjs` | Bản đang phát hành mở CSDL phiên bản 12 |
+| `scripts/verify/world-restore.mjs` | Bản đang phát hành mở CSDL phiên bản 13 |

@@ -90,6 +90,7 @@ Bài kiểm tra trình duyệt cần Chromium cho Playwright. Lệnh `pnpm verif
 | `node scripts/verify/world-arena.mjs` | Hai trình duyệt thật đấu với nhau trong Võ Đài, mỗi bên trễ 150 ms cả đi lẫn về: vào từ màn vào game và từ Thế Giới Mở, mời, xem Lực chiến, đấu, mất mạng 4 giây rồi nối lại, kết quả, trở về chỗ cũ. Cần hai bản dựng ở hàng dưới. |
 | `node scripts/verify/world-arena-rounds.mjs` | Hai trình duyệt thật đi từ trang Võ Đài tới kết quả theo mọi cách: tìm trận, mời bạn từ Thế Giới Mở và từ sảnh, đấu với máy, đấu bóng, người lệch quá 10%, mất mạng ở hiệp hai, bỏ cuộc, hết giờ và hòa. Bài tự dựng một bản máy chủ có hiệp 8 giây để chạy xong trong khoảng bốn phút. Thêm tên để chạy vài cách, ví dụ `machine,shadow`. Cần bản dựng web ở hàng dưới. |
 | `node scripts/verify/world-ranked.mjs` | [Đấu hạng](ranked.md) bằng hai trình duyệt thật, một máy tính bằng tiếng Anh và một điện thoại bằng tiếng Việt: khung danh hiệu ở sảnh, tìm trận, kết quả, không làm gì suốt hiệp một, rời trận, bảng hạng, rồi đối soát sổ. Tự dựng máy chủ có hiệp ngắn, chạy khoảng hai phút rưỡi. Cần bản dựng web ở hàng dưới. |
+| `node scripts/verify/world-streams.mjs` | Cả hai luồng của Võ Đài, từ hai thẻ ở sảnh tới bảng hạng và hồ sơ, bằng hai ngôn ngữ. Cũng tự dựng máy chủ có hiệp ngắn |
 | `node scripts/verify/world-ladders.mjs` | Hồ sơ, trang bảng xếp hạng và việc trong ngày, mở từ sảnh, Thế Giới Mở và Võ Đài, trên máy tính và điện thoại, bằng hai ngôn ngữ. |
 | `node scripts/verify/world-tower-gate.mjs` | Qua cổng Tháp ở Bến Đèn rồi về lại chỗ cũ, trên máy tính và điện thoại, bằng hai ngôn ngữ. Xem [Cổng Tháp](#cổng-tháp-ở-bến-đèn). |
 | `node scripts/verify/world-arena-load.mjs` | Sức chứa của tiến trình Võ Đài và của hàng chờ. Xem [Võ Đài](#võ-đài). |
@@ -219,7 +220,7 @@ Cờ `arena` trong `WORLD_FEATURES` mở Võ Đài. Đã mở trên bản công 
 - **Danh sách trong Võ Đài.** Mỗi người thấy tối đa 12 người rảnh có Lực chiến gần mình nhất.
 - **Mời bạn.** Người cùng nhóm và cùng bang mời nhau được từ Võ Đài lẫn từ Thế Giới Mở. Ở sảnh (công tắc `hub`), trang Mời bạn đọc danh sách từ `GET /world/friends`. Bấm mời thì vào Võ Đài trước rồi lời mời mới được gửi. Nhóm tan 30 giây sau khi rời thế giới, nên ở sảnh thường chỉ còn người cùng bang. Người đang trong ải, phụ bản hoặc hàng chờ của chúng thì không mời được. Đấu xong, ai từ đâu tới thì về đó.
 - **Mất mạng trong trận.** Sau 30 giây không nối lại thì thua.
-- **Đấu với máy.** Tìm trận thường quá 30 giây chưa gặp ai thì máy chủ tự mở trận với máy. Máy mạnh đúng bằng người chơi, lớp và vũ khí ngẫu nhiên, không lấy đồ của ai và không đọc database. Trong lúc đó vẫn tìm người thật, có người là chuyển sang trận đó. Không ghi gì vào database, nên không tính vào 30 trận người thật cần có trước khi mở xếp hạng. Đổi thời gian ở `searching.machine` trong `src/world/versus.ts`.
+- **Đấu với máy.** Tìm trận thường quá 30 giây chưa gặp ai thì máy chủ tự mở trận với máy. Máy mạnh đúng bằng người chơi, lớp và vũ khí ngẫu nhiên, không lấy đồ của ai và không đọc database. Trong lúc đó vẫn tìm người thật, có người là chuyển sang trận đó. Không ghi gì vào database, nên không tính vào 30 trận người thật cần có trước mùa 1. Đổi thời gian ở `searching.machine` trong `src/world/versus.ts`.
 - **Đấu bóng.** Máy chủ lấy đồ của một nhân vật khác có Lực chiến gần nhất, chọn trong tối đa 24 người ngẫu nhiên. Bóng không có tên, trừ khi chủ của nó đã cho mượn tên ở trang Riêng tư. Trận với bóng không ghi gì vào database. Bóng và máy cộng lại chỉ được chiếm tối đa một nửa số sàn, hết sàn thì người tìm trận chờ tiếp.
 - **Theo dõi.** `/metrics` có thêm `arena` (số người, thời gian tick, `limit`, `limited`) và `restarts.arena`.
 - **Sức chứa.** Đo ngày 29/12/2026 trên i5-12400F. Số in đậm đo lúc máy còn rảnh một phần, số còn lại lúc CPU của máy đã kín. Cần đo lại trên máy thử ở bước 0b.
@@ -234,6 +235,16 @@ Cờ `arena` trong `WORLD_FEATURES` mở Võ Đài. Đã mở trên bản công 
 
   Đủ nhịp là 60. Võ Đài giữ nhịp với 16 trận ở cả bốn lượt, với 32 trận ở hai trong sáu lượt, với 64 trận thì chưa lượt nào. Lúc máy rảnh hơn, P95 với 32 trận nằm dưới ngưỡng 12 ms, nhưng tiến trình vẫn có lúc đứng hơn nửa giây và phải bỏ tick. Chưa rõ do Võ Đài hay do máy: chỉ mô phỏng thì tick lâu nhất với 64 trận là 5 ms. Vì vậy chưa có con số nào trên 16 trận được coi là chắc chắn. Mặc định là 8. Ngày 30/12/2026 chủ dự án để việc đo này lại sau, nên bản K3s giữ giới hạn thấp là 4.
 
+  Đo lại ngày 1/1/2027 trên cùng máy, mỗi lượt 20 giây, **trong lúc CPU kín 100% vì việc khác**. Đây là mức xấu, không phải sức chứa thật:
+
+  | Trận | Người chờ | Một nhân CPU | P50 và P95 một tick | Tick mỗi giây |
+  | ---: | ---: | ---: | ---: | ---: |
+  | 4 | 8 | 3% | 0,2 và 13 ms | 58,2 |
+  | 8 | 16 | 5% | 0,4 và 27 ms | 53,5 |
+  | 16 | 32 | 6% | 0,4 và 6,6 ms | 59,4 |
+
+  Lượt 16 trận lại tốt hơn lượt 8 trận, nên cái đuôi dài là do máy bận chứ không do số trận. Tốn khoảng 100 MB cho tiến trình Võ Đài. Chưa đo lúc máy rảnh, và chưa đo trên máy chủ thật: cần cả hai trước khi nâng `WORLD_ARENA_LIMIT`.
+
   Chỉ mô phỏng, không gửi đi:
 
   | Trận | Người chờ | Một nhân CPU | Tick có gửi khung hình | P99 mọi tick |
@@ -244,8 +255,26 @@ Cờ `arena` trong `WORLD_FEATURES` mở Võ Đài. Đã mở trên bản công 
 
   Phần CPU ở bảng dưới tính trên mọi tick, kể cả tick báo danh sách người chờ. Trên máy đã kín CPU, các số này gấp khoảng hai lần. Mỗi lần ghép trận với 200 người chờ mất dưới 1 ms, với 800 người mất 6–12 ms. Mỗi người tải xuống khoảng 12 KB mỗi giây.
 - **Bốn chiêu.** Tên `arena_skills` cho Võ Đài dùng đủ bốn chiêu của mỗi lớp, theo [luật ở trang các lớp](classes.md#bốn-chiêu-trong-võ-đài). Cần có sẵn `arena`, `skills`, `falls`, `skills_sword`, `skills_fist` và `skills_seal`. Trận nào có một người thiếu cờ thì cả trận đấu theo bộ một chiêu. Giá trị `all` có gồm tên này. **Rút lại** thì bỏ tên khỏi danh sách rồi khởi động lại: trận đang đấu bị hủy như mỗi lần dừng, trận sau trở về bộ một chiêu với số liệu cũ. Không có gì phải chuyển đổi trong CSDL.
+- **Vào chỉ với tài khoản.** Tên `arena_even`, đang tắt trên bản công khai, cần `account`, `realm` và `arena`. Bật thì có hai thay đổi:
+  - Người đã đăng nhập tạo được nhân vật ở cửa Võ Đài mà không cần mã mời. Nhân vật đó **chỉ ở được trong Võ Đài**: máy chủ từ chối cả hai vùng, dù họ mở `?world`, nối thẳng hay bấm rời Võ Đài. Máy chủ ghi họ vào bảng `world_arena_guest` và chặn theo bảng này, nên *tắt cờ rồi thì họ vẫn bị chặn*. Nhập đúng mã mời ở sảnh thì dòng đó được xóa, và họ vào Thế Giới Mở bằng chính nhân vật ấy. Tài khoản này không chiếm chỗ ở Bến Đèn.
+  - Trận cân bằng dùng nhân vật mẫu: lớp, dáng và tên của người chơi, còn đồ và tu vi như người vừa bắt đầu. Mỗi bên có một bộ, nên giữa hai hiệp không đổi bộ. Trận với máy cũng vậy khi chọn cân bằng.
+  - Mỗi địa chỉ mạng tạo được tối đa 20 nhân vật loại này trong một giờ, đếm lại từ đầu khi máy chủ khởi động lại. Quá mức thì trang báo thử lại sau. Nhân vật tạo bằng mã mời không bị tính.
+  - **Rút lại:** bỏ tên này rồi khởi động lại. Không ai tạo mới được nữa. Ai đã có nhân vật thì vẫn đấu thường được, và trận cân bằng trở về cách tính cũ.
+  - **Đừng lùi về bản phát hành cũ hơn khi cờ này đang mở.** Bản cũ không biết bảng chặn, nên người chưa có mã mời vào được Thế Giới Mở. Tắt cờ không đủ: trong lúc chạy bản cũ, hãy chấp nhận chỗ hở này hoặc đóng `arena`. Không mất dữ liệu.
+- **Đấu hạng cân bằng.** Tên `ranked_even`, đang tắt trên bản công khai, cần `arena_even` cùng mọi thứ cờ đó cần. Không cần `ranked`, nhưng hai cờ này nên mở cùng ngày để không luồng nào có bảng hạng trước. Bật thì:
+  - Trận cân bằng có hạng riêng, ghi vào `world_rank_even` và `world_rank_even_match`. Điểm hai luồng không bao giờ đổi lẫn nhau. Rời trận thì bị khóa ở **cả hai** luồng. Mức 210 tro mỗi ngày cũng dùng chung.
+  - Khi `ranked` hoặc `ranked_even` mở, mỗi trình duyệt của người đã đăng nhập nhận cookie `hk_browser`, một số ngẫu nhiên dùng 90 ngày và ở lại sau khi đăng xuất. CSDL chỉ giữ bản băm trong `world_browser`, xóa sau 90 ngày không dùng hoặc khi xóa nhân vật. Hai tài khoản từng mở trong cùng một trình duyệt thì trận giữa họ không tính điểm. Người nhà dùng chung một máy cũng vậy.
+  - **Rút lại:** bỏ tên này rồi khởi động lại. Điểm ở lại trong bảng, không ai tìm được trận hạng cân bằng nữa. Trận cân bằng thường vẫn chạy.
+- **Tên xấu.** Người vận hành đổi tên được mà không cần khởi động lại. Lệnh đầu chỉ xem, ghi tám ký tự của từng người trùng tên. Lệnh sau mới đổi:
+
+  ```sh
+  kubectl -n indie-game-libraries exec deploy/soul-stealer-rpg-world -c world -- node world.mjs --rename "Tên cũ"
+  kubectl -n indie-game-libraries exec deploy/soul-stealer-rpg-world -c world -- node world.mjs --rename 3f2a9c1b "Tên mới"
+  ```
+
+  Bảng xếp hạng và sảnh ghi tên mới ngay. Ai đang chơi thì thấy tên mới sau lần nhận thưởng kế tiếp hoặc khi tải lại trang. Sổ bang và danh sách trận cũ của đối thủ giữ tên cũ.
 - **Rút lại.** Bỏ `arena` khỏi `WORLD_FEATURES` rồi khởi động lại. Bãi ở Băng Hồ trở về luật cũ với 300 HP. Kết quả đã ghi vẫn xem được. Không có thay đổi cấu trúc dữ liệu.
-- **Đấu hạng.** Cờ `ranked` cần thêm `account`, đang tắt trên bản công khai cho tới khi có ít nhất 30 trận giữa người thật. Luật, cách mở và cách rút lại ở [trang riêng](ranked.md), lịch mùa ở [mục Mùa](#mua). Ba bảng của nó là phiên bản 9 của CSDL. Bảng được thêm ở lần khởi động đầu tiên sau khi phát hành, dù cờ tắt.
+- **Đấu hạng.** Cờ `ranked` cần thêm `account`, đang tắt trên bản công khai. Sẽ mở ở dạng chạy thử, còn mùa 1 chờ ít nhất 30 trận giữa người thật. Luật, cách mở và cách rút lại ở [trang riêng](ranked.md), lịch mùa ở [mục Mùa](#mua). Ba bảng của nó là phiên bản 9 của CSDL, bậc điểm của luồng cân bằng là phiên bản 13. Bảng được thêm ở lần khởi động đầu tiên sau khi phát hành, dù cờ tắt.
 
 ### Ải săn
 
@@ -323,12 +352,13 @@ Tháp và Võ Đài chung một lịch mùa. Luật nằm ở [trang riêng](sea
 kubectl -n indie-game-libraries exec deploy/soul-stealer-rpg-world -c world -- node world.mjs --season begin 2027-03-01
 ```
 
-Lệnh chỉ nói nó sẽ làm gì. Đọc lại ngày, rồi chạy đúng lệnh đó thêm `go` ở cuối thì mới ghi:
+Lệnh chỉ nói nó sẽ làm gì. Đọc lại ngày, rồi chạy đúng lệnh đó thêm `go` ở cuối thì mới ghi. Số người dưới đây chỉ là ví dụ:
 
 ```text
 season 1, "Mùa thứ nhất" / "Season One", to come
   begins 2027-03-01 00:00 UTC (2027-03-01 07:00 in Vietnam)
   ends   2027-04-26 00:00 UTC (2027-04-26 07:00 in Vietnam), after 56 days
+  the trial of the ranking ends with it. The points of 41 fighters on the ladder of the Open World and of 67 on the balanced one are wiped and cannot be had back
 nothing is written yet. The same with go at the end does it
 ```
 
@@ -342,13 +372,13 @@ nothing is written yet. The same with go at the end does it
 
 - **Lúc** là một ngày, tính từ 0 giờ UTC như tuần của bảng xếp hạng, hoặc một thời điểm có múi giờ: `2027-03-01T20:00+07:00`. Nên bắt đầu vào thứ hai, lệnh nhắc nếu không phải.
 - Lệnh từ chối hai mùa chồng lên nhau, và từ chối mọi lúc cách hiện tại chưa tới mười phút, để bảng xếp hạng kịp hỏi. Mùa sau được bắt đầu đúng lúc mùa trước kết thúc.
-- **Mở mùa đầu tiên xóa điểm chạy thử của đấu hạng.** Lệnh ghi có bao nhiêu người. Sao lưu trước.
+- **Mở mùa đầu tiên xóa điểm chạy thử của đấu hạng, ở cả hai luồng.** Lệnh ghi có bao nhiêu người ở mỗi luồng. Sao lưu trước.
 - Trên máy phát triển, đặt `WORLD_DB` rồi thay `node world.mjs` bằng `node artifacts/world/main.mjs`.
 
 **Trước khi mở mùa đầu tiên:**
 
-1. Thêm `season` vào `WORLD_FEATURES`, cùng với `account`. Danh hiệu của Tháp cần thêm `tower`, danh hiệu của Võ Đài cần thêm `ranked` (`all` đã gồm). Khởi động lại. Trang cũng phải bật cờ `tower` trong `src/flags.ts` (đã bật từ 31/12/2026): thiếu nó thì trang không gửi lượt nào của Tháp vào tài khoản, nên không ai có danh hiệu của Tháp.
-2. Đặt mùa bằng lệnh trên. Lệnh nhắc nếu thiếu `season`, `tower` hoặc `ranked`. Nó không thấy được cờ của trang.
+1. Thêm `season` vào `WORLD_FEATURES`, cùng với `account`. Danh hiệu của Tháp cần thêm `tower`, danh hiệu của Võ Đài cần thêm `ranked`, và `ranked_even` cho luồng Cân bằng (`all` đã gồm cả hai). Khởi động lại. Trang cũng phải bật cờ `tower` trong `src/flags.ts` (đã bật từ 31/12/2026): thiếu nó thì trang không gửi lượt nào của Tháp vào tài khoản, nên không ai có danh hiệu của Tháp.
+2. Đặt mùa bằng lệnh trên. Lệnh nhắc nếu thiếu `season`, `tower`, `ranked` hoặc `ranked_even`. Nó không thấy được cờ của trang.
 3. Xem bảng xếp hạng đã nghe chưa: `curl https://soul-stealer.alandev.io.vn/api/healthz` có `seasons` với `known` từ 1, `shown: true` và `heard` trong vòng vài phút. `null` là chưa từng hỏi được, xem `WORLD_URL` của container `board`.
 
 **Dữ liệu.** CSDL lên **phiên bản 12** ở lần khởi động đầu tiên, dù cờ tắt hay bật: thêm một cột cho `world_rank_term` và hai bảng trống. Tệp của bảng xếp hạng có thêm hai bảng. Bản trước mở được cả hai.
@@ -369,7 +399,7 @@ Cờ `tower_gate` thắp hai đèn cạnh ngôi tháp nhỏ phía tây bến. Đ
 <a id="mo-nhom"></a>
 ## Mở nhóm
 
-**Nền và cả sáu nhóm đã mở trên bản công khai từ 31/12/2026.** Mục này giữ lại để đóng từng nhóm hoặc mở lại. `ranked` chờ 30 trận giữa người thật, `season` đi sau nó tám tuần một mùa, `guild` và `market` cần có người trực, `pvp` đã được `arena` thay. Các nhóm mở lần lượt từ trên xuống, mỗi lần một nhóm. Mỗi nhóm là một PR chỉ đổi giá trị của `WORLD_FEATURES` trong `deploy/k3s/app.yaml` thành đúng dòng ghi dưới đây. Mỗi dòng đã gồm mọi nhóm trước nó. `guild`, `market`, `pvp`, `ranked` và `season` không có trong dòng nào và vẫn đóng.
+**Nền và cả sáu nhóm đã mở trên bản công khai từ 31/12/2026.** Mục này giữ lại để đóng từng nhóm hoặc mở lại. `ranked` sẽ mở ở dạng chạy thử cùng [luồng cân bằng](vo-dai-hai-luong.md), `season` chờ 30 trận giữa người thật, tám tuần một mùa, `guild` và `market` cần có người trực, `pvp` đã được `arena` thay. Các nhóm mở lần lượt từ trên xuống, mỗi lần một nhóm. Mỗi nhóm là một PR chỉ đổi giá trị của `WORLD_FEATURES` trong `deploy/k3s/app.yaml` thành đúng dòng ghi dưới đây. Mỗi dòng đã gồm mọi nhóm trước nó. `guild`, `market`, `pvp`, `ranked` và `season` không có trong dòng nào và vẫn đóng.
 
 **Trước khi mở.** Chạy `node scripts/verify/world-open.mjs <nhóm>` rồi `node scripts/verify/world-back.mjs <nhóm>`. Tên nhóm là chữ trong ngoặc. Đã chạy lần nào, đạt gì: [kết quả thử](expansion-playtest.md#tung-nhom). Bài đầu chạy các bài kiểm tra của nhóm với đúng bộ cờ này, bài sau mở nhóm, đưa người vào giữa nội dung rồi đóng lại. Bộ cờ nằm ở `scripts/verify/world-sets.mjs`, và `tests/world/opening.test.ts` giữ cho hai nơi giống nhau.
 
@@ -749,7 +779,7 @@ Hết hạn, máy chủ tự xóa mỗi phút tối đa một kiếm sĩ. Nhật
 - Báo cáo đếm kiếm sĩ có áo, ngọc hoặc hồn thủ lĩnh không hợp luật (`wrongRelics`) và người có những thứ ấy khác với biên nhận gần nhất (`unexplainedRelics`). Khác 0 ở mục nào thì lệnh cũng trả mã 1. Sửa tay các thứ này trong CSDL sẽ làm báo động kêu.
 - **Đối soát hằng ngày.** Máy chủ thế giới tự đối soát mỗi ngày một lần, và một phút sau khi khởi động nếu lần trước đã quá một ngày hoặc còn lệch. Kết quả nằm trong bảng `world_audit` và một dòng nhật ký: `World books balanced` khi khớp, `ALERT World books differ` khi lệch, `World books not checked` khi không đọc được, lúc đó thử lại sau một giờ. Lần đầu tiên chỉ ghi tồn đầu kỳ. `/healthz` và `/metrics` có thêm trường `books` gồm `ok`, `at` và `late`, `late` là true khi quá hai ngày chưa có kết quả. Trường này không làm máy chủ bị coi là hỏng, vì khởi động lại không sửa được sổ. Hãy đặt báo động theo dòng `ALERT` hoặc `books.ok` là false. Người hỗ trợ thấy cùng kết quả ở Nhà đèn → Hỗ trợ. Tài khoản chỉ đọc cần thêm quyền `SELECT` trên bảng `world_audit`.
 - <a id="bao-dong"></a>**Khi có báo động.** (1) Đặt `WORLD_MARKET_PAUSE` cho phần liên quan và giữ một bản sao lưu. (2) Xem biên nhận sai bằng `SELECT result->'refs' FROM world_audit ORDER BY id DESC LIMIT 1`, hoặc chạy `node scripts/verify/world-audit.mjs --refs`. Danh sách này chứa mã người chơi, không dán vào chat hay phiếu công khai. (3) So biên nhận với lệnh và công thức, sửa lỗi trong mã trước. (4) Khi đã rõ nguyên nhân và chấp nhận phần lệch, chạy `UPDATE world_audit SET settled=true WHERE id=<số đối soát>`. Lần đối soát sau lấy tồn cuối của dòng đó làm tồn đầu. Không sửa số dư bằng SQL. Lệch về đồng, ví âm hoặc thiếu biên nhận không bỏ qua được bằng cách này, vì luôn tính lại từ đầu.
-- Chạy `node scripts/verify/world-matches.mjs` với cùng DSN chỉ đọc để xem số trận, thời lượng trung vị, tỷ lệ thắng theo họ kiếm, cảm ứng so với máy tính và những cặp gặp nhau quá thường. Dưới 30 trận tính được, lệnh báo *chưa đủ số liệu*.
+- Chạy `node scripts/verify/world-matches.mjs` với cùng DSN chỉ đọc để xem số trận, thời lượng trung vị, tỷ lệ thắng theo họ kiếm, cảm ứng so với máy tính và những cặp gặp nhau quá thường. Dưới 30 trận tính được, lệnh báo *chưa đủ số liệu*. Mục `arena` ghi còn thiếu bao nhiêu trận thì mùa 1 được bắt đầu. Mục `ladders` đếm riêng trận bằng sức của mình và trận cân bằng, có và không tính hạng, kèm tỷ lệ thắng của từng lớp.
 - Phiếu báo cáo đã đóng nằm trong `world_hall_log`, trường `changes.closed`, gồm người báo, người bị báo, lý do và mã trận.
 - Đổi bất kỳ giá nào ở lò thì tăng `tariff` trong `src/world/workshop.ts` cùng lúc. Trang còn mở với bảng giá cũ sẽ báo *Giá vừa đổi, hãy xem lại*. Trang không gửi số được tính là bảng 1.
 

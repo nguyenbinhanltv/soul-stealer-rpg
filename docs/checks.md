@@ -96,7 +96,7 @@ The rest of the open world opens in groups: `ground`, `story`, `people`, `runs`,
 | `world-rift.mjs` | A rift from its first second to its last with a computer and a phone, on the shore and on the ice lake: the bar against the ledger, and pictures. `--area=shore`, `--lang=en` | 3 min |
 | `world-boards.mjs` | The page of the boards on a computer and on a phone, in both languages, with 70 people on it: everybody by cultivation, the times of a dungeon, the tab of the Tower. Fails when a line runs out to the side. Pictures | 1 min |
 | `world-ladders.mjs` | The profile, the page of all boards and the tasks of the day, from the lobby, the open world and the arena, on a computer and on a phone. Also a lobby without a character, without the features and without a server. `--language vi` takes one. Pictures | 2 min for each language |
-| `world-seasons.mjs` | The seasons over the real board server and the real world: the boards of the Tower and of the arena, the profile with its titles, the lobby, and what a guest is told, while a season runs, on its last day, between two, and with a calendar that the board cannot ask for any more. `--language vi` takes one, `--only between` one of `runs`, `last`, `between` and `unheard`. Pictures | 2 min for each language |
+| `world-seasons.mjs` | The seasons over the real board server and the real world: the boards of the Tower and of both ladders of the arena, the profile with its titles and the choice between them, the lobby, and what a guest is told, while a season runs, on its last day, between two, and with a calendar that the board cannot ask for any more. `--language vi` takes one, `--only between` one of `runs`, `last`, `between` and `unheard`. Pictures | 2 min for each language |
 | `world-tower-gate.mjs` | The gate to the Tower at Bến Đèn: there, and back to the same spot from the lobby, from a run and from a fall, with nobody left in the region meanwhile, then with the gate closed. `--language vi` takes one. Pictures | up to 6 min for each language |
 | `world-fights.mjs` | All five guardians of the dungeons by keyboard, nothing skipped. `HK_FIGHT=kiln:1` takes one, and needs 2 to 4 min for it | 3 min |
 | `world-fist.mjs` | The fist fighter: figure, moves, what others see | 68 s |
@@ -108,8 +108,10 @@ The rest of the open world opens in groups: `ground`, `story`, `people`, `runs`,
 | `world-bouts.mjs` | Two callings in one ring: rush, circle, guard | 78 s |
 | `world-versus.mjs` | The ring as long as the arena is closed | 87 s |
 | `world-arena.mjs` | The arena from the invitation to the result, 150 ms away, with a lost connection, one of the two with the flag `keys` and the whole row of skills | 2 min |
+| `world-even.mjs` | Nothing but an account: from the lobby into the arena without an invitation, three matches with equal numbers as three classes, out to the lobby again, and with an invitation into the open world as the same fighter, in both languages. Builds a server with short rounds | 3 min |
 | `world-arena-rounds.mjs` | Every way to find an opponent and every way a match can end, on a server with shorter rounds, which it builds | 5 min |
 | `world-ranked.mjs` | Playing for a place: the frame in the lobby, the search, the result, a match in which one does nothing, one that is left, the boards, the books afterwards. Builds a server with shorter rounds | 3 min |
+| `world-streams.mjs` | Both ladders of the arena: the two cards in the lobby, and on each ladder the page, a match for a place, its result and the board, then the profile, in both languages. Builds a server with shorter rounds | 4 min |
 | `world-switch.mjs` | Changing sets at the shrine, old heroes, features switched off | 54 s |
 | `world-tour.mjs` | Six scenes of a tour to look at. `--check` goes through them without a window | 2 min |
 
@@ -454,6 +456,8 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 | --- | --- |
 | Each blow and skill has more to it than without, and leaves nothing behind; whoever misses gets no flower, and bronze is never on the ground nor seen for more than six frames | `tests/world/shine.test.ts` |
 | What a rival does is drawn as it is without, with his warnings as clear as before | `tests/world/shine.test.ts`, `world-arena-skills.mjs --who other` |
+| The Q of the Open World and the former one tell the same: a fist goes in as bronze and comes out as thunder, a brush has the colour of its system and of no other, a sword is made of threads | `tests/world/shine.test.ts` |
+| A hit on the rival in a duel belongs to the blow it comes from, and looks as it does on an enemy | `tests/world/blows.test.ts`, `tests/world/shine.test.ts` |
 | Đại Trận throws its light on the ground once, with the blow, and does not come down when it is broken off | `tests/world/shine.test.ts` |
 | The Tower has the same light, and holds the same poses around the frame in which a blow lands | `tests/layered.test.ts`, `tower-callings.mjs --calling fist` and `--calling seal` |
 | A pose is held before a blow and after it, and the blow still lands in its own frame | `tests/world/held-poses.test.ts` |

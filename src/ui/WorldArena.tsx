@@ -4,7 +4,7 @@ import { serverNow } from '../net/world';
 import { strength, type Source } from '../world/build';
 import { HZ } from '../world/protocol';
 import { enabled } from '../world/journey';
-import { locks } from '../world/ranks';
+import { ladderOf, locks, type Ladder } from '../world/ranks';
 import {
   mayFight,
   rival,
@@ -20,10 +20,11 @@ import { Confirm, useAsk } from './parts/Confirm';
 import type { AdventureProps } from './WorldAdventure';
 import { count, facing, Figures, nameIn, Rounds, Sets, sideOf, standing, tally } from './WorldBout';
 import { useHall } from './WorldCommunity';
-import { ArmsChoice, Blade, Counts, OwnShade, Rivals, Searching, Shade, useDevice, type Arms } from './WorldRivals';
+import { answerTo, ArmsChoice, Blade, ClassChoice, classIn, Counts, OwnShade, Rivals, Searching, Shade, termsOf, useDevice, type Arms } from './WorldRivals';
 import { ArenaBoard } from './arena/Board';
 import { Matches } from './arena/Matches';
-import { KindChoice, RankedSeek } from './arena/Ranked';
+import { KindChoice, placesFor, RankedSeek } from './arena/Ranked';
+import { keepStream, standingOn, StreamChoice } from './arena/streams';
 
 const sources = ['realm', 'weapon', 'charm', 'forge', 'skills', 'line', 'soul'] as const satisfies readonly Source[];
 const named = {
@@ -149,13 +150,13 @@ export function WorldArena(props: Props) {
       <Choice<Tab>
         label={t('glossary.arena')}
         className="choice--words"
-        options={tabs.filter((value) => value !== 'board' || enabled(hero, 'ranked')).map((value) => ({ value, name: t(`arena.${value}`), content: t(`arena.${value}`) }))}
+        options={tabs.filter((value) => value !== 'board' || placesFor(hero).length).map((value) => ({ value, name: t(`arena.${value}`), content: t(`arena.${value}`) }))}
         value={tab}
         onChange={turn}
       />
       {calls}
       {tab === 'board' ? (
-        <ArenaBoard mode="world" />
+        <ArenaBoard mode="world" of={placesFor(hero)} first={ladderOf(arms)} />
       ) : tab === 'record' ? (
         <Matches {...{ hero, frame, chat, busy }} />
       ) : (
@@ -193,7 +194,7 @@ function Fighting({ hero, frame, self, send, view }: Props) {
           onCancel={() => ask('')}
         >
           {begun && <p>{t('arena.concedeAsk')}</p>}
-          {ranked && <p>{t('ranked.leaving', { n: view.standing?.costs ?? locks[0] })}</p>}
+          {ranked && <p>{t('ranked.leaving', { n: standingOn(view, ladderOf(match!))?.costs ?? locks[0] })}</p>}
         </Confirm>
       ) : begun || ranked ? (
         <Button onClick={() => ask('leave')}>{t(begun ? 'arena.concede' : 'arena.call')}</Button>
@@ -218,23 +219,25 @@ function Calls({ hero, self, send, view, friends, arms, bring, rest }: Omit<Prop
   const [out, back] = view?.out ? [view.out, 'vs:decline'] : [friends?.out, 'arena:no'];
   return (
     <>
-      {calls.map(
-        ({ from, yes, no }) =>
-          from && (
-            <section key={yes} className="hub-offer">
-              <h3 className="display">{t(from.even ? 'arena.asksEven' : 'arena.asks', { name: from.name })}</h3>
-              <div className="world-row">
-                <Button primary onClick={() => send(yes + arms.blade + ':' + from.id + device)}>
-                  {t('arena.accept')}
-                </Button>
-                <Button onClick={() => send(no)}>{t('arena.decline')}</Button>
-              </div>
-              <Blade {...{ hero, arms, bring }} />
-              <Sides mine={rival(self.id, hero)} theirs={from} even={from.even} />
-              {from.even && <p>{t('arena.evenText')}</p>}
-            </section>
-          ),
-      )}
+      {calls.map(({ from, yes, no }) => {
+        if (!from) return null;
+        const terms = { even: !!from.even, calling: arms.calling };
+        return (
+          <section key={yes} className="hub-offer">
+            <h3 className="display">{t(from.even ? 'arena.asksEven' : 'arena.asks', { name: from.name })}</h3>
+            <div className="world-row">
+              <Button primary onClick={() => send(yes + arms.blade + ':' + from.id + answerTo(hero, terms) + device)}>
+                {t('arena.accept')}
+              </Button>
+              <Button onClick={() => send(no)}>{t('arena.decline')}</Button>
+            </div>
+            <ClassChoice {...{ hero, arms, bring }} even={terms.even} />
+            <Blade {...{ hero, arms, bring }} even={terms.even} />
+            <Sides mine={{ ...rival(self.id, hero), calling: classIn(hero, terms) }} theirs={from} even={from.even} />
+            {from.even && <p>{t('arena.evenText')}</p>}
+          </section>
+        );
+      })}
       {out && (
         <section className="hub-offer">
           <h3 className="display">{t('arena.waits', { name: out.name })}</h3>
@@ -250,24 +253,46 @@ function Calls({ hero, self, send, view, friends, arms, bring, rest }: Omit<Prop
 function Seek({ hero, frame, send, view, arms, bring, called }: Pick<Props, 'hero' | 'frame' | 'send' | 'arms' | 'bring'> & { view: ArenaView; called: boolean }) {
   const t = useT('world'),
     device = useDevice(),
-    { search, others, rooms } = view,
-    { count: fought = 0, medals = 0 } = hero.journey?.record ?? {};
+    { search, others, waiting, rooms } = view,
+    { count: fought = 0, medals = 0 } = hero.journey?.record ?? {},
+    // Before an account was enough there was one ladder, and equal numbers were a choice among the others.
+    apart = enabled(hero, 'arena_even'),
+    of = apart ? ladderOf(arms) : 'own';
+  const practise = (even: boolean) => send('vs:machine:' + arms.blade + termsOf(hero, { ...arms, even }) + device);
   if (search)
     return (
       <>
-        <Searching {...{ search, hero, send }} others={others} tick={frame.tick} />
+        <Searching {...{ search, hero, send, others, waiting }} tick={frame.tick} />
+        {apart && search.ranked && !search.wide && (
+          <section className="hub-shade">
+            <p className="hub-soft">{t('ranked.practiseText')}</p>
+            <Button onClick={() => practise(!!search.even)}>{t('ranked.practise')}</Button>
+          </section>
+        )}
         {search.shade && <Shade {...{ hero, send, arms, bring }} offered={search.shade} />}
       </>
     );
   if (called) return null;
-  const kind = <KindChoice hero={hero} ranked={arms.ranked} choose={(ranked) => bring({ ...arms, ranked })} />;
-  if (arms.ranked && enabled(hero, 'ranked'))
+  /** How many look for a match that he could have there. */
+  const beside = (on: Ladder) => {
+    const n = on === 'even' ? (waiting?.even ?? 0) + (waiting?.fair ?? 0) : (waiting?.open ?? 0) + (waiting?.ranked ?? 0);
+    return n ? t('ranked.looking', { n }) : undefined;
+  };
+  const turn = (on: Ladder) => {
+    keepStream(on);
+    bring({ ...arms, even: on === 'even' });
+  };
+  const kind = (
+    <>
+      {apart && <StreamChoice mode="world" value={of} onChange={turn} beside={beside} />}
+      <KindChoice hero={hero} of={of} ranked={arms.ranked} choose={(ranked) => bring({ ...arms, ranked })} />
+    </>
+  );
+  if (arms.ranked && placesFor(hero).includes(of))
     return (
       <>
         {kind}
-        <RankedSeek {...{ hero, view, device, send }} blade={arms.blade}>
-          <Blade {...{ hero, arms, bring }} />
-        </RankedSeek>
+        <RankedSeek {...{ hero, of, view, device, arms, bring, send }} />
       </>
     );
   return (
@@ -275,7 +300,7 @@ function Seek({ hero, frame, send, view, arms, bring, called }: Pick<Props, 'her
       {kind}
       <Figures
         of={[
-          [t('glossary.power'), count(strength(hero).total)],
+          ...(apart && arms.even ? [] : [[t('glossary.power'), count(strength(hero).total)] satisfies [string, string]]),
           [t('arena.fought'), count(fought)],
           [t('arena.medals'), count(medals)],
         ]}
@@ -283,10 +308,11 @@ function Seek({ hero, frame, send, view, arms, bring, called }: Pick<Props, 'her
       <p>
         {t(arms.even ? 'arena.ruleEven' : 'arena.rule', { n: searching.near })} {t('arena.machineRule', { n: searching.machine })}
       </p>
-      <Button primary onClick={() => send('vs:open:' + arms.blade + (arms.even ? ':even' : '') + device)}>
+      <Button primary onClick={() => send('vs:open:' + arms.blade + termsOf(hero, arms) + device)}>
         {t('arena.seek')}
       </Button>
-      <ArmsChoice {...{ hero, arms, bring }} />
+      {apart && <Button onClick={() => practise(arms.even)}>{t('ranked.practise')}</Button>}
+      <ArmsChoice {...{ hero, arms, bring }} settled={apart} />
       <Counts {...{ hero, arms }} />
       <p className="hub-soft">{t('arena.rooms', { on: rooms.on, limit: rooms.limit })}</p>
     </>

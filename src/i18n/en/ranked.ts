@@ -1,5 +1,5 @@
-/** Playing for a place in the arena: where somebody stands, what a match has changed, and the boards. Behind the switch
- * 'ranked'. The numbers in here come from src/world/ranks.ts. */
+/** Playing for a place in the arena: where somebody stands, what a match has changed, and the boards. Behind the switches
+ * 'ranked' and 'ranked_even'. The numbers in here come from src/world/ranks.ts. */
 import { area } from '../phrase';
 import names from './glossary';
 
@@ -11,6 +11,20 @@ export default area({
   falls: 'Waterfall',
   sea: 'Open Sea',
   clouds: 'High Cloud',
+  // And where both fight with equal numbers: stone.
+  pebble: 'Pebble',
+  step: 'Stone Step',
+  boulder: 'Boulder',
+  cliff: 'Cliff',
+  range: 'Mountain Range',
+  peak: 'Snow Peak',
+
+  // The two ladders. The other one is called like the Open World.
+  ladder: 'Ladder',
+  balanced: 'Balanced',
+  looking: { one: '{n} player searching', other: '{n} players searching' },
+  nobody: 'Nobody is searching',
+  each: 'Searching: {own} on Open World, {even} on Balanced',
 
   // Before a match
   kind: 'What the match counts for',
@@ -34,10 +48,25 @@ export default area({
   over: '{season} has ended',
   closed: 'No season is running, so there are no ranked matches.',
   needs: 'Ranked matches need {xp} cultivation. You have {n}.',
+  untilThen: 'Until then you can play ranked matches on the Balanced ladder.',
   reading: 'Looking up your rating',
   rests: 'You left a ranked match. You can search again in {time}.',
+  meets: 'Opponents',
+  one: 'This ladder',
+  both: 'Both ladders',
+  bothText: 'If one of you takes only one ladder, the match counts there. If you both take either, it goes by who has waited longer.',
+  asIfEven: 'In a balanced match you fight as a {calling}.',
+  practise: 'Practise with a bot',
+  practiseText: 'You keep your place in the search, and go to the real match as soon as there is one.',
 
   rules: 'How it counts',
+  ruleEqual: 'Best of three rounds. Both fight with the plain numbers of their class, and nothing of your own goes in.',
+  ruleHalf: {
+    one: 'Against somebody who has not had {n} ranked match here, a win or a loss counts half.',
+    other: 'Against somebody who has not had {n} ranked matches here, a win or a loss counts half.',
+  },
+  ruleBrowser: 'A match does not count between two players who have signed in with the same browser.',
+  ruleShared: 'If you leave a match on this ladder, you wait on the other one as well.',
   ruleMight: `Best of three rounds, with your own ${names.power}. The stronger fighter gains less by winning and loses more.`,
   ruleTwice: 'Only {n} matches with the same opponent count within 24 hours.',
   ruleAsh: '{won} ash for a win, {drawn} for a draw, {lost} for a loss. Together with the Tower you can earn up to {most} a day.',
@@ -49,9 +78,11 @@ export default area({
   leaving: { one: 'If you leave, you cannot search for a ranked match for {n} minute.', other: 'If you leave, you cannot search for a ranked match for {n} minutes.' },
   stay: 'Stay',
   found: 'Ranked match. It begins by itself.',
+  foundEven: 'Balanced ranked match. It begins by itself.',
 
   // After it
   kindOf: `${names.arena}, ranked`,
+  kindFair: `${names.arena}, balanced and ranked`,
   writing: 'Your rating is being updated',
   change: '{from} → {to}',
   twice: 'Counted double',
@@ -65,7 +96,7 @@ export default area({
   again: 'A rematch is unranked.',
   unrated: 'Your rating stays the same.',
   whyOften: 'You two have already played {n} ranked matches within 24 hours.',
-  whySame: 'Both fighters are played by one person.',
+  whySame: 'Both fighters have been played in the same browser.',
   whyUnlinked: 'One of you no longer has an account.',
   whyClosed: 'The season had ended.',
 

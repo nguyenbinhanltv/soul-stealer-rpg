@@ -9,7 +9,7 @@ import { Books, Reader, booksSchema, type Keep } from './books';
 import { askErase, clearJournals, erase, eraseSchema, forgetRest, keepHero, nextErasure } from './erase';
 import { hallSchema, transact, type HallRequest } from './hall';
 import { nearest, shadowOf } from './shadow';
-import { boardOf, judge, leave, rankSchema, standingOf, tidyRanks } from './ranked';
+import { boardOf, evenSchema, evenVersion, judge, leave, rankSchema, seenIn, standingOf, tidyRanks } from './ranked';
 import { switchesOf, type Switches } from './switches';
 import { calendarOf, climb, seasonsOf, termsSchema, termsVersion, wear } from './terms';
 import { leftToday } from './rewards';
@@ -86,7 +86,7 @@ import {
 } from '../../src/world/build';
 import { origin, type Point } from '../../src/world/shore';
 import { FORMER, VERSION } from '../../src/world/protocol';
-import type { BoardId } from '../../src/world/ranks';
+import { ladderOf, ladders, type BoardId, type Ladder, type Standings } from '../../src/world/ranks';
 import { brings, detailOf, joined, readSaid, say, wordsOf, type Detail, type Saying, type Word } from '../../src/world/say';
 import type { Slot } from '../../src/slots';
 import type { GateState, Settlement, ZoneState } from '../../src/world/zone';
@@ -118,6 +118,8 @@ export type Account = Device & {
   /** The same as data. Missing where an older release has written it. */
   said?: Saying[] | null;
   leaving?: number;
+  /** Came with an account alone, without an invitation, so no region lets them in. */
+  arenaOnly?: true | null;
   /** This visit has lengthened the session, so the cookie has to last longer too. */
   renewed?: boolean;
 };
@@ -140,6 +142,7 @@ function prize(h: Hero, ash: number) {
   return brings(say('receipts.arena', { ash }), { ash });
 }
 /** An older release writes a receipt without data, and its sentence stands for it then. */
+const arenaOnly = '(SELECT true FROM world_arena_guest g WHERE g.fighter=c.id) AS "arenaOnly"';
 const lastSaid = `(SELECT CASE WHEN r.message=c.receipt THEN r.detail->'said' END FROM world_receipt r
  WHERE r.character_id=c.id ORDER BY r.revision DESC LIMIT 1) AS said`;
 /** What the audit compares with the last receipt that holds the whole bench, and with the last one that holds the robes,
@@ -204,6 +207,10 @@ export class WorldStore implements Readonly<Switches> {
   readonly tower: boolean;
   readonly season: boolean;
   readonly ranks: boolean;
+  /** An account alone is enough for the arena, for those that the preview takes in. */
+  readonly evens: boolean;
+  /** A ladder of its own for that. */
+  readonly fairs: boolean;
   /** Whether the tables for it are there: since accounts were open for the first time, whatever is switched off later. */
   private towers = false;
   private readonly preview: Set<string>;
@@ -230,7 +237,7 @@ export class WorldStore implements Readonly<Switches> {
   committed = 0;
   private readonly queued: number[] = [];
   constructor(url: string, stop: (err: Error) => void, modes = '', preview = '') {
-    ({ accounts: this.accounts, tower: this.tower, season: this.season, ranks: this.ranks, flags: this.flags } = switchesOf(modes));
+    ({ accounts: this.accounts, tower: this.tower, season: this.season, ranks: this.ranks, evens: this.evens, fairs: this.fairs, flags: this.flags } = switchesOf(modes));
     this.preview = new Set(
       preview
         .split(',')
@@ -271,6 +278,7 @@ export class WorldStore implements Readonly<Switches> {
     if (this.towers) await this.db.query(towerSchema);
     await this.db.query(tasksSchema);
     await this.db.query(termsSchema);
+    await this.db.query(evenSchema);
     await this.db.query('SET statement_timeout=5000');
     await align(this.db);
     // Snapshot the whole cohort before opening the listener, including dormant heroes. Whoever came after the realm had
@@ -283,7 +291,7 @@ export class WorldStore implements Readonly<Switches> {
       CREATE TABLE IF NOT EXISTS world_opening(
         feature text PRIMARY KEY, at timestamptz NOT NULL DEFAULT now());
       INSERT INTO world_migration(version) SELECT v FROM generate_series(1,${schemaVersion}) v
-        WHERE ${this.towers} OR v<>${towerVersion} UNION VALUES (${boardsVersion}),(${tasksVersion}),(${termsVersion}) ON CONFLICT DO NOTHING`);
+        WHERE ${this.towers} OR v<>${towerVersion} UNION VALUES (${boardsVersion}),(${tasksVersion}),(${termsVersion}),(${evenVersion}) ON CONFLICT DO NOTHING`);
     if (this.flags.includes('realm')) {
       await this.db.query(
         `INSERT INTO world_realm_start(id,xp)
@@ -367,25 +375,49 @@ export class WorldStore implements Readonly<Switches> {
   arena(id = '') {
     return ['realm', 'arena'].every((f) => this.flags.includes(f as Feature)) && (!this.preview.size || this.preview.has(id));
   }
-  /** The same for the places in it. */
-  ranked(id = '') {
-    return this.ranks && this.arena(id);
+  /** The same for whoever has nothing but an account. */
+  even(id = '') {
+    return this.evens && this.arena(id);
   }
-  standing(id: string) {
-    return this.run(() => standingOf(this.db, id));
+  /** The same for the places in it, on one of the two ladders. */
+  ranked(id = '', of: Ladder = 'own') {
+    return this.plays(of) && this.arena(id);
+  }
+  private plays(of: Ladder) {
+    return of === 'even' ? this.fairs : this.ranks;
+  }
+  standing(id: string, of: Ladder = 'own') {
+    return this.run(() => standingOf(this.db, id, of));
+  }
+  /** Where somebody stands on each ladder that is open to them. */
+  standings(id: string) {
+    return this.run(() => this.places(id));
+  }
+  private async places(id: string) {
+    const all: Standings = {};
+    for (const of of ladders) if (this.ranked(id, of)) all[of] = await standingOf(this.db, id, of);
+    return all;
+  }
+  /** Whether it has to be known who has played in the same browser: as long as there are places to play for. */
+  get watchful() {
+    return ladders.some((of) => this.plays(of));
+  }
+  /** Somebody with an account has come, in the browser that has this number. */
+  seen(id: string, browser: string) {
+    return this.run(async () => void (await seenIn(this.db, id, digest(browser))));
   }
   /** Somebody has left a match for the place before it began. */
-  desert(match: string, id: string, opponent: string, calling: Calling) {
+  desert(match: string, id: string, opponent: string, calling: Calling, of: Ladder = 'own') {
     return this.run(async () => {
-      await leave(this.db, match, id, opponent, calling);
-      return standingOf(this.db, id);
+      await leave(this.db, of, match, id, opponent, calling);
+      return this.places(id);
     });
   }
   /** `term`: of which season, for a page that has the seasons to choose from. */
-  ranking(board: BoardId, page: number | 'mine', me?: string, term?: number) {
+  ranking(board: BoardId, page: number | 'mine', me?: string, term?: number, of: Ladder = 'own') {
     return this.run(async () => {
       const calendar = this.season ? await calendarOf(this.db) : undefined;
-      return { ...(await boardOf(this.db, board, page, me, calendar && term)), ...(calendar?.terms.length && { calendar }) };
+      return { ...(await boardOf(this.db, of, board, page, me, calendar && term)), ...(calendar?.terms.length && { calendar }) };
     });
   }
   /** When the seasons are, for the board server and whoever else asks. Everybody may, so it is read once in a while. */
@@ -397,7 +429,7 @@ export class WorldStore implements Readonly<Switches> {
   private told: { at: number; calendar: ReturnType<typeof calendarOf> } = { at: 0, calendar: Promise.resolve({ now: 0, terms: [] }) };
   /** The same for the page of somebody, with what they have got out of them. */
   seasons(me?: Holder) {
-    const bring = [this.tower && ('tower' as const), this.ranks && ('arena' as const)].filter((mode) => mode !== false);
+    const bring = [this.tower && ('tower' as const), this.ranks && ('arena' as const), this.fairs && ('even' as const)].filter((mode) => mode !== false);
     return this.run(() => seasonsOf(this.db, bring, me));
   }
   /** Shows one of the honours with the name, or none. Undefined for whoever is not signed in. */
@@ -477,7 +509,7 @@ export class WorldStore implements Readonly<Switches> {
         rows: [a],
       } = await this.db.query<Account & { inherited: number }>(
         `SELECT c.id,c.hero,c.place,c.receipt,${lastSaid},floor(extract(epoch from c.erase_at)*1000)::float8 AS leaving,
-         s.xp AS inherited,${sessionColumns} FROM ${session}
+         s.xp AS inherited,${arenaOnly},${sessionColumns} FROM ${session}
          JOIN world_character c ON c.id=k.id LEFT JOIN world_realm_start s ON s.id=c.id`,
         [digest(token)],
       );
@@ -571,13 +603,18 @@ export class WorldStore implements Readonly<Switches> {
   moved(token: string) {
     return this.run(() => movedFrom(this.db, token));
   }
-  /** Makes the fighter of an account that is signed in without one. */
-  enlist(token: string, name: string, calling?: Calling, body?: BodyId) {
+  /** Makes the fighter of an account that is signed in without one. `alone`: without an invitation, so for the arena alone. */
+  enlist(token: string, name: string, calling?: Calling, body?: BodyId, alone = false) {
     return this.run(async () => {
       const id = await enlist(this.db, token, { hero: freshHero(name, calling, body), place: initial() });
       await this.begin(id);
+      if (alone) await this.db.query('INSERT INTO world_arena_guest(fighter) VALUES ($1)', [id]);
       return id;
     });
+  }
+  /** Somebody who came for the arena alone has shown an invitation. From here on they are a fighter like any other. */
+  invited(id: string) {
+    return this.run(() => this.db.query('DELETE FROM world_arena_guest WHERE fighter=$1', [id]));
   }
   closeAccount(token: string) {
     return this.run(() => closeAccount(this.db, token));
@@ -1146,7 +1183,7 @@ export class WorldStore implements Readonly<Switches> {
       for (const e of events)
         if (e.match && (await closeMatch(this.db, e.match))) {
           const b = e.match,
-            verdicts = this.ranks && b.ranked ? await judge(this.db, b) : undefined,
+            verdicts = b.ranked && this.plays(ladderOf(b)) ? await judge(this.db, b) : undefined,
             counts = this.flags.includes('daily_tasks') ? await credited(this.db, b) : undefined;
           for (const { id } of [...b.members, ...(b.subs ?? [])]) {
             const verdict = verdicts?.get(id),

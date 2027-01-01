@@ -50,6 +50,7 @@ export function Choosing({
         calling,
         body: bodyOf(calling, body),
         action: newcomer.confirm ? 'confirm' : undefined,
+        arena: newcomer.arena,
         attempt: tryId(),
       });
       if (ok) {
@@ -97,7 +98,7 @@ export function Choosing({
             {newcomer.invite && <input aria-label={t('entry.invite')} placeholder={t('entry.invite')} name="invite" type="password" required />}
           </div>
           <button type="submit" className="button button--primary display" disabled={busy}>
-            {t(busy ? 'entry.entering' : newcomer.confirm ? 'entry.make' : 'lobby.enterWorld')}
+            {t(busy ? 'entry.entering' : newcomer.confirm ? 'entry.make' : newcomer.arena ? 'lobby.enterArena' : 'lobby.enterWorld')}
             {!touch && <KeyHint pad="start">Enter</KeyHint>}
           </button>
           <p className="world-entry__note" role="status">

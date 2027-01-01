@@ -135,7 +135,7 @@ export async function stage(draw: () => ReactNode) {
   await again();
   const find = (named: string, inside: Knot = body) =>
     all(inside).find((n) => n.nodeType === 1 && (n.attributes.class ?? '').split(' ').includes(named));
-  const button = (label: string) => all(body).find((n) => n.nodeName === 'BUTTON' && n.textContent === label);
+  const button = (label: string, nth = 0) => all(body).filter((n) => n.nodeName === 'BUTTON' && n.textContent === label)[nth];
   return {
     body,
     find,
@@ -144,10 +144,10 @@ export async function stage(draw: () => ReactNode) {
     nodes: () => all(body),
     again,
     text: (inside: Knot = body) => inside.textContent,
-    /** As a finger does it: a locked button takes nothing. */
-    press: (label: string) =>
+    /** As a finger does it: a locked button takes nothing. `nth` of several with the same words, from 0. */
+    press: (label: string, nth?: number) =>
       act(async () => {
-        const b = button(label);
+        const b = button(label, nth);
         if (!b) throw Error('No button ' + label + ' in ' + body.textContent);
         if ('disabled' in b.attributes) return;
         const props = Object.entries(b).find(([key]) => key.startsWith('__reactProps$'))![1] as { onClick?(): void };

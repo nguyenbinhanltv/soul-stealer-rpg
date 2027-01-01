@@ -26,6 +26,7 @@ export default areaLike<typeof english>()({
 
   noMatches: 'Chưa có trận nào.',
   matchId: 'mã {id}',
+  asClasses: '{mine} đấu {theirs}',
   block: 'Chặn',
   blocked: 'Đã chặn',
   report: 'Báo cáo trận',
@@ -52,6 +53,7 @@ export default areaLike<typeof english>()({
   range: `${names.power} từ {a} đến {b}`,
   widened: 'Đã nới tới {n}%: từ {a} đến {b}',
   anybody: 'Gặp bất kỳ ai cũng chọn cân bằng',
+  searchesAs: 'Bạn vào trận là {calling}.',
   strongest: 'Tính theo bộ mạnh nhất của bạn, vì giữa hai hiệp được đổi bộ.',
   within: 'lệch {n}%',
   widens: '{time} nới {n}%',

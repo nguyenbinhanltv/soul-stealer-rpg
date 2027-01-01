@@ -28,7 +28,7 @@ const faults = () => {
   const side = document.querySelector('.lobby__side');
   if (side.scrollHeight > side.clientHeight + 1) out.push('it scrolls by ' + (side.scrollHeight - side.clientHeight));
   if (side.scrollWidth > side.clientWidth + 1) out.push('it is wider than its place by ' + (side.scrollWidth - side.clientWidth));
-  const parts = within('h1, .lobby__language, .lobby__who, .lobby__mode, .lobby__calling, .lobby__arms, .lobby__seasons, .lobby__about, .lobby__told, .lobby__acts > *, .lobby__groups button, .lobby__invite header > *, .lobby__invite > p, .lobby__even, .lobby__invite li:first-child');
+  const parts = within('.lobby__stream, h1, .lobby__language, .lobby__who, .lobby__mode, .lobby__calling, .lobby__arms, .lobby__seasons, .lobby__about, .lobby__told, .lobby__acts > *, .lobby__groups button, .lobby__invite header > *, .lobby__invite > p, .lobby__even, .lobby__invite li:first-child');
   for (const [name, r] of parts) if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) out.push(name + ' is off the screen');
   for (const [i, part] of parts.entries()) for (const other of parts.slice(i + 1)) if (over(part, other)) out.push(part[0] + ' over ' + other[0]);
   for (const [name, r] of within('button')) if (r.width < 43.5 || r.height < 43.5) out.push(name + ' is too small');
@@ -44,6 +44,7 @@ async function visit({ width = 1280, height = 720, touch = false, session, kept 
   page.on('request', (r) => files.push(new URL(r.url()).pathname));
   await page.addInitScript((kept) => Object.entries(kept).forEach(([key, value]) => localStorage.getItem(key) ?? localStorage.setItem(key, value)), kept);
   if (session) await page.route('**/world/session', (route) => route.fulfill({ json: session }));
+  if (session?.even) await page.route('**/world/waiting', (route) => route.fulfill({ json: { own: 12, even: 34 } }));
   await page.goto(f.origin + '/?try=hub,languages' + more);
   await page.locator('.lobby .button--primary').waitFor();
   const button = (name) => page.locator('.lobby').getByRole('button', { name, exact: true });
@@ -69,8 +70,9 @@ try {
   const guest = await visit();
   await guest.page.getByText('Khách', { exact: true }).waitFor();
   assert.deepEqual(guest.files.filter((path) => /World|\/words-/.test(path)), [], 'The open world was loaded for nothing');
-  assert.match(await guest.mode('Võ Đài').innerText(), /Cần có nhân vật ở Thế Giới Mở/);
-  assert.equal(await guest.mode('Võ Đài').getAttribute('data-shut'), 'true', 'Open to somebody without a character');
+  // With every switch open an account is enough for the arena. What it says without `arena_even` is in tests/lobby.test.ts.
+  assert.match(await guest.mode('Võ Đài').innerText(), /Chỉ cần một tài khoản/);
+  assert.equal(await guest.mode('Võ Đài').getAttribute('data-shut'), null, 'Shut to somebody who needs no more than an account');
   assert.match(await guest.focused(), /button--primary/);
   await guest.mode('Thế Giới Mở').click();
   assert.deepEqual(guest.files.filter((path) => /World/.test(path)), []);
@@ -191,6 +193,26 @@ try {
     leaving: { ...base, name: 'Huyền Sương', linked: true, account: { codes: 8 }, fighter, leaving: Date.UTC(2027, 0, 20) },
     closed: { ...base, closed: true },
   };
+  // Two ways into the arena, a card for each. They say most with a title on both, and with a fighter for one of them only.
+  const place = { rating: 1362, played: 9, costs: 2, term: null },
+    two = { ...people.own, even: true, ranked: place, fair: place };
+  for (const locale of ['vi-VN', 'en-GB'])
+    for (const [name, session] of Object.entries({ two, only: { ...two, arenaOnly: true, invite: true, ranked: undefined }, new: { ...base, even: true, invite: true, account: { codes: 8 } }, stranger: { ...people.guest, even: true } })) {
+      const seen = await visit({ session, kept: { 'hk-world-mode': 'arena' }, locale, still: true });
+      await seen.page.locator('.lobby__looking').nth(1).waitFor();
+      for (const [width, height] of sizes) {
+        await seen.page.setViewportSize({ width, height });
+        for (const i of [0, 1]) {
+          await seen.page.locator('.lobby__stream').nth(i).click();
+          await wait(80);
+          assert.deepEqual(await seen.page.evaluate(faults), [], `${name} in ${locale}, card ${i} at ${width}x${height}`);
+        }
+        await seen.shot(`cards-${name}-${locale.slice(0, 2)}-${width}`);
+      }
+      assert.deepEqual(seen.errors, []);
+      await seen.context.close();
+    }
+  console.log('Two ways into the arena at', sizes.length, 'sizes: OK');
   // In English the names of the stages are the longest, and these two realms have the longest of them.
   const early = { ...people.own, fighter: { ...fighter, xp: 500, passed: 0 } };
   const visits = [...Object.entries(people).map(([name, session]) => [name, session, 'vi-VN']), ['early', early, 'en-GB'], ['guest', people.guest, 'en-GB']];

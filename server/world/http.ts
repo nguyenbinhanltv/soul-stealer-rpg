@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage } from 'node:http';
 import { WebSocketServer } from 'ws';
 import { isBody } from '../../src/world/bodies';
@@ -13,15 +14,17 @@ import { accountName, carried, readCode, same, settling, summary, taken, type Ho
 import type { Purpose, SignIn } from './identity';
 import { refusal, RuleError } from '../../src/world/rules';
 import type { WorldGame } from './game';
-import { guestDays, type WorldStore } from './store';
+import { browserDays } from './ranked';
+import { guestDays, type Account, type WorldStore } from './store';
 import { percentile } from './host';
 import { address as addressOf, Budget, Slots } from './limits';
 import { Reader } from '../receipt';
+import { tidied } from './rename';
 import { accountMark } from './tower';
 import { answerTower, longestOrder } from './towerRoute';
 import { type PlainCode, say, textOf } from '../../src/world/say';
 
-const boardRoute = new RegExp(`^/world/ranks\\?board=(${boards.join('|')})&page=(mine|\\d{1,5})(?:&term=([1-9]\\d{0,5}))?$`);
+const boardRoute = new RegExp(`^/world/ranks\\?board=(${boards.join('|')})&page=(mine|\\d{1,5})(?:&term=([1-9]\\d{0,5}))?(?:&of=(even))?$`);
 /** The body of an order, or null if it is longer than `most` bytes. */
 async function bodyOf(req: IncomingMessage, most: number) {
   const parts: Buffer[] = [];
@@ -56,11 +59,17 @@ export function answer({
 }) {
   const online = new WebSocketServer({ noServer: true, maxPayload: 1024, perMessageDeflate: false });
   const cookie = (r: IncomingMessage) => r.headers.cookie?.match(/(?:^|; *)hk_world=([a-f0-9]{64})(?:;|$)/)?.[1] ?? '';
+  const browserOf = (r: IncomingMessage) => r.headers.cookie?.match(/(?:^|; *)hk_browser=([a-f0-9]{64})(?:;|$)/)?.[1];
+  /** Two accounts that are played in one browser are not two people who fight for a place. So while there are places each browser
+   * has a number that says nothing about anybody, and stays when somebody signs out. */
+  const watched = (a: Account) => store.watchful && a.hero.linked && !a.leaving;
   // Changes, then everything that asks who a cookie belongs to. A journal left open asks again after every reward.
   const changes = new Budget(100),
     visits = new Budget(600),
     // Wrong invitations and codes count together, wherever they come from. Players who are already in are not held up.
-    guesses = new Budget(100);
+    guesses = new Budget(100),
+    // Without an invitation anybody with an account can make a fighter. Many phones share one address, so it is not one or two.
+    newcomers = new Budget(20, Date.now, 20_000, 3_600_000);
   const reads = new Slots(16);
   const leaving = async (token: string) => (await reads.run(() => store.lookup(token)))?.leaving ?? undefined;
   /** The version of the protocol for whoever has just come in with this session. The page heard only of the one before. */
@@ -139,6 +148,12 @@ export function answer({
           '; Path=/world; HttpOnly; SameSite=Strict' +
           (origin.startsWith('https:') ? '; Secure' : ''),
       );
+    const setBrowser = (number: string) =>
+      res.appendHeader(
+        'Set-Cookie',
+        `hk_browser=${number}; Max-Age=${browserDays * 86400}; Path=/world; HttpOnly; SameSite=Strict` +
+          (origin.startsWith('https:') ? '; Secure' : ''),
+      );
     const wrong = (why: PlainCode) => {
       guesses.take('');
       return reply(refusal(why), 403);
@@ -183,6 +198,7 @@ export function answer({
       const from = addressOf(req, header);
       if (req.method === 'GET' && !visits.take(from)) return reply({}, 429);
       // Nothing in it is about anybody, so it takes no session: the board server asks, too.
+      if (store.evens && req.url === '/world/waiting') return req.method === 'GET' ? reply(game.waiting) : reply({}, 405);
       if (season === '/world/terms') return req.method === 'GET' ? reply(await store.calendar()) : reply({}, 405);
       const book = req.method === 'GET' && /^\/world\/journal(?:\?before=(\d{1,15}))?$/.exec(req.url ?? '');
       if (book) {
@@ -201,9 +217,10 @@ export function answer({
       if (ranks) {
         const a = cookie(req) && (await reads.run(() => store.lookup(cookie(req))));
         if (!a || a.leaving) return reply({}, 401);
-        if (!store.ranked(a.id) || (ranks[3] && !store.season)) return reply({}, 404);
+        const of = ranks[4] ? 'even' : 'own';
+        if (!store.ranked(a.id, of) || (ranks[3] && !store.season)) return reply({}, 404);
         const page = ranks[2] === 'mine' ? 'mine' : Number(ranks[2]);
-        return reply(await reads.run(() => store.ranking(ranks[1] as BoardId, page, a.id, Number(ranks[3]) || undefined)));
+        return reply(await reads.run(() => store.ranking(ranks[1] as BoardId, page, a.id, Number(ranks[3]) || undefined, of)));
       }
       const board = store.boards && req.method === 'GET' && lookOf(/^\/world\/boards\?of=([a-z0-9-]{1,20})$/.exec(req.url ?? '')?.[1] ?? '');
       if (board) {
@@ -220,7 +237,7 @@ export function answer({
         const { paid, day: _, ...view } = await reads.run(() => store.tasks(a.id, pay));
         for (const receipt of paid) game.apply(receipt);
         // A run belongs to an account, and the arena lets no guest in (`admitted`).
-        const modes = MODES.filter((mode) => mode === 'world' || (a.hero.linked && (mode === 'tower' ? store.tower : store.arena(a.id))));
+        const modes = MODES.filter((mode) => (mode === 'world' ? !a.arenaOnly : a.hero.linked && (mode === 'tower' ? store.tower : store.arena(a.id))));
         return reply({ ...view, modes, extras: store.extras } satisfies TaskView);
       };
       if (tasks && req.method === 'GET') return answerTasks(false);
@@ -233,6 +250,11 @@ export function answer({
         const me = await holding(token);
         // The browser counts from the day it got the cookie, however often somebody comes back.
         if ((a && a.renewed) || me?.renewed) setCookie(token);
+        if (a && watched(a)) {
+          const number = browserOf(req) ?? randomBytes(32).toString('hex');
+          setBrowser(number);
+          await reads.run(() => store.seen(a.id, number));
+        }
         const moved = store.accounts && token && !a ? await reads.run(() => store.moved(token)) : undefined;
         const proof = signIn.proof(loginKey, token);
         let pending, note: PlainCode | undefined;
@@ -273,12 +295,16 @@ export function answer({
           proof.undo = !!target.undo;
           pending = { target: target.hero, current: a ? summary(a.hero, a.place) : undefined, undo: target.undo };
         }
+        const places = a && !a.leaving && store.watchful ? await store.standings(a.id) : undefined;
         return reply({
           name: a ? a.hero.name : null,
           invite: !!invited,
           callings: store.callings,
           arena: store.arena(a ? a.id : undefined) || undefined,
-          ranked: a && !a.leaving && store.ranked(a.id) ? await store.standing(a.id) : undefined,
+          even: (store.even(a ? a.id : undefined) && !!store.callings.length) || undefined,
+          arenaOnly: (a && a.arenaOnly) || undefined,
+          ranked: places?.own,
+          fair: places?.even,
           boards: store.accounts && a && enabled(a.hero, 'boards') ? (enabled(a.hero, 'runs') ? doorsOf(a.hero) : []) : undefined,
           tower: store.tower && me ? { account: accountMark(me.id), record: await reads.run(() => store.farthest(me)) } : undefined,
           season: store.season ? await reads.run(() => store.seasons(me)) : undefined,
@@ -309,10 +335,11 @@ export function answer({
       if (tasks) return answerTasks(true);
       if (season) {
         const { wear } = JSON.parse(raw) ?? {};
-        if (wear !== null && (typeof wear !== 'string' || !/^(tower|arena)-[1-9]\d{0,5}$/.test(wear))) return reply({}, 400);
+        if (wear !== null && (typeof wear !== 'string' || !/^(tower|arena|even)-[1-9]\d{0,5}$/.test(wear))) return reply({}, 400);
         return (await reads.run(() => store.wear(cookie(req), wear))) ? reply({ worn: wear }) : reply({}, 401);
       }
-      const { name, invite, action, code, set, device, attempt, calling, body } = JSON.parse(raw) ?? {};
+      const { name, invite, action, code, set, device, attempt, calling, body, arena } = JSON.parse(raw) ?? {},
+        called = tidied(name);
       const again = typeof attempt === 'string' && /^[a-f0-9-]{36}$/.test(attempt) ? attempt : undefined;
       const current = cookie(req);
       if (action === 'signin' || action === 'link') {
@@ -352,14 +379,13 @@ export function answer({
         }
         if (creating && guesses.spent('')) return reply({}, 429);
         if (creating && invited && invite !== invited) return wrong('gate.wrongInvite');
-        if (creating && (typeof name !== 'string' || !/^([\p{L}\p{M}0-9 _-]){2,18}$/u.test(name.trim())))
-          return reply(refusal('gate.badName'), 400);
+        if (creating && !called) return reply(refusal('gate.badName'), 400);
         if (creating && calling !== undefined && !store.callings.includes(calling)) return reply(refusal('refusals.classClosed'), 400);
         if (creating && body !== undefined && !isBody(body)) return reply({}, 400);
         signIn.discard(loginKey);
         const data = await store.login(
           { who: proof.who, current, expected: proof.expected, undo: proof.undo, label },
-          creating ? name.trim() : undefined,
+          creating ? called : undefined,
           calling,
           body,
         );
@@ -409,6 +435,17 @@ export function answer({
         setCookie(data.token);
         setLogin('');
         return reply({ ok: true, leaving: data.leaving, account: own(data.account) });
+      }
+      // Whoever came for the arena alone has got an invitation since. Also while nobody new is let in like that.
+      if (action === 'invite') {
+        const a = current && (await reads.run(() => store.lookup(current)));
+        if (!a || a.leaving) return reply(refusal('gate.sessionOver'), 401);
+        if (!a.arenaOnly) return reply({ ok: true });
+        if (guesses.spent('')) return reply({}, 429);
+        if (invited && invite !== invited) return wrong('gate.wrongInvite');
+        await store.invited(a.id);
+        game.invited(a.id);
+        return reply({ ok: true });
       }
       if (action === 'erase' || action === 'keep') {
         const a = current && (await reads.run(() => store.lookup(current)));
@@ -493,18 +530,22 @@ export function answer({
         return reply({ name: data.name, v: await tongue(data.token), leaving: data.leaving });
       }
       if (action !== undefined) return reply({}, 400);
-      if (invited && invite !== invited) return wrong('gate.wrongInvite');
-      if (typeof name !== 'string' || !/^([\p{L}\p{M}0-9 _-]){2,18}$/u.test(name.trim()))
-        return reply(refusal('gate.badName'), 400);
+      // For the arena an account takes the place of the invitation.
+      const alone = arena === true;
+      if (alone && !store.even()) return reply(refusal('gate.arenaInvites'), 409);
+      if (alone && !me) return reply(refusal('gate.sessionOver'), 401);
+      if (!alone && invited && invite !== invited) return wrong('gate.wrongInvite');
+      if (!called) return reply(refusal('gate.badName'), 400);
       if (calling !== undefined && !store.callings.includes(calling)) return reply(refusal('refusals.classClosed'), 400);
       if (body !== undefined && !isBody(body)) return reply({}, 400);
       if (me) {
-        await store.enlist(current, name.trim(), calling, body);
-        return reply({ name: name.trim(), v: await tongue(current) });
+        if (alone && !newcomers.take(from)) return reply(refusal('gate.arenaCrowd'), 429);
+        await store.enlist(current, called, calling, body, alone && !!invited);
+        return reply({ name: called, v: await tongue(current) });
       }
-      const token = await store.create(name.trim(), again, calling, body);
+      const token = await store.create(called, again, calling, body);
       setCookie(token);
-      reply({ name: name.trim(), v: await tongue(token) });
+      reply({ name: called, v: await tongue(token) });
     } catch (e) {
       if (e instanceof RuleError) return reply(refusal(e.said), 409);
       reply({}, e instanceof SyntaxError ? 400 : 503);
@@ -526,6 +567,8 @@ export function answer({
         return socket.destroy();
       if (!visits.take(addressOf(req, header))) return socket.destroy();
       const a = await reads.run(() => store.lookup(cookie(req)));
+      const number = browserOf(req);
+      if (a && number && watched(a)) await reads.run(() => store.seen(a.id, number));
       if (ending() || !a || a.leaving || socket.destroyed) return socket.destroy();
       online.handleUpgrade(req, socket, head, (ws) => {
         ws.on('error', () => ws.terminate());

@@ -79,8 +79,13 @@ export class WorldDepths extends Layers {
     const dark = e.type === 'act' && HUSH[skill ?? '']?.[stage];
     if (dark) this.known.field.hush?.(dark);
     this.middle = skill === 'wheel' && stage < swords.wheel.flies ? e : skill === 'myriad' && stage < swords.myriad.falls ? to : undefined;
-    if (heavy && e.type === 'rush') this.heavy.rush(e, to, face, now);
-    else if (heavy && e.type === 'palm') this.heavy.palm(e, to, face, now);
+    if (heavy && e.type === 'rush') {
+      this.shine?.rush(e, to, face, now);
+      this.heavy.rush(e, to, face, now);
+    } else if (heavy && e.type === 'palm') {
+      this.shine?.palm(e, to, face, now);
+      this.heavy.palm(e, to, face, now);
+    }
     else if (heavy) {
       if (skill === 'quake') this.shine?.quakes(e, stage, face, now);
       else this.shine?.skill(e, stage, face, now);
@@ -117,11 +122,13 @@ export class WorldDepths extends Layers {
     // What a fist does to him comes out behind him already.
     if (this.kit.heavy?.ready && (by === 'fist' || type === 'palm')) {
       if (type === 'act') this.shine?.struck(hit, cut, nth, now);
+      else if (type === 'palm') this.shine?.palmed(hit, cut, ahead, nth, now);
       return;
     }
     // And what comes out of a circle of stone stands round him.
     if (by === 'seal' && this.hand.ready) {
       if (skill === 'grand' && nth < FULL) this.shine?.seized(hit, cut.family, now);
+      if (skill === 'star' && nth < FULL) this.shine?.touch(hit, cut.family ?? 'slash', now);
       return;
     }
     const pierced = skill === 'thrust' || skill === 'issen';

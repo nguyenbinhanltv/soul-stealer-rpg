@@ -289,6 +289,7 @@ export default areaLike<typeof english>()({
   arena: 'Võ Đài',
   evenArena: 'Võ Đài · Cân bằng',
   rankedArena: 'Võ Đài · Đấu hạng',
+  fairArena: 'Võ Đài · Cân bằng · Đấu hạng',
   won: 'Thắng',
   lost: 'Thua',
   drawn: 'Hòa',

@@ -5,7 +5,7 @@ import type { Friend } from '../world/versus';
 import type { Farthest } from '../tower/profile';
 import type { BodyId } from '../world/bodies';
 import type { Calling } from '../world/callings';
-import type { RankBoard, BoardId, Standing } from '../world/ranks';
+import type { BoardId, Ladder, RankBoard, Standing, Standings } from '../world/ranks';
 import type { Dungeon } from '../world/runs';
 import type { Saying } from '../world/say';
 import type { Seasons } from '../world/terms';
@@ -69,8 +69,14 @@ export type Session = {
   said?: Saying[];
   /** The arena is open. */
   arena?: boolean;
+  /** An account alone is enough for it. */
+  even?: boolean;
+  /** The fighter here was made for the arena, without an invitation, and has not shown one since. */
+  arenaOnly?: boolean;
   /** Where the fighter here stands in it. Missing while there is no playing for a place. */
   ranked?: Standing;
+  /** The same on the ladder of equal numbers. */
+  fair?: Standing;
   /** The boards of the open world are open, and beside that of the realms there is one for each of these dungeons. */
   boards?: Dungeon[];
   /** Whoever is signed in where the server keeps the Tower: the mark of the account (`TowerView`), and the farthest run in it. */
@@ -130,13 +136,21 @@ export async function readFriends(signal?: AbortSignal): Promise<Company> {
   return r.json();
 }
 /** A page of a board of the arena, from 0 on, or the one that the own line is on. */
-export async function readRanks(board: BoardId, page: number | 'mine', signal?: AbortSignal, term?: number): Promise<RankBoard> {
-  const r = await fetch(`/world/ranks?board=${board}&page=${page}${term ? `&term=${term}` : ''}`, { signal: any(8000, signal) });
+export async function readRanks(board: BoardId, page: number | 'mine', signal?: AbortSignal, term?: number, of: Ladder = 'own'): Promise<RankBoard> {
+  const r = await fetch(`/world/ranks?board=${board}&page=${page}${term ? `&term=${term}` : ''}${of === 'even' ? '&of=even' : ''}`, { signal: any(8000, signal) });
   if (!r.ok) throw Error('Board unavailable');
   const ranks: RankBoard = await r.json();
   heardNow(ranks.calendar);
   return ranks;
 }
+/** How many look for a match in the arena at this moment, by what both would fight with. */
+export async function readWaiting(signal?: AbortSignal): Promise<Record<Ladder, number>> {
+  const r = await fetch('/world/waiting', { signal: any(8000, signal) });
+  if (!r.ok) throw Error('Arena unavailable');
+  return r.json();
+}
+/** Where somebody stands on the ladders that are open to them. */
+export const placesOf = (session?: Pick<Session, 'ranked' | 'fair'>): Standings => ({ own: session?.ranked, even: session?.fair });
 /** Shows one of the honours of the seasons with the name, by its mark (`markOf`), or none of them. */
 export async function wearHonour(wear: string | null, signal?: AbortSignal): Promise<void> {
   const r = await fetch('/world/season', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ wear }), signal: any(8000, signal) });

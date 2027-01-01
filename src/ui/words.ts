@@ -12,8 +12,9 @@ import { RuleError } from '../world/rules';
 import { listed, numbered, readSaid, say, sign, spot, textOf, thing, type Said, type Saying, type Word } from '../world/say';
 import { voice } from '../world/voice';
 
-/** Whose words a page speaks. Before there were classes the book knew only the sword. */
-const readerOf = (hero: Hero | undefined) => (hero && enabled(hero, 'classes') ? callingOf(hero) : undefined);
+/** Whose words a page speaks. Before there were classes the book knew only the sword. `as` is whom they fight as at the moment,
+ * which in a match with equal numbers need not be what they are. */
+const readerOf = (hero: Hero | undefined, as?: Calling) => (hero && enabled(hero, 'classes') ? (as ?? callingOf(hero)) : undefined);
 /** The dictionary for somebody of a class: a line that this class says in words of its own stands beside the plain one,
  * `cut_fist` beside `cut`, and is taken in its place. */
 export function linesFor(tell: Say, calling: Calling | undefined): Say {
@@ -37,7 +38,7 @@ function readerFor(tell: Say, calling: Calling | undefined): Read {
   return (said) => (typeof said !== 'string' ? listed(said).map(line).join(' · ') : own ? own(said) : said);
 }
 /** The same for a fighter, who reads the words of his class. */
-export const reader = (tell: Say, hero: Hero | undefined): Read => readerFor(tell, readerOf(hero));
+export const reader = (tell: Say, hero: Hero | undefined, as?: Calling): Read => readerFor(tell, readerOf(hero, as));
 /** What is kept or sent with its data and, for pages from before the codes, as a sentence. The data may come from a release
  * that knows more lines than this page. */
 export const kept = (message: string, said: unknown): Word => readSaid(said) ?? message;
@@ -59,19 +60,19 @@ export function wordFrame(f: Frame, read: (said: Word) => string): void {
   scene.acts = scene.acts.map(([id, name], i) => [id, read(kept(name, said && [said.acts[i]]))]);
 }
 /** It stays the same reader until the language or the class changes, so what is made with it can be kept. */
-export function useWords(hero: Hero | undefined): Read {
+export function useWords(hero: Hero | undefined, as?: Calling): Read {
   const tell = useT('world'),
-    calling = readerOf(hero);
+    calling = readerOf(hero, as);
   return useMemo(() => readerFor(tell, calling), [tell, calling]);
 }
 /** The lines that a page says by itself, in the words of the class of whoever opened it. */
-export function useLines(hero: Hero | undefined): Say {
+export function useLines(hero: Hero | undefined, as?: Calling): Say {
   const tell = useT('world'),
-    calling = readerOf(hero);
+    calling = readerOf(hero, as);
   return useMemo(() => linesFor(tell, calling), [tell, calling]);
 }
 /** For plain code, which is asked anew each time. */
-export const wordsNow = (hero: Hero | undefined) => reader(speakers[languageOf('world')], hero);
+export const wordsNow = (hero: Hero | undefined, as?: Calling) => reader(speakers[languageOf('world')], hero, as);
 export const linesNow = (hero: Hero | undefined) => linesFor(speakers[languageOf('world')], readerOf(hero));
 /** Numbers, days and hours, the way the language of the page writes them. */
 export const number = (n: number, digits?: number) => written(languageOf('world'), n, digits);

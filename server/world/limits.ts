@@ -1,6 +1,7 @@
 import type { IncomingMessage } from 'node:http';
 
-/** Requests per minute for each address. One noisy visitor uses up their own allowance, nobody else's. */
+/** So many requests for each address in a minute, or in whatever `window` is. One noisy visitor uses up their own allowance,
+ * nobody else's. */
 export class Budget {
   private used = new Map<string, number>();
   private start = -Infinity;
@@ -8,14 +9,15 @@ export class Budget {
     private limit: number,
     private clock: () => number = Date.now,
     private room = 4000,
+    private window = 60_000,
   ) {}
   private slot(who: string) {
     const now = this.clock();
-    if (now - this.start >= 60000) {
+    if (now - this.start >= this.window) {
       this.start = now;
       this.used.clear();
     }
-    // Past this many addresses in one minute the newcomers share one allowance, so the table cannot grow without end.
+    // Past this many addresses in one window the newcomers share one allowance, so the table cannot grow without end.
     return this.used.has(who) || this.used.size < this.room ? who : '';
   }
   spent(who: string) {

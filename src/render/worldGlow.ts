@@ -1,6 +1,6 @@
 /**
- * With the flag `shine`: the pieces of light that the blows and skills of fists and of a brush are put together from, see worldShineFists.ts and
- * worldShine.ts. That is a flash of a frame or two, petals of metal, lightning, light that stands up, wind that goes round, and what lies on
+ * With the flag `shine`: the pieces of light that the blows and skills of fists and of a brush are put together from, see worldShineFists.ts,
+ * worldShineBrush.ts and worldShine.ts. That is a flash of a frame or two, petals of metal, lightning, light that stands up, wind that goes round, and what lies on
  * the ground.
  */
 import { Color } from 'three';

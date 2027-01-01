@@ -9,7 +9,7 @@ import { initial, type LocationState, type Positions, type Receipt, type WorldSt
 import { freshHero, type Hero } from '../../src/world/build';
 import { features, unlock, type Feature } from '../../src/world/journey';
 import { HZ, key, type Frame, type Input, type Reply } from '../../src/world/protocol';
-import { locks, rating, type Standing } from '../../src/world/ranks';
+import { ladderFlag, ladders, locks, rating, type Ladder, type Standing, type Standings } from '../../src/world/ranks';
 import { textOf } from '../../src/world/say';
 import { battleReceipt, type ArenaView, type FriendsView, type Match } from '../../src/world/versus';
 import type { Settlement } from '../../src/world/zone';
@@ -38,9 +38,15 @@ export async function world({ limit = 4, rooms = 2, hold = false } = {}) {
     fail = vi.fn();
   /** Whose gear the database finds for a shadow, and who has asked for one. */
   const shades = { gear: undefined as Fielded | undefined, asked: [] as string[] };
-  /** Where somebody stands, if a test says so, and who has left a match before it began. */
-  const ranks = { standings: new Map<string, Standing>(), left: [] as string[] };
-  const standing = async (id: string) => ranks.standings.get(id) ?? { term: 0, rating: rating.first, played: 0, costs: locks[0] };
+  /** Where somebody stands on either ladder, if a test says so, and who has left a match before it began, and on which. */
+  const ranks = { standings: new Map<string, Standing>(), fair: new Map<string, Standing>(), left: [] as string[], on: [] as Ladder[] };
+  const standings = async (id: string) => {
+    const all: Standings = {};
+    for (const of of ladders)
+      if (heroes.get(id)?.journey?.features.includes(ladderFlag[of]))
+        all[of] = (of === 'even' ? ranks.fair : ranks.standings).get(id) ?? { term: 0, rating: rating.first, played: 0, costs: locks[0] };
+    return all;
+  };
   const store = {
     restore: async () => null,
     restoreGate: async () => null,
@@ -51,10 +57,11 @@ export async function world({ limit = 4, rooms = 2, hold = false } = {}) {
       shades.asked.push(id);
       return shades.gear;
     },
-    standing,
-    desert: async (_: string, id: string) => {
+    standings,
+    desert: async (_match: string, id: string, _opponent: string, _calling: string, of: Ladder) => {
       ranks.left.push(id);
-      return standing(id);
+      ranks.on.push(of);
+      return standings(id);
     },
     persist: async (events: Settlement[]) => {
       const rows: Receipt[] = [];
@@ -99,7 +106,7 @@ export async function world({ limit = 4, rooms = 2, hold = false } = {}) {
   const people: { drive: () => void }[] = [];
   const join = (
     id: string,
-    { hero = fighter(id), place = {} as Partial<LocationState>, arena = false, resume = '', take = false } = {},
+    { hero = fighter(id), place = {} as Partial<LocationState>, arena = false, resume = '', take = false, arenaOnly = false } = {},
   ) => {
     if (!heroes.has(id)) heroes.set(id, hero);
     const replies: Reply[] = [],
@@ -164,7 +171,7 @@ export async function world({ limit = 4, rooms = 2, hold = false } = {}) {
       },
     });
     me.ws = ws as unknown as typeof me.ws;
-    const account = { id, hero: heroes.get(id)!, place: { ...initial(), ...place }, receipt: '' };
+    const account = { id, hero: heroes.get(id)!, place: { ...initial(), ...place }, receipt: '', ...(arenaOnly && { arenaOnly: true as const }) };
     game.join(ws as unknown as WebSocket, account, take, resume, arena);
     people.push(me);
     return me;

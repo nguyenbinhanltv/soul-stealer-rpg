@@ -3,8 +3,9 @@ import { languageOf, type Say } from '../i18n';
 import { written } from '../i18n/phrase';
 import { useT } from '../i18n/useT';
 import { hasArts, numbersOf } from '../world/bouts';
-import { current, presetCount, type Family, type Hero } from '../world/build';
-import { wearing, type DuelView, type Pairing, type Rival, type Round, type Side } from '../world/versus';
+import { setsIn } from '../world/journey';
+import { current, type Family, type Hero } from '../world/build';
+import { wearing, type ArenaView, type DuelView, type Pairing, type Rival, type Round, type Side } from '../world/versus';
 import { charmName, weaponName } from '../world/compare';
 import { thing } from '../world/say';
 import { Key } from './parts/Button';
@@ -21,6 +22,9 @@ export const facing = (match: Pairing, me: string) => {
   const side = sideOf(match, me);
   return [match.sides[side], match.sides[1 - side]] as const;
 };
+/** As whom somebody fights at the moment, which with equal numbers need not be what they are. */
+export const classOn = (view: ArenaView | undefined, me: string | undefined) =>
+  view?.match && me !== undefined ? facing(view.match, me)[0].calling : undefined;
 /** A machine and a shadow are called what they are, and a shadow only then after whoever lends it their name. */
 export const nameIn = (t: Say, { shade, machine }: Pick<Pairing, 'shade' | 'machine'>, { name }: Pick<Rival, 'name'>) =>
   machine ? t('arena.machine') : !shade ? name : name ? t('arena.shadowOf', { name }) : t('arena.shadow');
@@ -60,7 +64,7 @@ export const Figures = ({ of }: { of: [name: string, value: string][] }) => (
 
 /** What a set changes in a match, which is all that is said of it. With equal strength only the blade is left of it. */
 export function setsOf(hero: Hero, even?: boolean, chosen?: Family) {
-  const sets = hero.presets.slice(0, presetCount(hero)).map((_, i) => {
+  const sets = hero.presets.slice(0, setsIn(hero, even)).map((_, i) => {
     const worn = wearing(hero, i),
       // The set he came with goes by the blade he has chosen for the match, and any other by its own first one.
       blade = thing(i === hero.active && chosen ? chosen : current(worn).pair[0]),

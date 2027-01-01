@@ -7,6 +7,7 @@ import WebSocket from 'ws';
 import { accountMark, importDays } from '../../server/world/tower';
 import { boardsVersion } from '../../server/world/boards';
 import { tasksVersion } from '../../server/world/tasks';
+import { evenVersion } from '../../server/world/ranked';
 import { termsVersion } from '../../server/world/terms';
 import { checkWallets } from '../../server/world/books';
 import { longestOrder } from '../../server/world/towerRoute';
@@ -102,8 +103,8 @@ describe.skipIf(!url)('the Tower on the account', () => {
     });
     await lodge(async (_t, _pg, store, reopen) => {
       expect([store().accounts, store().tower]).toEqual([true, true]);
-      // Playing for a place hangs on accounts as well.
-      const every = store().flags.filter((f) => f !== 'ranked');
+      // Playing for a place hangs on accounts as well, and so does the arena for whoever has nothing else.
+      const every = store().flags.filter((f) => !['ranked', 'arena_even', 'ranked_even'].includes(f));
       await reopen('all');
       expect([store().accounts, store().tower, store().flags]).toEqual([false, false, every]);
       // It hangs on accounts, so without them there is none.
@@ -753,7 +754,7 @@ it.skipIf(!url)('comes into a database of version 6 without touching anything th
     }
     expect((await store().lookup(guest))!.hero.name).toBe('Khách');
     expect((await store().towerOf(owner.token))!.view.version).toBe(0);
-    expect((await rows(pg, 'SELECT version AS v FROM world_migration ORDER BY 1')).map((r) => r.v)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, boardsVersion, tasksVersion, termsVersion]);
+    expect((await rows(pg, 'SELECT version AS v FROM world_migration ORDER BY 1')).map((r) => r.v)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, boardsVersion, tasksVersion, termsVersion, evenVersion]);
   }), 60_000);
 
 it.skipIf(!url)('balances to the last bit of ash after five hundred runs, imports and orders in any order', () =>

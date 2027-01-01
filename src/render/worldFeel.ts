@@ -1,6 +1,6 @@
 /** What the flag `feel` makes of the blows of everybody in sight, see world/feel.ts for how they go and frames.ts for how much. */
 import type { Heard, Marks } from '../world/frames';
-import { aimOf, Blow, feltIn, heldBy, reaches, thrown, within, type Aim } from '../world/feel';
+import { aimOf, Blow, feltIn, heldBy, met, reaches, thrown, within, type Aim } from '../world/feel';
 import { swung } from '../world/hand';
 import { downs } from '../world/moves';
 import { blowOf, HZ, type Effect, type Frame, type Pose } from '../world/protocol';
@@ -216,9 +216,8 @@ export class WorldFeel {
     }
     for (const [who, list] of aims) this.aimed.set(who, list);
     for (const e of events) if (e.type === 'hit' && (frame.duel || !e.hurt)) this.keep(e, frame, self, all, now);
-    // His own third cut has something low under it, once it has met somebody. A rival whom he hits is told of as hurt.
-    const met = (e: Effect) => e.type === 'hit' && !!e.amount && (e.hurt ? !!e.remote && !!e.hostile : !e.remote),
-      { low } = feltIn({ calling: self.calling, anim: 'slash_3' })!.feel;
+    // His own third cut has something low under it, once it has met somebody.
+    const { low } = feltIn({ calling: self.calling, anim: 'slash_3' })!.feel;
     if (low && events.some((e) => e.type === 'swing' && !e.remote && e.amount === 3) && events.some(met)) this.tell.hear({ type: 'swing', x: self.x, z: self.z, heard: low });
     // Only that somebody came to it straight out of a dash is news.
     return events.flatMap((e) => (e.type !== 'swing' || !this.told(e, self, all, now) ? [e] : e.chained ? [{ ...e, told: 'echo' as const }] : []));

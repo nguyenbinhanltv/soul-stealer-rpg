@@ -8,6 +8,7 @@ const few = 'chưa đủ số liệu';
 // As often as this in seven days, two fighters or two guilds may be playing for the medals and not against each other.
 const often = 5;
 const blades = { slash: 'Nguyệt Đao', pierce: 'Kinh Lôi', crush: 'Phá Sơn' };
+const callings = { fist: 'Võ phu', sword: 'Kiếm Sĩ', seal: 'Trận sư' };
 const day = 86400000;
 
 const percent = (x) => Math.round(x * 1000) / 10;
@@ -46,6 +47,8 @@ function pairs(rows) {
       ids: ids.map((id) => id.slice(0, 8)),
       war: all[0].war,
       matches: all.length,
+      // For a place, where the same two count only so often a day on each ladder.
+      ranked: { own: all.filter((m) => m.ranked && !m.even).length, even: all.filter((m) => m.ranked && m.even).length },
       week,
       wins: ids.map((id) => winners.filter((w) => w === id).length),
       // Two who take turns at winning change the winner almost every time.
@@ -56,6 +59,14 @@ function pairs(rows) {
   }
   return list.sort((a, b) => b.week - a.week || b.matches - a.matches).slice(0, 20);
 }
+/** How often each of these wins against another one, out of the matches in which `of` names both. */
+const rates = (names, list, of) =>
+  Object.fromEntries(
+    Object.entries(names).map(([k, name]) => {
+      const own = list.filter((m) => of(m).includes(k));
+      return [name, rate(own.filter((m) => of(m)[m.winner] === k).length, own.length)];
+    }),
+  );
 /** `rows` in the order of time, `at` in milliseconds. */
 export function judge(rows) {
   const wars = rows.filter((m) => m.war),
@@ -75,6 +86,23 @@ export function judge(rows) {
     forfeits: list.filter((m) => m.forfeited).length,
     draws: list.filter((m) => m.winner === null).length,
   });
+  const arena = duels.filter((m) => m.arena),
+    counts = new Set(fair),
+    judged = (list) => ({ matches: list.length, judged: list.filter((m) => counts.has(m)).length }),
+    counted = judged(arena);
+  // Two ladders, each with matches that count for a place and others. The balance of the callings has to hold on either.
+  const ladder = (even) => {
+    const all = arena.filter((m) => !!m.even === even);
+    return {
+      plain: judged(all.filter((m) => !m.ranked)),
+      ranked: judged(all.filter((m) => m.ranked)),
+      callings: rates(
+        callings,
+        all.filter((m) => counts.has(m) && m.winner !== null && uneven(m.callings)),
+        (m) => m.callings,
+      ),
+    };
+  };
   return {
     ...(rows.length ? { from: new Date(rows[0].at).toISOString(), to: new Date(rows.at(-1).at).toISOString() } : {}),
     duels: {
@@ -82,14 +110,12 @@ export function judge(rows) {
       judged: fair.length,
       medianSeconds: median(fair),
       // Between two different blades only, or every blade would lose as often as it wins.
-      blades: Object.fromEntries(
-        Object.entries(blades).map(([k, name]) => {
-          const own = crossed.filter((m) => m.blades.includes(k));
-          return [name, rate(own.filter((m) => m.blades[m.winner] === k).length, own.length)];
-        }),
-      ),
+      blades: rates(blades, crossed, (m) => m.blades),
       touchAgainstDesktop: rate(mixed.filter((m) => m.touch[m.winner]).length, mixed.length),
     },
+    // What the first season waits for (docs/mmorpg/ranked.md).
+    arena: { ...counted, enough, missing: Math.max(0, enough - counted.judged) },
+    ladders: { own: ladder(false), even: ladder(true) },
     wars: { ...sample(wars), medianSeconds: median(wars.filter((m) => !m.forfeited)) },
     often: pairs(rows),
   };

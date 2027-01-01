@@ -59,7 +59,7 @@ const accounts = ['world_identity', 'world_account', ...parts.map((k) => 'world_
 /** What it has of the Tower, which the released version may not know at all. */
 const towers = ['world_tower', 'world_tower_link', 'world_tower_run', 'world_tower_import', 'world_settings'];
 /** Playing for a place in the arena, which it may not know either. */
-const ranks = ['world_rank', 'world_rank_match', 'world_rank_term'];
+const ranks = ['world_rank', 'world_rank_match', 'world_rank_term', 'world_rank_even', 'world_rank_even_match', 'world_arena_guest', 'world_browser'];
 /** What the seasons have left with somebody. */
 const terms = ['world_term_climb', 'world_term_honour'];
 const since = (start) => Math.round(performance.now() - start);
@@ -138,6 +138,19 @@ async function seedRanks(sql, fighter) {
      from world_account a,(values (null,1032),('unfought',1000)) v(why,rated) where a.fighter=$1`,
     [fighter],
   );
+  // The same fighter with equal numbers, who came with an account alone.
+  await sql(
+    `insert into world_rank_even(fighter,term,board,rating,played,won,drawn)
+     select $1,term,board,rating,played,played/2,1 from (values (1,'all',1108,6),(1,'seal',1108,6),(2,'all',968,1),(2,'fist',968,1)) v(term,board,rating,played)`,
+    [fighter],
+  );
+  await sql(
+    `insert into world_rank_even_match(match,fighter,account,opponent,term,calling,rating_before,rating_after)
+     select gen_random_uuid(),$1,id,gen_random_uuid(),2,'fist',1000,968 from world_account where fighter=$1`,
+    [fighter],
+  );
+  await sql('insert into world_arena_guest(fighter) values ($1)', [fighter]);
+  await sql("insert into world_browser(fighter,browser) values ($1,'disabled')", [fighter]);
   await sql(
     `insert into world_receipt(character_id,source,command,message,revision,xp,ash)
      select id,'arena/'||(select match from world_rank_match where why is null),'ranked','Võ Đài · +20 tro',(hero->>'version')::int+1,(hero->>'xp')::int,(hero->>'ash')::int+20
@@ -158,7 +171,8 @@ async function seedTerms(sql, fighter) {
     [fighter],
   );
   await sql(
-    `insert into world_term_honour(account,term,mode,title,reached,worn) select id,1,'tower','watch3',21,true from world_account where fighter=$1`,
+    `insert into world_term_honour(account,term,mode,title,reached,worn)
+     select id,1,mode,title,reached,worn from world_account,(values ('tower','watch3',21,true),('even','river',1108,false)) v(mode,title,reached,worn) where fighter=$1`,
     [fighter],
   );
 }
@@ -371,9 +385,15 @@ try {
     summary.rollback = baseline.commit.slice(0, 7);
   }
   server = await serve(copy, { features: 'all,account,tower,season' });
+  // They came with an account alone. That still keeps them to the arena, until they hand in an invitation.
+  assert.equal((await server.session(undefined, player.cookie)).body.arenaOnly, true);
+  assert.equal((await server.session({ action: 'invite' }, player.cookie)).status, 200);
   const next = await server.connect(player);
   const after = await snapshot(copy.connection);
-  for (const k of [...accounts, ...towers, ...ranks, ...terms]) assert.deepEqual(after[k], before[k], 'Changed rows in ' + k);
+  // Every visit from a browser that has no number yet gets one, and this check brings none along.
+  const old = after.world_browser.filter((row) => before.world_browser.includes(row));
+  for (const k of [...accounts, ...towers, ...ranks, ...terms])
+    assert.deepEqual(k === 'world_browser' ? old : after[k], k === 'world_arena_guest' ? [] : before[k], 'Changed rows in ' + k);
   // Where they stand is read from what came back, and both limits still know of the matches.
   const place = await (await fetch(server.api + '/world/ranks?board=all&page=mine', { headers: { Cookie: player.cookie } })).json();
   assert.deepEqual([place.term, place.total, place.you.place, place.you.rating], [2, 1, 1, 1032]);

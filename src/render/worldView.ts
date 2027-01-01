@@ -701,7 +701,7 @@ export class WorldView {
     if (!fresh && self.hp < this.lastHp) this.pipeline.feedback.hurt = 0.62 * this.cast.flash;
     this.lastHp = self.hp;
     this.shown = frame;
-    if (flags.layers) frame = { ...frame, events: withCuts(frame.events) };
+    if (flags.layers) frame = { ...frame, events: withCuts(frame.events, flags.shine) };
     const { feel } = this;
     if (feel) frame = { ...frame, events: feel.receive(frame, self, all) };
     else if (frame.areaPreview && !frame.duel) {
