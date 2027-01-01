@@ -74,7 +74,7 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | mada | 8.5 | 8.5 | 8.5 | 9 | 9 | 7.4 | **8.7** | Done; linen on her shoulders still takes much of the spring's pink |
 | gate | 9 | 8.5 | 8.5 | 8.5 | 8 | 8.0 | **8.5** | Done; eighteen thousand triangles and six draws are much for one foe |
 | elites | 8.7 | 8.5 | 8.7 | 8.8 | 8.5 | 8.3 | **8.6** | Done; the break of a shield is still a plain ring |
-| warden | 8.5 | 9 | 8.8 | 9 | 8.5 | 7.8 | **8.8** | Roof of a lantern printed where he lands and calls; during the barrage it is half hidden under him |
+| warden | 8.5 | 9 | 8.9 | 9 | 8.5 | 7.8 | **8.8** | Arts of all four seasons judged; autumn now leaves ink, foam and leaves |
 | rival | 9 | 8.5 | 8.5 | 9 | 8.5 | 7.3 | **8.7** | Lining of the coat still a little pale from one side; all blows of both phases seen |
 | dragon | 9 | 8.5 | 8.9 | 9 | 8 | 7.9 | **8.7** | Bow waves and teeth of foam at the bite; coil and jets judged and left |
 | giant | 9 | 8.5 | 8.9 | 8.9 | 8 | 8.3 | **8.7** | Seal of the hand, seam of the palms; gnaw not seen yet |
@@ -88,8 +88,7 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 
 Lords and frequent foes first, then the lowest score.
 
-1. warden: arts of summer, autumn and winter are being judged; the one of autumn looks empty
-2. giant: gnaw has not been seen yet
+1. giant: gnaw has not been seen yet
 
 ## Notes for whoever goes on
 
@@ -491,3 +490,19 @@ Lords and frequent foes first, then the lowest score.
 **Numbers.** Ten seconds of a fight, second phase, high: 95 draw calls (P95 98, most 111), 1,136,600 triangles, 156 programs, 178.8 MB, the same as without it. P50 12.0 ms against 13.2. Low: 60 calls, 482,670 triangles, 115 MB; P50 in four turns 9.1, 4.5, 8.1, 11.9 ms against 5.3, 5.8, 8.2, 8.0 without it, with the processor at 100 % from other programs: not told apart from noise.
 
 **Not seen.** A bite over bare stone: there are no bow waves there, and the teeth are written on the stone.
+
+### 25 · warden: the cuts of autumn (effect)
+
+**Weakness.** Arts of all four seasons judged. Spring grows blossoms, summer bamboo, winter ice. Autumn, named after the crimson leaf, had lines of light that went out after a third of a second and left nothing, and the leaves were too small to be seen from the camera of the game. Score of this art before: 7.9. The other three: 8.7 to 9, left alone.
+
+**Research.** A cut that is only light has no weight; a stroke of the brush that stays for a moment after it has both. It has to be dark, because the next figure is already being shown in red while this one fades. Petals, stalks and ice are things of the season standing in the figure; for autumn that can only be leaves, and they are read by their outline, so a few large ones do more than many small ones.
+
+**What changed.** `maples.ts`. Every cut writes one stroke from rim to rim in under a tenth of a second, ink on stone and foam on the pond, which run into each other at the edge of the stone. It is dark after a fifth of a second and gone after one. Leaves two and a half times as large as those of a footstep fly up along every cut and most of them where the cuts cross. A leaf of maple printed at the crossing was tried and taken out: it could not be told from the cuts.
+
+**Files.** `src/render/vfx/maples.ts` (new), `debris.ts` (size of a burst), `index.ts`. Behind `savage`.
+
+**Seen.** All three figures in autumn, high and low.
+
+**Numbers.** Ten seconds of a fight, second phase, autumn, high: 94 draw calls (P95 99, most 116) as before, 1,125,825 triangles against 1,123,577, 156 programs, 182.4 MB as before. P50 in turns 8.5 and 6.7 ms against 11.3 and 7.7 without it. Low: 58 calls, 498,313 triangles, 118.6 MB, P50 5.2 ms.
+
+**Not seen.** The art while the ronin stands at the rim, where cuts are short.
