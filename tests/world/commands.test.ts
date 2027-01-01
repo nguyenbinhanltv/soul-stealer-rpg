@@ -155,6 +155,7 @@ const sorted: [file: string, from: string, name: string, Sorted][] = [
         keep: 'calls the erasing off',
         ...all('ends a session or a code of a device, and signing in starts another', 'revoke', 'logout', 'cancel'),
         issue: 'refused for a linked fighter, so for every account',
+        invite: 'lets the fighter into the open world as well, and takes nothing from it',
       },
       closed: {
         codes: 'new codes would throw away those of the owner',
