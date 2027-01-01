@@ -1801,10 +1801,10 @@
     },
     "seal-f": {
       "file": "seal-f.glb",
-      "bytes": 1699700,
-      "sha256": "947b062ac3418c98a893f4dca0f2023d4dc6781244395e2eadeb0c64adddbbf0",
+      "bytes": 1698276,
+      "sha256": "aedf6ff24fa4e765b5ec5734dcdf5f580ecb3f26a0d791395007d2110f21923e",
       "triangles": 33802,
-      "vertices": 24140,
+      "vertices": 24064,
       "drawCalls": 7,
       "bounds": {
         "min": [
@@ -2013,8 +2013,8 @@
     },
     "seal-m": {
       "file": "seal-m.glb",
-      "bytes": 1618764,
-      "sha256": "dd090419f0cca8b5b686243a7b77a5a63cd96eaffb2cb3432b8651c7ed4c204a",
+      "bytes": 1619556,
+      "sha256": "ced498425e07263d19c20e9f975935d208cefc3a2e6fdee885570f9672485a88",
       "triangles": 34491,
       "vertices": 22969,
       "drawCalls": 7,
@@ -2302,10 +2302,10 @@
     },
     "sword-f": {
       "file": "sword-f.glb",
-      "bytes": 2345212,
-      "sha256": "75a75199c5cea3a0666254c6abf4b4266bc58d7f5345abaec92c60e681bfb0ec",
-      "triangles": 32972,
-      "vertices": 25969,
+      "bytes": 2345244,
+      "sha256": "e3eb40d5db85b43dd5ef2b63d2976e9084d28cff60709854393209351499e82b",
+      "triangles": 32973,
+      "vertices": 25946,
       "drawCalls": 13,
       "bounds": {
         "min": [
@@ -2520,10 +2520,10 @@
     },
     "sword-m": {
       "file": "sword-m.glb",
-      "bytes": 2444012,
-      "sha256": "eb2b34b36d460d2641d10abef60787a38c85447cc8e60803fab5633bfe1259e4",
-      "triangles": 33379,
-      "vertices": 27077,
+      "bytes": 2440344,
+      "sha256": "450e4d4cddc69a50d05733f3cca86eb02d0f88c25a30426f09fadbf83f695653",
+      "triangles": 33383,
+      "vertices": 26952,
       "drawCalls": 13,
       "bounds": {
         "min": [
