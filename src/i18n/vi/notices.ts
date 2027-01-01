@@ -165,6 +165,8 @@ export default areaLike<typeof english>()({
   beyondName: 'Sát Khí',
   reelsName: 'Thế của trùm',
   reels: 'Đòn nặng lấp vạch dưới máu nó: đầy vạch là nó loạng choạng',
+  midwayName: 'Nửa máu',
+  midway: 'Tới vạch giữa nó gầm, thế bạn đã dồn mất hết',
   lampsName: 'Hoa Đăng',
   lamps: 'Mỗi trùm ngã xuống để lại một ngọn đèn trên mặt hồ',
   heat: 'Hồn làm đầy vòng quanh chân dung: đòn mạnh và nhanh hơn',

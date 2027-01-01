@@ -427,6 +427,13 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 | It stands inside the picture on the right side, and a lane further in where an arrow points that way | `tests/beckons.test.ts` |
 | In the real page, for each calling: it is there, goes when the bell comes into the picture, and steps back before a blow | `node scripts/verify/tower-beckons.mjs`, with `--try=-beckons` as well |
 
+**`midway`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| The mark stands where every lord changes, and the roar empties his balance and lets no blow through, as the words say | `tests/midway.test.ts`, which also plays a run of every calling |
+| In the real page, at four sizes, with a note over the fight and without: the mark and the cracks lie on the bar and on no word, the mark lights up, and goes once he has changed | `node scripts/verify/tower-midway.mjs`, with `--try=-midway` as well |
+
 **`layers`**
 
 | What has to hold | What shows it |

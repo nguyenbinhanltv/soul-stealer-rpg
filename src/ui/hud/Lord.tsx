@@ -11,13 +11,14 @@ import { useVoice } from '../voice';
 import { FAREWELL_MS } from './BossBar';
 import { useLook } from './Skills';
 
-/** The art he is calling on, or else that he stands open, or else what they call him. */
+/** The art he is calling on, or else that he stands open, or that nothing touches him, or else what they call him. */
 function Line({ epithet }: { epithet: string }) {
   const t = useVoice();
   const ends = useLook()?.ends ?? 'dash';
   const art = useHud((s) => s.boss?.art ?? null);
   const open = useHud((s) => s.boss?.open ?? false);
   const last = useHud((s) => s.last);
+  const roars = useHud((s) => s.boss?.roars ?? false);
   if (art) {
     return (
       <span key={art.name} className="boss__art">
@@ -33,7 +34,7 @@ function Line({ epithet }: { epithet: string }) {
       </span>
     );
   }
-  return <span>{ofLord(t, epithet)}</span>;
+  return <span>{roars ? t('fight.roars') : ofLord(t, epithet)}</span>;
 }
 
 /** How near he is to reeling: it grows from the middle, and once it has reached both ends he reels. */
@@ -65,6 +66,7 @@ export function Lord({ children }: { children?: ReactNode }) {
   const { shown: phase } = useLinger(useHud((s) => s.boss?.phase ?? null), FAREWELL_MS);
   const hp = useHud((s) => s.boss?.hp ?? 0);
   const cracks = useHud((s) => s.boss?.cracks ?? 0);
+  const near = useHud((s) => s.boss?.midway === 'near');
   if (!name) return children;
   const now = phase ?? 1;
   return (
@@ -73,7 +75,7 @@ export function Lord({ children }: { children?: ReactNode }) {
         label={t('fight.boss')}
         leaving={leaving}
         foes={[{ id: name, name, label: t('fight.bossHealth', { name }), hp, text: percent(hp), cracks, below: <Balance name={name} /> }]}
-        stages={{ now, of: 2, says: t('fight.phase', { phase: now }) }}
+        stages={{ now, of: 2, says: t('fight.phase', { phase: now }), near }}
         line={<Line epithet={epithet ?? ''} />}
       >
         {!leaving && children}
