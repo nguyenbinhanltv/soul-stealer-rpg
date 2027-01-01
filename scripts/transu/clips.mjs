@@ -162,12 +162,12 @@ const SPRINT = {
   foot_L: steps(FLEET, 0.075, 5, 0.5),
   curl: still(0.8),
   // The brush lies level beside the body, its head behind, on a bent elbow, as at a sprint: held up past the shoulder it stood between the camera and the face, and with the arm straight it swept through the thigh at every stop.
-  sword: [[0.02, [-83, -15, 0.61]], [0.27, [-90, -21, 0.674]], [0.52, [-90, -11, 0.821]], [0.77, [-83, -8, 0.823]]],
+  sword: [[0.02, [-74, 3, 0.65]], [0.27, [-74, -3, 0.727]], [0.52, [-83, 1, 0.864]], [0.77, [-88, 0, 0.892]]],
   blade: [[0.02, [-174, 0]], [0.27, [-179, -7]], [0.52, [-172, -5]], [0.77, [-177, 7]]],
-  elbow_R: still(-38),
-  // The free hand comes past the hip at the waist: in the first strides after a walk the knee under it is up sooner than here.
-  hand: [[0.02, [64, -23, 0.58]], [0.27, [122, -26, 0.798]], [0.52, [64, -37, 0.687]], [0.77, [24, -15, 0.753]]],
-  elbow_L: still(-5),
+  elbow_R: still(-72),
+  // Both hands stay a hand above the hips: in a match the legs run sideways under a body that faces the rival, and a raised thigh goes wherever they go.
+  hand: [[0.02, [62, -12, 0.542]], [0.27, [127, -10, 0.715]], [0.52, [67, -20, 0.54]], [0.77, [28, 2, 0.678]]],
+  elbow_L: still(7),
 };
 
 const FIRST = { slash_1: [22 / 60, STROKE_1], slash_2: [22 / 60, STROKE_2] };
