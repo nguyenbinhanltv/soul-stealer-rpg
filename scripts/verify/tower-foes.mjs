@@ -232,6 +232,11 @@ const SCENES = {
       sim.show({ sort: 'foe', kind: o.kind }, false);
       for (let i = 0; i < 170; i++) await t.step(i > 165);
       const foe = t.foe(o.kind);
+      if (o.trait) {
+        // The book knows no elites.
+        Object.assign(foe, { trait: o.trait, radius: foe.radius * 1.2, height: foe.height * 1.2 });
+        for (let i = 0; i < 90; i++) await t.step(i > 80);
+      }
       const size = o.near ?? Math.max(1.3, foe.height), tiles = [];
       sim.state.player.x = 99;
       for (const [words, yaw, pitch, far, lift] of [['front', 0, 0.12, 2.9, 0.5], ['three quarters', 0.8, 0.2, 2.9, 0.5], ['side', Math.PI / 2, 0.12, 2.9, 0.5], ['back', Math.PI * 0.85, 0.2, 2.9, 0.5], ['face', 0.35, 0.05, 1.35, 0.78], ['from above', 0.4, 0.82, 3.2, 0.45]]) {
@@ -240,6 +245,49 @@ const SCENES = {
         tiles.push({ picture, crop: [(picture.width - w) / 2, 0, w, picture.height], words });
       }
       return { sheet: t.sheet([{ tiles: tiles.slice(0, 3) }, { tiles: tiles.slice(3) }], [528, 480], `${o.kind} · ${o.season} · ${o.quality} ${o.try}`) };
+    }, options),
+
+  /** One of each trait among three others, as the game shows it and from close by: how it stands, and what it does by its trait. */
+  elites: (page, options) =>
+    page.evaluate(async (o) => {
+      const t = window.tools, { sim } = window.__HON_KIEM__, rows = [];
+      for (const trait of ['aegis', 'volatile', 'shade']) {
+        await t.begin({ ...o, trait });
+        const { enemies, player } = sim.state;
+        enemies.length = 0;
+        Object.assign(player, { x: 0, z: 3.4, facing: Math.PI });
+        const id = sim.debug.spawn(o.kind, 0, -1.2, trait), it = () => sim.state.enemies.find((e) => e.id === id);
+        for (const [x, z] of [[-2.4, -2.2], [2.5, -2], [0.4, -3.6]]) sim.debug.spawn('husk', x, z);
+        const far = [], close = [];
+        let spot = { x: 0, y: 0, z: 0 };
+        const shoot = (words) => {
+          const foe = it();
+          if (foe) spot = { x: foe.x, y: foe.y, z: foe.z };
+          const picture = t.look(), w = picture.height * 1.34;
+          far.push({ picture, crop: [(picture.width - w) / 2, 0, w, picture.height], words: `${trait}: ${words}` });
+          const near = t.look({ at: [spot.x, 0.9, spot.z], yaw: 0.5, pitch: 0.32, far: 7.5 });
+          close.push({ picture: near, crop: [(near.width - w) / 2, 0, w, near.height], words: 'close' });
+        };
+        // They stand still: how it strikes is another scene.
+        const hold = () => sim.state.enemies.forEach((e) => { if (e.anim === 'idle' || e.anim === 'move' || e.anim === 'windup') Object.assign(e, { anim: 'idle', attack: null, animTime: 0, animDuration: 0, rest: 9, vx: 0, vz: 0 }); });
+        for (let i = 0; i < 110; i++) { await t.step(i > 100); sim.state.telegraphs.length = 0; hold(); }
+        shoot('stands');
+        const wait = async (ticks) => { for (let i = 0; i < ticks; i++) { await t.step(i > ticks - 8); sim.state.telegraphs = sim.state.telegraphs.filter(({ ownerId }) => !sim.state.enemies.some((e) => e.id === ownerId)); hold(); } };
+        if (trait === 'shade') {
+          Object.assign(it(), { slipRest: 0, x: 0, z: -3, px: 0, pz: -3 });
+          for (let i = 0; i < 400 && it()?.anim !== 'slip'; i++) { await t.step(i % 4 === 0); if (it() && it().anim !== 'slip') Object.assign(it(), { rest: 0, slipRest: 0 }); }
+          for (const [ticks, words] of [[10, 'slips +10'], [20, '+30'], [22, '+52'], [14, '+66'], [12, '+78']]) { for (let i = 0; i < ticks; i++) await t.step(i > ticks - 8); shoot(words); }
+        } else {
+          const foe = it();
+          foe.hp = 1;
+          Object.assign(player, { x: foe.x, z: foe.z + 1.5, facing: Math.PI });
+          for (let i = 0; i < 240 && it()?.anim !== 'death' && it(); i++) { sim.state.player.autoSlash = true; window.__HON_KIEM__.app.frame(1 / 60, false); }
+          Object.assign(player, { x: 0, z: 5 });
+          for (const [ticks, words] of trait === 'aegis' ? [[2, 'falls +2'], [6, '+8'], [10, '+18'], [16, '+34'], [30, '+64']] : [[20, 'falls +20'], [36, '+56'], [18, '+74'], [6, '+80'], [8, '+88']]) { await wait(ticks); shoot(words); }
+        }
+        rows.push({ tiles: far }, { tiles: close });
+      }
+      return { sheet: t.sheet(rows, [370, 276], `${o.kind} · ${o.season} · ${o.quality} ${o.try}`) };
     }, options),
 
   /** How it rises, is struck, reels and dies. */

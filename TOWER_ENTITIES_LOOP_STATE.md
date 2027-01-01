@@ -73,7 +73,7 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | spider | 9 | 8.5 | 8.5 | 8.5 | 8 | 8.4 | **8.5** | Done; twenty-two bones for each of a dozen |
 | mada | 8.5 | 8.5 | 8.5 | 9 | 9 | 7.4 | **8.7** | Done; linen on her shoulders still takes much of the spring's pink |
 | gate | 9 | 8.5 | 8.5 | 8.5 | 8 | 8.0 | **8.5** | Done; eighteen thousand triangles and six draws are much for one foe |
-| elites | – | – | – | – | – | – | – | Not judged yet |
+| elites | 8.7 | 8.5 | 8.7 | 8.8 | 8.5 | 8.3 | **8.6** | Done; the break of a shield is still a plain ring |
 | warden | 8.5 | 9 | 8.5 | 8.5 | 8.5 | 7.8 | **8.6** | Cleave done; barrage, leap and summon not looked at in the second phase |
 | rival | 9 | 8.5 | 8.5 | 9 | 8.5 | 7.3 | **8.7** | Lining of the coat still a little pale from one side; swarm and art not judged yet |
 | dragon | 8.5 | 8.5 | 8.5 | 9 | 8 | 7.9 | **8.5** | The coil closes with little more than a ring; mane from behind is a few slabs |
@@ -85,13 +85,13 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 
 Lords and frequent foes first, then the lowest score.
 
-1. elites: judge, then the weakest
-2. workshop foes: judge, then the weakest
-3. fox: the leap, and the rump under the tails
+1. workshop foes: judge, then the weakest
+2. fox: the leap, and the rump under the tails
+3. brute: ring and cracks of its own
 4. warden: barrage, leap, summon in the second phase
 5. rival: swarm and art
 6. dragon: the coil
-7. giant, brute: the last tenths
+7. giant: dust of the sweep, and what it costs
 
 ## Notes for whoever goes on
 
@@ -295,3 +295,19 @@ Lords and frequent foes first, then the lowest score.
 **Numbers.** Autumn at high: twelve toads 127 (P95 134) calls, mixed wave 149 (156) against 149 (152) in round 11, 156 programs, 182.5 MB. Six climbs: no growth after the fourth. Frame times were taken under the load of other sessions: P50 11.6 ms with twelve toads against 8.7 ms in the empty arena. Apple Silicon: not measured.
 
 **Not seen.** The maze of the fox with its copies, a real phone.
+
+### 13 · elites: what they are made of (material, effect)
+
+**Weakness.** First judged now: 8, 8.4, 8, 8.4, 8.5, so 8.3. One that will burst was wrapped in a fog of orange light as large as itself, which hid the very body it should tell of. One that shields the others wore a golden rim and nothing else once its banner was out of the picture. A shade that stood still was a foe with a pink edge.
+
+**Research.** A trait has to be read from the body at any angle and distance, so it belongs into its material. The worn material has the place at rest and the noise already. One uniform more is no new program: all bodies of the crowd share one source, and a branch on a uniform costs those without a trait next to nothing. Joining a broken bowl with gold (kintsugi) is the picture for whoever holds the others together.
+
+**What changed.** Cracks run out from the heart of a volatile one, wide and white hot there and as thin as hair at its hands. They beat with its heart, and what lies round them is burnt to coal. The fog is a third of what it was. An aegis is a body that broke once and was joined with gold: thin seams of metal all over it. A shade is seven tenths ink. Fire and gold go out in the first 0.4 s of a death. The same works on stone, paper, warts, shell and cloth.
+
+**Files.** `src/render/actors/hides.ts` (`SEAMS`, `bears`), `enemies.ts`, `src/render/vfx/traits.ts`, `scripts/verify/tower-foes.mjs` (scene `elites`, and `--trait` for the portraits, which did not work before). Nothing of the rules. All of it behind `savage`; the record of the desktop build is untouched.
+
+**Seen.** Stone demon and husk in spring, umbrella, toad, spider and drowned woman in autumn, all at high: each trait standing, broken, bursting and slipping.
+
+**Numbers.** 156 programs as before. Mixed wave 149 (P95 156) calls, 179.1 MB, no growth after the fourth climb. The PC was full (3.4 GB of memory free, two other sessions with browsers and Blender): P50 19.1 ms for the mixed wave against 18.2 ms for the empty arena, so the share of the foes is about 1 ms. Apple Silicon: not measured.
+
+**Not seen.** Elites at low quality and in winter, several elites at once, a real phone.

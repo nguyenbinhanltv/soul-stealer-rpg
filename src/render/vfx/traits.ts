@@ -1,5 +1,6 @@
 /** What gives the elites away: the seal of an aegis and its threads, the core of a volatile, the smoke of a shade. */
 import { Color, PlaneGeometry, Vector3 } from 'three';
+import { flags } from '../../flags';
 import { AEGIS } from '../../game/config';
 import type { CoreState, EnemyState, GameEvent } from '../../game/types';
 import type { SceneSystem } from '../contracts';
@@ -376,7 +377,9 @@ export function createTraits(kit: Kit): SceneSystem {
           // Its heart shows through its ribs.
           at.set(x, y + height * 0.55, z);
           const beat = 0.6 + 0.5 * Math.sin(clock.now * 7 + enemy.id) ** 3;
-          glints.draw('halo', at, radius * (1.5 + 0.5 * beat), 0, TRAIT_COLORS.volatile, 0.55 + 0.75 * beat, 0.2, radius * 1.2);
+          // Where the cracks in its body show the fire, a fog of light would only hide them.
+          if (flags.savage) glints.draw('halo', at, radius * (0.75 + 0.35 * beat), 0, TRAIT_COLORS.volatile, 0.2 + 0.35 * beat, 0.05, radius * 1.2);
+          else glints.draw('halo', at, radius * (1.5 + 0.5 * beat), 0, TRAIT_COLORS.volatile, 0.55 + 0.75 * beat, 0.2, radius * 1.2);
           sparks.burst(CINDERS, hem, x, y + height * 0.5, z, 0, 0.5, 0, TRAIT_COLORS.volatile);
         } else if (trait === 'shade') {
           sparks.burst(CINDERS, enemy.slipTo ? cinders : hem, x, y + 0.2, z, 0, 0.5, 0, TRAIT_COLORS.shade);
