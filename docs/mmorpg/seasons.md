@@ -84,4 +84,4 @@ Bảng xếp hạng hỏi `GET /world/terms` mỗi phút, tại địa chỉ `WO
 | `tests/seasonsPage.test.ts` | Các trang bằng hai ngôn ngữ, lời nhắc khách, và Hồ sơ khi một hoặc cả hai máy chủ không trả lời |
 | `scripts/verify/world-seasons.mjs` | Trình duyệt thật với cả hai máy chủ thật: trong mùa, ngày cuối, giữa hai mùa, lịch không hỏi lại được |
 | `scripts/verify/board-releases.mjs` | Bản trước mở tệp của bản này và ngược lại |
-| `scripts/verify/world-restore.mjs` | Bản đang phát hành mở CSDL phiên bản 12 |
+| `scripts/verify/world-restore.mjs` | Bản đang phát hành mở CSDL phiên bản 13 |

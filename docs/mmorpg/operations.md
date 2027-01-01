@@ -255,7 +255,7 @@ Cờ `arena` trong `WORLD_FEATURES` mở Võ Đài. Đã mở trên bản công 
   Phần CPU ở bảng dưới tính trên mọi tick, kể cả tick báo danh sách người chờ. Trên máy đã kín CPU, các số này gấp khoảng hai lần. Mỗi lần ghép trận với 200 người chờ mất dưới 1 ms, với 800 người mất 6–12 ms. Mỗi người tải xuống khoảng 12 KB mỗi giây.
 - **Bốn chiêu.** Tên `arena_skills` cho Võ Đài dùng đủ bốn chiêu của mỗi lớp, theo [luật ở trang các lớp](classes.md#bốn-chiêu-trong-võ-đài). Cần có sẵn `arena`, `skills`, `falls`, `skills_sword`, `skills_fist` và `skills_seal`. Trận nào có một người thiếu cờ thì cả trận đấu theo bộ một chiêu. Giá trị `all` có gồm tên này. **Rút lại** thì bỏ tên khỏi danh sách rồi khởi động lại: trận đang đấu bị hủy như mỗi lần dừng, trận sau trở về bộ một chiêu với số liệu cũ. Không có gì phải chuyển đổi trong CSDL.
 - **Rút lại.** Bỏ `arena` khỏi `WORLD_FEATURES` rồi khởi động lại. Bãi ở Băng Hồ trở về luật cũ với 300 HP. Kết quả đã ghi vẫn xem được. Không có thay đổi cấu trúc dữ liệu.
-- **Đấu hạng.** Cờ `ranked` cần thêm `account`, đang tắt trên bản công khai. Sẽ mở ở dạng chạy thử, còn mùa 1 chờ ít nhất 30 trận giữa người thật. Luật, cách mở và cách rút lại ở [trang riêng](ranked.md), lịch mùa ở [mục Mùa](#mua). Ba bảng của nó là phiên bản 9 của CSDL. Bảng được thêm ở lần khởi động đầu tiên sau khi phát hành, dù cờ tắt.
+- **Đấu hạng.** Cờ `ranked` cần thêm `account`, đang tắt trên bản công khai. Sẽ mở ở dạng chạy thử, còn mùa 1 chờ ít nhất 30 trận giữa người thật. Luật, cách mở và cách rút lại ở [trang riêng](ranked.md), lịch mùa ở [mục Mùa](#mua). Ba bảng của nó là phiên bản 9 của CSDL, bậc điểm của luồng cân bằng là phiên bản 13. Bảng được thêm ở lần khởi động đầu tiên sau khi phát hành, dù cờ tắt.
 
 ### Ải săn
 
