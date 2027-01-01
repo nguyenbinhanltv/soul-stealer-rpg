@@ -176,15 +176,17 @@ export class CarvedHand extends Layers {
       glow = lightOf(tint);
     if (skill === 'shift') {
       const far = distance(e, to);
+      this.shine?.shift(e, stage, to, face, now);
       if (stage === seals.shift.leaves) {
-        // She comes apart into ink, which is there before her.
-        this.drop(now, e, 0.95, 1.1, glow, 0.6);
-        this.lash(now, offset(e, face, -0.2), 0.75, face, Math.max(2, far + 0.6), 0.62, glow, 0.7);
-        this.lash(now + frames(1), offset(e, face, -0.2), 0.06, face, Math.max(2, far + 0.8), 1.2, glow, 0.3, { flat: 0, cover: 0.9 });
+        // She comes apart into ink, which is there before her. With light of her system beside it there is less of it, and it dries sooner.
+        const wet = this.shine ? 0.55 : 1;
+        this.drop(now, e, 0.95 * (this.shine ? 0.75 : 1), 1.1 * wet, glow, 0.6);
+        if (!this.shine) this.lash(now, offset(e, face, -0.2), 0.75, face, Math.max(2, far + 0.6), 0.62, glow, 0.7);
+        this.lash(now + frames(1), offset(e, face, -0.2), 0.06, face, Math.max(2, far + 0.8), 1.2 * wet, glow, 0.3, { flat: 0, cover: 0.9 * wet });
         rings.veil(e, array.radius - 0.1, face, 10, 0.55, glow, 1, 0.05, frames(7));
       } else if (stage === seals.shift.arrives) {
-        this.drop(now, to, 0.8, 1.2, glow, 0.8);
-        for (const side of [-0.7, 0.7]) this.lash(now, offset(to, face + side, 0.1), 0.7, face + side, 1.8, 0.5, glow, 0.6);
+        this.drop(now, to, this.shine ? 0.6 : 0.8, this.shine ? 0.7 : 1.2, glow, 0.8);
+        if (!this.shine) for (const side of [-0.7, 0.7]) this.lash(now, offset(to, face + side, 0.1), 0.7, face + side, 1.8, 0.5, glow, 0.6);
         rings.puff(to, 0.24, 0, 4);
       }
       return;

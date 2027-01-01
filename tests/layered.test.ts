@@ -7,6 +7,7 @@ import { HELD, heldAt } from '../src/render/heldPoses';
 import type { Kit } from '../src/render/vfx/kit';
 import { Layered } from '../src/render/vfx/layered';
 import type { Shine } from '../src/render/worldShine';
+import { stages as seals } from '../src/world/crafts/seal';
 import type { Effect } from '../src/world/protocol';
 import { moveOf } from '../src/world/moves';
 import { distance } from '../src/world/shore';
@@ -99,6 +100,27 @@ describe('light in the Tower', () => {
     expect(struck.mock.calls.length).toBeGreaterThan(0);
     expect(times(name)).toBe(struck.mock.calls.length);
     expect(times('draw')).toBe(Math.ceil(3 / TICK));
+  });
+  it('is told of both blows of Song Kình, of whom they strike, and of where somebody was open', () => {
+    const { Lit, times } = lamp();
+    const { state } = new Field().sim;
+    const kit = { ctx: { anchors: { root: new Vector3() }, env: { glareScale: 1 }, camera: { position: new Vector3(0, 9, 9) } }, deep: {} } as unknown as Kit;
+    const layered = new Layered(kit, anything, { flash: 1 }, anything, undefined, Lit);
+    const [from, to] = [{ x: 0, z: 0 }, { x: 0, z: 1 }];
+    layered.tell({ type: 'rush', by: 'fist', ...from, to });
+    for (const chained of [undefined, true] as const) {
+      layered.tell({ type: 'palm', by: 'fist', ...from, to, chained }, 'rush');
+      layered.hear({ type: 'hit', source: 'rush', x: 0, y: 1, z: 1, crit: !!chained } as unknown as GameEvent, state);
+      layered.land();
+    }
+    expect(['rush ', 'palm ', 'palmed ', 'opened '].map(times)).toEqual([1, 2, 2, 1]);
+  });
+  it.each(['leaves', 'arrives'] as const)('is told when she %s on Di Trận', (stage) => {
+    const { Lit, times } = lamp();
+    const kit = { ctx: { anchors: { root: new Vector3() }, env: { glareScale: 1 }, camera: { position: new Vector3(0, 9, 9) } }, deep: {} } as unknown as Kit;
+    const layered = new Layered(kit, anything, { flash: 1 }, anything, undefined, Lit);
+    layered.tell({ type: 'act', skill: 'shift', by: 'seal', amount: seals.shift[stage], x: 0, z: 0, to: { x: 0, z: 4 }, family: 'pierce' });
+    expect(times('shift ')).toBe(1);
   });
   it.each(['fist', 'seal'] as const)('holds the poses of the %s around the frame in which a blow lands here, too', (calling) => {
     const field = new Field();

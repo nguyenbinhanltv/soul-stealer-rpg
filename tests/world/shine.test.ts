@@ -2,18 +2,21 @@ import type { Color } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HOSTILE_COLOR } from '../../src/render/palette';
 import { Carved } from '../../src/render/vfx/array';
+import { Arcs, type Arc } from '../../src/render/vfx/arcs';
 import { Glints } from '../../src/render/vfx/glints';
-import { BUNDLES } from '../../src/render/vfx/hands';
+import { BUNDLES, HAND } from '../../src/render/vfx/hands';
 import { Heavy } from '../../src/render/vfx/heavy';
 import { whose } from '../../src/render/vfx/pool';
 import { Marks } from '../../src/render/vfx/marks';
 import { Walls } from '../../src/render/vfx/walls';
+import { SYSTEMS, THUNDER } from '../../src/render/worldGlow';
 import { Layers } from '../../src/render/worldLayers';
 import { DEFAULTS } from '../../src/flags';
 import type { Family } from '../../src/world/build';
 import { moves } from '../../src/world/callings';
 import { chain, out, stages as fists, type Chain } from '../../src/world/crafts/fist';
-import { led, stages as seals } from '../../src/world/crafts/seal';
+import { led, shines, skills as brushes, stages as seals, star } from '../../src/world/crafts/seal';
+import { stages as swords } from '../../src/world/crafts/sword';
 import type { Effect } from '../../src/world/protocol';
 import { offset, pt, type Point } from '../../src/world/shore';
 import { layered, type Setting } from './layered';
@@ -65,7 +68,44 @@ const guard = (blows: number, more: Partial<Effect> = {}) => acts('ward', { 0: f
 const lets = (notches: number, foes: readonly Point[] = two, more: Partial<Effect> = {}) => acts('ward_out', { 0: fists.ward_out.begins, 8: fists.ward_out.opens }, foes, { to: pt(0, out.reach[notches]), ...more });
 const links = (name: Chain, foes: readonly Point[] = two, more: Partial<Effect> = {}) => acts(name, { 0: 0, 10: 1, 18: 2, 26: 3 }, foes, more);
 const chains = ['chain_thrust', 'chain_push', 'chain_whirl'] as const;
+/** Every Q there is: those of the open world, and the former ones, which the arena and the Tower have. */
+const thunder = (foes: readonly Point[] = two, more: Partial<Effect> = {}): Record<number, Effect[]> => {
+  const way = (amount: number): Effect => ({ type: 'act', skill: 'thunder', amount, began: 100, actor: 'me', by: 'fist', family: amount === fists.thunder.answers ? 'crush' : 'pierce', ...HOME, to: pt(0, 4), ...more }),
+    at = foes[0] ?? pt(0, 4),
+    [strikes, answers] = [{ ...way(fists.thunder.strikes), to: at }, { ...way(fists.thunder.answers), ...at, to: undefined }],
+    met = (cut: Effect) => foes.map((p) => hit(p, { cut, ...(more.remote && { remote: true }) }));
+  return { 0: [way(fists.thunder.begins)], 12: [strikes, ...met(strikes)], 42: [answers, ...met(answers)] };
+};
+const rush = (foes: readonly Point[] = two, more: Partial<Effect> = {}): Record<number, Effect[]> => {
+  const palm = (chained?: true): Effect => ({ type: 'palm', by: 'fist', family: chained ? 'crush' : 'pierce', ...pt(0, 1), to: pt(0, 2), ...(chained && { chained }), ...more }),
+    told = (cut: Effect) => [cut, ...foes.map((p) => hit(p, { cut, ...(more.remote && { remote: true }) }))];
+  return { 0: [{ type: 'rush', by: 'fist', ...HOME, to: pt(0, 1), ...more }], 12: told(palm()), 22: told(palm(true)) };
+};
+const FALLS = brushes.star.startup;
+const falling = (family: Family, foes: readonly Point[] = two, more: Partial<Effect> = {}): Record<number, Effect[]> => {
+  const way = (amount: number): Effect => ({ type: 'act', skill: 'star', amount, began: 100, actor: 'me', by: 'seal', family, ...HOME, to: pt(0, 5), ...more }),
+    falls = way(shines.falls);
+  return {
+    0: [way(shines.begins)],
+    [FALLS]: [falls, ...foes.map((p) => hit(p, { cut: falls, ...(more.remote && { remote: true }) }))],
+    60: [{ ...way(shines.beats), ...pt(3, 2), ring: 7 }],
+    150: [{ ...way(shines.fades), ...pt(0, 5), to: undefined }],
+  };
+};
+const shift = (family: Family, more: Partial<Effect> = {}) => {
+  const way = (amount: number): Effect => ({ type: 'act', skill: 'shift', amount, began: 100, actor: 'me', by: 'seal', family, ring: 7, radius: 3, ...HOME, to: pt(0, 5), ...more });
+  return { 0: [way(seals.shift.begins)], 8: [way(seals.shift.leaves)], 16: [way(seals.shift.arrives)] };
+};
+const moon = (shuts: boolean, more: Partial<Effect> = {}): Record<number, Effect[]> => {
+  const way = (name: string, amount: number): Effect => ({ type: 'act', skill: name, amount, began: 100, actor: 'me', family: 'slash', ...pt(0, 3), to: pt(0, 4), ...more });
+  return { 0: [{ ...way('moon', swords.moon.begins), ...HOME, to: pt(0, 3) }], 20: [way('moon', swords.moon.opens)], 120: [way('moon', shuts ? swords.moon.shuts : swords.moon.fades)] };
+};
+const systems = ['slash', 'pierce', 'crush'] as const;
 const all: [string, Record<number, Effect[]>][] = [
+  ['Thốn Lôi', thunder()],
+  ['Thốn Lôi that meets nobody', thunder([])],
+  ['Song Kình', rush()],
+  ...systems.flatMap((family): [string, Record<number, Effect[]>][] => [[`Điểm Tinh of ${family}`, falling(family)], [`Di Trận of ${family}`, shift(family)]]),
   ...([1, 2, 3] as const).flatMap((n): [string, Record<number, Effect[]>][] => [[`blow ${n} of a fist`, blow('fist', n, 2)], [`blow ${n} of a brush`, blow('seal', n, 2)]]),
   ['a narrow blow', blow('fist', 3, 2, { form: 'narrow' })],
   ['a wide blow', blow('fist', 3, 2, { form: 'wide' })],
@@ -241,5 +281,107 @@ describe('Đại Trận with light', () => {
       lit = run(told);
     flag.on = false;
     expect(lit.shown).toEqual(run(told).shown);
+  });
+});
+
+describe('the Q of every calling with light', () => {
+  /** What was lit in the whole of it, as colours. */
+  const lights = (told: Record<number, Effect[]>, setting?: Setting) => {
+    const added = vi.spyOn(Glints.prototype, 'add');
+    added.mockClear();
+    run(told, setting, 200);
+    return added.mock.results.map(({ value }) => value as ReturnType<Glints['add']>);
+  };
+  const near = (a: Color, b: Color) => Math.abs(a.r - b.r) + Math.abs(a.g - b.g) + Math.abs(a.b - b.b) < 0.02;
+  const flowers = (told: Record<number, Effect[]>) => lights(told).filter(({ kind }) => kind === BUNDLES.flower).length;
+
+  it.each(systems)('has the colour of its system for a brush, %s, and of no other', (family) => {
+    for (const told of [falling(family, []), shift(family)]) {
+      const drawn = lights(told);
+      for (const other of systems) expect(drawn.some(({ tint }) => near(tint, SYSTEMS[other])), other).toBe(other === family);
+    }
+  });
+  it('goes in as bronze and comes out as thunder for a fist, in both of his', () => {
+    for (const [told, turns] of [[thunder(), 42], [rush(), 22]] as const) {
+      const early = lights(Object.fromEntries(Object.entries(told).filter(([at]) => Number(at) < turns))).filter(({ kind }) => kind === BUNDLES.flower),
+        whole = lights(told).filter(({ kind }) => kind === BUNDLES.flower);
+      expect(early.length).toBeGreaterThan(0);
+      expect(early.every(({ tint }) => bronze(tint))).toBe(true);
+      expect(whole.some(({ tint }) => near(tint, THUNDER))).toBe(true);
+    }
+  });
+  it('opens a flower on everybody it strikes, and none for a miss', () => {
+    // The one at his own fist comes out of him.
+    expect(flowers(thunder([]))).toBe(1);
+    expect(flowers(rush([]))).toBe(0);
+    for (const make of [thunder, rush]) expect(flowers(make(two)) - flowers(make(two.slice(0, 1)))).toBe(flowers(make(two.slice(0, 1))) - flowers(make([])));
+  });
+  it('opens on a rival in a duel as it does on an enemy', () => {
+    const [foe] = two,
+      circle: Record<number, Effect[]> = { 0: [{ type: 'pulse', by: 'seal', ...HOME, ring: 7, radius: 3, family: 'pierce', amount: 7, chained: true }, hit(foe)] },
+      rival = (told: Record<number, Effect[]>): Record<number, Effect[]> =>
+        Object.fromEntries(Object.entries(told).map(([at, events]) => [at, events.map((e): Effect => (e.type === 'hit' ? { ...e, cut: undefined, hurt: true, remote: true, hostile: true } : e))])),
+      kinds = (told: Record<number, Effect[]>) => lights(told).map(({ kind }) => kind);
+    for (const told of [rush([foe]), thunder([foe]), falling('crush', [foe]), circle]) {
+      const as = kinds(rival(told));
+      expect(as).toEqual(kinds(told));
+      expect(as.length).toBeGreaterThan(0);
+    }
+  });
+  it('shows faster and faster how soon it will thunder', () => {
+    const { shown } = run(thunder(), { seen: true }, 70),
+      most = (from: number, to: number) => Math.max(...shown.slice(from, to).map((s) => s.glints));
+    // Something is always there, and there is more of it in the end than when the blow itself has gone out.
+    for (let i = 13; i < 42; i++) expect(shown[i].glints, `${i}`).toBeGreaterThan(0);
+    expect(most(36, 42)).toBeGreaterThan(most(32, 35));
+    expect(most(42, 50)).toBeGreaterThan(most(36, 42));
+  });
+  it('throws no star if she is struck before it falls', () => {
+    const { 0: begins } = falling('pierce'),
+      { shown } = run({ 0: begins, 8: [{ type: 'broken', ...HOME, by: 'seal', actor: 'me', skill: 'star' }] }, { seen: true }, 90);
+    expect(shown[7].glints).toBeGreaterThan(0);
+    expect(shown[45].glints).toBe(0);
+  });
+  it('lies there as long as the star does, and is gone with it', () => {
+    const { shown } = run(falling('crush'), { seen: true }, 240);
+    expect(star.lasts).toBeGreaterThan(150);
+    for (let i = FALLS; i < 150; i++) expect(shown[i].marks, `${i}`).toBeGreaterThan(0);
+    expect(shown[200]).toMatchObject({ glints: 0 });
+  });
+  it('is made of threads for a sword, and hangs there until it is shut or fades', () => {
+    const hands = (told: Record<number, Effect[]>) => {
+      const seen = vi.spyOn(Arcs.prototype, 'add');
+      seen.mockClear();
+      const { shown } = run(told, {}, 240);
+      return { shown, kinds: new Set(seen.mock.results.map(({ value }) => (value as Arc).hand)) };
+    };
+    for (const shuts of [true, false]) {
+      const { kinds, shown } = hands(moon(shuts));
+      expect([...kinds]).toEqual([HAND.threads]);
+      for (let i = 22; i < 120; i++) expect(shown[i].arcs, `${i}`).toBeGreaterThan(0);
+      expect(shown[235]).toMatchObject({ arcs: 0, glints: 0 });
+    }
+    expect(hands(moon(true, { hostile: true, remote: true, actor: 'you' })).kinds).not.toContain(HAND.threads);
+  });
+  it('is drawn as before if a rival does it', () => {
+    const rival: Partial<Effect> = { remote: true, hostile: true, actor: 'you' };
+    for (const [i, told] of [thunder(two, rival), rush(two, rival), falling('pierce', two, rival), shift('crush', rival), moon(true, rival)].entries()) {
+      flag.on = true;
+      const lit = run(told);
+      flag.on = false;
+      expect(lit.shown, `${i}`).toEqual(run(told).shown);
+    }
+  });
+  it('is drawn as before if somebody else does it who is no rival', () => {
+    const friend: Partial<Effect> = { remote: true, actor: 'you' };
+    for (const [i, told] of [thunder(two, friend), rush(two, friend), falling('pierce', two, friend), shift('crush', friend)].entries()) {
+      flag.on = true;
+      const lit = run(told);
+      flag.on = false;
+      expect(lit.shown, `${i}`).toEqual(run(told).shown);
+    }
+  });
+  it('leaves room in the pools with nine foes around', () => {
+    for (const told of [thunder(around(9)), rush(around(9)), falling('pierce', around(9)), falling('slash', around(9))]) expect(run(told, { seen: true }).most('glints')).toBeLessThan(140);
   });
 });

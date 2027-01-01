@@ -131,7 +131,8 @@ export function createFists(kit: Kit): SceneSystem {
       else if (event.type === 'force') {
         tier = Math.min(3, 1 + Math.floor(event.force / 2));
         ascend({ type: 'ascend', x: event.x, z: event.z, amount: 1 }, clock.now, 1, pieces, light.flash);
-      } else if (event.type === 'blowsFull') {
+      } else if (event.type === 'blowsFull' && shine) shine.brims(anchors.bladeBase, clock.now);
+      else if (event.type === 'blowsFull') {
         // In layers ink breaks open round his fist, for no ring is his.
         const full = deep ? glintOf(deep.glints.add('bloom', clock.now, 0.6, 0, 0, 0, 0.7)) : fists.ring(clock.now, 0.4, { x: 0, z: 0 }, 0, 0.22, COLORS.soul, 1.1 * light.flash, 1.5);
         full.follow = anchors.bladeBase;
