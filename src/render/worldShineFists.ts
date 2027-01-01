@@ -46,6 +46,16 @@ export class ShineFists extends Glow {
     this.arm = undefined;
   }
 
+  /** His own arm, made larger. It is made as soon as his body is known, because its shader takes longer to compile than a frame lasts. */
+  ready() {
+    const limb = this.known.field.limb?.();
+    if (limb && limb !== this.arm?.limb) {
+      this.arm?.dispose();
+      this.arm = new PhantomArm(limb, this.full.env.uniforms.uNoise);
+    }
+    return limb;
+  }
+
   // Fists.
 
   /** One of the three, a few frames before it lands. */
@@ -107,9 +117,10 @@ export class ShineFists extends Glow {
       return;
     }
     const q = this.quake;
-    if (!q) return;
+    // In the Tower the ground can still beat where he has struck before.
+    if (!q || distance(q, e) > 1) return;
     if (stage === s.strikes) {
-      q.struck = q.beat = now;
+      Object.assign(q, { x: e.x, z: e.z, struck: now, beat: now });
       const fist = offset(e, face, 0.45);
       this.white(now, fist, 0.55, 0.95, 2.4);
       this.flower(now, fist, 1.05, 1.55, face, 17, { power: 1.7, ahead: 0 });
@@ -125,6 +136,7 @@ export class ShineFists extends Glow {
       }
       this.lights(q, 0.5, THUNDER, 0.7 + 0.25 * q.beats, frames(14), 4.5);
     } else if (stage === s.answers) this.answers(q, now);
+    else if (stage === s.gone) q.gone = now;
   }
   private answers(q: Quake, now: number) {
     q.answered = now;
@@ -157,13 +169,9 @@ export class ShineFists extends Glow {
   private drawQuake(q: Quake, now: number) {
     const { flash } = this.light,
       frame = (now - q.born) * 60,
-      falls = q.gone !== undefined ? (now - q.gone) * 60 : q.struck !== undefined ? (now - q.struck) * 60 - 1 : 0;
+      falls = q.struck !== undefined ? (now - q.struck) * 60 - 1 : q.gone !== undefined ? (now - q.gone) * 60 : 0;
     // The arm comes together while he raises his own, and what it is made of goes on into the ground.
-    const limb = this.known.field.limb?.();
-    if (limb && limb !== this.arm?.limb) {
-      this.arm?.dispose();
-      this.arm = new PhantomArm(limb, this.full.env.uniforms.uNoise);
-    }
+    const limb = this.ready();
     if (this.arm) {
       const shown = smooth(2, 11, frame) * (1 - smooth(1, 12, falls)),
         // Up behind him, held there for a breath, and down over his head in four frames.
@@ -181,7 +189,7 @@ export class ShineFists extends Glow {
     if (q.struck === undefined) return q.gone === undefined ? frame < 60 : falls < 14;
     const since = now - q.struck,
       after = q.answered === undefined ? 0 : now - q.answered,
-      cools = q.answered === undefined ? 1 : Math.max(0, 1 - after / 0.9);
+      cools = Math.max(0, 1 - after / 0.9 - (q.gone === undefined ? 0 : (now - q.gone) / 0.5));
     if (cools <= 0 || since > 3.2) return false;
     // It glows between the beats, and is a little longer with each of them.
     const beat = Math.exp(-(now - q.beat) * 7),

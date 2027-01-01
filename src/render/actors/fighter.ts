@@ -1,9 +1,11 @@
 /** Whoever fights in the Tower without a sword: the figure of the open world, with its clips and what it holds, in the light of the pond. */
 import { MathUtils, Matrix4, SkinnedMesh, Vector3, type BufferGeometry, type MeshStandardMaterial } from 'three';
+import { flags } from '../../flags';
 import { MADA, PLAYER } from '../../game/config';
 import type { SimState } from '../../game/types';
 import { LAYER_REFLECT, type PlayerAnchors, type RenderContext, type SceneSystem } from '../contracts';
-import { rigOf, type Figure } from '../figures';
+import { callingIn, rigOf, type Figure } from '../figures';
+import { HELD, heldAt } from '../heldPoses';
 import { SOUL_COLOR } from '../palette';
 import { Afterimages, type GhostStyle } from './afterimages';
 import { Bearing, ROUND } from './bearing';
@@ -89,6 +91,10 @@ export function createFighter(ctx: RenderContext, who: Who): SceneSystem {
   const shape = new Shape(assets, who.model, RONIN_RIMS);
   const body = new Body(ctx, shape);
   const { model } = body;
+  // With the flag `shine`: whatever takes its shape from him can be made before he is seen.
+  const { self } = ctx;
+  const held = flags.shine ? HELD[callingIn(who.model)] : undefined;
+  if (self) self.limb ??= body;
   const clips = assets.clips(who.model);
   const bones = shape.bones().model;
   const motion = new FigureMotion(body, kitOf(bones, clips, manners[rigOf(who.model)], withoutStillTracks(clips, bones)), true);
@@ -127,6 +133,11 @@ export function createFighter(ctx: RenderContext, who: Who): SceneSystem {
     const seconds = own ? own.seconds : clip === 'death' ? motion.secondsOf('death') : player.actionDuration;
     act.duration = seconds;
     act.progress = seconds > 0 ? Math.min(1, age / seconds) : 0;
+    const pose = own ? undefined : held?.[clip];
+    if (pose) {
+      const whole = motion.secondsOf(clip) * 60;
+      act.progress = heldAt(pose, act.progress * whole, whole) / whole;
+    }
     // The same clip from its beginning: the next blow of a kind, or the next one that his arms have taken.
     const begun = own?.begun ?? 0;
     act.again = clip === last.clip && seconds > 0 && (player.actionTime < last.time || begun > last.begun);
@@ -153,6 +164,7 @@ export function createFighter(ctx: RenderContext, who: Who): SceneSystem {
     update(frame, sim) {
       const dt = clock.advance(frame);
       const { player } = sim;
+      if (self) self.limb = body;
       next.set(MathUtils.lerp(player.px, player.x, frame.alpha), 0, MathUtils.lerp(player.pz, player.z, frame.alpha));
       let moved = at.distanceTo(next);
       const risen = fallen && player.action !== 'dead';
@@ -198,6 +210,7 @@ export function createFighter(ctx: RenderContext, who: Who): SceneSystem {
       body.setGlow(SOUL_COLOR, MathUtils.lerp(EMBER.low, EMBER.high, Math.min(1, fervor + pulse)));
     },
     dispose() {
+      if (self?.limb === body) self.limb = undefined;
       shade.dispose();
       ghosts?.dispose();
       cloth.geometry.dispose();

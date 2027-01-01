@@ -11,7 +11,7 @@
 import { Vector3, type Color } from 'three';
 import type { Family } from '../world/build';
 import { array } from '../world/callings';
-import { stages as seals } from '../world/crafts/seal';
+import { grand, skills, stages as seals } from '../world/crafts/seal';
 import type { Effect } from '../world/protocol';
 import { distance, offset, toward, type Point } from '../world/shore';
 import { rand, smooth } from './vfx/math';
@@ -25,19 +25,34 @@ const FORGETS = 1.35;
 /** So many beats has a circle that nothing has shortened. */
 const BEATS = 8;
 
-/** A circle that beats, and whose bodies stand in it. */
-type Array_ = Point & { radius: number; families: Family[]; born: number; beat: number; beats: number; seed: number };
+/** Đại Trận. The star hangs so high over the middle, and every stroke of the drum makes it larger. In the last frames before the blow it falls. */
+const HANGS = 4.4;
+const FALLS = 3;
+const STRIKES = skills.grand.marks.hits[0];
+/** On its way: `beats` of the drum have been heard. */
+type Great = Point & { face: number; families: Family[]; tint: Color; born: number; beats: number; beat: number; gone?: number };
+
+/** A circle that beats, and whose bodies stand in it. `face`: where she stood when she drew it, from which its stones are counted. */
+type Array_ = Point & { face: number; radius: number; families: Family[]; born: number; beat: number; beats: number; seed: number };
 
 type Flight = { at: number; from: Point; y: number; to: Point; end: number; high: number; takes: number; tint: Color; power: number; half: number };
 
 export class Shine extends ShineFists {
   private arrays: Array_[] = [];
+  /** Which way the last one faces that she has set out to draw. It keeps that wherever she takes it. */
+  private faces = 0;
+  private great?: Great;
+  /** When the wind of the last great one rose. That of the circle lies down while she calls it, and comes back after it. */
+  private blew = -9;
   private flights: Flight[] = [];
 
   override clear() {
     super.clear();
     this.arrays = [];
     this.flights = [];
+    this.faces = 0;
+    this.great = undefined;
+    this.blew = -9;
   }
 
   // The brush.
@@ -130,6 +145,7 @@ export class Shine extends ShineFists {
     }
     this.sheaf('dry', now + frames(4), frames(30), offset(e, face, 0.4), 1.1, at, 0.15, 0.06, tint, 0.8, 0.9);
     this.arrays = this.arrays.filter((a) => distance(a, at) > 0.6);
+    this.faces = face + Math.PI;
   }
   /** Something that goes there in a bow, `high` metres over the straight way, in so many frames. */
   private flies(at: number, from: Point, y: number, to: Point, end: number, high: number, takes: number, tint: Color, power: number, half: number) {
@@ -155,7 +171,7 @@ export class Shine extends ShineFists {
   private readonly front = new Vector3();
   private arrayAt(e: Point & { radius?: number }, now: number): Array_ {
     let found = this.arrays.find((a) => distance(a, e) < 0.6);
-    if (!found) this.arrays.push((found = { x: e.x, z: e.z, radius: e.radius ?? array.radius, families: [], born: now, beat: now, beats: 0, seed: Math.random() }));
+    if (!found) this.arrays.push((found = { x: e.x, z: e.z, face: this.faces, radius: e.radius ?? array.radius, families: [], born: now, beat: now, beats: 0, seed: Math.random() }));
     return found;
   }
   /** With each beat, and once for each of its systems. */
@@ -177,9 +193,11 @@ export class Shine extends ShineFists {
         const [from, to] = [offset(a, (i / many) * TAU, radius), offset(a, ((i + 1) / many) * TAU, radius)];
         this.streak('cut', now + (opening ? 0 : frames(i * 0.5)), frames(opening ? 13 : 9), from, 0.16, to, 0.16, opening ? 0.16 : 0.1, tint, (opening ? 2.6 : 1.5) * power, 0.2).pull = 0;
       }
-      this.lights(a, 1, tint, opening ? 3.4 : 1.5, frames(opening ? 24 : 16), radius + 2.6);
+      // While she calls the great one it only ticks: that blow is to be the one flash.
+      if (!this.great) this.lights(a, 1, tint, opening ? 3.4 : 1.5, frames(opening ? 24 : 16), radius + 2.6);
       if (opening) this.curtain(now, frames(16), a, [radius, radius * 1.03], 1.5, 5, tint, 1.3);
     }
+    if (this.great) return;
     if (family === 'slash') {
       this.hoop(now, frames(14), a, 0.4, 0, radius * 0.9, 1.2 * power, tint, true, rand(0, TAU), 0.16);
     } else if (family === 'pierce') {
@@ -200,7 +218,7 @@ export class Shine extends ShineFists {
   }
   /** What a beat does to one of those inside. */
   touch(p: Point, family: Family, now: number) {
-    this.answersAt(p, family, now, 0.7);
+    if (!this.great) this.answersAt(p, family, now, 0.7);
   }
   private foot = (a: Array_, i: number) => offset(a, (i / POSTS) * TAU + 0.3, a.radius * 0.83);
   private base = (a: Array_, i: number) => offset(a, (i / PILLARS) * TAU + 0.9, a.radius * (i % 2 ? 0.68 : 0.5));
@@ -220,7 +238,7 @@ export class Shine extends ShineFists {
       const stood = now - a.born,
         swells = a.beats > 1 ? 0.16 + 0.2 * smooth(0, 0.14, since) * Math.exp(-2.2 * since) : 0.16 + 1.2 * Math.exp(-5 * Math.max(0, stood - 0.1)),
         grown = smooth(0, 0.22, stood);
-      this.kit.walls.draw('funnel', a.x, 0, a.z, a.radius * 0.36, 0.6, 3.7 * grown, 4, SYSTEMS.slash, 0.75, swells * (0.9 + 0.7 * this.light.flash), Math.min(0.5, stood) + 0.5 * (1 - sinks), a.seed, stood);
+      this.kit.walls.draw('funnel', a.x, 0, a.z, a.radius * 0.36, 0.6, 3.7 * grown, 4, SYSTEMS.slash, 0.75, swells * (0.9 + 0.7 * this.light.flash) * (this.great ? 1 - 0.85 * smooth(0, 0.25, now - this.great.born) : smooth(0.45, 0.75, now - this.blew)), Math.min(0.5, stood) + 0.5 * (1 - sinks), a.seed, stood);
     }
     if (a.families.includes('pierce'))
       for (let i = 0; i < POSTS; i++) {
@@ -289,8 +307,140 @@ export class Shine extends ShineFists {
     }
   }
 
+  /** Đại Trận: with every stroke of the drum light stands up round the outer rim, and a star over the middle grows. Then nothing is heard, all
+   * of it runs up into the star, and it comes down. */
+  grand(e: Effect, stage: number, now: number) {
+    const s = seals.grand,
+      her = e.to ?? e,
+      a = this.arrays.find((one) => distance(one, e) < 0.6),
+      [first = 'slash'] = this.known.field.systems(),
+      power = 0.4 + 0.6 * this.light.flash;
+    if (stage === s.begins) {
+      const families = a?.families.length ? [...a.families] : [e.family ?? first],
+        tint = SYSTEMS[families[0]],
+        face = toward(her, e);
+      this.great = { x: e.x, z: e.z, face: a?.face ?? 0, families, tint, born: now, beats: 0, beat: now };
+      this.known.field.glows?.(tint);
+      this.seal(now, 36, her, 0.95, face, tint, 1.2);
+      this.pillar(now, 14, her, 2.7, 0.5, tint, 0.8);
+      for (let i = 0; i < (this.kit.plain ? 1 : 3); i++) this.flies(now + frames(1 + 2 * i), offset(her, face + 2.1 * i, 0.7), 1, e, HANGS, 0.5, 11, SYSTEMS[families[i % families.length]], 1.7 * power, 0.09);
+      return;
+    }
+    const g = this.great;
+    if (!g) return;
+    if (stage === s.strikes) {
+      this.great = undefined;
+      if (a) Object.assign(a, { radius: grand.radius, beat: now });
+      this.comes(g, now);
+    } else {
+      g.beats = stage - s.first + 1;
+      g.beat = now;
+      this.drums(g, stage - s.first, now);
+      if (stage === s.opens) this.hushes(g, now);
+    }
+  }
+  /** The three places that belong to this stroke of the drum, where a stone comes up, or all of them. */
+  private *feet(g: Great, nth?: number): Generator<Point & { way: number }> {
+    const { rings } = this.kit.carved ?? {};
+    for (let drum = nth ?? 0; drum <= (nth ?? 3); drum++) yield* rings?.feet(g, g.face, drum) ?? [];
+  }
+  private drums(g: Great, nth: number, now: number) {
+    const { plain } = this.kit,
+      tint = SYSTEMS[g.families[nth % g.families.length]],
+      power = 0.45 + 0.55 * this.light.flash,
+      // The rim stays lit until the blow.
+      stays = Math.max(8, STRIKES - (now - g.born) * 60 + 4);
+    for (const { way, ...foot } of this.feet(g, nth)) {
+      this.pillar(now, 17, foot, 1.9 + 0.55 * nth, 0.34, tint, 1.05 + 0.1 * nth);
+      for (const side of [-1, 1]) this.streak('cut', now, frames(stays), foot, 0.16, offset(g, way + (side * TAU) / 24, distance(g, foot)), 0.16, 0.12, tint, 1.9 * power, 0.2).pull = 0;
+      // None with the last: it is to be quiet by then.
+      if (nth < 3 && g.families[nth % g.families.length] === 'pierce') this.forked(now + frames(1), 8, foot, 1.3, g, HANGS, 0.36, tint, 0.85 + 0.1 * nth);
+    }
+    if (nth % 2 === 0 && g.families.includes('slash')) this.hoop(now, frames(16), g, 0.5 + 0.8 * nth, 0, grand.radius * (0.92 - 0.18 * nth), power, SYSTEMS.slash, true, g.face + 0.9 * nth, 0.12);
+    if (g.families.includes('crush') && !plain) for (let i = 0; i < 2; i++) this.kit.carved?.rings.jump(offset(g, g.face + 2.4 * (2 * nth + i), 3.6), nth + i, 0.3 + 0.08 * nth, 0, now, SYSTEMS.crush, 0.42);
+  }
+  /** What stood round it goes up into the star, in the breath before the blow. */
+  private hushes(g: Great, now: number) {
+    const power = 0.4 + 0.6 * this.light.flash;
+    let i = 0;
+    for (const { way: _, ...foot } of this.feet(g)) {
+      if (this.kit.plain && i % 2) {
+        i++;
+        continue;
+      }
+      this.streak('dart', now + frames(1 + (i % 3)), frames(6), foot, 1.2, g, HANGS, 0.1, SYSTEMS[g.families[i++ % g.families.length]], 2 * power, 0.2).pull = 0;
+    }
+  }
+  /** It strikes: the star is on the ground, and everything as far as it reaches stands up. */
+  private comes(g: Great, now: number) {
+    const { plain } = this.kit,
+      { rings } = this.kit.carved ?? {},
+      { tint } = g,
+      { radius } = grand,
+      power = 0.4 + 0.6 * this.light.flash;
+    this.white(now, g, 1.1, 1.35);
+    this.pillar(now, 9, g, 8.5, 0.45, WHITE, 1.7);
+    this.pillar(now + frames(1), 26, g, 7.6, 1.25, tint, 1.4);
+    // Short, and not far past its own rim: what is announced beside it has to be seen.
+    this.lights(g, 1.6, tint, 3.6, frames(18), radius + 2.5);
+    this.cracked(now, 1.5, g, radius * 0.95, tint, 1.5);
+    this.curtain(now, frames(18), g, [radius, radius * 1.03], 1.7, 6, tint, 1);
+    let i = 0;
+    for (const { way: _, ...foot } of this.feet(g)) {
+      if (!plain || i % 2 === 0) this.pillar(now + frames(i % 4), 22, foot, 3.1 + 0.7 * ((i * 0.618) % 1), 0.4, SYSTEMS[g.families[i % g.families.length]], 1.25);
+      i++;
+    }
+    for (const family of g.families) {
+      const own = SYSTEMS[family];
+      if (family === 'slash') {
+        // Few threads, and no other wind beside them: more would flicker as they go round.
+        this.blew = now;
+        this.funnel(now, 0.68, g, radius * 0.38, 5.8, 0.9, own, 0.9, 3);
+        this.hoop(now, frames(18), g, 0.4, 0, radius, 1.2 * power, own, true, 0.4, 0.12);
+      } else if (family === 'pierce') {
+        const many = plain ? 4 : 8;
+        for (let n = 0; n < many; n++) {
+          const at = offset(g, g.face + (n / many) * TAU + 0.2, radius * (n % 2 ? 0.52 : 0.84));
+          this.strikes(now + frames(1 + (n % 4)), at, rand(4.6, 6.2), 0.75, own, 1.65, 17);
+        }
+      } else
+        for (let n = 0; n < (plain ? 5 : 9); n++) {
+          const foot = offset(g, n * 2.4, radius * (0.24 + 0.62 * ((n * 0.618) % 1)));
+          rings?.jump(foot, n, rand(1.1, 1.8), frames(n % 4), now, own, rand(0.45, 0.72));
+          this.pillar(now + frames(n % 4), 20, foot, rand(2.4, 3.8), 0.42, own, 1.1);
+        }
+    }
+  }
+  /** Somebody stands where it strikes. */
+  seized(p: Point, family: Family | undefined, now: number) {
+    this.answersAt(p, family ?? 'slash', now, 1.1);
+  }
+  override broken(now: number) {
+    super.broken(now);
+    if (this.great) this.great.gone ??= now;
+  }
+  /** The star, for this frame. */
+  private hangs(g: Great, now: number) {
+    const frame = (now - g.born) * 60,
+      goes = g.gone === undefined ? 1 : 1 - ((now - g.gone) * 60) / 8;
+    if (goes <= 0 || frame > STRIKES + 24) return false;
+    if (!g.beats) return true;
+    const draws = smooth(STRIKES - 8, STRIKES - FALLS, frame),
+      falls = smooth(STRIKES - FALLS, STRIKES, frame),
+      high = HANGS - (HANGS - 0.4) * falls * falls,
+      swells = 1 + 0.35 * Math.exp(-(now - g.beat) * 12),
+      size = (0.34 + 0.15 * g.beats) * swells * (1 - 0.45 * draws) * goes,
+      power = (0.45 + 0.55 * this.light.flash) * (0.7 + 0.25 * g.beats + 0.9 * draws) * goes;
+    this.front.set(g.x, high, g.z);
+    this.kit.lights.draw('halo', this.front, size * 1.5, 0, g.tint, power, 0.25, 0.4);
+    this.kit.lights.draw('halo', this.front, size * 0.5, 0, WHITE, power * 0.9, 0.4, 0.8);
+    if (falls > 0) this.kit.lights.line(this.back.set(g.x, Math.min(HANGS, high + 2.2 * falls), g.z), this.front, 0.3, g.tint, 1.6 * power, 0.3, 0.3);
+    return true;
+  }
+
   override draw(now: number) {
     super.draw(now);
+    if (this.great && !this.hangs(this.great, now)) this.great = undefined;
     this.arrays = this.arrays.filter((a) => this.stands(a, now));
     this.flights = this.flights.filter((f) => this.drawFlight(f, now));
   }

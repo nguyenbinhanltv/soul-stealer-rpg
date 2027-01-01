@@ -111,7 +111,7 @@ export class Layers {
     protected readonly known: { readonly field: Field; readonly shine?: Shine },
     protected readonly glare = new Glare(),
   ) {}
-  /** With the flag of that name, see worldShine.ts. Not while he fights another player. */
+  /** With the flag of that name, see worldShine.ts. */
   protected get shine() {
     return this.known.shine;
   }

@@ -120,7 +120,10 @@ export class WorldDepths extends Layers {
       return;
     }
     // And what comes out of a circle of stone stands round him.
-    if (by === 'seal' && this.hand.ready) return;
+    if (by === 'seal' && this.hand.ready) {
+      if (skill === 'grand' && nth < FULL) this.shine?.seized(hit, cut.family, now);
+      return;
+    }
     const pierced = skill === 'thrust' || skill === 'issen';
     // Under the great ones of the seal the ground itself opens, and they have no way of their own.
     const opens = skill === 'grand' || skill === 'unseal';

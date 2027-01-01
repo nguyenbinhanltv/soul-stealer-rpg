@@ -3,9 +3,12 @@ import { Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { CALLING_ORDER, TICK } from '../src/game/config';
 import type { CallingId, GameEvent } from '../src/game/types';
+import { HELD, heldAt } from '../src/render/heldPoses';
 import type { Kit } from '../src/render/vfx/kit';
 import { Layered } from '../src/render/vfx/layered';
+import type { Shine } from '../src/render/worldShine';
 import type { Effect } from '../src/world/protocol';
+import { moveOf } from '../src/world/moves';
 import { distance } from '../src/world/shore';
 import { Field } from './field';
 
@@ -13,7 +16,7 @@ import { Field } from './field';
 const anything: any = new Proxy(() => {}, { get: (_, key) => (key === Symbol.toPrimitive ? () => 0 : anything), set: () => true, apply: () => anything });
 
 /** A fight in which somebody stands before him who neither falls nor strikes, drawn once in so many ticks. */
-function fight(calling: CallingId, attackSpeed: number, perFrame: number, seconds: number, count = 1) {
+function fight(calling: CallingId, attackSpeed: number, perFrame: number, seconds: number, count = 1, Lit?: typeof Shine) {
   const field = new Field();
   field.sim.startRun({ seed: 3, biome: 'spring', calling });
   const { state } = field;
@@ -23,8 +26,9 @@ function fight(calling: CallingId, attackSpeed: number, perFrame: number, second
   field.sim.debug.setInvulnerable(true);
   for (let i = 0; i < count; i++) field.sim.debug.spawn('brute', (i % 5) * 0.2 - 0.4, 2);
   const root = new Vector3();
-  const layered = new Layered({ ctx: { anchors: { root }, env: { glareScale: 1 }, camera: { position: new Vector3(0, 9, 9) } }, deep: {} } as unknown as Kit, anything, { flash: 1 }, anything);
-  const struck = vi.spyOn(layered.blows, 'lands').mockImplementation(() => {});
+  const layered = new Layered({ ctx: { anchors: { root }, env: { glareScale: 1 }, camera: { position: new Vector3(0, 9, 9) } }, deep: {} } as unknown as Kit, anything, { flash: 1 }, anything, undefined, Lit);
+  const struck = vi.spyOn(layered.blows, 'lands');
+  if (!Lit) struck.mockImplementation(() => {});
   const told: (Effect & { frame: number })[] = [];
   const landed: { frame: number; x: number; z: number; tick: number }[] = [];
   const hits: GameEvent[] = [];
@@ -75,5 +79,44 @@ describe.each(CALLING_ORDER)('the blows of the %s', (calling) => {
       expect(nths.length).toBeLessThanOrEqual(5);
     }
     for (const [hit, cut] of struck.mock.calls) expect(distance(hit, cut)).toBeLessThan(5);
+  });
+});
+
+describe('light in the Tower', () => {
+  /** Writes down what it is asked for. */
+  const lamp = () => {
+    const asked: string[] = [];
+    const Lit = class {
+      constructor() {
+        return new Proxy(this, { get: (_, name) => (...given: unknown[]) => void asked.push(name === 'draw' ? 'draw' : `${String(name)} ${given.length}`) });
+      }
+    } as unknown as typeof Shine;
+    return { asked, Lit, times: (name: string) => asked.filter((one) => one.startsWith(name)).length };
+  };
+  it.each([['fist', 'punched'], ['seal', 'written']] as const)('is told of everybody whom a blow of the %s strikes, and is drawn in every frame', (calling, name) => {
+    const { Lit, times } = lamp();
+    const { struck } = fight(calling, 1, 1, 3, 2, Lit);
+    expect(struck.mock.calls.length).toBeGreaterThan(0);
+    expect(times(name)).toBe(struck.mock.calls.length);
+    expect(times('draw')).toBe(Math.ceil(3 / TICK));
+  });
+  it.each(['fist', 'seal'] as const)('holds the poses of the %s around the frame in which a blow lands here, too', (calling) => {
+    const field = new Field();
+    field.sim.startRun({ seed: 3, biome: 'spring', calling });
+    const { state } = field;
+    state.wave.timer = Number.MAX_SAFE_INTEGER;
+    state.player.autoSlash = false;
+    const seen = new Set<string>();
+    for (let i = 0, last = state.contact.tick; i < 240; i++) {
+      field.tap({ slash: true });
+      if (state.contact.tick === last) continue;
+      last = state.contact.tick;
+      const clip = (['slash_1', 'slash_2', 'slash_3'] as const)[state.player.combo];
+      const { total } = moveOf({ calling, anim: clip })!;
+      const at = (state.player.actionTime / state.player.actionDuration) * total;
+      expect(Math.abs(heldAt(HELD[calling]![clip], at, total) - HELD[calling]![clip].hit)).toBeLessThanOrEqual(1.01);
+      seen.add(clip);
+    }
+    expect(seen.size).toBe(3);
   });
 });
