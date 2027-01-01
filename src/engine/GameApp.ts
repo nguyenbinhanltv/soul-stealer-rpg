@@ -85,6 +85,7 @@ import { readChosen, settingsOf, SHARE, writeChosen, type Chosen, type Settings 
 import { Ledger, Recent, windupsOf } from './ledger';
 import { opensVows, readVows, writeVows } from './vows';
 import { readRecords, surpasses, writeRecord, type Records, type RunRecord } from './record';
+import { balanceOf } from './reels';
 import { Regrip } from './regrip';
 import { pairStep } from './pairs';
 import { fell, forge, isKnown, meet, readSouls, writeSouls } from './souls';
@@ -2160,6 +2161,8 @@ export class GameApp implements GameCommands {
     // Once it stands, and the call of the wave has been read.
     if (grove.fades < 0 && grove.stalks.some(({ age, cut }) => cut < 0 && age > GROVE.grows + 1.5)) this.explain('grove');
     const last = (host?.kneels ?? 0) > 0;
+    const balance = flags.reels ? alike(this.hud.get().boss?.balance ?? null, balanceOf(host)) : null;
+    if (balance?.state === 'stands' && balance.share > 0.2) this.explain('reels');
     // Not in the moment in which he takes it: there is enough to be read then.
     if (guard.lords.length > 0 && guard.restLeft === 0) this.explain('guard');
     if (issen && !last) this.explain('issen');
@@ -2221,7 +2224,7 @@ export class GameApp implements GameCommands {
       rankFloor: rank.floor,
       rankNext: rank.next,
       power: lastingPower(rank) * (this.sim.state.school ? this.sim.state.school.stats.power / 100 : 1),
-      boss: boss && keep(current.boss, { kind: host && isLord(host.kind) ? host.kind : null, name: boss.name, epithet: boss.epithet, hp: boss.hp / boss.maxHp, phase: boss.phase, cracks: host?.wounds ?? 0, open: issen && host?.anim === 'stagger', art: drawing ? boss.art : null }),
+      boss: boss && keep(current.boss, { kind: host && isLord(host.kind) ? host.kind : null, name: boss.name, epithet: boss.epithet, hp: boss.hp / boss.maxHp, phase: boss.phase, cracks: host?.wounds ?? 0, open: issen && host?.anim === 'stagger', art: drawing ? boss.art : null, balance }),
       biome: this.season.shown,
       omen: omen?.id ?? null,
       lit: omen?.lit ?? false,

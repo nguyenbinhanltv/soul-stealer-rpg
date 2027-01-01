@@ -362,6 +362,13 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 | A lotus names the pair it is a step towards once the pair is begun, and only if it brings him closer. The last step is left to the words of what it wakes | `tests/pairs.test.ts` |
 | In the real page, in both languages, at four sizes and with all eight blessings in turn: every label says the right step, no words of two labels meet, and none is cut off. The places of the labels on a phone held sideways do not hang on the switch | `node scripts/verify/tower-pairs.mjs` |
 
+**`reels`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| The line says what the rules say: the same limit, the same time in which nothing shakes him, full as he reels and empty once he kneels | `tests/reels.test.ts`, which also plays a run of every calling |
+| In the real page, at four sizes: it stands where he is shaken to, tells of his reeling within 0.12 seconds, and lies on no word | `node scripts/verify/tower-reels.mjs` |
+
 **`layers`**
 
 | What has to hold | What shows it |

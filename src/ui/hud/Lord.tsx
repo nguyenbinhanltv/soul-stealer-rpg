@@ -36,6 +36,28 @@ function Line({ epithet }: { epithet: string }) {
   return <span>{ofLord(t, epithet)}</span>;
 }
 
+/** How near he is to reeling: it grows from the middle, and once it has reached both ends he reels. */
+function Balance({ name }: { name: string }) {
+  const t = useT('tower');
+  const { shown: balance } = useLinger(useHud((s) => s.boss?.balance ?? null), FAREWELL_MS);
+  if (!balance) return null;
+  const { share, state } = balance;
+  return (
+    <div
+      className="boss__balance"
+      data-state={state}
+      role="meter"
+      aria-label={t('fight.bossBalance', { name })}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(share * 100)}
+      aria-valuetext={state === 'reels' ? t('fight.balanceReels') : state === 'steady' ? t('fight.balanceSteady') : t('fight.balanceStands', { share: Math.round(share * 100) })}
+    >
+      <i style={{ transform: `scaleX(${share})` }} />
+    </div>
+  );
+}
+
 export function Lord({ children }: { children?: ReactNode }) {
   const t = useT('tower');
   const { shown: name, leaving } = useLinger(useHud((s) => s.boss?.name ?? null), FAREWELL_MS);
@@ -50,7 +72,7 @@ export function Lord({ children }: { children?: ReactNode }) {
       <LordBar
         label={t('fight.boss')}
         leaving={leaving}
-        foes={[{ id: name, name, label: t('fight.bossHealth', { name }), hp, text: percent(hp), cracks }]}
+        foes={[{ id: name, name, label: t('fight.bossHealth', { name }), hp, text: percent(hp), cracks, below: <Balance name={name} /> }]}
         stages={{ now, of: 2, says: t('fight.phase', { phase: now }) }}
         line={<Line epithet={epithet ?? ''} />}
       >

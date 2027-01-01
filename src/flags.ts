@@ -67,6 +67,8 @@ export const DEFAULTS = {
   regrip: true,
   /** In the Tower a lotus says which pair of blessings it is a step towards, and how far he has come with it. Without it only the last step is told. */
   pairs: true,
+  /** In the Tower a line under the health of a lord shows how near he is to reeling. */
+  reels: true,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;
