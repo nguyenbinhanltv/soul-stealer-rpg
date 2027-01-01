@@ -4,7 +4,7 @@ import { latestAt, termAfter, UNHEARD_AFTER, type Calendar, type Term } from '..
 import type { Board } from '../../../server/protocol';
 import { useT } from '../../i18n/useT';
 import type { ModeId } from '../../modes';
-import { wearHonour, type Session } from '../../net/account';
+import { placesOf, wearHonour, type Session } from '../../net/account';
 import { readSeason } from '../../net/ladder';
 import { belongsTo } from '../../net/tower';
 import { markOf, shownOf, watchAt, watches, type Honour } from '../../world/terms';
@@ -60,11 +60,12 @@ function Ahead({ mode, floor = 0, proven }: { mode: ModeId } & Pick<Sight, 'floo
   return <p className="ladders__about">{lines.filter(Boolean).join(' ')}</p>;
 }
 
-function Honours({ mode, session: { season, ranked }, ask }: { mode: ModeId; session: Session; ask(): void }) {
+function Honours({ mode, session, ask }: { mode: ModeId; session: Session; ask(): void }) {
   const t = useT(mode);
   const [state, turn] = useState<'idle' | 'busy' | 'failed'>('idle');
+  const { season } = session;
   if (!season?.honours) return null;
-  const { honours, terms } = season, shown = shownOf(season, ranked);
+  const { honours, terms } = season, shown = shownOf(season, placesOf(session));
   const wear = async (mark: string | null) => {
     turn('busy');
     const done = await wearHonour(mark).then(() => true, () => false);

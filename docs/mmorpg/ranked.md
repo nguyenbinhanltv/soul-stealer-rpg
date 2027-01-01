@@ -23,14 +23,14 @@ Bảng tính cho hai người cùng điểm hạng và đã qua năm trận đ�
 
 - **Danh hiệu** có từ trận hạng thứ năm, và đi kèm khung quanh ảnh nhân vật ở sảnh:
 
-| Danh hiệu | Tiếng Anh | Từ |
-| --- | --- | ---: |
-| Hạt Mưa | Raindrop | 0 |
-| Khe Suối | Brook | 1.000 |
-| Dòng Sông | River | 1.100 |
-| Ngọn Thác | Waterfall | 1.200 |
-| Biển Cả | Open Sea | 1.350 |
-| Mây Trời | High Cloud | 1.500 |
+| Từ | Thế Giới Mở | Tiếng Anh | Cân bằng | Tiếng Anh |
+| ---: | --- | --- | --- | --- |
+| 0 | Hạt Mưa | Raindrop | Hòn Sỏi | Pebble |
+| 1.000 | Khe Suối | Brook | Bậc Đá | Stone Step |
+| 1.100 | Dòng Sông | River | Tảng Đá | Boulder |
+| 1.200 | Ngọn Thác | Waterfall | Vách Đá | Cliff |
+| 1.350 | Biển Cả | Open Sea | Dãy Núi | Mountain Range |
+| 1.500 | Mây Trời | High Cloud | Đỉnh Tuyết | Snow Peak |
 
 - **Tro:** thắng 20, hòa 15, thua 10. Tính chung với Tháp trong mức 210 tro mỗi ngày của một kiếm sĩ. Hết mức thì điểm hạng vẫn đổi. Không có tu vi, đồ hay thứ gì làm mạnh thêm. Ai rời trận không có tro, và trận chưa xong hiệp nào không có tro cho ai.
 - **Bảng hạng:** một bảng chung và một bảng cho mỗi lớp, mỗi trang 25 người. Dòng của mình luôn hiện. Mỗi người chỉ có một danh hiệu, tính theo điểm chung, nên bảng của lớp cũng ghi danh hiệu đó. Bảng có trong trang Võ Đài và trong Ghi chép ở sảnh.
@@ -44,6 +44,8 @@ Mọi luật ở trên vẫn đúng, trừ các điểm sau:
 - **Điểm hạng:** không cộng gì cho Lực chiến. Trận với người chưa đủ năm trận ở luồng này chỉ nặng **một nửa**, cho cả người thắng lẫn người thua. Nhờ vậy tạo nhiều tài khoản mới để nhường điểm không có lợi.
 - **Ghép trận:** chỉ theo điểm hạng của luồng này. Trong lúc chờ không có bóng, vì bóng đấu bằng đồ thật.
 - **Nhận cả hai luồng:** ai bật lựa chọn này thì gặp được người ở cả hai hàng chờ. Người chỉ nhận một luồng quyết định loại trận. Nếu cả hai đều nhận cả hai thì theo người chờ lâu hơn. Chưa đủ điều kiện ở một luồng thì không bật được.
+- **Danh hiệu** là đá, không phải nước, nên nhìn là biết của luồng nào. Mỗi luồng có một danh hiệu riêng. Chỗ chỉ đủ cho một, như cạnh tên ở sảnh, thì hiện cái cao hơn, và nếu bằng nhau thì hiện của Thế Giới Mở. Trong trận thì hiện danh hiệu của luồng đang đấu.
+- **Trong lúc chờ** có thể đánh với máy mà không mất lượt tìm. Trang ghi số người đang tìm ở luồng đó. Sảnh cũng ghi, và hỏi lại mỗi 15 giây qua `GET /world/waiting`.
 - **Dùng chung:** rời trận ở luồng nào cũng phải chờ ở **cả hai**. Mức 210 tro mỗi ngày là một. Mức ba trận mỗi ngày với cùng một người thì tính riêng từng luồng.
 
 ## Chống gian lận
@@ -120,6 +122,7 @@ CSDL lên **phiên bản 9** ở lần khởi động đầu tiên sau khi phát
 | `tests/world/rankedQueue.test.ts` | Ai được tìm, ghép theo điểm, rời hoặc chặn trước trận, không làm gì ở hiệp một, tìm lại ngay sau khi rời, hết mùa khi đang tìm, vào nhóm khi đang tìm |
 | `tests/world/rankedPage.test.ts` | Các trang bằng hai ngôn ngữ |
 | `scripts/verify/world-ranked.mjs` | Hai trình duyệt thật, từ sảnh tới kết quả và bảng hạng |
+| `scripts/verify/world-streams.mjs` | Hai trình duyệt thật, cả hai luồng: hai thẻ ở sảnh, tìm trận, kết quả, bảng hạng, hồ sơ |
 | `scripts/verify/world-restore.mjs` | Ba bảng còn nguyên sau khi phục hồi, và bản đang phát hành mở được CSDL phiên bản 9 |
 
 ## Chưa làm

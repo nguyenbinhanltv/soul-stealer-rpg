@@ -284,10 +284,10 @@ export async function leave(db: Client, of: Ladder, match: string, id: string, o
 
 type Line = Omit<BoardLine, 'you' | 'calling' | 'title'> & { fighter: string; calling: Calling | null; overall: Place | null };
 /** Everybody has one title, that of the general board, and on the board of a calling everybody is of that one. */
-const line = ({ fighter, calling, overall, ...rest }: Line, board: BoardId, me?: string): BoardLine => ({
+const line = ({ fighter, calling, overall, ...rest }: Line, on: Ladder, board: BoardId, me?: string): BoardLine => ({
   ...rest,
   calling: board === 'all' ? (calling ?? 'sword') : board,
-  ...(overall && placed(overall) && { title: titleAt(overall.rating) }),
+  ...(overall && placed(overall) && { title: titleAt(overall.rating, on) }),
   ...(fighter === me && { you: true as const }),
 });
 const columns = (rank: string) => `r.fighter,r.rating,r.played,r.won,r.drawn,c.hero->>'name' AS name,c.hero->>'calling' AS calling,
@@ -330,8 +330,8 @@ export async function boardOf(
   return {
     ...{ board, term: number, total },
     ...(term?.ends && number === term.number && { ends: term.ends }),
-    rows: rows.map((r) => line(r, board, me)),
-    ...(own && { you: line(own, board, me) }),
+    rows: rows.map((r) => line(r, on, board, me)),
+    ...(own && { you: line(own, on, board, me) }),
   };
 }
 

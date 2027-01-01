@@ -9,6 +9,7 @@ export default area({
   title: 'Profile',
   /** The ladder of the arena. */
   rank: 'Rank',
+  rankOn: '{ladder} rank',
   floorAt: 'Floor {floor}',
   noFloor: 'No run yet',
   bestRun: '{points} points in {time}',

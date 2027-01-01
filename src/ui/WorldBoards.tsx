@@ -7,6 +7,7 @@ import { chosen, type Calling } from '../world/callings';
 import { enabled } from '../world/journey';
 import { doorsOf } from '../world/runs';
 import { ArenaBoard } from './arena/Board';
+import { placesFor } from './arena/Ranked';
 import { BoardsPage, type BoardId, type Boards } from './boards/BoardsPage';
 import { GuestNote } from './boards/GuestNote';
 import { Shut } from './boards/Shut';
@@ -49,14 +50,15 @@ export function WorldBoards({ hero, tab, frame }: AdventureProps) {
   const [at] = useState<Stop<string>>({ id: 0, page: 'boards', top: 0, tab });
   const reading = { mode: 'world', calling: chosen(hero) } as const,
     kept = enabled(hero, 'boards');
-  const doors = doorsOf(hero),
+  const places = placesFor(hero),
+    doors = doorsOf(hero),
     last = doors.findLast((d) => hero.journey?.runs?.clears[d]);
   const boards: Boards = {
     // What the server does not keep yet has no tab here.
     ...(kept && { realm: () => <WorldBoard {...reading} /> }),
     ...(kept && enabled(hero, 'runs') && { dungeons: () => <WorldBoard {...reading} doors={doors} first={last} /> }),
     ...(flags.hub && { tower: () => <Tower own={chosen(hero)} /> }),
-    ...(flags.hub && enabled(hero, 'arena') && { arena: () => (enabled(hero, 'ranked') ? <ArenaBoard mode="world" /> : <Shut mode="world" why="noRanks" />) }),
+    ...(flags.hub && enabled(hero, 'arena') && { arena: () => (places.length ? <ArenaBoard mode="world" of={places} first="own" /> : <Shut mode="world" why="noRanks" />) }),
   };
   const first: BoardId = frame.arena ? 'arena' : kept ? 'realm' : 'tower';
   return <BoardsPage mode="world" at={at} boards={boards} first={first} />;

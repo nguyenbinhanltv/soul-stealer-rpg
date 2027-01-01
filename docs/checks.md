@@ -111,6 +111,7 @@ The rest of the open world opens in groups: `ground`, `story`, `people`, `runs`,
 | `world-even.mjs` | Nothing but an account: from the lobby into the arena without an invitation, three matches with equal numbers as three classes, out to the lobby again, and with an invitation into the open world as the same fighter, in both languages. Builds a server with short rounds | 3 min |
 | `world-arena-rounds.mjs` | Every way to find an opponent and every way a match can end, on a server with shorter rounds, which it builds | 5 min |
 | `world-ranked.mjs` | Playing for a place: the frame in the lobby, the search, the result, a match in which one does nothing, one that is left, the boards, the books afterwards. Builds a server with shorter rounds | 3 min |
+| `world-streams.mjs` | Both ladders of the arena: the two cards in the lobby, and on each ladder the page, a match for a place, its result and the board, then the profile, in both languages. Builds a server with shorter rounds | 4 min |
 | `world-switch.mjs` | Changing sets at the shrine, old heroes, features switched off | 54 s |
 | `world-tour.mjs` | Six scenes of a tour to look at. `--check` goes through them without a window | 2 min |
 

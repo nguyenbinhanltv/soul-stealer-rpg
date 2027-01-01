@@ -1291,6 +1291,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                 view={apart ? fights : undefined}
                 open={!menu && !status && !stale && !frame.dead}
                 level={arms.level}
+                both={arms.both}
                 notice={notice}
                 called={!!asked}
                 safety={

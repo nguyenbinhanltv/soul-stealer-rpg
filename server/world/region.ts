@@ -115,6 +115,8 @@ export type RegionEvent =
   /** Somebody in the arena wants to fight the shadow of a real fighter. */
   | { op: 'shade'; id: string }
   | { op: 'standing'; id: string }
+  /** How many look for a match of either kind, which is about nobody in particular. */
+  | { op: 'waiting'; waiting: Record<Ladder, number> }
   /** Has left a match for the place before it began. */
   | { op: 'desert'; id: string; match: string; opponent: string; calling: Calling; of: Ladder }
   | {

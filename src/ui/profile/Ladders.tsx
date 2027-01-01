@@ -10,10 +10,12 @@ import { accountTower, flags } from '../../flags';
 import type { Say } from '../../i18n';
 import { useT } from '../../i18n/useT';
 import type { ModeId } from '../../modes';
-import type { Session, Traveler } from '../../net/account';
+import { placesOf, type Session, type Traveler } from '../../net/account';
 import { belongsTo } from '../../net/tower';
 import { farther, farthestOf, type Farthest } from '../../tower/profile';
+import type { Ladder } from '../../world/ranks';
 import { standingIn, termIn } from '../arena/standing';
+import { streamName, streams } from '../arena/streams';
 import { Shut, whyNot, type Why } from '../boards/Shut';
 import { clock, countIn } from '../format';
 import { stageOf } from '../lobby/doors';
@@ -112,11 +114,15 @@ export function Ladders({ mode, who }: { mode: ModeId; who?: Climber }) {
     };
   };
 
-  const standing = session?.ranked;
-  const ranks = (): Rung | ReactNode => {
-    const why = whyNot(known, () => !standing && 'noRanks');
+  // Each ladder of the arena that is open is one here too.
+  const stands = placesOf(session),
+    places = streams.filter((of) => stands[of]),
+    standing = places.length ? stands[places[0]] : undefined;
+  const ranks = (of: Ladder): Rung | ReactNode => {
+    const standing = stands[of],
+      why = whyNot(known, () => !standing && 'noRanks');
     if (why || !standing) return shut(why ?? 'noRanks');
-    const { title, name, next, ratio } = standingIn(t, standing);
+    const { title, name, next, ratio } = standingIn(t, standing, of);
     return {
       at: (
         <>
@@ -137,7 +143,10 @@ export function Ladders({ mode, who }: { mode: ModeId; who?: Climber }) {
     <div className="ladders">
       <Rungs name={t('glossary.floor')} rung={unknown ? shut(unknown) : floors} />
       {!untold && <Rungs name={t('glossary.realm')} rung={realms()} />}
-      {session?.arena && <Rungs name={t('ladders.rank')} rung={ranks()} />}
+      {session?.arena &&
+        (places.length ? places : (['own'] as const)).map((of) => (
+          <Rungs key={of} name={places.length > 1 ? t('ladders.rankOn', { ladder: streamName(t, of) }) : t('ladders.rank')} rung={ranks(of)} />
+        ))}
       {runs && <p className="settings__hint ladders__season">{runs}</p>}
       {season && <Season mode={mode} season={season} session={session} ask={ask} />}
     </div>

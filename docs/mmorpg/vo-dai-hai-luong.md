@@ -223,6 +223,7 @@ Luồng Thế Giới Mở giữ sáu tên về nước đã có. Luồng Cân b�
 | `GET /world/session` | `arena`, `ranked`, `season`, `invite` | `even`: luồng Cân bằng có mở không. `arenaOnly`: chỉ được ở Võ Đài. `fair`: thứ hạng ở luồng này, cùng dạng với `ranked` |
 | `POST /world/session` | `name`, `invite`, `calling`, `body` | `arena: true` để tạo không cần mã. `action: 'invite'` để nhập mã sau |
 | `GET /world/ranks` | `board`, `page`, `term` | `of=even`. Không ghi thì là luồng Thế Giới Mở |
+| `GET /world/waiting` | | Số người đang tìm trận ở mỗi luồng, cho sảnh. Ai nhận cả hai luồng thì tính ở cả hai. Không cần đăng nhập. `arena_even` tắt thì trả 404 |
 | `POST /world/season` | `tower-1`, `arena-1` | `even-1` |
 
 Trang cũ gặp máy chủ mới vẫn chạy, vì chỉ thêm chữ và trường. Trang mới gặp máy chủ cũ thì không thấy trường `even`, nên không hiện thẻ Cân bằng có hạng.
@@ -313,8 +314,9 @@ Mỗi chặng là một PR, phát hành được ngay cả khi chưa mở cờ. 
 - **Cờ:** `ranked_even`, vẫn đóng.
 - **Làm:** chọn luồng, bảng hạng, hồ sơ, kết quả, danh hiệu đá, hai ngôn ngữ, mọi cỡ màn hình.
 - **Xong khi:** đi trọn đường từ sảnh tới bảng hạng ở cả hai luồng, bằng hai ngôn ngữ, trên 1280×720 và 844×390.
-- **Kiểm tra:** `tests/world/rankedPage.test.ts`, `scripts/verify/world-ranked.mjs`, `scripts/verify/world-hub.mjs`.
+- **Kiểm tra:** `tests/world/rankedPage.test.ts`, `scripts/verify/world-streams.mjs`, `scripts/verify/world-ranked.mjs`, `scripts/verify/world-hub.mjs`.
 - **Rủi ro:** hai luồng làm rối người mới. **Tắt:** bỏ `ranked_even`.
+- **Trạng thái, 1/1/2027:** xong, cờ đóng. `scripts/verify/world-streams.mjs` đi trọn đường ở cả hai luồng, bằng hai ngôn ngữ. Cạnh tên hiện danh hiệu cao hơn trong hai luồng, bằng nhau thì lấy của Thế Giới Mở. Trong trận thì hiện danh hiệu của luồng đó. Tự chọn danh hiệu cạnh tên làm ở chặng 6. Tiếng Anh gọi luồng này là *Balanced*, nên chữ *Equal* ở phần chọn sức cũng đổi theo.
 
 ### Chặng 6. Mùa và danh hiệu của hai luồng
 

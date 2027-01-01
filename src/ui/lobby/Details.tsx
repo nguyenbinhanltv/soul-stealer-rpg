@@ -6,6 +6,7 @@ import { accountTower } from '../../flags';
 import { ARMS } from '../../game/config';
 import type { CallingId } from '../../game/types';
 import type { BodyId } from '../../world/bodies';
+import type { Ladder } from '../../world/ranks';
 import type { Say } from '../../i18n';
 import { useT } from '../../i18n/useT';
 import type { Session, Traveler } from '../../net/account';
@@ -20,6 +21,7 @@ import { useHud, type GameCommands } from '../store';
 import type { Call } from '../WorldEntry';
 import { stageOf, type Door, type Known, type Stage } from './doors';
 import { nextOf, realmName } from './realm';
+import { Streams } from './Streams';
 
 /** The one button that goes on. The lobby keeps hold of it, for the key that presses it from anywhere. */
 type Primary = Ref<HTMLButtonElement>;
@@ -160,8 +162,9 @@ interface Told {
 }
 
 /** What stands in the way, and what to do about it. */
-function toldAt(t: Say, door: Door, arena: boolean, session: Session | undefined, left: number | undefined, ways: Ways): Told {
-  const { name = '', provider = '', fighter, leaving, note, account, even, arenaOnly } = session ?? {};
+function toldAt(t: Say, door: Door, arena: boolean, session: Session | undefined, left: number | undefined, ways: Ways, of?: Ladder): Told {
+  const { name = '', provider = '', fighter, leaving, note, account } = session ?? {},
+    even = of === 'even';
   const enter = t(arena ? 'lobby.enterArena' : 'lobby.enterWorld');
   switch (door) {
     case 'away':
@@ -203,7 +206,8 @@ function toldAt(t: Say, door: Door, arena: boolean, session: Session | undefined
       return { text: t('lobby.onlyArena', { name: name ?? '' }), main: [t('lobby.giveCode'), () => ways.entry()] };
     case 'open':
       return {
-        text: arena ? t(arenaOnly ? 'lobby.evenText' : even ? 'lobby.bothText' : 'lobby.arenaText') : fighter ? <Standing t={t} who={fighter} /> : t('lobby.goesOn', { name: name ?? '' }),
+        // Where there are two ways in, the cards have said it.
+        text: arena ? !of && t('lobby.arenaText') : fighter ? <Standing t={t} who={fighter} /> : t('lobby.goesOn', { name: name ?? '' }),
         main: [enter, () => ways.go()],
         others: arena && ways.invite ? [[t('lobby.invite'), ways.invite]] : undefined,
       };
@@ -214,6 +218,8 @@ interface OnlineProps {
   door: Door;
   known: Known;
   arena?: boolean;
+  /** Where the arena has two ways in: the one that is chosen, and how to choose the other. */
+  stream?: { of: Ladder; choose: (of: Ladder) => void };
   left?: number;
   ways: Ways;
   busy: boolean;
@@ -225,9 +231,9 @@ interface OnlineProps {
   hint?: string;
 }
 
-export function OnlineDetails({ door, known, arena = false, left, ways, busy, about, message, primary, hint }: OnlineProps) {
+export function OnlineDetails({ door, known, arena = false, stream, left, ways, busy, about, message, primary, hint }: OnlineProps) {
   const t = useT('tower');
-  const { text, note, main, others = [] } = toldAt(t, door, arena, known.session, left, ways);
+  const { text, note, main, others = [] } = toldAt(t, door, arena, known.session, left, ways, stream?.of);
   const who = known.session?.fighter;
   // Only a way that leads on is taken by the key.
   const leads = door === 'open' || door === 'make' || door === 'asking';
@@ -236,11 +242,14 @@ export function OnlineDetails({ door, known, arena = false, left, ways, busy, ab
   return (
     <div className="lobby__box" data-barred={barred || undefined}>
       {about && <p className="lobby__about">{about}</p>}
-      <div className="lobby__told">
-        {typeof text === 'string' ? <p>{text}</p> : text}
-        {note && <p className="lobby__note">{note}</p>}
-      </div>
-      {accountTower && door === 'open' && who?.carried && <Belongings t={t} who={who} />}
+      {stream && !barred && door !== 'asking' && <Streams session={known.session!} {...stream} />}
+      {(text || note) && (
+        <div className="lobby__told">
+          {typeof text === 'string' ? <p>{text}</p> : text}
+          {note && <p className="lobby__note">{note}</p>}
+        </div>
+      )}
+      {accountTower && door === 'open' && who?.carried && stream?.of !== 'even' && <Belongings t={t} who={who} />}
       <div className="lobby__acts" role="group">
         <Button ref={primary} primary sending={busy} hint={leads ? hint : undefined} onClick={main[1]}>
           {main[0]}

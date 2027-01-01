@@ -25,6 +25,7 @@ import { BladeChoice, Counted, StrengthChoice } from './WorldVersus';
 import { Lend } from './WorldLend';
 import { useMediaQuery } from './hooks';
 import { useWords } from './words';
+import { lastStream } from './arena/streams';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
 
@@ -37,8 +38,9 @@ export interface Arms {
   even: boolean;
   /** As whom, in a match with equal numbers. Nobody has to choose: without it he stays what he is. */
   calling?: Calling;
-  /** Whether the search is for a match that counts for the place. */
+  /** Whether the search is for a match that counts for the place, and whether one on the other ladder would do as well. */
   ranked?: boolean;
+  both?: boolean;
   /** How well a shadow is to play. */
   level: Level;
 }
@@ -52,7 +54,7 @@ export const termsOf = (hero: Hero, terms: Terms) => (terms.even ? ':even' + (pi
 export const answerTo = (hero: Hero, terms: Terms) => (picksClass(hero) ? termsOf(hero, terms) : '');
 
 /** How far the search has come: the clock, whom it can meet by now, and what comes next. */
-export function Searching({ search, others = 0, hero, tick, send }: { search: Search; others?: number; hero: Hero; tick: number; send: Send }) {
+export function Searching({ search, others = 0, waiting, hero, tick, send }: { search: Search; others?: number; waiting?: ArenaView['waiting']; hero: Hero; tick: number; send: Send }) {
   const t = useT('world'),
     { near, far, widens } = searching,
     waited = Math.max(0, (tick - search.since) / HZ),
@@ -65,6 +67,10 @@ export function Searching({ search, others = 0, hero, tick, send }: { search: Se
   // Newer browsers answer with a promise, which is nothing to clean up with.
   useEffect(() => void part.current?.parentElement?.firstElementChild?.scrollIntoView({ block: 'start' }), [search.since, !!search.wide]);
   const range = search.reach === near ? t('arena.range', { a, b }) : t('arena.widened', { n: search.reach, a, b });
+  // Where there are two ladders, those on the other one are not for him.
+  const { ranked = 0, fair = 0 } = waiting ?? {},
+    there = search.ranked ? (search.even ? fair : ranked) : others;
+  const as = search.calling && { calling: t(`glossary.${search.calling}`) };
   return (
     <section ref={part} className="hub-search">
       {search.wide && <Wide {...{ search, tick, send }} wide={search.wide} />}
@@ -73,24 +79,27 @@ export function Searching({ search, others = 0, hero, tick, send }: { search: Se
       </h3>
       <p>
         {search.even ? t('arena.anybody') : range}
-        {search.calling && '. ' + t('arena.searchesAs', { calling: t(`glossary.${search.calling}`) })}
+        {as && '. ' + (search.both ? t('ranked.asIfEven', as) : t('arena.searchesAs', as))}
       </p>
       {!search.even && !search.wide && search.might > strength(hero).total && <p className="hub-soft">{t('arena.strongest')}</p>}
-      <div className="hub-search__way" aria-hidden="true">
-        <i style={{ width: share(waited) }} />
-        <ol>
-          <li>{search.even ? '0:00' : t('arena.within', { n: near })}</li>
-          {!search.even && (
-            <li data-on={waited >= widens} style={{ left: share(widens) }}>
-              {t('arena.widens', { time: clock(widens), n: far })}
-            </li>
-          )}
-          <li data-on={waited >= last}>{t(search.ranked ? 'arena.shadeAt' : 'arena.machineAt', { time: clock(last) })}</li>
-        </ol>
-      </div>
+      {/* With equal numbers and for a place nothing else comes, however long it takes. */}
+      {!(search.ranked && search.even) && (
+        <div className="hub-search__way" aria-hidden="true">
+          <i style={{ width: share(waited) }} />
+          <ol>
+            <li>{search.even ? '0:00' : t('arena.within', { n: near })}</li>
+            {!search.even && (
+              <li data-on={waited >= widens} style={{ left: share(widens) }}>
+                {t('arena.widens', { time: clock(widens), n: far })}
+              </li>
+            )}
+            <li data-on={waited >= last}>{t(search.ranked ? 'arena.shadeAt' : 'arena.machineAt', { time: clock(last) })}</li>
+          </ol>
+        </div>
+      )}
       {/* In one line, or the button below it would leave the screen of a phone. */}
       <p className="hub-soft">
-        {others ? t('arena.others', { n: others }) : t('arena.alone')}
+        {search.both ? t('ranked.each', { own: ranked, even: fair }) : there ? t('arena.others', { n: there }) : t('arena.alone')}
         {!search.ranked && !search.wide && '. ' + (waited < last + 1 ? t('arena.machineSoon', { n: Math.max(1, Math.ceil(last - waited)) }) : t('arena.machineWaits'))}
       </p>
       <Button onClick={() => send('vs:leave')}>{t('arena.stop')}</Button>
@@ -129,7 +138,7 @@ export const beside = (t: Say, mine: number, theirs: number) =>
 
 type Bringing = { hero: Hero; arms: Arms; bring: (arms: Arms) => void };
 /** A choice with what it is about beside it. */
-const Asked = ({ about, children }: { about: string; children: ReactNode }) => (
+export const Asked = ({ about, children }: { about: string; children: ReactNode }) => (
   <div className="hub-arms">
     <span aria-hidden="true">{about}</span>
     {children}
@@ -258,7 +267,7 @@ export function Rivals({ hero, view, friends, arms, send }: { hero: Hero; view?:
   );
 }
 
-export const useArms = () => useState<Arms>({ blade: 'slash', even: false, level: 'used' });
+export const useArms = () => useState<Arms>(() => ({ blade: 'slash', even: lastStream() === 'even', level: 'used' }));
 /** The same for the next match, as he has chosen. */
 export function Counts({ hero, arms }: Omit<Bringing, 'bring'>) {
   return (
@@ -267,8 +276,16 @@ export function Counts({ hero, arms }: Omit<Bringing, 'bring'>) {
     </p>
   );
 }
-export function ArmsChoice({ hero, arms, bring }: Bringing) {
+/** `settled`: whether both fight with equal numbers has been chosen above already. */
+export function ArmsChoice({ hero, arms, bring, settled }: Bringing & { settled?: boolean }) {
   const t = useT('world');
+  if (settled)
+    return (
+      <>
+        <ClassChoice {...{ hero, arms, bring }} />
+        <Blade {...{ hero, arms, bring }} />
+      </>
+    );
   return (
     <>
       <Blade {...{ hero, arms, bring }} />

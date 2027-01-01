@@ -42,7 +42,7 @@ export default area({
   sealFamily: 'Formation',
   strength: 'Strength',
   own: 'Your own',
-  even: 'Equal',
+  even: 'Balanced',
   ownText: 'Health, power and speed are those of your fighter. Blessings and single-use items do not count.',
   petsText: 'Animals do not count either.',
   relicsText: 'Robes and jades have no effect in a match either.',

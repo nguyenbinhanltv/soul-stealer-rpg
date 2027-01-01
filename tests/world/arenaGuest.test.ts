@@ -167,6 +167,11 @@ describe.skipIf(!url)('at the gateway', () => {
       expect(await open('ranked_even')).toEqual([false, false, []]);
       expect(store().flags).not.toContain('ranked_even');
     }));
+  it('tells everybody how many look for a match', () =>
+    lodge(async (t) => {
+      expect(await t.browser().read('/world/waiting')).toMatchObject({ status: 200, own: 0, even: 0 });
+      expect((await fetch(t.api + '/world/waiting', { method: 'POST', headers: { origin: t.origin } })).status).toBe(405);
+    }));
   it('opens the rest with an invitation, for the same fighter', () =>
     lodge(async (t, pg) => {
       const b = await arrive(t, 'river');
@@ -197,6 +202,7 @@ describe.skipIf(!url)('at the gateway', () => {
       async (t) => {
         const b = await arrive(t, 'river');
         expect((await b.read()).even).toBeUndefined();
+        expect((await b.read('/world/waiting')).status).toBe(404);
         expect(await make(b, 'Miên')).toMatchObject({ status: 409, said: [{ code: 'gate.arenaInvites' }] });
         expect(await make(b, 'Miên', { arena: undefined, invite: 'lantern' })).toMatchObject({ status: 200 });
         expect((await b.read()).arenaOnly).toBeUndefined();

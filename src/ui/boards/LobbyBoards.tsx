@@ -3,8 +3,11 @@
 import { Suspense, useState, type ReactNode } from 'react';
 import { languageOf, loadOpenWorld } from '../../i18n';
 import { useT } from '../../i18n/useT';
+import { placesOf } from '../../net/account';
 import { ArenaBoard } from '../arena/Board';
+import { streams } from '../arena/streams';
 import type { Stop } from '../hub/way';
+import { streamOf } from '../lobby/doors';
 import { useSession } from '../lobby/useSession';
 import { worldPage } from '../worldPage';
 import { BoardsPage, type Boards } from './BoardsPage';
@@ -24,6 +27,9 @@ export function LobbyBoards({ tower }: { tower: (note: ReactNode) => ReactNode }
   const boards: Boards = { tower: () => tower(<GuestNote mode="tower" session={known.session} />) };
   if (WorldBoard && known.session) {
     const { boards: kept, arena, fighter } = known.session,
+      stands = placesOf(known.session),
+      places = streams.filter((of) => stands[of]),
+      first = streamOf(known.session),
       waiting = <p className="ladder__note">{t('carried.loading')}</p>;
     const unless = (why: ReturnType<typeof whyNot>, board: ReactNode) => (why ? <Shut mode="tower" why={why} left={left} ask={ask} /> : board);
     const world = (doors?: typeof kept) => () =>
@@ -35,7 +41,7 @@ export function LobbyBoards({ tower }: { tower: (note: ReactNode) => ReactNode }
       );
     if (kept) boards.realm = world();
     if (kept?.length) boards.dungeons = world(kept);
-    if (arena) boards.arena = () => unless(whyNot(known, (session) => !session.ranked && 'noRanks'), <ArenaBoard mode="tower" />);
+    if (arena) boards.arena = () => unless(whyNot(known, () => !places.length && 'noRanks'), <ArenaBoard mode="tower" of={places} first={first} />);
   }
   return <BoardsPage mode="tower" at={at} boards={boards} />;
 }

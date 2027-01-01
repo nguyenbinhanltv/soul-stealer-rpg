@@ -479,7 +479,7 @@ describe('a match for a place with equal numbers', () => {
       await b.act(fair);
       await seconds(w, 1);
       const { match } = a.view!;
-      expect(match).toMatchObject({ even: true, ranked: true, sides: [{ id: 'a', calling: 'seal', title: 'falls' }, { id: 'b', calling: 'sword', title: 'river' }] });
+      expect(match).toMatchObject({ even: true, ranked: true, sides: [{ id: 'a', calling: 'seal', title: 'cliff' }, { id: 'b', calling: 'sword', title: 'boulder' }] });
       expect(match!.sides[0].might).toBe(match!.sides[1].might);
       await warmed(w, a, b);
       for (const p of [a, b]) p.hold(0, 0, key.dash);
@@ -500,12 +500,31 @@ describe('a match for a place with equal numbers', () => {
       await seconds(w, 2);
       expect([a, b].map((p) => p.view!.match)).toEqual([undefined, undefined]);
       expect(c.view!.waiting).toEqual({ ranked: 1, fair: 1 });
+      // The same for those who are still in the lobby.
+      expect(w.game.waiting).toEqual({ own: 1, even: 1 });
       // Who takes both comes after them and fights by the rules of the one who has waited longest.
       await c.act('vs:open:slash:fair:fist:both:desk');
       await seconds(w, 1);
       expect(a.view!.match).toMatchObject({ ranked: true, sides: [{ id: 'a' }, { id: 'c', calling: 'sword' }] });
       expect(a.view!.match!.even).toBeUndefined();
       expect(b.view!.search).toMatchObject({ even: true });
+      expect(w.game.waiting).toEqual({ own: 0, even: 1 });
+      await b.act('vs:leave');
+      await w.step(4);
+      expect(w.game.waiting).toEqual({ own: 0, even: 0 });
+    }));
+  it('shows the higher of both titles to whoever looks around, and in a match that of its ladder', () =>
+    arenaTest({}, async (w) => {
+      w.ranks.standings.set('a', standing(1120)).set('b', standing(1010));
+      const [a, b] = await people(w, { a: 1210, b: 1370 });
+      expect([a, b].map((p) => p.view!.peers.map((who) => who.title))).toEqual([['range'], ['cliff']]);
+      await a.act('vs:invite:slash:b:even');
+      await w.step(4);
+      expect(b.view!.from).toMatchObject({ id: 'a', even: true, title: 'cliff' });
+      await a.act('vs:decline');
+      await b.act('vs:invite:slash:a');
+      await w.step(4);
+      expect(a.view!.from).toMatchObject({ id: 'b', title: 'brook' });
     }));
   it('asks whoever takes both for what both need', () =>
     arenaTest({}, async (w) => {
