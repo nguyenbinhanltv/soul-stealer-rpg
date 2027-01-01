@@ -59,7 +59,7 @@ Một bờ sông ba mùa (xuân, hạ, thu) và một mặt hồ mùa đông. M�
 | W3 | Mép nước ở bến và trước Tháp | 5 | 5 | 6 | 6 | 8,5 | 6,1 | **8,5** |
 | W4 | Chỗ giáp hai mùa | 5 | 5 | 5 | 6 | 9 | 6,0 | 8,1 |
 | W5 | Cầu băng và bờ hồ mùa đông | 4 | 4 | 6 | 6 | 8,5 | 5,7 | **8,5** |
-| W6 | Các mốc: đền, rừng trúc, cổng, cầu, chuông | 8 | 7,5 | 7,5 | 8 | 9 | 8,0 | 8,0 |
+| W6 | Các mốc: đền, rừng trúc, cổng, cầu, chuông | 8 | 7,5 | 7,5 | 8 | 9 | 8,0 | **8,5** |
 | W7 | Đá tảng (tách khỏi cây cỏ ở vòng 7) | 7 | 7 | 7 | 7,5 | 8,5 | 7,4 | **8,5** |
 | W10 | Cây và cỏ | 8 | 8 | 7,5 | 8 | 8,5 | 8,0 | **8,5** |
 | W8 | Bến đò | 8,5 | 8,5 | 8 | 8,5 | 8 | 8,3 | 8,3 |
@@ -102,7 +102,7 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 6. ~~A3: ánh sáng cho hai đấu thủ. T6: tầng trùm.~~ Xong ở vòng 8.
 7. T3, T7: bờ hồ, chuyển mùa.
 8. ~~A4: cảnh quanh sàn.~~ Xong ở vòng 10. Còn A1: mặt sàn.
-9. W4, W6, W8: chỗ giáp hai mùa, các mốc, bến đò. ~~W10: cây cỏ.~~ Xong ở vòng 11.
+9. W4, W8: chỗ giáp hai mùa, bến đò. ~~W10: cây cỏ.~~ Xong ở vòng 11. ~~W6: các mốc.~~ Xong ở vòng 12.
 10. ~~T5: điềm báo.~~ Xong ở vòng 9. Còn chụp và chấm T8, A5, C3.
 
 ## Giới hạn
@@ -128,6 +128,7 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 | 9 | Tháp: trăng trên mặt hồ (T5), kéo theo T2 và T3 | T5 8,1 → 8,5 · T2 8,5 → 8,6 · T3 7,9 → 8,2 | `0c243c23` |
 | 10 | Lôi Đài: cảnh quanh sàn (A4) | A4 7,8 → 8,6 | `60dd1044` |
 | 11 | Thế Giới Mở và Tháp: cây anh đào (W10, kéo theo T3) | W10 8,0 → 8,5 · T3 8,2 → 8,3 | `589eda01` |
+| 12 | Thế Giới Mở và Tháp: bệ đá của chuông lớn (W6) | W6 8,0 → 8,5 | `COMMIT12` |
 
 ### Vòng 0 · mốc gốc
 
@@ -300,6 +301,16 @@ CI có ba mục bộ kiểm trên máy này chưa từng chạy, nên các vòng
 Phần Vạn Cốt của `verify:web` hết giờ hai lần lúc máy bận. Chơi xen kẽ với bản gốc thì cả hai bản đều qua (gốc 3 trên 3, bản này 2 trên 2).
 
 Từ đây bộ kiểm của mỗi lần phát hành chạy thêm ba mục này.
+
+### Vòng 12 · bệ đá của chuông lớn
+
+- **Yếu ở đâu:** chuông là mốc gặp ở cả Tháp lẫn Thế Giới Mở (lò rèn, sân chuông, đền bên hồ), nhưng bệ của nó là một đĩa tròn trơn, như vật tạm. Các mốc khác quanh nó đều đã có hoa văn.
+- **Tìm hiểu:** chân cột đá chạm cánh sen thời Lý, Trần ([Hoàng thành Thăng Long](https://hoangthanhthanglong.vn/en/explore-cultural-journey-through-column-base-pedestal/), [Bảo tàng Lịch sử Quốc gia](https://baotanglichsuquocgia.vn/en/Articles/1005/28162/column-pedestal.html)). Hai nguồn không thống nhất kiểu cánh nào thuộc thời nào, nên ở đây chỉ mượn ý cánh sen, không nhận là mẫu của một thời.
+- **Làm gì:** lúc nạp, thay đĩa trơn bằng 12 khối đá ghép có mạch hở, giữa là hai hàng cánh sen chạm nổi, rêu bám ở mép. Chân cột và phần dưới giữ nguyên. Không thêm lệnh vẽ, không thêm file, không đổi vùng va chạm.
+- **File:** `src/render/plinth.ts` (mới), `assets.ts`; công tắc `plinth`; `tests/plinth.test.ts`.
+- **Điểm** W6 (khối, liệu, sáng, đọc, máy): 8,6 / 8,5 / 8,2 / 8,4 / 9.
+- **Số** (lệnh vẽ / nghìn tam giác / MB): mức cao sân chuông 48 / 256 / 159, lò rèn 87 / 526 / 163, xưởng trống 114 / 1345 / 185. Mức vừa lò rèn 83 / 503 / 144. Mức thấp 36 đến 44 / 173 đến 241 / 67 đến 69.
+- **Thời gian mỗi khung**, mức cao 1920×1080, đo xen kẽ lúc máy bận 100 % (nay / gốc, ms): xưởng trống P50 13,2 / 12,4, P95 17,7 / 17,7, khung tốt nhất 10,9 / 10,5. Số này gồm cả 12 vòng.
 
 ## Cách đo lại
 

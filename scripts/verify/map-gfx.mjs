@@ -2,7 +2,7 @@
  * Two builds can be compared by eye and by number, because place, season, clock and chance are the same every time.
  *   pnpm build:world, VITE_WORLD=1 vite build --outDir artifacts/world-web, and HK_POSTGRES for the open world and the arena
  *   node scripts/verify/map-gfx.mjs --out artifacts/gfx/after [--web artifacts/world-web] [--only tower-spring,world-dock,arena]
- *     [--quality high,low] [--size 1280x720] [--try=-scenery] [--time] [--against artifacts/old-web]
+ *     [--calling fist] [--quality high,low] [--size 1280x720] [--try=-scenery] [--time] [--against artifacts/old-web]
  * `--stay` keeps browser and world open. Whenever a file `again-` with the name of its first moment appears in `--out`, the pages load the build anew and draw every moment once more.
  * `--time` takes no pictures. It draws every moment again and again, makes the card finish each frame, and takes turns with the build
  * named by `--against`, so that whatever else the machine does falls on both. */
@@ -22,7 +22,7 @@ const { values } = parseArgs({
   options: {
     out: { type: 'string', default: 'artifacts/gfx/now' }, web: { type: 'string', default: 'artifacts/world-web' }, against: { type: 'string', default: '' },
     only: { type: 'string', default: '' }, quality: { type: 'string', default: 'high' }, size: { type: 'string', default: '1280x720' }, ratio: { type: 'string', default: '1' },
-    try: { type: 'string', default: '' }, time: { type: 'boolean', default: false }, stay: { type: 'boolean', default: false }, rounds: { type: 'string', default: '8' },
+    try: { type: 'string', default: '' }, time: { type: 'boolean', default: false }, stay: { type: 'boolean', default: false }, rounds: { type: 'string', default: '8' }, calling: { type: 'string', default: 'sword' },
   },
 });
 const [width, height] = values.size.split('x').map(Number);
@@ -45,6 +45,11 @@ Object.assign(tower, {
   'tower-blood': { season: 'autumn', omen: 'blood', at: [0, 1], fight: true },
   'tower-boss': { season: 'summer', wave: 5, at: [0, 2] },
   'tower-title': { title: true },
+  // What the floor does to whoever stands on it.
+  'tower-holes': { season: 'winter', at: [0, -5.4], holes: [[-2.6, -7.6, 1.5, 0.6], [2.4, -7.4, 1.2, 3.1]] },
+  'tower-whirls': { season: 'autumn', at: [0, 1], whirls: [[-3.2, -1.6, -1], [3.4, 0.4, 0.4]] },
+  'tower-flood': { season: 'spring', at: [0, 1], flood: true },
+  'tower-flood-fight': { season: 'spring', at: [1.2, 0.6], flood: true, fight: true },
   ...Object.fromEntries(['paper', 'kiln', 'puppet', 'drum'].map((site) => ['tower-craft-' + site, { season: 'summer', site, at: [0, 3] }])),
 });
 const shore = (p, more = {}) => ({ area: 'shore', at: p, ...more });
@@ -106,7 +111,7 @@ const counter = () => {
 const settings = (quality) => ({ quality, adaptive: false, sound: 'off', music: 0, effects: 0, looks: true });
 
 /** `place` sets a moment up, and `again` draws it once more with a 60th of a second gone by. */
-const inTower = async ({ season, from, omen = null, at, fight, blend, wave, title, site }) => {
+const inTower = async ({ season, from, omen = null, at, fight, blend, wave, title, site, holes = [], whirls = [], flood, calling }) => {
   const { app, sim, hud } = window.__HON_KIEM__;
   cancelAnimationFrame(app.raf);
   app.framesEnabled = false;
@@ -134,7 +139,7 @@ const inTower = async ({ season, from, omen = null, at, fight, blend, wave, titl
   Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   if (sim.state.phase !== 'playing') app.start();
   // The four crafts lie on the way of a real run. Everywhere else it is the pond that is looked at.
-  sim.startRun({ seed: 321, biome: from ?? season, calling: 'sword', ...(site ? { workshop: { site, step: 1 } } : { pondOnly: true }) });
+  sim.startRun({ seed: 321, biome: from ?? season, calling, ...(site ? { workshop: { site, step: 1 } } : { pondOnly: true }) });
   sim.debug.setInvulnerable(true);
   const { state } = sim;
   const stand = () => Object.assign(state.player, { x: at[0], px: at[0], z: at[1], pz: at[1], autoSlash: false });
@@ -165,6 +170,9 @@ const inTower = async ({ season, from, omen = null, at, fight, blend, wave, titl
     }
     state.enemies.length = 0;
     state.enemies.push(...foes.map(({ foe }) => foe));
+    state.holes.splice(0, 9, ...holes.map(([x, z, radius, age], i) => ({ id: 900010 + i, x, z, radius, age })));
+    state.whirls.splice(0, 9, ...whirls.map(([x, z, runs], i) => ({ id: 900020 + i, x, z, px: x, pz: z, heading: 0.6, sways: i, age: 3, left: 6, runs, caught: [] })));
+    if (flood) state.dragon = { enemyId: foes[0].foe.id, coilX: 0, coilZ: 40, grip: 0 };
     if (fight) state.telegraphs.push(
       { ...sign, id: 900001, shape: 'circle', x: -2.4, z: 2.2, facing: 0, radius: 1.7 },
       { ...sign, id: 900002, shape: 'line', x: 4.4, z: -3.2, facing: 0.1, radius: 5 },
@@ -180,7 +188,7 @@ const inTower = async ({ season, from, omen = null, at, fight, blend, wave, titl
   }
 };
 
-const inWorld = async ({ area, at, arena = false, winter = false, foes = false, warn = false, blows = false, ended = false }) => {
+const inWorld = async ({ area, at, arena = false, winter = false, foes = false, warn = false, blows = false, ended = false, calling }) => {
   const view = window.__HON_KIEM__.world;
   if (!window.really) {
     const draw = view.draw.bind(view);
@@ -193,7 +201,7 @@ const inWorld = async ({ area, at, arena = false, winter = false, foes = false, 
     performance.now = () => window.clock;
   }
   const { link, really } = window;
-  const mine = { ...link.actors.get(link.me), ...at, face: Math.PI, anim: 'idle', hp: 100, max: 100, until: 0, warn: 0 };
+  const mine = { ...link.actors.get(link.me), ...at, face: Math.PI, anim: 'idle', hp: 100, max: 100, until: 0, warn: 0, calling };
   const actors = new Map([[link.me, mine]]);
   const frame = { ...link.frame, area, winter, iceOpen: true, events: [], combat: foes || arena, dead: 0 };
   // How long the last frame was on its way depends on the load of the machine, and a warning would be drawn further on or less far.
@@ -208,7 +216,7 @@ const inWorld = async ({ area, at, arena = false, winter = false, foes = false, 
   if (arena) {
     frame.arena = true;
     Object.assign(frame, { duel: { blade: 'slash', id: 'm', war: false, opponents: ['p1'], score: [100, 100], side: 0, count: 0, left: 3000, protection: 0, lights: [], respawn: 0, arena: true, round: 1, wins: [0, 0], strokes: [] } });
-    actors.set('p1', { ...mine, id: 'p1', x: at.x + 5, z: at.z - 0.4, face: -Math.PI / 2, name: 'Vân', calling: 'fist' });
+    actors.set('p1', { ...mine, id: 'p1', x: at.x + 5, z: at.z - 0.4, face: -Math.PI / 2, name: 'Vân', calling: calling === 'fist' ? 'seal' : 'fist' });
     mine.face = Math.PI / 2;
   }
   const staged = Object.assign(Object.create(link), { frame, actors });
@@ -267,10 +275,10 @@ async function openTower(browser, web, quality) {
   const page = await (await browser.newContext({ viewport: { width, height }, deviceScaleFactor: Number(values.ratio), locale: 'vi-VN' })).newPage();
   listen(page, 'tower');
   await page.addInitScript(counter);
-  await page.addInitScript((chosen) => {
+  await page.addInitScript(({ chosen, calling }) => {
     localStorage.setItem('hon-kiem.settings', JSON.stringify({ version: 1, chosen }));
-    localStorage.setItem('hon-kiem.calling', 'sword');
-  }, settings(quality));
+    localStorage.setItem('hon-kiem.calling', calling);
+  }, { chosen: settings(quality), calling: values.calling });
   await page.route('**/api/**', (route) => route.abort());
   await page.goto(server.resolvedUrls.local[0] + '?automation' + (values.try ? '&try=' + values.try : ''));
   const ready = () => page.waitForFunction(() => window.__HON_KIEM__?.app.complete);
@@ -340,8 +348,8 @@ async function timed(pages, scenes, place, quality, rows) {
   }
 }
 
-const towerScenes = Object.entries(tower).filter(([name]) => wanted(name));
-const worldScenes = Object.entries(world).filter(([name]) => wanted(name));
+const towerScenes = Object.entries(tower).filter(([name]) => wanted(name)).map(([name, scene]) => [name, { ...scene, calling: values.calling }]);
+const worldScenes = Object.entries(world).filter(([name]) => wanted(name)).map(([name, scene]) => [name, { ...scene, calling: values.calling }]);
 // The title is over once a run has begun.
 towerScenes.sort(([, a], [, b]) => Number(!!b.title) - Number(!!a.title));
 const webs = [values.web, ...(values.time && values.against ? [values.against] : [])];

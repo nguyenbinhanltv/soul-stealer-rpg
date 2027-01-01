@@ -4,7 +4,9 @@ import { GLTFLoader, type GLTF, type GLTFLoaderPlugin, type GLTFParser } from 't
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import type { Anchor, AssetLibrary, AssetName } from './contracts';
 import { FIGURES, isFigure, STAND_IN, type Figure } from './figures';
+import { flags } from '../flags';
 import { LATE_MODELS, modelsOf, ON_CALL } from './late';
+import { layPlinth } from './plinth';
 
 const NAMES: readonly AssetName[] = ['sword-m', 'sword-f', 'fist-m', 'fist-f', 'seal-m', 'seal-f', 'ronin', 'bearing', 'vophu', 'transu', 'blades', 'onesword', 'brush', 'husk', 'wisp', 'kasa', 'toad', 'spider', 'mada', 'brute', 'gate', 'warden', 'dragon', 'giant', 'fox', 'army', 'ice', 'crane', 'bell', 'grove', 'ferry', 'diorama', 'props', 'trees'];
 
@@ -206,6 +208,7 @@ export class LoadedAssets implements AssetLibrary {
           const start = performance.now();
           const model = await loader.parseAsync(buffer.buffer, '');
           await this.fit(name, model);
+          if (name === 'bell' && flags.plinth) layPlinth(model.scene);
           performance.measure('hk.parse.' + name, { start });
           // An in-flight decoder can finish after the library was torn down, or after somebody else who asked for the same
           // one. The first of the two may be drawn already, so that one stays.
