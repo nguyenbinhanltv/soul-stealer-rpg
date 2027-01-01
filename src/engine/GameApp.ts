@@ -19,6 +19,7 @@ import { walked } from './course';
 import { ReplayIndex } from './replayIndex';
 import { archive, blankMastery, journal, train, type Entry } from './history';
 import { rehearse, PracticeStats, type Practice } from './practice';
+import { BARRED } from '../audio/cues';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import { isOfTrials, type RunResult, type Span } from '../../server/protocol';
 import { BIOME_ORDER, CRESCENT, DUEL, GROVE, isBoss, isBossWave, isLord, OFFER, PARRY, THRUST, TICK } from '../game/config';
@@ -77,7 +78,7 @@ import { readArms, writeArms } from './arms';
 import { carriesBlades, readBody, readCalling, writeBody, writeCalling } from './calling';
 import { enter, judge, readDuels, writeDuels } from './duels';
 import { ALWAYS, Feeling, LAST_OF_WAVE, type Feel } from './feel';
-import { canEnd, craftIn, feelOf, isResting, skillsIn } from './fighters';
+import { canEnd, craftIn, feelOf, refusalOf, skillsIn } from './fighters';
 import { InputController } from './input';
 import { HANDS, keymapOf } from './commands';
 import { readLayout } from './keys';
@@ -113,6 +114,8 @@ const WAIST = 0.9;
 const WARM = 0.35;
 /** Seconds for which it says why a skill did nothing. */
 const REFUSED = 1.2;
+/** So long he has to leave the key alone before it knocks again. */
+const KNOCK = 0.3;
 /** From this shake of the camera on, a gamepad shakes as well. */
 const FELT = 0.18;
 /** Radians a second with the right stick all the way over. */
@@ -2021,8 +2024,16 @@ export class GameApp implements GameCommands {
   }
 
   private refuse(slot: Slot, why: Reason): void {
+    // Whoever hammers the key hears it once.
+    if (flags.refusals && this.refusedLeft < REFUSED - KNOCK) this.sound.effect({ ...BARRED }, this.sim.state.player.x, this.sim.state.biome);
     this.hud.set({ refused: [slot, why] });
     this.refusedLeft = REFUSED;
+  }
+
+  /** He has pressed the key of this slot. If nothing can come of it, he is told why. */
+  private ask(slot: Slot): void {
+    const why = refusalOf(this.sim.state, slot);
+    if (why) this.refuse(slot, why);
   }
 
   private readonly tickInput = { ...IDLE };
@@ -2037,8 +2048,9 @@ export class GameApp implements GameCommands {
       this.turnsAuto = false;
       if (this.formsUp === this.sim.state.formation.id) this.formsUp = null;
       input.formation ||= this.formsUp !== null;
-      if (input.thrust && isResting(this.sim.state, 'q')) this.refuse('q', 'rest');
-      if (input.volley && isResting(this.sim.state, 'e')) this.refuse('e', 'rest');
+      if (input.thrust) this.ask('q');
+      if (input.volley) this.ask('e');
+      if (input.wheel) this.ask('r');
       return input;
     }
     if (input.dash || input.volley) this.rig.dismiss();
@@ -2273,8 +2285,9 @@ export class GameApp implements GameCommands {
       patch.skills = alike(current.skills, skillsIn(this.sim.state, craft));
       patch.force = (this.sim.state.fist ?? this.sim.state.seal)?.force ?? 0;
       // Meanwhile it may have come after all.
-      if (current.refused && (this.refusedLeft <= 0 || !patch.skills.some(({ slot, ready }) => slot === current.refused![0] && ready < 1))) patch.refused = null;
+      if (craft && current.refused && (this.refusedLeft <= 0 || !patch.skills.some(({ slot, ready }) => slot === current.refused![0] && ready < 1))) patch.refused = null;
     }
+    if (!craft && current.refused && (this.refusedLeft <= 0 || !refusalOf(this.sim.state, current.refused[0]))) patch.refused = null;
     if (flags.hub && !duel && this.sim.state.phase === 'playing') patch.course = walked(current.course, { seed: this.sim.state.seed, wave: wave.number, season: this.season.shown, cleared: wave.phase === 'cleared', lord: patch.boss?.kind ?? null });
     if(this.settings.radar && !this.rig.presenting){
       patch.radar=threatsOf(this.sim.state,1,(x,y,z)=>this.sight.isBeyond(x,y,z))

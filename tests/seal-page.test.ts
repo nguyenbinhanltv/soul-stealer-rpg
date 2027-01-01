@@ -5,7 +5,7 @@ import { SOUNDS } from '../src/audio/sounds';
 import { AssetScheduler, comesWith } from '../src/engine/AssetScheduler';
 import { HANDS, codesOf, keymapOf } from '../src/engine/commands';
 import { Feeling } from '../src/engine/feel';
-import { canEnd, craftIn, feelOf, isResting, skillsIn } from '../src/engine/fighters';
+import { canEnd, craftIn, feelOf, refusalOf, skillsIn } from '../src/engine/fighters';
 import { CALLINGS } from '../src/game/callings';
 import { BONDS, OATH_ORDER, TICK } from '../src/game/config';
 import { lordOf } from '../src/game/signs';
@@ -61,7 +61,7 @@ describe('her keys and her buttons', () => {
     expect(told()).toMatchObject({ q: ['shift', false, 'circle'], e: ['inscribe', true, undefined], r: ['grand', false, 'circle'], f: ['unseal', false, 'circle'] });
     field.tap({ volley: true });
     field.run(SEAL.circle.lasts * TICK);
-    expect(isResting(field.state, 'e')).toBe(true);
+    expect(refusalOf(field.state, 'e')).toBe('rest');
     expect(told()).toMatchObject({ q: ['shift', true, undefined], e: ['inscribe', false, undefined], f: ['unseal', true, undefined] });
     expect(craftIn(field.state)!.circles![0]).toMatchObject({ radius: SEAL.circle.radius });
     // Too far from it to have a hold on it.

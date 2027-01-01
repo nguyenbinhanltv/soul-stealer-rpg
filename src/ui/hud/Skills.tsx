@@ -46,12 +46,12 @@ function Rings({ slot }: Pick<HudSkill, 'slot'>) {
 /** Why the one that he has just asked for did nothing. */
 export function Refusal({ touch }: { touch: boolean }) {
   const t = useT('tower');
-  const look = useLook();
+  const look = useLook() ?? looks.sword;
   const refused = useHud((s) => s.refused);
-  const rest = useHud((s) => Math.ceil(s.skills.find(({ slot }) => slot === s.refused?.[0])?.rest ?? 0));
+  const rest = useHud((s) => Math.ceil(s.craft ? (s.skills.find(({ slot }) => slot === s.refused?.[0])?.rest ?? 0) : s.volleyRest));
   const why = refused?.[1];
-  const reason = why && look?.reasons[why];
-  if (!refused || !look || (why === 'rest' ? !rest : !reason)) return null;
+  const reason = why && look.reasons[why];
+  if (!refused || (why === 'rest' ? !rest : !reason)) return null;
   return (
     <p className="fight-refusal" role="status">
       {!touch && <ActionHint action={refused[0]} />}
