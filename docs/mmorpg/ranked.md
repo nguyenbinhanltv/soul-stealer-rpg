@@ -2,7 +2,7 @@
 
 Nằm sau tính năng `ranked` của máy chủ, đang tắt trên bản công khai. **Mọi con số và tên gọi ở trang này là đề nghị**, chủ dự án chưa duyệt. Trong mã, tất cả nằm ở một chỗ: [`src/world/ranks.ts`](../../src/world/ranks.ts). Tên hiển thị nằm ở `src/i18n/{vi,en}/ranked.ts`.
 
-Điều kiện để mở: cân bằng của Võ Đài (bước 6a và 6b) đã xong, và `world-matches.mjs` đã có ít nhất 30 trận tính được giữa người thật. Dưới 30 trận, lệnh báo *chưa đủ số liệu*.
+Đấu hạng mở trước ở dạng chạy thử. **Mùa 1 chỉ bắt đầu khi có ít nhất 30 trận tính được giữa người thật**, theo mục `arena` trong kết quả của `world-matches.mjs`. Chủ dự án chốt như vậy ngày 1/1/2027, cùng với [kế hoạch hai luồng](vo-dai-hai-luong.md).
 
 ## Luật
 

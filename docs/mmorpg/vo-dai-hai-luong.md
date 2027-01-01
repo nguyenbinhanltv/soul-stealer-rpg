@@ -1,8 +1,8 @@
 # Võ Đài hai luồng
 
-**Bản kế hoạch, ngày 1/1/2027. Chưa có dòng mã nào và chưa mở cờ nào.** Đối chiếu với mã ở `baeaae59`, số dòng cũng tính ở đó. Chỗ nào ghi **(mới)** là đề xuất, chưa có trong game.
+**Bản kế hoạch, ngày 1/1/2027. Chủ dự án đã duyệt cùng ngày: làm chặng 0 tới 6, mọi cờ còn đóng.** Đối chiếu với mã ở `baeaae59`, số dòng cũng tính ở đó. Chỗ nào ghi **(mới)** là đề xuất, chưa có trong game.
 
-Người làm dùng [master prompt](../concepts/prompts/vo-dai-hai-luong.md). Trang này giữ luật và lý do. Đang chờ chủ dự án chọn ở [mục 14](#14-chủ-dự-án-cần-chọn).
+Người làm dùng [master prompt](../concepts/prompts/vo-dai-hai-luong.md). Trang này giữ luật và lý do. Năm quyết định đã chốt ở [mục 14](#14-quyết-định-của-chủ-dự-án). Việc đã làm tới đâu nằm ở [mục 11](#11-các-chặng).
 
 ## 1. Tóm tắt
 
@@ -20,7 +20,7 @@ Ba điều nên biết trước:
 
 1. **Phần lớn đã có.** Luật đấu hạng, mùa, danh hiệu và lựa chọn Cân bằng đã nằm trong mã. Phần thiếu lớn nhất là *chỉ có tài khoản cũng vào đấu được*.
 2. **Làm trong bảy PR nhỏ rồi mới mở.** Mỗi PR phát hành được, có cờ và cách tắt.
-3. **Điều kiện 30 trận giữa người thật vẫn còn nguyên.** Kế hoạch không tự bỏ. [Mục 13](#13-điều-kiện-30-trận) nêu ba cách và một lời khuyên.
+3. **Điều kiện 30 trận giữa người thật vẫn còn nguyên.** Kế hoạch không tự bỏ. [Mục 13](#13-điều-kiện-30-trận) ghi ba cách và cách đã chọn.
 
 ## 2. Hiện trạng
 
@@ -49,7 +49,7 @@ Ba điều nên biết trước:
 | Hai bậc điểm | `world_rank`, `Standing`, `/world/ranks` và trang bảng hạng chỉ biết một bậc |
 | Danh hiệu riêng | `Deed` ở `src/world/terms.ts:20` chỉ có `tower` và `arena`. CSDL cũng chặn giá trị khác |
 | Đổi lớp mà không vào Thế Giới Mở | Chỉ đổi được tại bia đá ở bến (`src/ui/WorldChange.tsx`) |
-| Đếm trận theo luồng | `scripts/verify/world-matches.mjs` gộp mọi trận đơn làm một |
+| Đếm trận theo luồng | `scripts/verify/world-matches.mjs` gộp mọi trận đơn làm một. Chặng 0 đã sửa |
 
 ### Chín cái bẫy trong mã
 
@@ -269,6 +269,7 @@ Mỗi chặng là một PR, phát hành được ngay cả khi chưa mở cờ. 
 - **Xong khi:** lệnh in số trận của từng luồng và tổng. Có bảng đo mới trong [operations.md](operations.md).
 - **Kiểm tra:** `tests/world/matches.test.ts`, `node scripts/verify/world-arena-load.mjs --rooms=4,8,16`.
 - **Rủi ro:** thấp, không đụng game. **Tắt:** không cần.
+- **Trạng thái, 1/1/2027:** lệnh đếm xong. Sức chứa đo được một lượt lúc máy kín CPU, xem [operations.md](operations.md#võ-đài). Còn thiếu một lượt lúc máy rảnh.
 
 ### Chặng 1. Bảng và bậc điểm thứ hai
 
@@ -346,13 +347,15 @@ Cập nhật cùng lúc mỗi khi đổi cờ: `deploy/k3s/app.yaml`, `docs/STAT
 | **B. Bỏ hẳn** | Có hạng, mùa và danh hiệu ngay | Cân bằng mới chỉ thử bằng máy. Bảng gần như trống. Lớp nào quá mạnh thì phải sửa giữa mùa, điểm cũ mất nghĩa |
 | **C. Mở hạng chạy thử, mùa 1 chờ 30 trận** | Có hạng và danh hiệu ngay. Người chơi có lý do để đấu, nên đủ 30 trận nhanh hơn | Điểm chạy thử bị xóa khi mùa 1 bắt đầu. Trang phải nói rõ |
 
-**Khuyên C.** Mã đã có sẵn phần chạy thử (mùa số 0), nên không phải làm thêm.
+**Đã chọn C** (chủ dự án, 1/1/2027). Mã đã có sẵn phần chạy thử (mùa số 0), nên không phải làm thêm.
 
-30 trận tính tổng cả hai luồng, theo `judged` của `world-matches.mjs`: không tính trận có người bỏ, và mỗi cặp một trận mỗi ngày. Hiện chưa ai biết đã có bao nhiêu, vì chưa chạy lệnh đếm trên dữ liệu thật.
+30 trận tính tổng cả hai luồng, theo `arena` trong kết quả của `world-matches.mjs`. Lệnh ghi luôn còn thiếu bao nhiêu (`missing`): không tính trận có người bỏ, và mỗi cặp một trận mỗi ngày. Hiện chưa ai biết đã có bao nhiêu, vì chưa chạy lệnh đếm trên dữ liệu thật.
 
-## 14. Chủ dự án cần chọn
+## 14. Quyết định của chủ dự án
 
-| # | Câu hỏi | Khuyên | Vì sao |
+Chốt ngày 1/1/2027, nguyên văn: *"Duyệt và làm. Chốt cả năm đề xuất, bắt đầu viết mã, mọi cờ vẫn đóng"*.
+
+| # | Câu hỏi | Đã chốt | Vì sao |
 | ---: | --- | --- | --- |
 | 1 | Điều kiện 30 trận: giữ, bỏ, hay mở chạy thử? | **Mở chạy thử (C)** | Có hạng ngay mà mùa 1 vẫn dựa trên số liệu thật |
 | 2 | Người chỉ có tài khoản: tạo nhân vật chỉ ở được Võ Đài, không cần mã? | **Có** | Sau này có mã thì dùng tiếp đúng nhân vật đó, và Thế Giới Mở vẫn giữ mã mời |
@@ -360,7 +363,7 @@ Cập nhật cùng lúc mỗi khi đổi cờ: `deploy/k3s/app.yaml`, `docs/STAT
 | 4 | Luồng Cân bằng: được chọn lớp trước mỗi trận? | **Được** | Không có gì để cày thì đổi lớp là phần vui nhất |
 | 5 | Duyệt số điểm, mốc và tên danh hiệu ở mục 4, 5 và 8? | **Duyệt, chỉnh sau mùa 1** | Các con số trong `ranked.md` cũng chưa từng được duyệt |
 
-Nâng sức chứa từ 4 lên 8 trận chỉ làm sau khi đo đạt, nên không cần quyết bây giờ.
+Nâng sức chứa từ 4 lên 8 trận chỉ làm sau khi đo đạt, nên chưa quyết. Gộp vào `main` và từng bước ở mục 12 cũng cần đồng ý riêng.
 
 ## 15. Chưa biết
 

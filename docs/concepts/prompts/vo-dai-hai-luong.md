@@ -4,7 +4,7 @@ Dùng trong Claude Code tại gốc repo `soul-stealer-rpg`. Dán từ đường
 
 - **Mặc định:** làm chặng kế tiếp chưa xong, một chặng một PR.
 - **Chỉ định:** ví dụ *"Làm chặng 2"*.
-- **Trước khi dán:** điền cột *Trả lời* ở mục 3. Ô nào trống thì phiên làm phải hỏi.
+- **Chủ dự án đã duyệt ngày 1/1/2027:** *"Duyệt và làm. Chốt cả năm đề xuất, bắt đầu viết mã, mọi cờ vẫn đóng"*. Câu trả lời nằm ở mục 3.
 
 ---
 
@@ -65,13 +65,13 @@ Số dòng trong kế hoạch tính ở `baeaae59`. Tìm theo tên hàm, đừng
 
 | # | Câu hỏi | Khuyên | Trả lời | Cần trước |
 | ---: | --- | --- | --- | --- |
-| 1 | Điều kiện 30 trận giữa người thật: A giữ, B bỏ, C mở hạng chạy thử và mùa 1 chờ 30 trận | C | | Chặng 7 |
-| 2 | Người chỉ có tài khoản có nhân vật chỉ ở được Võ Đài, không cần mã mời | Có | | Chặng 1 |
-| 3 | Mùa chung một lịch với Tháp | Chung | | Chặng 1 |
-| 4 | Luồng Cân bằng được chọn lớp trước mỗi trận | Được | | Chặng 3 |
-| 5 | Con số, mốc và tên danh hiệu ở mục 4, 5 và 8 của kế hoạch | Duyệt | | Chặng 4 |
+| 1 | Điều kiện 30 trận giữa người thật: A giữ, B bỏ, C mở hạng chạy thử và mùa 1 chờ 30 trận | C | **C** | Chặng 7 |
+| 2 | Người chỉ có tài khoản có nhân vật chỉ ở được Võ Đài, không cần mã mời | Có | **Có** | Chặng 1 |
+| 3 | Mùa chung một lịch với Tháp | Chung | **Chung** | Chặng 1 |
+| 4 | Luồng Cân bằng được chọn lớp trước mỗi trận | Được | **Được** | Chặng 3 |
+| 5 | Con số, mốc và tên danh hiệu ở mục 4, 5 và 8 của kế hoạch | Duyệt | **Duyệt**, chỉnh sau mùa 1 | Chặng 4 |
 
-Ô trống ở chặng đang làm thì hỏi một lần, kèm lời khuyên. **Không tự bỏ điều kiện 30 trận.**
+**Không tự bỏ điều kiện 30 trận:** mùa 1 chỉ bắt đầu khi `arena.missing` của `world-matches.mjs` bằng 0. Lời duyệt cho phép viết mã với cờ đóng. Gộp vào `main` và từng bước của chặng 7 cần chủ dự án đồng ý riêng.
 
 ## 4. Giới hạn
 
@@ -107,7 +107,7 @@ Một chặng, một nhánh, một PR. Chi tiết ở mục 11 của kế hoạc
 
 ### Chặng 0. Đo trước
 
-- `judge` trong `scripts/verify/world-matches.mjs` đếm riêng theo luồng và theo hạng, giữ nguyên `duels.judged` là tổng.
+- `judge` trong `scripts/verify/world-matches.mjs` đếm riêng theo luồng và theo hạng (`ladders`), và ghi còn thiếu bao nhiêu trận (`arena.missing`). `duels.judged` giữ nghĩa cũ.
 - Chạy `node scripts/verify/world-arena-load.mjs --rooms=4,8,16`, ghi bảng vào `operations.md`.
 - **Xong:** `tests/world/matches.test.ts` có trận của cả bốn loại.
 
@@ -192,7 +192,7 @@ pnpm verify:world:restore
 1. Làm trên nhánh riêng, trong worktree riêng. Commit nhỏ, lời commit bằng tiếng Anh.
 2. Gộp `origin/main` mới vào nhánh, chạy lại kiểm tra, rồi mở PR.
 3. Chờ CI đạt. `.github/workflows/world.yml` chỉ tự chạy ở PR khi có đổi các tệp nó liệt kê, và danh sách đó thiếu `src/ui/arena/` và `src/ui/lobby/`. PR chỉ sửa hai chỗ này thì chạy tay: `gh workflow run world.yml --ref <nhánh>`.
-4. **Gộp là phát hành.** Chỉ gộp khi chủ dự án đã đồng ý với kế hoạch này, và cờ mới còn đóng.
+4. **Gộp là phát hành.** Chỉ gộp khi chủ dự án đã nói rõ là được gộp, và cờ mới còn đóng. Chưa có lời đó thì để PR mở và làm chặng sau trên nhánh cắt từ nhánh của chặng trước.
 5. Trên máy của chủ dự án, các phiên giữ chung một khóa: `node D:/METAGRIT/nhan-vat-3d/cong-cu/phat-hanh.mjs xem`, rồi `khoa the-gioi` trước khi gộp và `nha the-gioi` khi trang thật đã có bản mới. Có tệp `DUNG-PHAT-HANH` thì không gộp. Không có công cụ này thì hỏi trước khi gộp.
 6. Sau khi lên trang, xem `/readyz`, `/metrics` và trang sảnh mà không đăng nhập.
 7. Có sự cố: **tắt cờ trước, lùi bản sau**. Bản cũ không biết cửa chặn của `world_arena_guest`.
@@ -201,7 +201,6 @@ pnpm verify:world:restore
 
 Dừng, hỏi đúng một câu, kèm lời khuyên và lý do một câu, khi:
 
-- Ô trả lời ở mục 3 còn trống cho chặng đang làm.
 - Cần sửa hoặc xóa dữ liệu cũ, hoặc bản đang phát hành không mở được CSDL mới.
 - Có cách nào đó để người không có mã lọt vào Thế Giới Mở mà chưa chặn được.
 - Cần mở cờ, đổi giới hạn, mở mùa, hoặc dùng dữ liệu thật.

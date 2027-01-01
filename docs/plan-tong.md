@@ -73,7 +73,7 @@ Mọi câu hỏi ở mục 7.2 đã làm theo đề xuất. Ngày 30/12/2026 b�
 
 | Việc | Để làm gì |
 |---|---|
-| Rủ người chơi thật vào Võ Đài, ít nhất 30 trận. `scripts/verify/world-matches.mjs` đếm số trận | Mở xếp hạng, rồi mùa đầu tiên |
+| Rủ người chơi thật vào Võ Đài, ít nhất 30 trận. `scripts/verify/world-matches.mjs` đếm số trận | Mùa đầu tiên. Từ 1/1/2027: xếp hạng mở chạy thử trước, không chờ 30 trận ([hai luồng](mmorpg/vo-dai-hai-luong.md)) |
 | Tìm người trực, người kiểm duyệt và nơi nhận báo động | Mở bang và chợ |
 | Asset hoặc ảnh tham chiếu cho map | Bước 5f |
 | Chọn luật chia công cho tổ bốn người: ai đứng trong 12 m cũng được tính, hay giữ như nay ([số đo](mmorpg/classes.md#thu-nhập-ở-thế-giới-mở)) | Ba lớp cày đều nhau khi đi bốn |
@@ -1328,7 +1328,7 @@ Câu 1–7 và 17–19 chốt ngày 28/12/2026, câu 20–24 theo ý bạn gửi
 | Dữ liệu thật của Thế Giới Mở | Bắt đầu lại từ đầu | Đã làm ngày 30/12/2026 |
 | Điện thoại thật và chơi thử | Bạn đã thử | Không ghi số đo |
 | Đo sức chứa (câu 30, bước 0b) | Để sau | Tới lúc đó Võ Đài giữ 4 trận cùng lúc, mỗi vùng 4 chỗ |
-| Xếp hạng và mùa | Đủ 30 trận giữa người thật thì mở xếp hạng, rồi mùa đầu tiên tám tuần | Đang chờ đủ trận |
+| Xếp hạng và mùa | Mở xếp hạng chạy thử cho cả hai luồng, đủ 30 trận giữa người thật thì bắt đầu mùa đầu tiên tám tuần | Đang làm [hai luồng](mmorpg/vo-dai-hai-luong.md) |
 
 Ngày 29/12/2026 chủ dự án duyệt cả plan, nên cột **Đề xuất** là quyết định. Tất cả đã làm theo, trừ chỗ ghi khác trong ô. Số câu giữ như các bản trước.
 
@@ -1484,7 +1484,7 @@ Các bài `tests/world/` ở đây cần CSDL thử (`WORLD_TEST_DB`). Chưa ai 
 - [x] Hai tài khoản đấu đi đấu lại không cày được điểm hoặc tro: chỉ ba trận mỗi ngày được tính, `tests/world/ranked.test.ts`
 - [x] Chơi được ở độ trễ 150 ms. Phần báo trước của đòn không bao giờ dưới 40 f: `world-arena.mjs`, `tests/world/arenaSkills.test.ts`
 - [x] Tìm thường quá 30 giây không có ai thì tự vào đấu với máy: `tests/world/arenaQueue.test.ts`. Tìm đấu hạng thì sau 60 giây được mời đấu bóng: `tests/world/rankedQueue.test.ts`
-- [ ] Có ít nhất 30 trận giữa người thật trước khi mở xếp hạng: đang chờ, đếm bằng `world-matches.mjs`
+- [ ] Có ít nhất 30 trận giữa người thật trước mùa đầu tiên (chủ dự án đổi ngày 1/1/2027, trước đó là trước khi mở xếp hạng): đang chờ, đếm bằng `world-matches.mjs`
 
 ### Phase 6: FPS chiến đấu và cân bằng
 
