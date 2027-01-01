@@ -48,7 +48,7 @@ function skillControls(t: Say, { slots, calling, home }: Hand): readonly Control
     does: [slot],
     mouse: slot === home ? 'right' : undefined,
     // Its button shows the short name of what stands in it first.
-    touch: t('controls.skillTouch', { name: t((waits?.[slot] ?? skills[skillIn(calling!, slot, {})!.id]!).short) }),
+    touch: t('controls.skillTouch', { name: t((waits?.[slot] ?? skills[skillIn(calling!, slot, { still: true })!.id]!).short) }),
     pad: [],
   }));
 }
@@ -83,7 +83,7 @@ function towerControls(said: Say, hand: Hand): readonly Control[] {
     { action: t('controls.move'), does: ['up', 'left', 'down', 'right'], touch: t('controls.moveTouch'), pad: ['stick'] },
     { action: t('controls.dash'), does: ['dash'], touch: t('controls.dashTouch'), pad: ['south'] },
     { action: t('controls.ride'), does: ['dash'], touch: t('controls.rideTouch'), pad: ['south'], hold: true },
-    ...(flags.keys ? [{ action: t('controls.thrust'), does: ['q'], touch: t('fight.thrust'), pad: ['l1'] } as const] : []),
+    ...(flags.keys ? [{ action: t('controls.moon'), does: ['q'], touch: t('fight.moon'), pad: ['l1'] } as const] : []),
     { action: t('controls.volley'), does: ['e'], mouse: 'right', touch: t('controls.volleyTouch'), pad: ['r1', 'r2'] },
     { action: t('controls.mark'), does: ['e'], mouse: 'right', touch: t('controls.markTouch'), pad: ['r1', 'r2'], hold: true, extra: true },
     { action: t('controls.wheel'), does: ['r'], touch: t('controls.wheelTouch'), pad: ['north'] },

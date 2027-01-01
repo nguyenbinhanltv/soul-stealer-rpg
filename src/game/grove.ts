@@ -113,13 +113,13 @@ function fell(w: World, stalk: Stalk, by: BambooCause, heading: number): void {
 }
 
 /** His katana goes through every stalk in its arc. */
-export function cutStalks(w: World, facing: number, arc: Arc): void {
-  const { player, grove } = w.state;
+export function cutStalks(w: World, facing: number, arc: Arc, from: Readonly<{ x: number; z: number }> = w.state.player): void {
+  const { grove } = w.state;
   const caught: { stalk: Stalk; aside: number }[] = [];
   for (const stalk of grove.stalks) {
     if (!isStanding(stalk)) continue;
-    const dx = stalk.x - player.x;
-    const dz = stalk.z - player.z;
+    const dx = stalk.x - from.x;
+    const dz = stalk.z - from.z;
     const aside = turnBetween(facing, Math.atan2(dx, dz));
     if (within(arc, length(dx, dz), aside, GROVE.radius)) caught.push({ stalk, aside });
   }

@@ -110,13 +110,12 @@ function eachSitting(w: World, cut: (den: Den, shown: Fox, maze: Maze, number: n
 }
 
 /** One stroke of his katana touches one of them, the closest in its arc. */
-export function cutDens(w: World, facing: number, arc: Arc): void {
-  const { player } = w.state;
+export function cutDens(w: World, facing: number, arc: Arc, from: Readonly<{ x: number; z: number }> = w.state.player): void {
   let nearest = Infinity;
   let closest: (() => void) | null = null;
   eachSitting(w, (den, shown, maze) => {
-    const dx = den.x - player.x;
-    const dz = den.z - player.z;
+    const dx = den.x - from.x;
+    const dz = den.z - from.z;
     const distance = length(dx, dz);
     if (distance >= nearest || !within(arc, distance, turnBetween(facing, Math.atan2(dx, dz)), MAZE.girth)) return;
     nearest = distance;

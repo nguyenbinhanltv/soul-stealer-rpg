@@ -161,7 +161,7 @@ export default area({
   familyTest: 'Try {family} at the dummy',
   familyInk: 'Open the ink stroke of {family} at the dummy',
   familyNext: '{family} · {left} mastery to go until {next}',
-  goalHunt_fist: '{done}/{all} mastery of Song Kình (Twin Force)',
+  goalHunt_fist: '{done}/{all} mastery of Thốn Lôi (Inch Thunder)',
   goalHunt_seal: '{done}/{all} mastery of Bày Trận (Formation)',
   trialHunt_fist: { one: 'Change the root, the system of blows or the speciality, then hunt {n} enemy', other: 'Change the root, the system of blows or the speciality, then hunt {n} enemies' },
   trialHunt_seal: { one: 'Change the root, the system of formations or the speciality, then hunt {n} enemy', other: 'Change the root, the system of formations or the speciality, then hunt {n} enemies' },

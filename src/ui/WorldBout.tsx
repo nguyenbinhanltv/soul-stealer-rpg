@@ -2,9 +2,9 @@
 import { languageOf, type Say } from '../i18n';
 import { written } from '../i18n/phrase';
 import { useT } from '../i18n/useT';
-import { hasArts, numbersOf } from '../world/bouts';
-import { setsIn } from '../world/journey';
+import { hasArts, hasStill, numbersOf } from '../world/bouts';
 import { current, type Family, type Hero } from '../world/build';
+import { setsIn } from '../world/journey';
 import { wearing, type ArenaView, type DuelView, type Pairing, type Rival, type Round, type Side } from '../world/versus';
 import { charmName, weaponName } from '../world/compare';
 import { thing } from '../world/say';
@@ -68,7 +68,7 @@ export function setsOf(hero: Hero, even?: boolean, chosen?: Family) {
     const worn = wearing(hero, i),
       // The set he came with goes by the blade he has chosen for the match, and any other by its own first one.
       blade = thing(i === hero.active && chosen ? chosen : current(worn).pair[0]),
-      { health, power } = numbersOf(worn, even, hasArts(worn));
+      { health, power } = numbersOf(worn, even, hasArts(worn), hasStill(worn));
     return { gear: even ? [blade] : [blade, weaponName(worn), charmName(worn)], health, power: Math.round(power * 10) / 10 };
   });
   const same = sets.map((a) => sets.findIndex((b) => JSON.stringify(a) === JSON.stringify(b)));

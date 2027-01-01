@@ -3,9 +3,9 @@ import { spendGauge } from '../arsenal';
 import { BLESSING_ORDER, DIPPER, FORMS, IAIDO, PARRY, PLAYER, SLASH } from '../config';
 import { loose } from '../crescent';
 import { isFlashing, landIssen, pass, tryIssen } from '../issen';
+import { breakMoon, hangMoon, isCutting, loseMoon, openMoon, tryMoon } from '../moon';
 import { heedCall, isCalling, updateMyriad } from '../myriad';
 import { resonanceOf } from '../progression';
-import { breakThrust, isPiercing, isThrusting, pierce, runThrough, tryThrust } from '../thrust';
 import type { CutForm } from '../types';
 import { updateBlades } from '../volley';
 import type { Blow, Calling } from './calling';
@@ -57,17 +57,8 @@ export const sword: Calling = {
   /** Phệ Hồn Trảm, if the edge is full. */
   ends: loose,
   keys: {
-    /** Xuyên Vân. */
-    q: {
-      heed: tryThrust,
-      carry(w) {
-        const { player } = w.state;
-        if (player.action !== 'thrust') return null;
-        pierce(w);
-        return isPiercing(player) ? 'through' : 'round';
-      },
-      arrive: runThrough,
-    },
+    /** Huyền Nguyệt. */
+    q: { heed: tryMoon, strike: openMoon, goOn: hangMoon },
     /** Phi Kiếm. The wheel of R is made of the same blades, so it turns here. */
     e: { goOn: updateBlades },
     /** Kiếm Luân, and Vạn Kiếm Quy Tông once his intent is full. */
@@ -87,8 +78,9 @@ export const sword: Calling = {
     },
   },
   blades: true,
-  isRooted: (w) => isFlashing(w.state.player) || isThrusting(w.state.player) || isCalling(w),
-  breaks: (w) => breakThrust(w.state.player),
+  isRooted: (w) => isFlashing(w.state.player) || isCutting(w.state.player) || isCalling(w),
+  breaks: breakMoon,
+  falls: loseMoon,
   souls: { spend: spendGauge, power: resonanceOf },
   gifts: BLESSING_ORDER,
   posture: { answered: PARRY.poise, fire: DIPPER.poise },

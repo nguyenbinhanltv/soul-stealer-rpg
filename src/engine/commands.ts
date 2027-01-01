@@ -54,7 +54,7 @@ export const commandsIn = (ground: Ground): Command[] => COMMANDS.filter((comman
 /** Where he fights, which of the four slots have a skill there, and as what he fights and where the skill stands that he has had from
  * the start, once that is known. `none`: what else is of no use to him, though others have it there. */
 export type Hand = { ground: Ground; slots: readonly Slot[]; calling?: Calling; home?: Slot; none?: readonly Command[] };
-/** The tower has Xuyên Vân on Q, the blades on E and their wheel on R. */
+/** The tower has Huyền Nguyệt on Q, the blades on E and their wheel on R. */
 export const TOWER: Hand = { ground: 'tower', slots: ['q', 'e', 'r'] };
 /** Whoever may fight in the tower. All but the swordsman, who was there first, have the four slots and the names that they have in the open world. */
 export const HANDS: Readonly<Record<CallingId, Hand>> = {

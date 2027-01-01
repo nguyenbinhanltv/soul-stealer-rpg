@@ -3,10 +3,11 @@ import { array, burnt } from '../callings';
 import { frameData } from '../moves';
 import { current } from '../build';
 import { driveOff } from '../reactions';
-import { distance, toward } from '../shore';
+import { distance, toward, type Point } from '../shore';
 import type { Skill } from '../skills';
 import type { Mob, Ring, Zone } from '../zone';
-import { along, begin, here, sign, strike } from './common';
+import type { Stroke } from '../lords';
+import { along, begin, here, sign, strike, strip } from './common';
 import type { Adept, Held, Rules } from './rules';
 import { between, chosen, full, gain, glide, grand, joined, lacks, landing, led, more, shines, skills, stages, star, starred, strokesOf, turned, unseal, walkable, words, isWork, type Circle, type Work } from './seal';
 
@@ -50,7 +51,9 @@ function dab(z: Zone, p: Adept, skill: Skill, wish: number, steers: boolean) {
   p.craft.dab = { began: z.t, at, foe: foe?.id ?? '' };
   z.act(p, 'star', z.t, shines.begins, p, at, current(p.hero).pair[0]);
 }
-/** It falls where he stands by then whom it is for, or at her feet if he has come that close. */
+/** Where it falls: where he stands by then whom it is for, or at her feet if he has come that close. */
+const near = (p: Adept, foe: Point) => distance(p, foe) <= star.radius;
+const under = (p: Adept, foe: Point) => here(near(p, foe) ? p : foe);
 function shine(z: Zone, p: Adept) {
   const { craft } = p,
     { dab: due, driven } = craft;
@@ -63,14 +66,15 @@ function shine(z: Zone, p: Adept) {
   }
   if (craft.star && z.t - craft.star.began >= skills.star.startup + star.lasts) putOut(z, p);
   if (!due) return;
-  const foe = z.mobs.get(due.foe);
-  if (foe && z.plain(foe) && distance(p, foe) <= star.far + 1) {
-    due.at = here(foe);
+  const since = z.t - due.began,
+    foe = z.notice && since > skills.star.startup - star.settles ? undefined : z.marked(p, due.foe);
+  if (foe && distance(p, foe) <= star.far + 1) {
+    due.at = under(p, foe);
+    due.close = near(p, foe);
     if (distance(p, foe) > 0.3) p.face = toward(p, foe);
   }
-  if (z.t - due.began < skills.star.startup) return;
-  const close = !!foe && distance(p, foe) <= star.radius,
-    at = close ? here(p) : due.at,
+  if (since < skills.star.startup) return;
+  const { at, close } = due,
     family = current(p.hero).pair[0],
     struck = z.targets(p, star.radius, at);
   for (const m of struck) strike(z, p, 'star', due.began, m, star.power, { family });
@@ -89,7 +93,8 @@ function putOut(z: Zone, p: Adept) {
 /** Whom this circle meets on the way to the star it is joined with, besides those who stand in it. */
 function onLine(z: Zone, p: Adept, r: Ring, inside: readonly Mob[]): Mob[] {
   const { star: lit } = p.craft;
-  if (!lit || joined(lit.at, z.drawn(p.id)) !== r) return [];
+  // In a match a circle settles too late for anybody to see along which line its first beat would run.
+  if (!lit || (z.notice && !r.beat) || joined(lit.at, z.drawn(p.id)) !== r) return [];
   z.act(p, 'star', lit.began, shines.beats, r, lit.at, r.systems[0].family, r);
   return along(z, p, r, lit.at, star.half).filter((m) => !inside.includes(m));
 }
@@ -149,11 +154,28 @@ function workOn(z: Zone, p: Adept) {
   craft.work = undefined;
 }
 
+/** The star that she winds up for, or that is falling: where it will lie, and from when on. */
+function coming(z: Zone, p: Adept, held?: Held) {
+  const { dab: due } = p.craft;
+  if (due) return { at: due.at, lands: due.began + skills.star.startup };
+  if (held?.skill !== 'star') return;
+  const { at, foe } = starred(p, p.face, false, z.targets(p, star.far), z.drawn(p.id));
+  return { at: foe ? under(p, foe) : at, lands: held.began + skills.star.startup };
+}
 /** Where her circles will strike: what she has begun, or winds up, with them, and every beat, even one that this would forestall. She
- * may be stopped, and then it comes after all. */
-function told(z: Zone, p: Adept, held?: Held) {
+ * may be stopped, and then it comes after all. So does a star, and the line to it with everything that the circle does which it is
+ * joined with. */
+function told(z: Zone, p: Adept, held?: Held): Stroke[] {
   const doing = p.craft.work ?? held,
-    lands = doing && isWork(doing.skill) && doing.skill !== 'shift' ? doing.began + skills[doing.skill].startup : Infinity;
+    lands = doing && isWork(doing.skill) && doing.skill !== 'shift' ? doing.began + skills[doing.skill].startup : Infinity,
+    falls = coming(z, p, held),
+    { star: lit } = p.craft;
+  const line = (r: Ring, nth: number, at: number, from?: number) => {
+    const to = falls && at >= falls.lands ? falls.at : lit && at < lit.began + skills.star.startup + star.lasts ? lit.at : undefined,
+      far = to ? distance(r, to) : 0;
+    return to && far >= 0.01 && joined(to, z.drawn(p.id)) === r ? sign(z, nth, strip(r, toward(r, to), far, star.half), at, { from }) : [];
+  };
+  const falling = falls ? sign(z, 6, { shape: 'fan', ...falls.at, face: 0, reach: star.radius }, falls.lands) : [];
   return z.drawn(p.id).flatMap((r) => {
     const i = r.turn ?? 0,
       disc = { shape: 'fan' as const, ...here(r), face: 0, reach: r.radius };
@@ -161,8 +183,11 @@ function told(z: Zone, p: Adept, held?: Held) {
       ...(r.beat < r.beats ? sign(z, i, disc, r.next, { from: r.next - (r.beat ? frameData.seal.inscribe.echo : z.notice) }) : []),
       ...(lands < Infinity ? sign(z, 2 + i, disc, lands) : []),
       ...(doing?.skill === 'grand' ? sign(z, 4 + i, { ...disc, shape: 'band', reach: (grand.radius + r.radius) / 2, width: grand.radius - r.radius }, lands) : []),
+      ...(r.beat && r.beat < r.beats ? line(r, 7, r.next, r.next - frameData.seal.inscribe.echo) : []),
+      // She has one circle here, so the number of a second one is free.
+      ...(lands < Infinity ? line(r, 3 - i, lands) : []),
     ];
-  });
+  }).concat(falling);
 }
 
 export const seal: Rules = {

@@ -1,6 +1,6 @@
 /** Võ phu, the fist fighter: two fists, and the wind that their hits gather. */
 import { DIPPER, FORMS, SLASH, TICK } from '../config';
-import { bearBlow, bears, breakOff, burst, closeIn, deepen, follow, forsake, freshFist, goOn, halt, inward, isRooted, isStanding, layPalms, leap, meet, standFast, stopsBlow, stopsFoe, strikeGround, tend, tryChain, tryQuake, tryRush, tryWard } from '../fist';
+import { bearBlow, bears, breakOff, burst, closeIn, deepen, drive, follow, forsake, freshFist, goOn, halt, inward, isRooted, isStanding, meet, standFast, stopsBlow, stopsFoe, strikeGround, tend, tryChain, tryQuake, tryThunder, tryWard } from '../fist';
 import { ANSWERED, FIST } from '../fistTable';
 import type { Blow, Calling } from './calling';
 
@@ -41,8 +41,8 @@ export const fist: Calling = {
   meets: meet,
   hears: standFast,
   keys: {
-    /** Song Kình. */
-    q: { heed: tryRush, strike: layPalms, carry: (w) => (leap(w) ? 'through' : null), arrive: halt },
+    /** Thốn Lôi. It thunders with the ground, see R. */
+    q: { heed: tryThunder, strike: drive },
     /** Hộ Thể. */
     e: { heed: tryWard, strike: burst },
     /** Địa Chấn. His clocks run on here, because nobody is asked before R. */
@@ -55,7 +55,7 @@ export const fist: Calling = {
       goOn,
     },
     /** Liên Hoàn. */
-    f: { heed: tryChain, strike: follow, carry: (w) => (closeIn(w) ? 'through' : null) },
+    f: { heed: tryChain, strike: follow, carry: (w) => (closeIn(w) ? 'through' : null), arrive: halt },
   },
   blades: false,
   shield: { isUp: isStanding, takes: bearBlow, stopsFoe, stops: stopsBlow },

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { hasArts } from '../../src/world/bouts';
+import { hasArts, hasStill } from '../../src/world/bouts';
 import type { Hero } from '../../src/world/build';
 import { enabled } from '../../src/world/journey';
 import { HZ } from '../../src/world/protocol';
@@ -63,8 +63,9 @@ export class Room {
     const { even, ranked, shade, machine, areaPreview } = this.terms,
       // A shadow has no hero of its own. It goes by whatever its opponent knows.
       arts = this.sides.every(({ hero }) => !hero || hasArts(hero)),
+      still = arts && this.sides.every(({ hero }) => !hero || hasStill(hero)),
       brought = this.sides.map((s, i) => s.gear ?? fielded(s.id, s.hero!, s.arms, even, this.worn[i])),
-      gear = (arts ? brought.map(armed) : brought) as [Fielded, Fielded];
+      gear = (arts ? brought.map((g) => armed(g, still)) : brought) as [Fielded, Fielded];
     const falls = this.sides.every(({ hero }) => !hero || enabled(hero, 'falls'));
     const bout = new Spar(
       this.id,

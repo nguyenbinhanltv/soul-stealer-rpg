@@ -308,7 +308,7 @@ export class Dojo {
     a.p = r.p;
     // What is borrowed knows no feature, but the keys are his own.
     a.p.skilled = p.skilled;
-    a.p.craft = p.craft && fresh();
+    a.p.craft = p.craft && fresh(p.craft.still);
     a.interest.clear();
   }
   stop(id: string) {

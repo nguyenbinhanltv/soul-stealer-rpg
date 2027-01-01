@@ -9,9 +9,9 @@
  * dashes in the way that serves him best there.
  *
  * With `--falls` both know the rules for falls, as where the server has that feature. With `--skills` they have all four skills of
- * their calling as well, and the numbers that go with them.
+ * their calling as well, and the numbers that go with them: with the Q that keeps their feet where they are, or the `--former` one.
  *
- * node scripts/verify/world-duels.mjs [--games=1200] [--gaps=400] [--jobs=8] [--seed=0] [--strict] [--edge] [--falls] [--skills] */
+ * node scripts/verify/world-duels.mjs [--games=1200] [--gaps=400] [--jobs=8] [--seed=0] [--strict] [--edge] [--falls] [--skills [--former]] */
 import { strict as assert } from 'node:assert';
 import { fork } from 'node:child_process';
 import { availableParallelism } from 'node:os';
@@ -43,19 +43,20 @@ const [{ chance, dice, distances, fight, hands, uneven, value }, { numbers, with
 ).finally(() => loader.close());
 
 /** So much more Lực chiến than a new fighter, half of it in health and half in the blow. */
-const stronger = (calling, percent, arts) => {
+const stronger = (calling, percent, arts, still) => {
   const each = Math.sqrt(1 + percent / 100),
     n = numbers(calling, { max: craftsmen[calling].health * each, power: 100 * each, tempo: 100 });
-  return arts ? withArts(n, calling) : n;
+  return arts ? withArts(n, calling, still) : n;
 };
 /** A few matches at one pair of distances. The first is stronger by `gap`, and every other time they change places. */
-function play({ pair, level, gap, falls, arts, cell, from, to }) {
+function play({ pair, level, gap, falls, arts, still, cell, from, to }) {
   const sides = [Math.floor(cell / 3), cell % 3].map((keeps, i) => ({
       calling: pair[i],
       hand: { ...hands[level], keeps: distances[keeps], varies: uneven },
-      numbers: stronger(pair[i], i ? 0 : gap, arts),
+      numbers: stronger(pair[i], i ? 0 : gap, arts, still),
       falls,
       arts,
+      still,
     })),
     sum = { games: to - from, by: 0, squares: 0, wins: 0, seconds: 0 };
   for (let k = from; k < to; k++) {
@@ -71,11 +72,11 @@ function play({ pair, level, gap, falls, arts, cell, from, to }) {
 }
 
 /** The same for one who gives no ground. How near both like to be is chance here. */
-function stand({ pair, level, falls, arts, stays, dash, from, to }) {
+function stand({ pair, level, falls, arts, still, stays, dash, from, to }) {
   const sum = { games: to - from, by: 0, squares: 0 };
   for (let k = from; k < to; k++) {
     const hand = { ...hands[level], keeps: distances[Math.floor(3 * dice(k)())], varies: uneven },
-      [mine, theirs] = pair.map((calling) => ({ calling, hand, numbers: stronger(calling, 0, arts), falls, arts })),
+      [mine, theirs] = pair.map((calling) => ({ calling, hand, numbers: stronger(calling, 0, arts, still), falls, arts, still })),
       { by } = fight([{ ...mine, ...(stays !== 'no' && { stays, dashes: dash }) }, theirs], 7919 * k + 13);
     sum.by += by;
     sum.squares += by * by;
@@ -96,6 +97,7 @@ if (process.send) {
       edge: { type: 'boolean', default: false },
       falls: { type: 'boolean', default: false },
       skills: { type: 'boolean', default: false },
+      former: { type: 'boolean', default: false },
       jobs: { type: 'string', default: String(Math.max(1, Math.min(10, availableParallelism() - 2))) },
     },
   });
@@ -126,10 +128,11 @@ if (process.send) {
     return child;
   });
   const { skills: arts } = values,
+    still = arts && !values.former,
     falls = values.falls || arts;
   const run = (job) =>
     new Promise((done) => {
-      open.push({ job: { ...job, falls, arts }, done });
+      open.push({ job: { ...job, falls, arts, still }, done });
       share();
     });
 

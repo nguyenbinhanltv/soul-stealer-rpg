@@ -1,10 +1,11 @@
 /** The four skills in the ring of the arena: `Ring` and `Spar` with the rules of src/world/crafts. How evenly the callings fight with
  * them is in arenaBalance.test.ts. */
 import { expect, it } from 'vitest';
-import { numbers, skilled, terms } from '../../src/world/bouts';
+import { numbers, skilled, stilled, terms } from '../../src/world/bouts';
 import { callings, type Calling } from '../../src/world/callings';
-import { skills as fists, type Opener } from '../../src/world/crafts/fist';
-import { flash, skills as swords, wheel } from '../../src/world/crafts/sword';
+import { skills as fists, thunder, type Opener } from '../../src/world/crafts/fist';
+import { skills as seals, star } from '../../src/world/crafts/seal';
+import { flash, moon, skills as swords, wheel } from '../../src/world/crafts/sword';
 import type { Fighter } from '../../src/world/hits';
 import { features } from '../../src/world/journey';
 import { arrives, touches, type Stroke } from '../../src/world/lords';
@@ -121,6 +122,151 @@ it.each([['Đại Trận', great, 'grand'], ['Khai Trận', f, 'unseal']] as con
   expect(b.foe.hp).toBeLessThan(hp);
   expect(b.craft.charge).toBe(id === 'grand' ? 0 : 100);
   if (id === 'unseal') expect(b.s.arts!.rings).toEqual([]);
+});
+
+/** What of it is shown with this number, see `sign`. */
+const numbered = (b: ReturnType<typeof bout>, nth: number) => b.shown().filter(({ id }) => id % 8 === nth);
+it('shows a moon that shuts for as long, wherever he is and whatever he does meanwhile, and only once', () => {
+  const b = bout('sword', 'seal', 4, true, true);
+  b.tick({ keys: q });
+  while (b.foe.hp === b.foe.max) b.tick();
+  // He has cut across where the other one stood, and there it hangs.
+  expect(distance(b.craft.moon!.at, at(4))).toBeCloseTo(0, 5);
+  b.wait(20);
+  expect(b.shown()).toEqual([]);
+  const { hp } = b.foe;
+  b.tick({ keys: q });
+  const lands = b.s.z.t + 40;
+  expect(b.shown()).toMatchObject([{ shape: 'fan', reach: moon.shut, lands }]);
+  // Nothing calls it back, and it takes no hand of his.
+  b.tick({ keys: q });
+  b.tick({ keys: key.slash });
+  expect(numbered(b, 5)).toMatchObject([{ lands }]);
+  while (b.s.z.t < lands - 1) b.tick();
+  expect([b.foe.hp, !!b.craft.moon]).toEqual([hp, true]);
+  b.tick();
+  expect([b.foe.hp < hp, b.craft.moon]).toEqual([true, undefined]);
+  // One that nobody has called fades and hurts nobody.
+  const left = bout('sword', 'seal', 4, true, true);
+  left.tick({ keys: q });
+  while (left.foe.hp === left.foe.max) left.tick();
+  const after = left.foe.hp;
+  while (left.craft.moon) left.tick();
+  expect(left.foe.hp).toBe(after);
+});
+
+it('staggers with the fist of Thốn Lôi whoever it meets, so that only somebody who has just been down can leave before it thunders', () => {
+  for (const foe of ['sword', 'seal'] as const) {
+    const b = bout('fist', foe, 2.5, true, true);
+    b.tick({ keys: q });
+    while (b.foe.hp === b.foe.max) b.tick();
+    expect(b.foe.anim).toBe('stagger');
+    const { hp } = b.foe;
+    b.wait(40, {}, { z: 1 });
+    expect(b.foe.hp).toBeLessThan(hp);
+  }
+});
+
+it('lets thunder cling to whom it has met, and lie still for long enough to walk out of it', () => {
+  for (const leaves of [false, true]) {
+    const b = bout('fist', 'sword', 2.5, true, true);
+    b.foe.steady = Infinity;
+    b.tick({ keys: q });
+    while (b.foe.hp === b.foe.max) b.tick();
+    const { hp } = b.foe,
+      lands = b.s.z.t + 40;
+    // It opens Liên Hoàn as Song Kình does.
+    expect(b.craft.link?.by).toBe('rush');
+    expect(b.shown()).toMatchObject([{ shape: 'fan', reach: thunder.radius, lands }]);
+    while (b.s.z.t < lands - thunder.match.lies) {
+      b.tick({}, { z: 1 });
+      expect(distance(numbered(b, 5)[0], b.foe)).toBeLessThan(0.15);
+    }
+    const [{ x, z }] = numbered(b, 5);
+    while (b.s.z.t < lands - 1) {
+      b.tick({}, leaves ? { z: 1 } : {});
+      expect(numbered(b, 5)).toMatchObject([{ x, z, lands }]);
+    }
+    expect(b.foe.hp).toBe(hp);
+    b.tick();
+    expect(b.foe.hp < hp, String(leaves)).toBe(!leaves);
+  }
+});
+
+it('opens a fist fighter whose blow was turned to Nhất Thiểm, and not for the thunder that comes after it', () => {
+  const open = (late: boolean) => {
+    const b = bout('sword', 'fist', 2.5, true, true);
+    b.p.steady = Infinity;
+    b.tick({}, { keys: q });
+    const strikes = b.s.z.t + 40;
+    while (b.s.z.t < (late ? strikes + 40 : strikes) - 6) b.tick();
+    b.tick({ keys: key.slash });
+    b.wait(7);
+    expect(b.told.some(([type]) => type === 'parry')).toBe(true);
+    return b.s.arts!.openFor(b.foe) > 0;
+  };
+  expect([open(false), open(true)]).toEqual([true, false]);
+});
+
+it('shows the line from a circle to a star for every beat that runs along it, and for what the circle does at once', () => {
+  const b = bout('seal', 'sword', 1, true, true);
+  laid(b);
+  const [ring] = b.s.arts!.rings;
+  // He stands out of the circle, and then between it and the star.
+  Object.assign(b.foe, offset(ring, Math.PI / 2, 7));
+  b.tick({ keys: q });
+  while (!b.craft.star) b.tick();
+  expect(distance(b.craft.star.at, b.foe)).toBeCloseTo(0, 5);
+  b.wait(1);
+  Object.assign(b.foe, offset(ring, Math.PI / 2, 4.8), { hp: b.foe.max });
+  for (let beats = 0; beats < 2; beats++) {
+    while (!numbered(b, 7).length) b.tick();
+    const [line] = numbered(b, 7),
+      { hp } = b.foe;
+    expect([line.shape, line.lands - b.s.z.t >= 40]).toEqual(['lane', true]);
+    expect(touches(line, b.foe)).toBe(true);
+    while (b.s.z.t < line.lands - 1) b.tick();
+    expect(b.foe.hp).toBe(hp);
+    b.tick();
+    expect(b.foe.hp).toBeLessThan(hp);
+  }
+  // Khai Trận goes along it as well.
+  b.tick({ keys: f });
+  while (b.p.anim !== 'unseal') b.tick();
+  const lands = b.s.z.t + 40;
+  expect(b.shown().filter((s) => s.lands === lands).map(({ shape }) => shape)).toEqual(['fan', 'lane']);
+  while (b.s.z.t < lands - 1) b.tick();
+  const { hp } = b.foe;
+  b.tick();
+  expect(b.foe.hp).toBeLessThan(hp);
+  // A circle that has just been drawn strikes only where it lies with its first beat: nobody could see the line in time.
+  const late = bout('seal', 'sword', 7, true, true);
+  late.tick({ keys: q });
+  while (!late.craft.star) late.tick();
+  Object.assign(late.foe, at(3));
+  late.wait(40);
+  late.tick({ keys: e });
+  while (late.p.anim !== 'inscribe') late.tick();
+  const between = (() => {
+    const [r] = late.s.arts!.rings;
+    return offset(r, toward(r, late.craft.star!.at), 3.4);
+  })();
+  Object.assign(late.foe, between, { hp: late.foe.max });
+  while (!late.craft.circles.length) late.tick();
+  expect(late.foe.hp).toBe(late.foe.max);
+  expect(numbered(late, 7)).toHaveLength(1);
+});
+
+it('keeps the feet of everybody where they are as he uses it, as in the open', () => {
+  for (const calling of callings) {
+    const b = bout(calling, 'sword', 3.5, true, true);
+    b.tick({ keys: q });
+    while (b.p.warn) b.tick();
+    expect(distance(b.p, at(0)), calling).toBe(0);
+    expect(b.foe.hp, calling).toBeLessThan(b.foe.max);
+    expect((calling === 'fist' ? b.p.cast : b.p.rests.q!) - b.s.z.t).toBeCloseTo({ sword: swords.moon, fist: fists.thunder, seal: seals.star }[calling].cooldown - { sword: swords.moon, fist: fists.thunder, seal: seals.star }[calling].startup, 0);
+  }
+  expect(star.far).toBeLessThan(ringRadius);
 });
 
 it('gives nobody Vạn Kiếm Quy Tông there: R is always the wheel', () => {
@@ -322,10 +468,10 @@ it('gives half of the rest back for a skill that a dash or a blow has broken off
   expect([wound.craft.wheel, wound.craft.heat]).toEqual([undefined, 80]);
 });
 
-it('takes nobody off his feet, or holds him, more than once in six seconds, whatever two do who do nothing else', () => {
+it.each([false, true])('takes nobody off his feet, or holds him, more than once in six seconds, whatever two do who do nothing else, with the still Q: %s', (still) => {
   for (const mine of callings)
     for (const theirs of callings) {
-      const b = bout(mine, theirs, 1.8),
+      const b = bout(mine, theirs, 1.8, true, still),
         down = [0, 0],
         last = [-1e9, -1e9];
       let most = 0;
@@ -354,10 +500,10 @@ it('takes nobody off his feet, or holds him, more than once in six seconds, what
     }
 });
 
-it('comes to no harm by any keys: nobody leaves the ring, and nothing hurts that was not shown for long enough', () => {
+it.each([false, true])('comes to no harm by any keys: nobody leaves the ring, and nothing hurts that was not shown for long enough, with the still Q: %s', (still) => {
   for (let seed = 1; seed <= 24; seed++) {
     const roll = dice(seed),
-      b = bout(callings[seed % 3], callings[Math.floor(seed / 3) % 3], 3),
+      b = bout(callings[seed % 3], callings[Math.floor(seed / 3) % 3], 3, true, still),
       sides = [b.p, b.foe],
       all = [key.slash, key.dash, key.cast, q, e, great, f, 0, 0, 0],
       way = [0, 0],
@@ -411,7 +557,10 @@ it('has them only where everybody has the feature, and is what it was where one 
   const both = room(known('sword'), known('seal'));
   expect(both.bout.arts).toBeDefined();
   const [a, b] = both.pairing.sides;
-  expect([a.arts, b.arts, b.numbers.blow]).toEqual([true, true, skilled.seal.power]);
+  expect([a.arts, b.arts, b.numbers.blow, both.bout.z.people.get('a')!.craft!.still]).toEqual([true, true, stilled.seal.power, true]);
+  // With the Q that carries them as soon as one of them knows no other.
+  const former = room(known('sword'), known('seal', ['skills_still']));
+  expect([former.pairing.sides[1].numbers.blow, former.bout.z.people.get('a')!.craft!.still]).toEqual([skilled.seal.power, undefined]);
   for (const without of [['arena_skills'], ['falls'], ['skills'], ['skills_seal']]) {
     const { bout: one, pairing } = room(known('sword'), known('seal', without));
     expect([one.arts, one.view('a').strokes, pairing.sides[0].arts], without[0]).toEqual([undefined, undefined, undefined]);
@@ -450,12 +599,12 @@ it('keeps to the one skill of a calling where they are off, on whichever key it 
 
 /** What this blow takes from somebody who walks away to either side, over many distances, struck by the first of the two or by the
  * second, and in even ticks and odd ones. */
-function taken([, calling, keys, , before]: (typeof blows)[number], second: boolean) {
+function taken([, calling, keys, , before, , still]: (typeof blows)[number], second: boolean) {
   let sum = 0;
   for (const later of [0, 1])
     for (let far = 0.6; far < 5; far += 0.2)
       for (const x of [-1, 1]) {
-        const b = second ? bout('sword', calling) : bout(calling),
+        const b = second ? bout('sword', calling, 2, true, still) : bout(calling, 'sword', 2, true, still),
           [p, foe] = second ? [b.foe, b.p] : [b.p, b.foe];
         Object.assign(p, at(0));
         Object.assign(foe, at(far));
@@ -470,7 +619,7 @@ function taken([, calling, keys, , before]: (typeof blows)[number], second: bool
       }
   return sum;
 }
-it.each(blows.filter(([name]) => ['Song Kình', 'Xuyên Tâm', 'Đẩy Sơn', 'a stroke of the brush'].includes(name)))(
+it.each(blows.filter(([name]) => ['Song Kình', 'Thốn Lôi', 'Huyền Nguyệt', 'Xuyên Tâm', 'Đẩy Sơn', 'a stroke of the brush'].includes(name)))(
   'does not care who of the two comes first in the list when %s of the %s finds somebody on his way out',
   (...blow) => {
     const first = taken(blow, false);

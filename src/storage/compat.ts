@@ -1,8 +1,12 @@
+import { isPressed } from '../game/tape';
+
 /** The name of the rules of this version (scripts/rules.ts). A test holds it against what comes out of src/game. */
-export const TODAY = '5ac469612e8e0991';
+export const TODAY = '60eb18cdacbad587';
 export const SEAL_COVER = '8759124fc18bcfa1';
 export const BEFORE_SEAL_COVER = '7a7915834d36fda6';
 const BEFORE_WORKSHOPS = '8e16d7ad11f40890';
+/** From before Huyền Nguyệt, Thốn Lôi and Điểm Tinh, when there were other skills on Q. For the swordsman nothing else is different, see `playsOn`. */
+export const BEFORE_STILLS = '5ac469612e8e0991';
 
 /**
  * Rules with which a tape of the swordsman plays identically on the pre-expansion pond. An unfinished
@@ -11,8 +15,7 @@ const BEFORE_WORKSHOPS = '8e16d7ad11f40890';
  * Whoever changes the rules puts the name from before in here, once scripts/verify/rules-same.mjs has found no difference. If
  * there is one, all the names in here have to go: what he has saved cannot be played on, and he has to be told so.
  *
- * What the two others have saved goes with the very same rules, and with those in `SAME_FOR_ALL`: until then their numbers changed
- * with every version.
+ * What the two others have saved goes with the very same rules only: they grow in another measure since Thốn Lôi and Điểm Tinh.
  */
 export const SAME: ReadonlySet<string> = new Set([
   // From before the dash knew its exact direction. Their tapes have that bit clear.
@@ -33,20 +36,35 @@ export const SAME: ReadonlySet<string> = new Set([
   BEFORE_WORKSHOPS,
 ]);
 
-/** Those with which the tapes of the two others come to the same as well. Since they are open to everybody it is their saves too. */
-const SAME_FOR_ALL: ReadonlySet<string> = new Set(['f3ea2280a1eac9da', BEFORE_WORKSHOPS]);
-
 /** Local recordings have their rules alongside the bytes. The board has its own versioned rules bundle.
  * Never turn a journal entry or a resumed checkpoint from before the mixed course into a new run. */
 export const pondRoute = (rules: string) =>
   rules === SEAL_COVER || rules === BEFORE_SEAL_COVER || SAME.has(rules) ? 'pond' : undefined;
 
 /** `calling`: what the run was played as. Whatever does not say it is the swordsman's. `vows`: what he had sworn before he set out (Tầng
- * Kiếp). That is weighed anew like the two others, so then he is held to the very same rules as they are. */
+ * Kiếp). That is weighed anew every now and then, so a sworn run goes on from the last few versions only. */
 export const compatible = (saved: string, rules: string, calling = 'sword', vows: readonly unknown[] = []): boolean =>
   saved === rules ||
   // Previous ordinary runs and sworn runs are read on the pond using their original rules ID.
-  (rules === TODAY && (saved === SEAL_COVER || saved === BEFORE_SEAL_COVER || saved === BEFORE_WORKSHOPS)) ||
+  (rules === TODAY && calling === 'sword' && (saved === SEAL_COVER || saved === BEFORE_SEAL_COVER || saved === BEFORE_WORKSHOPS || saved === BEFORE_STILLS)) ||
   (saved === BEFORE_WORKSHOPS && rules === BEFORE_SEAL_COVER) ||
   ((saved === BEFORE_SEAL_COVER || saved === BEFORE_WORKSHOPS) && rules === SEAL_COVER) ||
-  (!vows.length && (calling === 'sword' ? SAME : SAME_FOR_ALL).has(saved) && rules.length === 16);
+  (!vows.length && calling === 'sword' && SAME.has(saved) && rules.length === 16);
+
+/** `since`: the rules with which it went on after those had left it unfinished. The tape is written as it is saved, in base 64. */
+export interface Saved {
+  rules: string;
+  since?: string;
+  tape?: string;
+}
+/** Q does something else now, so a tape from before comes to the same only if nobody has pressed it. */
+export function isUntouched({ rules, since = rules, tape }: Saved, own: string): boolean {
+  if (since === own) return true;
+  try {
+    return !!tape && !isPressed(Uint8Array.from(atob(tape), (c) => c.charCodeAt(0)), 'thrust');
+  } catch {
+    return false;
+  }
+}
+/** Whether what he has saved can be played again, or played on. */
+export const playsOn = (saved: Saved, own: string, calling?: string, vows?: readonly unknown[]): boolean => compatible(saved.rules, own, calling, vows) && isUntouched(saved, own);

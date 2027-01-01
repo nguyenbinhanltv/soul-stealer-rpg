@@ -132,10 +132,10 @@ export default area({
   last_fist: 'Its strength is spent: end it now',
   guard_fist: 'A fallen lord serves you now: Liên Hoàn calls it',
   slashCounters_fist: 'Toàn Phong knocks souls loose, even out of a belly',
-  pierceCounters_fist: 'The first palm of Song Kình tears paper, whatever it is about to do',
+  pierceCounters_fist: 'The force of Thốn Lôi tears paper, whatever it is about to do',
   crushCounters_fist: 'What cracks stone and shells lets every blow go deeper',
   dredge_fist: 'Broken ground hurls ghosts out of the water',
-  spider_fist: 'The second palm of Song Kình and Địa Chấn crack her shell',
+  spider_fist: 'The thunder of Thốn Lôi and Địa Chấn crack her shell',
   web_fist: 'Strike the web, and it tears',
   storm_fist: 'Lightning seeks you. Lead it onto them',
   ordeal_fist: 'Heaven tries you. Dash clear, or take it on your raised arms',
@@ -152,7 +152,7 @@ export default area({
 
   // And a master of seals
   forms_seal: 'Your third stroke follows your step: in, out or aside',
-  turned_seal: 'Trade places with your circle as the ring closes, and the blow finds nobody',
+  turned_seal: 'When they are upon you, mark a star: it falls at your feet and pushes them back',
   fire_seal: 'Strike as fire reaches you, and it flies back',
   last_seal: 'Its strength is spent: end it now',
   guard_seal: 'A fallen lord serves you now: Khai Trận calls it',

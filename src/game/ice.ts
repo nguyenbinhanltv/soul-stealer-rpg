@@ -11,7 +11,6 @@ import { interrupt, isAlive, isAloft, isHittable } from './enemies/common';
 import { Math } from './exact';
 import { countDown, EPSILON, length, removeWhere } from './math';
 import { powerOf } from './progression';
-import { isUnderWay } from './passing';
 import type { EnemyState, HoleState, SimState } from './types';
 import { emit, findEnemy, nextId, type Enemy, type World } from './world';
 
@@ -94,7 +93,7 @@ function freezeOver(w: World, hole: HoleState): void {
     caught++;
   }
   emit(w, { type: 'iceSealed', holeId: hole.id, x: hole.x, z: hole.z, radius: hole.radius, caught });
-  if (!isInside(hole, player) || player.action === 'dash' || player.action === 'ride' || player.action === 'issen' || isUnderWay(player) || player.dodgeLeft > 0) return;
+  if (!isInside(hole, player) || player.action === 'dash' || player.action === 'ride' || player.action === 'issen' || player.dodgeLeft > 0) return;
   player.chilled = chill.lasts;
   emit(w, { type: 'chilled', x: player.x, z: player.z });
 }
@@ -128,7 +127,7 @@ export function ageIce(w: World, foesMove: boolean): void {
   const { holes, player } = w.state;
   player.chilled = countDown(player.chilled);
   // Whoever dashes tears himself loose.
-  if (player.action === 'dash' || player.action === 'issen' || player.action === 'ride' || isUnderWay(player)) player.chilled = 0;
+  if (player.action === 'dash' || player.action === 'issen' || player.action === 'ride') player.chilled = 0;
   if (!hasIce(w.state)) {
     holes.length = 0;
     for (const enemy of w.state.enemies) enemy.iced = 0;

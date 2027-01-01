@@ -99,7 +99,7 @@ The groups from `arena_skills` on opened one after the other from 31 December 20
 | server | `skills_sword` | The four skills of the Swordsman | open | 31 December 2026 |
 | server | `skills_fist` | The four skills of the Brawler | open | 31 December 2026 |
 | server | `skills_seal` | The four skills of the Seal Master | open | 31 December 2026 |
-| server | `skills_still` | A Q for each calling that keeps their feet where they are, in the Open World only: the Arena and the Tower have the former one | open | 1 January 2027 |
+| server | `skills_still` | A Q for each calling that keeps their feet where they are, in the Open World and the Arena. The Tower has it without a switch | open | 1 January 2027 |
 | server | `falls` | Being thrown down and being shaken | open | 31 December 2026 |
 | server | `arena_skills` | The four skills in the Arena | open | 31 December 2026 |
 | server | `story` | Chapters, side jobs and the next thing to do | open | 31 December 2026 |

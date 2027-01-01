@@ -128,8 +128,9 @@ export type Rival = Peer & { calling: Calling; might: number; parts: [Source, nu
 /** One side of a match. `numbers` are what the match itself goes by. */
 export type Corner = Rival & {
   numbers: { health: number; blow: number; heavy: number; recovery: number };
-  /** With all four skills, which goes by another table. */
+  /** With all four skills, which goes by another table, and so does a Q that keeps his feet where they are. */
   arts?: true;
+  still?: true;
 };
 /** `shade`: the second side is played by the server. It is a shadow with the gear of a real fighter, and has a name only if
  * that one lends it, or with `machine` nobody's: as strong as the first side, and this good. */

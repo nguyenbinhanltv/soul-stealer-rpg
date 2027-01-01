@@ -3,19 +3,19 @@
  * it by its own beats: they pay for Đại Trận, and Khai Trận spends all of them at once. Souls make her stronger where others get a
  * blade. All numbers are in sealTable.ts.
  */
-import { constrain, freeSpot } from './arena';
+import { freeSpot } from './arena';
 import { inArc, kneelingLord, strike } from './blows';
 import { isBonded } from './bonds';
 import { blowOf } from './callings';
-import { BOUND, GIANT, GIFTS, isBoss, PLAYER, SWORN, TICK, UNDOING } from './config';
+import { BOUND, GIFTS, isBoss, PLAYER, SWORN, TICK, UNDOING } from './config';
 import { holdOut } from './enemies/boss';
 import { isHittable } from './enemies/common';
 import { isBarred } from './enemies/gate';
-import { SPINE } from './enemies/giant';
-import { dredge, tearFree } from './enemies/mada';
+import { captorOf, dredge, tearFree } from './enemies/mada';
 import { Math } from './exact';
 import type { Force } from './force';
-import { countDown, length, TAU } from './math';
+import { isInTheWay } from './issen';
+import { countDown, length } from './math';
 import { SEAL, STAGES } from './sealTable';
 import type { CircleState, PlayerInput, PlayerState, Refusal, SealSkill, SealState, SimState } from './types';
 import { healPlayer, setAction } from './vitals';
@@ -25,24 +25,22 @@ import { emit, findEnemy, nextId, type Enemy, type World } from './world';
 /** The page asks some of this as well, and it has no more than the state. */
 type Shown = { readonly state: Readonly<SimState> };
 type Point = { readonly x: number; readonly z: number };
-type Slots = 'q' | 'r' | 'f';
+type Slots = 'r' | 'f';
 
 /** What a run begins with. */
-export const freshSeal = (): SealState => ({ charge: 0, force: 0, drawLeft: 0, shiftLeft: 0, circle: null, drawing: null, family: 'slash', way: null, lordId: 0, unsealBuffer: 0 });
+export const freshSeal = (): SealState => ({ charge: 0, force: 0, drawLeft: 0, starLeft: 0, circle: null, drawing: null, family: 'slash', dab: null, star: null, lordId: 0, unsealBuffer: 0 });
 
 // --- What she is doing ------------------------------------------------------------------
 
 /** How many ticks ago it began. */
 const frameOf = ({ actionTime }: Readonly<PlayerState>) => Math.round(actionTime / TICK);
-/** Between the two places, where nothing can touch her. */
-export const isGliding = (player: Readonly<PlayerState>) => player.action === 'shift' && frameOf(player) >= SEAL.shift.leaves && frameOf(player) <= SEAL.shift.arrives;
 /** Khai Trận has met somebody. */
 export const hasBurst = ({ skill, stage, count }: { skill: string; stage: number; count: number }) => skill === 'unseal' && stage === STAGES.unseal.bursts && count > 0;
 
-/** A dash has to wait until the skill has done its work. A circle she is still drawing she may leave. */
+/** A dash has to wait until the skill has done its work. A circle or a star that is not there yet she may leave. */
 export function isRooted({ state: { player } }: World): boolean {
   const { action } = player;
-  return (action === 'shift' || action === 'grand' || action === 'unseal') && frameOf(player) < SEAL[action].frees;
+  return (action === 'grand' || action === 'unseal') && frameOf(player) < SEAL[action].frees;
 }
 
 /** With her hands free, or with a stroke behind her that has landed. */
@@ -53,10 +51,10 @@ export function inward(w: World): number {
   return Math.pow(1 + SEAL.force.gains, w.state.seal?.force ?? 0);
 }
 
-/** Seconds from one Bày Trận to the next, and from one Di Trận to the next. */
+/** Seconds from one Bày Trận to the next, and from one Điểm Tinh to the next. */
 const swift = (w: Shown) => (isSworn(w, 'frail') ? SWORN.frail.cooldown : 1);
 export const drawRests = (w: Shown) => SEAL.circle.rests * TICK * swift(w);
-export const shiftRests = (w: Shown) => SEAL.shift.rests * TICK * swift(w);
+export const starRests = (w: Shown) => SEAL.star.rests * TICK * swift(w);
 
 /** How many beats are still to come, and one for as long as it lies there. */
 export const strokesOf = ({ beat }: Readonly<CircleState>) => Math.max(1, SEAL.circle.beats - beat);
@@ -92,8 +90,9 @@ export function bears(w: World): number {
 export function tend({ state: { seal } }: World): void {
   if (!seal) return;
   seal.drawLeft = countDown(seal.drawLeft);
-  seal.shiftLeft = countDown(seal.shiftLeft);
+  seal.starLeft = countDown(seal.starLeft);
   seal.unsealBuffer = countDown(seal.unsealBuffer);
+  if (seal.star) seal.star.age++;
   const { circle } = seal;
   if (!circle) return;
   circle.age++;
@@ -118,13 +117,12 @@ export function landStroke(w: World, count: number, first?: Point): void {
 // --- Bày Trận ---------------------------------------------------------------------------
 
 /** The one she has picked, or else the nearest. Doors come last. */
-function markOf(w: World): Enemy | null {
+function markOf(w: World, looks: number, counts: (enemy: Enemy) => boolean = () => true): Enemy | null {
   const { player, enemies, lockId } = w.state;
-  const { looks } = SEAL.circle;
   let best: Enemy | null = null;
   let closest = Infinity;
   for (const enemy of enemies) {
-    if (!isHittable(enemy)) continue;
+    if (!isHittable(enemy) || !counts(enemy)) continue;
     const gap = length(enemy.x - player.x, enemy.z - player.z) - enemy.radius;
     if (gap > looks) continue;
     const score = gap + (isBarred(enemy) ? looks : 0) - (w.volley.manualLock && enemy.id === lockId ? 2 * looks : 0);
@@ -147,7 +145,7 @@ function placeFor({ state: { player } }: World, mark: Enemy | null): Point {
 export function tryInscribe(w: World, input: PlayerInput): void {
   const { player, seal, phase } = w.state;
   if (!seal || player.volleyBuffer <= 0 || seal.drawLeft > 0 || player.heldBy !== 0 || phase !== 'playing' || !isFree(player)) return;
-  const mark = markOf(w);
+  const mark = markOf(w, SEAL.circle.looks);
   player.volleyBuffer = 0;
   player.slashFacing = steers(input) ? Math.atan2(input.moveX, input.moveZ) : player.facing;
   const at = placeFor(w, mark);
@@ -188,6 +186,16 @@ function inside(w: World, { x, z }: Point, radius: number, most = Infinity, last
   return foes.sort((a, b) => off(a) - off(b) || a.id - b.id).slice(0, most);
 }
 
+/** The star that her circle is joined with. */
+const starOf = ({ state: { seal } }: World, { x, z }: Point) => (seal?.star && length(seal.star.x - x, seal.star.z - z) <= SEAL.star.joins ? seal.star : null);
+/** Whoever stands on the line from a circle to that star, besides those who stand in it. */
+function onLine(w: World, at: Point, inside: readonly Enemy[]): Enemy[] {
+  const star = starOf(w, at);
+  if (!star) return [];
+  tell(w, 'star', STAGES.star.beats, star, star.family, 0, undefined, at);
+  return w.state.enemies.filter((enemy) => isHittable(enemy) && !inside.includes(enemy) && isInTheWay(enemy, at.x, at.z, star.x, star.z, SEAL.star.half));
+}
+
 /** A gate that is shut only gives way to every fourth beat. */
 function hitAll(w: World, foes: readonly Enemy[], blow: Force, at: Point, cracks = true): number {
   const shut = cracks ? [] : foes.filter(({ kind }) => kind === 'gate');
@@ -201,7 +209,9 @@ function beat(w: World, seal: SealState, circle: CircleState): void {
   const blow = circle.beat === 0 ? first : each;
   const wide = grown >= 0;
   const pull = GIFTS.gather.pull * w.state.blessings.gather;
-  const foes = inside(w, circle, circle.radius, most);
+  // Those on the line to her star come after those in the circle.
+  const all = inside(w, circle, circle.radius);
+  const foes = [...(all.length > most ? inside(w, circle, circle.radius, most) : all), ...onLine(w, circle, all)].slice(0, most);
   const count = hitAll(w, foes, { ...blow, power: blow.power * (wide ? SEAL.grand.beats : 1), push: -pull, family }, circle, circle.beat % cracks === 0);
   circle.beat++;
   circle.next = every;
@@ -210,11 +220,11 @@ function beat(w: World, seal: SealState, circle: CircleState): void {
   tell(w, 'inscribe', circle.beat === 1 ? STAGES.inscribe.closes : STAGES.inscribe.beats, circle, family, count, circle);
 }
 
-/** She has begun something that needs the circle, and it has not come to that yet. Di Trận needs it until she has arrived. */
+/** She has begun something that needs the circle, and it has not come to that yet. */
 function isMeant({ state: { player } }: World): boolean {
   const { action } = player;
   const frame = frameOf(player);
-  return (action === 'shift' && frame < SEAL.shift.arrives) || (action === 'grand' && frame < SEAL.grand.strikes) || (action === 'unseal' && frame < SEAL.unseal.bursts);
+  return (action === 'grand' && frame < SEAL.grand.strikes) || (action === 'unseal' && frame < SEAL.unseal.bursts);
 }
 
 /** Everybody else has moved, and what she has set in motion goes on. */
@@ -222,7 +232,8 @@ export function goOn(w: World): void {
   const { player, seal } = w.state;
   if (!seal) return;
   if (seal.drawing && player.action !== 'inscribe') leaveOff(w, seal, seal.drawing);
-  if (player.action !== 'shift') seal.way = null;
+  if (seal.dab && player.action !== 'star') leaveDab(w, seal);
+  if (seal.star && seal.star.age >= SEAL.star.stays) dim(w, seal);
   if (player.action !== 'unseal') seal.lordId = 0;
   const { circle } = seal;
   if (!circle) return;
@@ -240,116 +251,91 @@ function leaveOff(w: World, seal: SealState, { x, z, family }: NonNullable<SealS
   tell(w, 'inscribe', STAGES.inscribe.gone, { x, z }, family);
 }
 
-// --- Di Trận ----------------------------------------------------------------------------
+// --- Điểm Tinh --------------------------------------------------------------------------
 
-/** Whether she can stand there, and not in anybody. */
-function hasRoom({ state: { enemies, giant } }: Shown, x: number, z: number): boolean {
-  if (giant && length(x - GIANT.home.x, z - GIANT.home.z) < SPINE + PLAYER.radius) return false;
-  for (const enemy of enemies) if (enemy.anim !== 'death' && length(x - enemy.x, z - enemy.z) < enemy.radius + PLAYER.radius) return false;
-  return true;
+/** Where it falls: where he stands by then whom it is for, or at her feet if he has come that close or has her by the legs. */
+function aim(w: World, dab: NonNullable<SealState['dab']>, mark: Enemy): void {
+  const { player } = w.state;
+  const away = length(mark.x - player.x, mark.z - player.z);
+  const { x, z } = player.heldBy !== 0 || away - mark.radius <= SEAL.star.radius ? player : mark;
+  Object.assign(dab, { x, z });
+  face(w, mark);
 }
-const STEP = 0.5;
-const ROUND = 12;
-/** Where she comes out of the ink: as close to the middle of the circle as there is room for her, but in it. Null if there is none. */
-export function landing(w: Shown, at: Point, radius: number): Point | null {
-  for (let away = 0; away <= radius; away += STEP) {
-    for (let i = 0; i < (away === 0 ? 1 : ROUND); i++) {
-      const angle = (i / ROUND) * TAU;
-      const x = at.x + Math.sin(angle) * away;
-      const z = at.z + Math.cos(angle) * away;
-      const spot = freeSpot(x, z, PLAYER.radius);
-      if (length(spot.x - at.x, spot.z - at.z) <= radius && hasRoom(w, spot.x, spot.z)) return spot;
-    }
+
+export function tryStar(w: World, input: PlayerInput): void {
+  const { player, seal, phase } = w.state;
+  if (!seal) return;
+  const { ahead, far, lasts } = SEAL.star;
+  if (seal.dab) {
+    const mark = findEnemy(w, seal.dab.foe);
+    if (mark && isHittable(mark) && length(mark.x - player.x, mark.z - player.z) - mark.radius <= far + 1) aim(w, seal.dab, mark);
   }
-  return null;
+  // Hands that hold her do not keep her from it: it falls at her feet, and they let go.
+  if (player.thrustBuffer <= 0 || seal.starLeft > 0 || phase !== 'playing' || !isFree(player)) return;
+  const { circle } = seal;
+  // Somebody outside her circle comes first, for the line to him runs through the others.
+  const mark = captorOf(w) ?? markOf(w, far, (enemy) => !circle || length(enemy.x - circle.x, enemy.z - circle.z) > circle.radius) ?? markOf(w, far);
+  player.thrustBuffer = 0;
+  player.slashFacing = steers(input) ? Math.atan2(input.moveX, input.moveZ) : player.facing;
+  const family = (mark && UNDOING[mark.kind].by) ?? seal.family;
+  const at = freeSpot(player.x + Math.sin(player.slashFacing) * ahead, player.z + Math.cos(player.slashFacing) * ahead, PLAYER.radius);
+  seal.dab = { x: at.x, z: at.z, family, foe: mark?.id ?? 0 };
+  if (mark) aim(w, seal.dab, mark);
+  seal.starLeft = starRests(w);
+  setAction(player, 'star', lasts * TICK);
+  tell(w, 'star', STAGES.star.begins, seal.dab, family);
 }
 
-/** Why none of the three that need a circle comes now. */
-export function lackOf(w: Shown, skill: 'shift' | 'grand' | 'unseal'): Refusal | null {
+/** It falls, and lies there. The one before is no more. */
+export function fall(w: World): void {
+  const { player, seal } = w.state;
+  if (!seal?.dab || player.action !== 'star' || frameOf(player) !== SEAL.star.falls) return;
+  const { x, z, family } = seal.dab;
+  const { blow, drives, radius } = SEAL.star;
+  const close = length(x - player.x, z - player.z) < 0.5;
+  seal.dab = null;
+  dim(w, seal);
+  if (close) tearFree(w);
+  dredge(w, x, z, radius);
+  const at = { x, z };
+  const count = hitAll(w, inside(w, at, radius), { ...blow, ...(close && drives), family }, at, false);
+  seal.star = { x, z, family, age: 0 };
+  tell(w, 'star', STAGES.star.falls, at, family, count);
+  if (seal.circle && starOf(w, seal.circle)) cross(w, seal.circle, at);
+}
+/** Song Trận: as they are joined the circle strikes once more, where it lies and around the star. It costs no beat and charges nothing. */
+function cross(w: World, circle: CircleState, star: Point): void {
+  if (!isBonded(w.state.blessings, 'crossing')) return;
+  const { first, most, radius } = SEAL.circle;
+  const { family } = circle;
+  const blow = { ...first, power: BOUND.crossing.power, family };
+  const here = inside(w, circle, circle.radius, most);
+  const count = hitAll(w, here, blow, circle) + hitAll(w, inside(w, star, radius, most).filter((enemy) => !here.includes(enemy)), blow, star);
+  tell(w, 'star', STAGES.star.beats, star, family, count, undefined, circle);
+}
+
+/** A star that has not fallen is none, and cost her only half. */
+function leaveDab(w: World, seal: SealState): void {
+  seal.dab = null;
+  seal.starLeft = Math.min(seal.starLeft, starRests(w) / 2);
+}
+/** It goes out. */
+function dim(w: World, seal: SealState): void {
+  const { star } = seal;
+  if (!star) return;
+  seal.star = null;
+  tell(w, 'star', STAGES.star.fades, star, star.family, 0, undefined, star);
+}
+
+/** Why neither of the two that need a circle comes now. */
+export function lackOf(w: Shown, skill: 'grand' | 'unseal'): Refusal | null {
   const { player, seal } = w.state;
   if (!seal) return null;
   if (skill === 'unseal' && kneelingLord(w)) return null;
   const { circle } = seal;
   if (!circle) return 'circle';
   if (skill === 'grand' && seal.charge < SEAL.full) return 'beats';
-  if (length(circle.x - player.x, circle.z - player.z) > SEAL.reach) return 'away';
-  return skill === 'shift' && !landing(w, circle, circle.radius) ? 'shut' : null;
-}
-
-export function tryShift(w: World, input: PlayerInput): void {
-  const { player, seal, phase } = w.state;
-  if (!seal || player.thrustBuffer <= 0) return;
-  const lack = seal.shiftLeft > 0 ? null : lackOf(w, 'shift');
-  if (lack) {
-    if (input.thrust) refuse(w, 'q', lack);
-    return;
-  }
-  // Hands that hold her do not keep her from it: she slips out of them.
-  if (seal.shiftLeft > 0 || phase !== 'playing' || !isFree(player)) return;
-  const circle = seal.circle!;
-  player.thrustBuffer = 0;
-  seal.shiftLeft = shiftRests(w);
-  face(w, circle);
-  setAction(player, 'shift', SEAL.shift.lasts * TICK);
-  tell(w, 'shift', STAGES.shift.begins, landing(w, circle, circle.radius) ?? circle, circle.family, 0, circle);
-}
-
-/** She leaves: the circle lies where she stood, and burns there for as long as it would have here. */
-function changePlaces(w: World, seal: SealState): void {
-  const { player } = w.state;
-  const { circle } = seal;
-  const to = circle && landing(w, circle, circle.radius);
-  if (!to) {
-    // Somebody big has got there first.
-    seal.shiftLeft = Math.min(seal.shiftLeft, shiftRests(w) / 2);
-    setAction(player, 'idle');
-    refuse(w, 'q', 'shut');
-    return;
-  }
-  tearFree(w);
-  const { x, z } = player;
-  seal.way = { fromX: x, fromZ: z, toX: to.x, toZ: to.z };
-  circle.x = x;
-  circle.z = z;
-  player.dodgeLeft = PLAYER.dashInvuln;
-  player.invulnLeft = Math.max(player.invulnLeft, PLAYER.dashInvuln);
-  tell(w, 'shift', STAGES.shift.leaves, to, circle.family, cross(w, circle, circle), circle);
-}
-/** Song Trận: it strikes once more, where it lies now and where she comes out of it. It costs no beat and charges nothing. */
-function cross(w: World, { family }: CircleState, at: Point): number {
-  if (!isBonded(w.state.blessings, 'crossing')) return 0;
-  const { first, most, radius } = SEAL.circle;
-  return hitAll(w, inside(w, at, radius, most), { ...first, power: BOUND.crossing.power, family }, at);
-}
-
-/** Carries her there. Nothing pushes her, and no wind. */
-export function glide(w: World): boolean {
-  const { player, seal } = w.state;
-  if (!seal || player.action !== 'shift') return false;
-  if (frameOf(player) === SEAL.shift.leaves) changePlaces(w, seal);
-  if (!isGliding(player) || !seal.way) return false;
-  player.vx = player.vz = player.pushX = player.pushZ = 0;
-  return true;
-}
-/** So much of the way is behind her on this tick. */
-export function pass(w: World): void {
-  const { player, seal } = w.state;
-  if (!seal?.way || !isGliding(player)) return;
-  const { way, circle } = seal;
-  const { leaves, arrives } = SEAL.shift;
-  const frame = frameOf(player);
-  // Whoever has stepped into it meanwhile, she comes out beside him.
-  const to = hasRoom(w, way.toX, way.toZ) ? null : landing(w, { x: way.toX, z: way.toZ }, SEAL.circle.radius);
-  if (to) Object.assign(way, { toX: to.x, toZ: to.z });
-  const share = (frame - leaves + 1) / (arrives - leaves + 1);
-  player.x = way.fromX + (way.toX - way.fromX) * share;
-  player.z = way.fromZ + (way.toZ - way.fromZ) * share;
-  // Round the lanterns, and not through them.
-  constrain(player, PLAYER.radius);
-  if (frame !== arrives) return;
-  const from = { x: way.fromX, z: way.fromZ };
-  seal.way = null;
-  if (circle) tell(w, 'shift', STAGES.shift.arrives, { x: player.x, z: player.z }, circle.family, cross(w, circle, player), circle, from);
+  return length(circle.x - player.x, circle.z - player.z) > SEAL.reach ? 'away' : null;
 }
 
 // --- Đại Trận ---------------------------------------------------------------------------
@@ -374,7 +360,8 @@ export function tryGrand(w: World, input: PlayerInput): void {
 /** The ground under everybody in there breaks. */
 function shake(w: World, { x, z }: Point, radius: number, blow: Force, cracks = true): number {
   dredge(w, x, z, radius);
-  const count = hitAll(w, inside(w, { x, z }, radius, Infinity, !!blow.last), blow, { x, z }, cracks);
+  const all = inside(w, { x, z }, radius, Infinity, !!blow.last);
+  const count = hitAll(w, [...all, ...onLine(w, { x, z }, all)], blow, { x, z }, cracks);
   emit(w, { type: 'groundImpact', x, z, radius, hostile: false });
   return count;
 }
@@ -472,7 +459,8 @@ export function forsake(w: World): void {
   const { seal } = w.state;
   if (!seal) return;
   lift(w, seal);
-  seal.drawing = seal.way = null;
+  dim(w, seal);
+  seal.drawing = seal.dab = null;
   seal.charge = 0;
 }
 

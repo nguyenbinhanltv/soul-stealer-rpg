@@ -315,7 +315,7 @@ it('names the second button of both callings beside their numbers', () => {
       ...{ me: 'a', duel: { count: 5, round: 1 } as DuelView },
       match: { id: 'm', rounds: [], set: 0, sides: [corner('a', hero('An', a), 'slash', false), corner('b', hero('Liên', b), 'slash', false)] },
     })));
-  expect(sides('fist', 'seal')).toContain('Song Kình · Bày Trận');
+  expect(sides('fist', 'seal')).toContain('Thốn Lôi · Bày Trận');
   expect(sides('sword', 'sword')).toMatch(/Đòn thường Phi kiếm Thu đòn/);
   // Whom he meets and that he has nothing to press is said above that.
   expect(sides('sword', 'sword')).toMatch(/Đã có đối thủ Trận tự bắt đầu, không cần bấm\. Hiệp 1 sau 5/);

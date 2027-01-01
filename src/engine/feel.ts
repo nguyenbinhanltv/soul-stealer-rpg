@@ -27,7 +27,7 @@ export const ALWAYS = 2;
 const HEFT: Record<EnemyKind, number> = { husk: 1, wisp: 0.8, toad: 1, spider: 1.2, mada: 1, kasa: 1.2, brute: 2.2, gate: 0, warden: 0, rival: 0, dragon: 0, giant: 0, fox: 0 };
 const ELITE = 0.8;
 /** What he does with his own hands, as opposed to his flying blades. */
-const BY_HAND: ReadonlySet<DamageSource> = new Set<DamageSource>(['katana', 'thrust', 'issen', 'parry', 'hurl', 'turned', 'crescent', 'rush', 'burst', 'quake', 'chain', 'grand', 'unseal']);
+const BY_HAND: ReadonlySet<DamageSource> = new Set<DamageSource>(['katana', 'halfmoon', 'issen', 'parry', 'hurl', 'turned', 'crescent', 'rumble', 'burst', 'quake', 'chain', 'star', 'grand', 'unseal']);
 /** So many who fall within so many seconds are one great blow. */
 export const REAPED = { count: 3, within: 0.25 };
 /** For so long time crawls after the last of a wave. */
@@ -48,7 +48,7 @@ export class Feeling {
   private blow: { enemyId: number; source: DamageSource; dirX: number; dirZ: number } | null = null;
   private last: { x: number; z: number; at: number } | null = null;
 
-  /** `acted`: how the skills of whoever plays feel (fighters.ts). The swordsman has none of that kind. */
+  /** `acted`: how the skills of whoever plays feel (fighters.ts). */
   constructor(private readonly acted: (act: Act) => Feel | null = () => null) {}
 
   /** Where somebody has fallen this very moment. */
@@ -79,7 +79,7 @@ export class Feeling {
           return { kick: [event.dirX, event.dirZ, heavy ? .19 : .1], shake: heavy ? .18 : .08, stop: heavy ? .065 : .035 };
         }
         const crit = event.crit ? { stop: 0.045 } : null;
-        return event.source === 'katana' || event.source === 'thrust' ? { kick: [event.dirX, event.dirZ, event.crit ? 0.14 : 0.06], ...crit } : crit;
+        return event.source === 'katana' || event.source === 'halfmoon' ? { kick: [event.dirX, event.dirZ, event.crit ? 0.14 : 0.06], ...crit } : crit;
       }
       case 'kill':
         return this.fell(event);
@@ -160,8 +160,6 @@ export class Feeling {
         return event.shoots ? { kick: [event.dirX, event.dirZ, 0.2] } : null;
       case 'issen':
         return { kick: [event.dirX, event.dirZ, 0.2] };
-      case 'thrustLeave':
-        return { kick: [event.dirX, event.dirZ, 0.1] };
       case 'kneel':
         return { shake: 0.55, stop: 0.16, weight: ALWAYS, crawl: 0.8 };
       case 'guardRise':

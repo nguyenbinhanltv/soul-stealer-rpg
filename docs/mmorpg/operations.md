@@ -417,7 +417,7 @@ Nhóm này đi cùng công tắc của trang (`hub`, `keys`, `tower`...). Khác 
 3. `tower`, rồi cờ `tower` của trang. Các bước nhỏ và cách tự thử nằm ở [Thứ tự mở của Tháp trên tài khoản](#thap-thu-tu).
 4. `gear,jobs,stature`, rồi `relics`.
 5. `arena`, với `WORLD_ARENA_LIMIT` thấp.
-6. `skills,skills_sword,skills_fist,skills_seal,falls`, rồi `arena_skills`. `arena_skills` cần mọi tên kia và `arena`. `skills_still` thêm sau cùng, đổi Q của ba lớp ở Thế Giới Mở. Bỏ riêng tên này là Q cũ trở lại, không mất gì trong sổ.
+6. `skills,skills_sword,skills_fist,skills_seal,falls`, rồi `arena_skills`. `arena_skills` cần mọi tên kia và `arena`. `skills_still` thêm sau cùng, đổi Q của ba lớp ở Thế Giới Mở và trong Võ Đài. Bỏ riêng tên này là Q cũ trở lại, không mất gì trong sổ.
 
 ```text
 realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,skills_fist,skills_seal,skills_still,falls,arena_skills

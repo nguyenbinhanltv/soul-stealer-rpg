@@ -3,17 +3,17 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { bundleRules } from '../scripts/rules';
-import { checkpoint, saveCheckpoint } from '../src/engine/checkpoint';
+import { checkpoint, isOutgrown, saveCheckpoint } from '../src/engine/checkpoint';
 import { journal } from '../src/engine/history';
 import { CALLING_ORDER } from '../src/game/config';
 import { outcomeOf, replay, type Outcome } from '../src/game/replay';
 import { createSim } from '../src/game/sim';
 import { openTape, recorded } from '../src/game/tape';
 import type { SimState } from '../src/game/types';
-import { compatible, pondRoute, TODAY } from '../src/storage/compat';
+import { BEFORE_STILLS as STILLS, compatible, playsOn, pondRoute, TODAY } from '../src/storage/compat';
 import { slots } from '../src/storage/database';
 import { importProfile, portable } from '../src/storage/portable';
-import { Bot } from './bot';
+import { Bot, IDLE } from './bot';
 
 /** The version that the players had until Xuyên Vân came, the one after it, whose runs did not say what somebody fights as, and the
  * last one that knew nobody but the swordsman, the one that knew the fist fighter but not the master of seals, and the one before
@@ -43,8 +43,8 @@ it('knows the name of the rules, so that nobody gives them a new one without a t
 it('takes what the versions before have saved, and nothing it does not know', () => {
   const before = [UNVOWED, UNEVEN, TWO, ALONE, UNCALLED, BEFORE, '94cc84aa8d26f7fe', 'dde75c490a95143d'];
   for (const name of [TODAY, ...before]) expect(compatible(name, TODAY)).toBe(true);
-  // The two others hit as hard as they do since the version before, so what they have saved goes no further back.
-  for (const calling of ['fist', 'seal']) for (const name of [TODAY, ...before]) expect(compatible(name, TODAY, calling)).toBe(name === TODAY || name === UNVOWED);
+  // The two others grow as they do since this version, so what they have saved goes no further back.
+  for (const calling of ['fist', 'seal']) for (const name of [TODAY, ...before]) expect(compatible(name, TODAY, calling)).toBe(name === TODAY);
   // Tầng Kiếp is weighed anew from version to version, whoever swears.
   for (const calling of CALLING_ORDER) for (const name of [TODAY, ...before]) expect(compatible(name, TODAY, calling, ['frail'])).toBe(name === TODAY);
   expect(compatible('0123456789abcdef', TODAY)).toBe(false);
@@ -54,18 +54,20 @@ it('takes what the versions before have saved, and nothing it does not know', ()
   for (const name of before) expect(compatible(TODAY, name)).toBe(false);
 });
 
-it('keeps every calling on the preceding pond rules, including sworn runs on this release', () => {
+it('keeps the swordsman on the preceding pond rules, including sworn runs on this release, and nobody else', () => {
   for (const calling of CALLING_ORDER) {
-    expect(compatible('8759124fc18bcfa1', TODAY, calling)).toBe(true);
-    expect(compatible('8759124fc18bcfa1', TODAY, calling, ['frail'])).toBe(true);
+    const his = calling === 'sword';
+    for (const vows of [[], ['frail']]) expect(compatible(STILLS, TODAY, calling, vows)).toBe(his);
+    expect(compatible('8759124fc18bcfa1', TODAY, calling)).toBe(his);
+    expect(compatible('8759124fc18bcfa1', TODAY, calling, ['frail'])).toBe(his);
     expect(compatible(TODAY, '8759124fc18bcfa1', calling)).toBe(false);
-    expect(compatible('7a7915834d36fda6', TODAY, calling)).toBe(true);
-    expect(compatible('7a7915834d36fda6', TODAY, calling, ['soulless', 'frail', 'hunted'])).toBe(true);
+    expect(compatible('7a7915834d36fda6', TODAY, calling)).toBe(his);
+    expect(compatible('7a7915834d36fda6', TODAY, calling, ['soulless', 'frail', 'hunted'])).toBe(his);
     expect(compatible('7a7915834d36fda6', '0123456789abcdef', calling, ['frail'])).toBe(false);
     expect(compatible('7a7915834d36fda6', '8e16d7ad11f40890', calling)).toBe(false);
     expect(compatible(TODAY, '7a7915834d36fda6', calling)).toBe(false);
-    expect(compatible('8e16d7ad11f40890', TODAY, calling)).toBe(true);
-    expect(compatible('8e16d7ad11f40890', TODAY, calling, ['frail'])).toBe(true);
+    expect(compatible('8e16d7ad11f40890', TODAY, calling)).toBe(his);
+    expect(compatible('8e16d7ad11f40890', TODAY, calling, ['frail'])).toBe(his);
     expect(compatible('8e16d7ad11f40890', '0123456789abcdef', calling, ['frail'])).toBe(false);
     expect(compatible(TODAY, '8e16d7ad11f40890', calling)).toBe(false);
   }
@@ -90,7 +92,7 @@ it('goes on with a run that the version before has left unfinished', () => {
 });
 
 /** What the state has got since those versions. All the rest has to be the same to the last digit. */
-const SINCE = new Set(['calling', 'thrust', 'thrustLeft', 'thrustBuffer', 'aftershock', 'twinforce', 'gather', 'eye', 'vows']);
+const SINCE = new Set(['calling', 'thrust', 'thrustLeft', 'thrustBuffer', 'moonLeft', 'hung', 'aftershock', 'twinforce', 'gather', 'eye', 'vows']);
 const print = (state: SimState) =>
   createHash('sha256')
     .update(
@@ -119,7 +121,46 @@ it('opens a file with a run of the fist fighter from before, and leaves that run
   expect(compatible(run.rules, TODAY, 'fist')).toBe(false);
 });
 
-it.each([BEFORE, UNCALLED, ALONE, UNEVEN, UNVOWED])('opens a file that %s has written of the swordsman, and goes on from there to the same end', async (name) => {
+it('tells him of a run in which he has pressed Q before it became another skill, and leaves it alone', async () => {
+  const kept = keptBy(UNCALLED);
+  await importProfile(kept.file, TODAY);
+  expect([checkpoint(TODAY), isOutgrown(TODAY)]).toEqual([null, false]);
+  // In a browser it has been lying there all the time.
+  const { extra } = JSON.parse(kept.file) as { extra: Record<string, string> };
+  localStorage.setItem(slots[0], extra[slots[0]]);
+  expect([checkpoint(TODAY), isOutgrown(TODAY), isOutgrown(TODAY, 1)]).toEqual([null, true, false]);
+  const [run] = journal().entries;
+  expect([compatible(run.rules, TODAY), playsOn(run, TODAY)]).toEqual([true, false]);
+});
+
+it('goes on with one of the swordsman in which nobody had pressed it, whatever he presses from then on', () => {
+  for (const calling of CALLING_ORDER) {
+    const sim = recorded(createSim());
+    sim.startRun({ seed: 8, calling });
+    const play = (from: number, input = {}) => {
+      for (let i = from; i < from + 600; i++) {
+        sim.step({ ...IDLE, moveX: i % 200 < 100 ? 1 : -1, ...input });
+        sim.drainEvents();
+      }
+      const { tape } = (saveCheckpoint(STILLS, sim.state, sim.snapshotTape()), JSON.parse(localStorage.getItem(slots[0])!) as { tape: string });
+      return tape;
+    };
+    const first = play(0);
+    if (calling !== 'sword') {
+      // They are stronger or weaker than they were, whatever has been pressed.
+      expect([playsOn({ rules: STILLS, tape: first }, TODAY, calling), checkpoint(TODAY), isOutgrown(TODAY)]).toEqual([false, null, true]);
+      continue;
+    }
+    expect([playsOn({ rules: STILLS, tape: first }, TODAY, calling, ['frail']), checkpoint(TODAY)?.since]).toEqual([true, TODAY]);
+    const then = play(600, { thrust: true });
+    expect([playsOn({ rules: STILLS, tape: then }, TODAY, calling), playsOn({ rules: STILLS, since: TODAY, tape: then }, TODAY, calling)]).toEqual([false, true]);
+    expect(checkpoint(TODAY)).toMatchObject({ ticks: 1200, calling });
+  }
+  expect(playsOn({ rules: STILLS, tape: 'no tape' }, TODAY)).toBe(false);
+  expect(playsOn({ rules: STILLS }, TODAY)).toBe(false);
+});
+
+it.each([BEFORE, ALONE, UNEVEN, UNVOWED])('opens a file that %s has written of the swordsman, and goes on from there to the same end', async (name) => {
   const kept = keptBy(name);
   await importProfile(kept.file, TODAY);
   const saved = checkpoint(TODAY)!;

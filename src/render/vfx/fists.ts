@@ -4,14 +4,15 @@
  */
 import { Vector3 } from 'three';
 import { flags } from '../../flags';
-import { STAGES } from '../../game/fistTable';
 import type { CutForm, DamageSource, GameEvent, SimState } from '../../game/types';
 import { stages } from '../../world/crafts/fist';
 import type { Effect } from '../../world/protocol';
+import type { Point } from '../../world/shore';
 import type { SceneSystem } from '../contracts';
 import { ascend, MIST, Run, WorldFists } from '../worldFists';
 import { FistSkills } from '../worldFistSkills';
 import { Shine } from '../worldShine';
+import { isStill, WorldStills } from '../worldStills';
 import { Arcs } from './arcs';
 import type { Glint } from './glints';
 import type { Kit } from './kit';
@@ -27,9 +28,8 @@ const WORD = 30;
 const SLIDES = 0.3;
 /** The two forms of the last blow that the open world has as well. The one that lifts them is drawn here. */
 const FORMS: Partial<Record<CutForm, Effect['form']>> = { thrust: 'narrow', whirl: 'wide' };
-/** The stages of Song Kình, and what whoever is hit by a skill is hit by. */
-const { rush: rushes } = STAGES;
-const SOURCES: Partial<Record<Act['skill'], DamageSource>> = { ward_out: 'burst', quake: 'quake', chain_thrust: 'chain', chain_push: 'chain', chain_whirl: 'chain' };
+/** What whoever is hit by a skill is hit by. */
+const SOURCES: Partial<Record<Act['skill'], DamageSource>> = { thunder: 'rumble', ward_out: 'burst', quake: 'quake', chain_thrust: 'chain', chain_push: 'chain', chain_whirl: 'chain' };
 /** Ink with white cracks in it. */
 const glintOf = (bloom: Glint) => {
   bloom.tint.copy(MIST);
@@ -37,6 +37,9 @@ const glintOf = (bloom: Glint) => {
 };
 /** Answers of the ground from the same spot belong together. */
 const nameOf = (x: number, z: number) => Math.round(x * 50) * 1e5 + Math.round(z * 50);
+
+/** Everybody whom a blow can meet, in the words of the open world. */
+const standing = ({ enemies }: Readonly<SimState>) => enemies.map(({ id, x, z }) => ({ id: String(id), x, z, kind: 'husk' as const }));
 
 export function createFists(kit: Kit): SceneSystem {
   const { arcs, clock, ctx, deep, glints, shards, sparks, uniforms, walls } = kit;
@@ -48,7 +51,7 @@ export function createFists(kit: Kit): SceneSystem {
   const pools = deep ? [gusts] : [marks, gusts];
   const layers = deep && piecesOf(kit, deep);
   const pieces = layers ? Object.assign(layers, { gusts, dangers: marks }) : {
-    ...{ arcs, gusts, marks, sparks, walls, dangers: marks, lights: glints, splinters: shards },
+    ...{ arcs, gusts, marks, sparks, walls, dangers: marks, faces: kit.seals, lights: glints, splinters: shards },
     get now() {
       return clock.now;
     },
@@ -82,6 +85,9 @@ export function createFists(kit: Kit): SceneSystem {
   shine?.ready();
   fists.layers = layered?.blows;
   const skills = new FistSkills(pieces, light, fists, { field, shine });
+  /** What will thunder clings to somebody, so that one has to know who stands where. */
+  let foes: readonly (Point & { id: string; kind: 'husk' })[] = [];
+  const stills = new WorldStills(pieces, light, ctx, { field: { foes: () => foes, where: (id) => foes.find((foe) => foe.id === id) as Vector3 | undefined, shaken: () => {} }, shine }, fists);
   const run = new Run();
   let landed = -1;
   let dashed = -Infinity;
@@ -91,23 +97,10 @@ export function createFists(kit: Kit): SceneSystem {
     const { x, z, toX, toZ, facing, family, skill, stage } = event;
     const reach = Math.max(0.02, Math.hypot(toX - x, toZ - z));
     const e: Effect = { type: 'act', by: 'fist', skill, amount: stage, x, z, family, to: { x: x + Math.sin(facing) * reach, z: z + Math.cos(facing) * reach } };
-    if (skill === 'rush') {
-      if (stage === 0) {
-        layered?.tell({ ...e, type: 'rush' });
-        fists.rush(e, clock.now, 1);
-      } else {
-        const palm: Effect = { ...e, type: 'palm', amount: tier };
-        layered?.tell({ ...palm, chained: stage === rushes.second || undefined }, 'rush');
-        fists.palm(palm, clock.now, 1);
-      }
-      return;
-    }
     if (skill === 'quake' && stage > 0) e.began = nameOf(x, z);
     layered?.tell(e, SOURCES[skill]);
-    skills.act(e, clock.now, 1);
+    (isStill(skill) ? stills : skills).act(e, clock.now, 1);
   };
-  /** The more his own strength has grown, the larger what his palms leave. */
-  let tier = 1;
 
   /** The moment in which one of the three blows lands, from where he then stands. */
   const strike = ({ contact, player }: Readonly<SimState>) => {
@@ -127,9 +120,11 @@ export function createFists(kit: Kit): SceneSystem {
     name: 'fist effects',
     onEvent(event, sim) {
       layered?.hear(event, sim);
-      if (event.type === 'act') act(event);
+      if (event.type === 'act') {
+        foes = standing(sim);
+        act(event);
+      }
       else if (event.type === 'force') {
-        tier = Math.min(3, 1 + Math.floor(event.force / 2));
         ascend({ type: 'ascend', x: event.x, z: event.z, amount: 1 }, clock.now, 1, pieces, light.flash);
       } else if (event.type === 'blowsFull' && shine) shine.brims(anchors.bladeBase, clock.now);
       else if (event.type === 'blowsFull') {
@@ -138,13 +133,14 @@ export function createFists(kit: Kit): SceneSystem {
         full.follow = anchors.bladeBase;
       } else if (event.type === 'runStart') {
         skills.clear();
+        stills.clear();
         landed = sim.contact.tick;
-        tier = 1;
       }
     },
     update(_frame, sim) {
       const { contact, fist, player, tick } = sim;
       face = player.facing;
+      if (fist?.rolls.length) foes = standing(sim);
       const told = layered?.due(sim);
       if (told) fists.strike(clock.now - dashed < SLIDES ? { ...told, chained: true } : told, clock.now, 1);
       if (contact.tick !== landed) {
@@ -162,6 +158,7 @@ export function createFists(kit: Kit): SceneSystem {
       }
       if (tick < word) word = tick;
       skills.draw(clock.now, env.glareScale === 0);
+      stills.draw(clock.now, env.glareScale === 0);
       layered?.land();
       for (const pool of pools) pool.flush(clock.now);
     },

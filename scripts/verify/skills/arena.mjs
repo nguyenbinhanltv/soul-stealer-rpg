@@ -11,13 +11,13 @@ const linked = (by) => (p, t) => (p.craft.link = { by, until: t + 400, family: '
  * presses it, the slots that come before and after with their ticks from there, and the ticks at which there is a picture. */
 export const scenes = {
   cut: { calling: 'sword', slot: 'slash', apart: 1.8, frames: [10, 24, 36, 44, 52, 64] },
-  thrust: { calling: 'sword', slot: 'q', apart: 3.2, frames: [10, 24, 36, 46, 52, 64] },
+  moon: { calling: 'sword', slot: 'q', apart: 4, more: [[70, 'q']], frames: [10, 24, 36, 46, 60, 80, 100, 112, 124] },
   flyblade: { calling: 'sword', slot: 'e', apart: 5.5, frames: [10, 24, 36, 46, 56, 68] },
   wheel: { calling: 'sword', slot: 'r', apart: 2.6, needs: (p) => (p.craft.heat = 100), frames: [10, 24, 38, 54, 70, 100, 130, 160, 200] },
   wheel_out: { calling: 'sword', slot: 'r', apart: 5.5, needs: (p) => (p.craft.heat = 100), more: [[90, 'r']], frames: [84, 100, 115, 128, 136, 145] },
   issen: { calling: 'sword', slot: 'f', apart: 4, needs: (p, t, foe, zone) => zone.openUntil.set(foe.id, t + 90), frames: [6, 18, 30, 42, 50, 62] },
   punch: { calling: 'fist', slot: 'slash', apart: 1.5, frames: [10, 24, 36, 44, 52, 64] },
-  rush: { calling: 'fist', slot: 'q', apart: 4.6, frames: [10, 24, 36, 46, 52, 64] },
+  thunder: { calling: 'fist', slot: 'q', apart: 3, frames: [10, 24, 36, 44, 56, 70, 78, 84, 96] },
   ward: { calling: 'fist', slot: 'e', apart: 1.8, more: [[30, 'e']], frames: [10, 24, 40, 56, 70, 84] },
   quake: { calling: 'fist', slot: 'r', apart: 2.4, needs: (p) => (p.craft.blows = 100), frames: [10, 24, 36, 48, 80, 100, 124, 134, 146] },
   chain_thrust: { calling: 'fist', slot: 'f', apart: 2, needs: linked('rush'), frames: [10, 24, 36, 46, 56, 68] },
@@ -27,7 +27,7 @@ export const scenes = {
   array: { calling: 'seal', slot: 'e', apart: 4.2, frames: [10, 24, 36, 46, 60, 90, 120, 150, 180] },
   grand: { calling: 'seal', slot: 'r', apart: 4.2, needs: charged, more: [[-100, 'e']], frames: [10, 24, 36, 48, 60, 90] },
   unseal: { calling: 'seal', slot: 'f', apart: 4.2, more: [[-100, 'e']], frames: [10, 24, 36, 46, 56, 68] },
-  shift: { calling: 'seal', slot: 'q', apart: 4.2, more: [[-100, 'e']], frames: [6, 12, 20, 30, 44, 60] },
+  star: { calling: 'seal', slot: 'q', apart: 6, more: [[-100, 'e']], frames: [10, 24, 36, 46, 60, 90] },
   unseal_great: { calling: 'seal', slot: 'f', apart: 4.2, needs: charged, more: [[-220, 'e'], [-110, 'r']], frames: [10, 24, 36, 46, 56, 68] },
 };
 
@@ -39,8 +39,8 @@ export class Match {
   constructor(M, page, { mine, theirs, press, delay, setup }) {
     Object.assign(this, { M, page, press, delay, ack: 0, seq: 0, owed: 0, sent: 0, held: 0, holds: 0, up: [], down: [] });
     this.spar = new M.Spar('m', [mine, theirs].map((calling, i) => ({
-      id: ['me', 'p1'][i], name: ['Lam', 'Vân'][i], blade: 'slash', calling, auto: false, session: true, falls: true, arts: true,
-      numbers: M.withArts(M.numbers(calling), calling),
+      id: ['me', 'p1'][i], name: ['Lam', 'Vân'][i], blade: 'slash', calling, auto: false, session: true, falls: true, arts: true, still: true,
+      numbers: M.withArts(M.numbers(calling), calling, true),
     })), 0);
     const { z: zone } = this.spar;
     this.people = ['me', 'p1'].map((id) => zone.people.get(id));

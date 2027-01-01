@@ -5,7 +5,7 @@
  */
 import { isBonded } from '../src/game/bonds';
 import { CALLINGS } from '../src/game/callings';
-import { ARENA, ARMY, BELL, BOUND, CRESCENT, DRAGON, ELITE, FERRY, FOX, GATE, GIANT, GIFTS, GROVE, ICE, LANTERNS, LAST, MAX_BLADES, MAX_BLESSING, LEVIN, MYRIAD, OBSTACLES, ORDEAL, OFFER, PARRY, PLAYER, POINT, RIVAL, SLASH, SPIDER, STILL, TICK, TOAD, TOLL, WIND } from '../src/game/config';
+import { ARENA, ARMY, BELL, BOUND, CRESCENT, DRAGON, ELITE, FERRY, FOX, GATE, GIANT, GIFTS, GROVE, HUYEN_NGUYET, ICE, LANTERNS, LAST, LEVIN, MAX_BLADES, MAX_BLESSING, MYRIAD, OBSTACLES, OFFER, ORDEAL, PARRY, PLAYER, POINT, RIVAL, SLASH, SPIDER, STILL, TICK, TOAD, TOLL, WIND } from '../src/game/config';
 import { FIST } from '../src/game/fistTable';
 import { SEAL } from '../src/game/sealTable';
 import { beforeBillow, besideGap } from '../src/game/hazards';
@@ -601,7 +601,7 @@ const near = ({ player }: SimState, { x, z, radius }: EnemyState, reach: number)
 
 /** The same person with the fists: raises both arms where the swordsman would answer a blow, and keeps the ground for a crowd or a lord. */
 export class FistBot extends Bot {
-  private rushWait = 0;
+  private thunderWait = 0;
   private chainWait = 0;
   private quakeWait = 0;
   /** With so many blows in his arms he lets go. */
@@ -681,11 +681,10 @@ export class FistBot extends Bot {
       this.chainWait -= TICK;
       if (this.chainWait <= 0) input.chain = true;
     }
-    if (fist.rushLeft > 0) this.rushWait = this.rng.range(0.1, 0.9);
-    else if (within(FIST.rush.looks).length > 0) {
-      this.rushWait -= TICK;
-      // He goes for the one he sees, and does not steer away from it.
-      if (this.rushWait <= 0) input.thrust = true;
+    if (fist.thunderLeft > 0) this.thunderWait = this.rng.range(0.1, 0.9);
+    else if (within(FIST.thunder.reach).length > 0) {
+      this.thunderWait -= TICK;
+      if (this.thunderWait <= 0) input.thrust = true;
     }
     // In the thick of it the arms go up as well.
     if (within(2.4).length >= 5 && this.rng.chance(this.skill.awareness * TICK * 2)) input.volley = true;
@@ -698,14 +697,14 @@ const BEHIND = 9;
 const SPENDS = 4;
 
 /**
- * The same person with the brush: keeps her distance, sets a circle where they are about to be, changes places with it to be gone when a
- * blow lands or to have it under those who have come too close, and lets it beat until a few beats are left.
+ * The same person with the brush: keeps her distance, sets a circle where they are about to be, lets a star fall on whoever it does not
+ * reach or at her own feet when they have come too close, and lets it beat until a few beats are left.
  */
 export class SealBot extends Bot {
   private drawWait = 0;
   private grandWait = 0;
   private burstWait = 0;
-  private shiftWait = 0;
+  private starWait = 0;
   /** With so many beats left she lets go of it. */
   private patience: number = SPENDS;
 
@@ -743,20 +742,13 @@ export class SealBot extends Bot {
     if (this.opening.heeded && time >= this.opening.from) this.input.chain = true;
   }
 
-  /** There is a circle to change places with, and it is somewhere else. */
-  private canLeave({ player, seal }: SimState): boolean {
-    const circle = seal?.circle;
-    if (!circle || seal.shiftLeft > 0) return false;
-    const away = Math.hypot(circle.x - player.x, circle.z - player.z);
-    return away > circle.radius && away < SEAL.reach;
+  /** Somebody small is upon her, and a star at her feet would throw him back before he strikes. */
+  protected override canMeet(state: SimState, { ownerId, duration, time }: TelegraphState): boolean {
+    const owner = state.enemies.find(({ id }) => id === ownerId);
+    return !!owner && owner.id !== state.boss?.enemyId && state.seal?.starLeft === 0 && duration - time > SEAL.star.falls * TICK && near(state, owner, SEAL.star.radius);
   }
-  protected override canMeet(state: SimState): boolean {
-    return this.canLeave(state);
-  }
-  /** She goes just in time, more or less. */
-  protected override meet(_: SimState, warning: TelegraphState): void {
-    const left = warning.duration - warning.time;
-    if (left < 0.18 + this.skill.reaction * this.rng.range(0, 0.7)) this.input.thrust = true;
+  protected override meet(): void {
+    this.input.thrust = true;
   }
 
   protected override mount(): void {
@@ -765,7 +757,7 @@ export class SealBot extends Bot {
   protected override call(): void {}
 
   protected override command(state: SimState): void {
-    const { seal, player, boss } = state;
+    const { seal, boss } = state;
     if (!seal) return;
     const { input } = this;
     const up = state.enemies.filter(isUp);
@@ -778,6 +770,10 @@ export class SealBot extends Bot {
       this.patience = 1 + this.rng.int(SPENDS + 1);
     }
     const { circle } = seal;
+    // It goes first to whoever has come too close, and else to those whom her circle does not reach.
+    const beyond = up.filter((enemy) => near(state, enemy, SEAL.star.far) && (!circle || Math.hypot(enemy.x - circle.x, enemy.z - circle.z) - enemy.radius > circle.radius));
+    if (seal.starLeft > 0 || (worth(up.filter((enemy) => near(state, enemy, SEAL.star.radius))) < 1 && worth(beyond) < (circle ? 1 : 2))) this.starWait = this.skill.reaction * this.rng.range(0.7, 2);
+    else if ((this.starWait -= TICK) <= 0) input.thrust = true;
     if (!circle) return;
     const within = (radius: number) => up.filter((enemy) => Math.hypot(enemy.x - circle.x, enemy.z - circle.z) - enemy.radius <= radius);
     if (seal.charge < SEAL.full || worth(within(SEAL.grand.radius)) < 3) this.grandWait = this.skill.reaction * this.rng.range(1, 3);
@@ -785,10 +781,6 @@ export class SealBot extends Bot {
     const left = SEAL.circle.beats - circle.beat;
     if (left > this.patience || seal.charge >= SEAL.full || worth(within(circle.radius)) < 1) this.burstWait = this.skill.reaction * this.rng.range(0.5, 1.5);
     else if ((this.burstWait -= TICK) <= 0) input.chain = true;
-    // It lies where nobody is, and they are upon her.
-    const upon = up.filter((enemy) => near(state, enemy, 2.2));
-    if (!this.canLeave(state) || worth(upon) <= worth(within(circle.radius)) || upon.length < (player.hp < player.maxHp * 0.4 ? 1 : 2)) this.shiftWait = this.skill.reaction * this.rng.range(0.7, 2);
-    else if ((this.shiftWait -= TICK) <= 0) input.thrust = true;
   }
 }
 
@@ -818,7 +810,7 @@ function total(items: readonly object[]): number {
 
 function totalOf(state: SimState): number {
   const { player, soul, intent, myriad, volley, wheel, formation, wave, stats, rank, blades, enemies, orbs, projectiles, returned, telegraphs, shockwaves, billows, crescents, cores, moons, ridges } = state;
-  const single = total([player, soul, intent, myriad, volley, wheel, formation, wave, stats, rank, state.fist ?? {}, state.seal ?? {}, state.seal?.circle ?? {}]) + total(state.fist?.quakes ?? []);
+  const single = total([player, soul, intent, myriad, volley, wheel, formation, wave, stats, rank, state.fist ?? {}, state.seal ?? {}, state.seal?.circle ?? {}, state.seal?.dab ?? {}, state.seal?.star ?? {}, player.hung ?? {}]) + total([...(state.fist?.quakes ?? []), ...(state.fist?.rolls ?? [])]);
   return single + total(blades) + total(enemies) + total(orbs) + total(projectiles) + total(returned) + total(telegraphs) + total(shockwaves) + total((shockwaves as Shockwave[]).flatMap(({ blow }) => blow ?? [])) + total(billows) + total(crescents) + total(cores) + total(moons) + total(ridges) + total(state.rival?.blades ?? []);
 }
 
@@ -842,6 +834,8 @@ export function findViolation(state: SimState): string | null {
   if (!within(player.x, player.z, ARENA.radius)) return 'the ronin left the arena';
   if (!between(player.hp, 0, player.maxHp)) return `health is ${player.hp} of ${player.maxHp}`;
   if (!between(player.mail, 0, player.maxHp * BOUND.mail.most) || (player.mail > 0 && !isBonded(state.blessings, 'mail'))) return `a mail of ${player.mail}`;
+  const { hung } = player;
+  if (!between(player.moonLeft, 0, HUYEN_NGUYET.rests * TICK) || (hung && (state.calling !== 'sword' || !between(hung.age, -HUYEN_NGUYET.opens, HUYEN_NGUYET.hangs)))) return `a moon that rests for ${player.moonLeft} s, and ${JSON.stringify(hung)}`;
   if ((state.phase === 'dead') !== (player.hp === 0)) return `the run is ${state.phase} with ${player.hp} health`;
   for (const { x, z, radius } of OBSTACLES) {
     if (within(player.x - x, player.z - z, radius + PLAYER.radius - 1e-5)) return 'the ronin stands inside a stone';
@@ -856,20 +850,22 @@ export function findViolation(state: SimState): string | null {
   if (!between(blades.length, armed ? 1 : 0, armed ? MAX_BLADES : 0)) return `${blades.length} blades`;
   if ((state.calling === 'fist') !== !!state.fist) return `a ${state.calling} with ${JSON.stringify(state.fist)}`;
   if (state.fist) {
-    const { blows, force, link, quakes, rushLeft, ward, wardLeft, way } = state.fist;
+    const { blows, force, link, quakes, rolls, thunderLeft, ward, wardLeft, way } = state.fist;
     if (!between(blows, 0, FIST.full) || !Number.isInteger(force) || force < 0) return `a wind of ${blows} and a force of ${force}`;
-    if (!between(rushLeft, 0, FIST.rush.rests * TICK) || !between(wardLeft, 0, FIST.ward.rests * TICK)) return `his palms rest for ${rushLeft} s and his arms for ${wardLeft} s`;
+    if (!between(thunderLeft, 0, FIST.thunder.rests * TICK) || !between(wardLeft, 0, FIST.ward.rests * TICK)) return `his thunder rests for ${thunderLeft} s and his arms for ${wardLeft} s`;
+    if (rolls.length > 2 || rolls.some(({ age }) => !between(age, 0, FIST.thunder.echo))) return `thunder to come: ${JSON.stringify(rolls)}`;
     if (link && !between(link.left, 1, FIST.chain.window)) return `Liên Hoàn can follow for ${link.left} ticks`;
     if (ward && (player.action !== 'ward' || !between(ward.notches, 0, FIST.ward.most) || !between(ward.age, 0, FIST.ward.stands + FIST.ward.longest))) return `${JSON.stringify(ward)} while he is in ${player.action}`;
     if (quakes.length > 6 || !between(way, 0, LAST.reach)) return `${quakes.length} quakes, and ${way} m to go`;
   }
   if ((state.calling === 'seal') !== !!state.seal) return `a ${state.calling} with ${JSON.stringify(state.seal)}`;
   if (state.seal) {
-    const { charge, circle, drawing, drawLeft, force, shiftLeft, way } = state.seal;
+    const { charge, circle, drawing, drawLeft, dab, force, star, starLeft } = state.seal;
     if (!between(charge, 0, SEAL.full) || !Number.isInteger(force) || force < 0) return `a charge of ${charge} and a force of ${force}`;
-    if (!between(drawLeft, 0, SEAL.circle.rests * TICK) || !between(shiftLeft, 0, SEAL.shift.rests * TICK)) return `her circle rests for ${drawLeft} s and her step for ${shiftLeft} s`;
+    if (!between(drawLeft, 0, SEAL.circle.rests * TICK) || !between(starLeft, 0, SEAL.star.rests * TICK)) return `her circle rests for ${drawLeft} s and her star for ${starLeft} s`;
     if (drawing && (player.action !== 'inscribe' || !within(drawing.x, drawing.z, ARENA.radius))) return `she draws a circle at ${drawing.x}, ${drawing.z} while she is in ${player.action}`;
-    if (way && player.action !== 'shift') return `she is on her way while she is in ${player.action}`;
+    if (dab && player.action !== 'star') return `she marks a star while she is in ${player.action}`;
+    if (star && (!within(star.x, star.z, ARENA.radius) || !between(star.age, 0, SEAL.star.stays))) return `a star of ${star.age} ticks at ${star.x}, ${star.z}`;
     if (circle) {
       const { age, beat, grown, next, radius, x, z } = circle;
       if (!within(x, z, ARENA.radius)) return 'a circle lies outside of the pond';
@@ -956,7 +952,9 @@ function findCrowdViolation(state: SimState): string | null {
       if (state.phase === 'dead') continue;
       // The craft layer draws the actual attack shape. A generic pond warning cannot stand in for it.
       const scene = state.workshop;
-      if (!scene?.site || !scene.casts.some((c) => c.owner === enemy.id && c.born <= scene.clock + 1 && c.due > scene.clock)) {
+      // The seal that a player has earned wipes the ink of one of them off the scroll, who then goes on without a stroke.
+      const wiped = scene?.site === 'paper' && scene.borrow === 'spent' && !!enemy.workshopCast;
+      if (!scene?.site || (!wiped && !scene.casts.some((c) => c.owner === enemy.id && c.born <= scene.clock + 1 && c.due > scene.clock))) {
         return `${enemy.workshopRole} winds up ${attack} without a workshop warning at ${state.tick}`;
       }
     } else if (MELEE.has(attack) && !telegraphs.some((warning) => warning.ownerId === enemy.id)) {

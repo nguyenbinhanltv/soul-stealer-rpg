@@ -8,6 +8,7 @@ export default areaLike<typeof english>()({
   slot: 'Ô {slot} · {state}',
   slotFloor: 'Tầng {floor}',
   empty: 'Trống',
+  outgrown: 'Ngăn này có một lượt dở từ trước khi chiêu Q đổi, nên không chơi tiếp được. Bắt đầu lượt mới sẽ thay nó.',
   previous: 'Bản lưu trước · tầng {floor} · {seconds} giây',
   restoreAsk: 'Dùng lại bản lưu trước của ô này?',
   offlineText: 'Không tính hạng. Tự lưu khi vào tầng mới hoặc khi tạm dừng, tối đa một giờ chơi. Bản lưu chỉ dùng được với bản trò chơi này.',

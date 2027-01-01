@@ -27,13 +27,13 @@ function Meters({ craft, t }: { craft: Seen; t: Say }) {
 /** What a master of seals sees of her skills. */
 export const seal: Look = {
   skills: {
-    shift: { name: 'keys.shift', short: 'world.shift', icon: 'swap', says: 'world.saysShift' },
-    star: { name: 'keys.star', short: 'world.star', icon: 'star', says: 'world.saysStar', trial: true },
+    shift: { name: 'keys.shift', short: 'world.shift', icon: 'swap', says: 'world.saysShift', former: true },
+    star: { name: 'keys.star', short: 'world.star', icon: 'star', says: 'world.saysStar' },
     inscribe: { name: 'keys.sealSkill', short: 'world.inscribe', icon: 'array', says: 'world.saysInscribe' },
     grand: { name: 'keys.grand', short: 'world.grand', icon: 'widen', says: 'world.saysGrand', takes: 'world.takesBeats' },
     unseal: { name: 'keys.unseal', short: 'world.unseal', icon: 'burst', says: 'world.saysUnseal', takes: 'world.takesCircle' },
   },
-  slots: { q: 'keys.shift', e: 'keys.sealSkill', r: 'keys.grand', f: 'keys.unseal' },
+  slots: { q: 'keys.star', e: 'keys.sealSkill', r: 'keys.grand', f: 'keys.unseal' },
   reasons: { circle: 'world.noCircle', beats: 'world.noBeats', away: 'world.circleAway', shut: 'world.circleShut' },
   around: (f, self) => ({ place: { at: self, ground: groundOf(f) } }),
   lit: (id, _, usable) => usable && id === 'grand',

@@ -8,7 +8,6 @@ import { moon, skills as swords, stages as sword } from '../../src/world/crafts/
 import { requested } from '../../src/world/journey';
 import { key, slotKeys } from '../../src/world/protocol';
 import { distance, offset } from '../../src/world/shore';
-import { frameData, type Move } from '../../src/world/moves';
 import { skillIn, skillsOf, slotsOf } from '../../src/world/skills';
 import { stance } from '../../src/world/stances';
 import type { Mob } from '../../src/world/zone';
@@ -44,9 +43,9 @@ it('is a switch of its own, and then only Q is another one', () => {
   }
 });
 
-it('is shown nowhere as one that everybody has', () => {
+it('is shown as his own, and the one it has taken the place of as a former one', () => {
   for (const calling of callings)
-    for (const [id, look] of Object.entries(looks[calling].skills)) expect(!!look!.trial, id).toBe(!!(frameData[calling] as Record<string, Move>)[id].stays);
+    for (const [id, look] of Object.entries(looks[calling].skills)) expect(!!look!.former, id).toBe(['rush', 'shift', 'thrust'].includes(id));
 });
 
 it.each(callings)('leaves the feet of a %s where they are, whoever is there and whichever way he steers', (calling) => {
