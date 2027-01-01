@@ -2013,8 +2013,8 @@
     },
     "seal-m": {
       "file": "seal-m.glb",
-      "bytes": 1618364,
-      "sha256": "7cafaa4568e4f42110aaf160fbb38b6e1fe02257d084363009c4ab84eeab14df",
+      "bytes": 1618764,
+      "sha256": "dd090419f0cca8b5b686243a7b77a5a63cd96eaffb2cb3432b8651c7ed4c204a",
       "triangles": 34491,
       "vertices": 22969,
       "drawCalls": 7,
