@@ -131,6 +131,11 @@
   font-size: var(--type-3);
 }
 
+/* Why a skill does nothing yet has the same place under the thumbs, and stands over the call while that is there. */
+.tower[data-touch='true']:has(.tower-call[data-ready='true']) .fight-refusal {
+  bottom: calc(100% + 44px + var(--space-4) + var(--space-2));
+}
+
 /* --- Upper right: the ring of the floor ------------------------------------------------ */
 
 .tower .hub-map button {
