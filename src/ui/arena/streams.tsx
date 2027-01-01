@@ -19,6 +19,10 @@ export const standingOn = (view: Pick<ArenaView, 'standing' | 'fair'> | undefine
 export const lastStream = () => streams.find((of) => of === recall('stream'));
 export const keepStream = (of: Ladder) => remember('stream', of);
 
+/** The ladder whose title is to stand beside the name, of somebody who has one on both. This browser keeps it. */
+export const pickedTitle = () => streams.find((of) => of === recall('title'));
+export const pickTitle = (of: Ladder) => remember('title', of);
+
 type Props = { mode: ModeId; value: Ladder; onChange: (of: Ladder) => void; beside?: (of: Ladder) => ReactNode };
 export function StreamChoice({ mode, value, onChange, beside }: Props) {
   const t = useT(mode);

@@ -3,7 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { onTrial } from '../../server/world/ranked';
 import type { WorldStore } from '../../server/world/store';
-import { early, locks, perOpponent } from '../../src/world/ranks';
+import { DAILY_ASH } from '../../src/tower/rewards';
+import { ashFor, early, locks, perOpponent } from '../../src/world/ranks';
 import { isolated } from './isolated';
 import { codesIn, count, earlier, linked, match, round, write, type Somebody } from './ladder';
 
@@ -64,6 +65,34 @@ describe.skipIf(!process.env.WORLD_TEST_DB)('the two ladders of the arena', () =
       for (const of of ['own', 'even'] as const) expect(await store().standing(a.id, of)).toMatchObject({ played: perOpponent });
     }, all));
 
+  it('bring no more ash in a day than the Tower has left of it', () =>
+    isolated(async (store, _, pg) => {
+      const [a, b, c] = await Promise.all(['Miên', 'Sương', 'Lam'].map((name) => linked(store(), name)));
+      const ash = async () => (await pg.query("SELECT (hero->>'ash')::int AS ash FROM world_character WHERE id=$1", [a.id])).rows[0].ash;
+      // All that a day may bring, but for one victory and five more.
+      const climbed = DAILY_ASH - ashFor.won - 5;
+      await pg.query(
+        `INSERT INTO world_receipt(character_id,source,command,message,revision,xp,ash,detail)
+         SELECT id,'tower/'||gen_random_uuid(),'tower:1:0','',(hero->>'version')::int+1,0,(hero->>'ash')::int+$2,
+          jsonb_build_object('came',jsonb_build_object('ash',$2::int)) FROM world_character WHERE id=$1`,
+        [a.id, climbed],
+      );
+      await pg.query(
+        `UPDATE world_character SET hero=hero||jsonb_build_object('ash',(hero->>'ash')::int+$2,'version',(hero->>'version')::int+1) WHERE id=$1`,
+        [a.id, climbed],
+      );
+      const before = await ash(),
+        came: number[] = [];
+      for (const [other, over] of [[b, even], [c, {}], [c, even]] as const) {
+        await write(store(), match(a, other, over));
+        came.push((await ash()) - before);
+      }
+      expect(came).toEqual([ashFor.won, ashFor.won + 5, ashFor.won + 5]);
+      // The points do not wait for the next day.
+      expect(await points(store(), a)).toEqual([1032, expect.any(Number)]);
+      expect(await store().standing(a.id, 'even')).toMatchObject({ played: 2 });
+    }, all));
+
   it('both wait for whoever has left a match on either', () =>
     isolated(async (store, _, pg) => {
       const [a, b] = [await linked(store(), 'Miên'), await linked(store(), 'Sương')];
@@ -85,7 +114,7 @@ describe.skipIf(!process.env.WORLD_TEST_DB)('the two ladders of the arena', () =
       const [a, b, c] = await Promise.all(['Miên', 'Sương', 'Lam'].map((name) => linked(store(), name)));
       await write(store(), match(a, b));
       await write(store(), match(a, c, even));
-      expect(await onTrial(pg)).toBe(3);
+      expect(await onTrial(pg)).toEqual({ own: 2, even: 2 });
       await pg.query("INSERT INTO world_rank_term VALUES (1,now()-interval '1 hour',now()+interval '8 weeks')");
       Reflect.set(store(), 'cleared', 0);
       await store().maintain();

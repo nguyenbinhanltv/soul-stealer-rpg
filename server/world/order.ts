@@ -59,13 +59,15 @@ async function begin(db: pg.Client, terms: Term[], now: number, [when, weeks = S
   must(begins >= now + ahead, `it has to begin in ${long(ahead)} at the earliest, so that the board has heard of it. Now it is ${told(now)}`);
   if (last) must(begins >= last.ends, `${called(last)} only ends ${told(last.ends)}, and two cannot overlap`);
   const term: Term = { number: (last?.number ?? 0) + 1, begins, ends, ...(!last && { name: firstName }) },
-    trial = last ? 0 : await onTrial(db);
+    trial = last ? { own: 0, even: 0 } : await onTrial(db);
   return {
     said: [
       ...lines(term, now),
       ...(begins % week === 4 * day ? [] : ['  it does not begin with a week of the boards, which is a Monday at midnight UTC']),
       ...(last ? ['  everybody begins at 1000 points in the arena again, and keeps the title of the season before for five matches'] : []),
-      ...(trial ? [`  the trial of the ranking ends with it. The points of ${trial} fighters are wiped and cannot be had back`] : []),
+      ...(trial.own + trial.even
+        ? [`  the trial of the ranking ends with it. The points of ${trial.own} fighters on the ladder of the Open World and of ${trial.even} on the balanced one are wiped and cannot be had back`]
+        : []),
     ],
     write: () =>
       db.query('INSERT INTO world_rank_term(number,begins,ends,name) VALUES ($1,to_timestamp($2/1000.0),to_timestamp($3/1000.0),$4)', [
@@ -110,11 +112,12 @@ function drop(db: pg.Client, terms: Term[], now: number): Plan {
 
 /** What an operator may have forgotten to open, and what is missing then. */
 function closedBy(features?: string): string[] {
-  const { season, tower, ranks } = switchesOf(features);
+  const { season, tower, ranks, fairs } = switchesOf(features);
   if (!season) return ['`season` is not switched on here, so no page shows any of it yet'];
   return [
     ...(tower ? [] : ['`tower` is not switched on here, so no floor counts for a title']),
     ...(ranks ? [] : ['`ranked` is not switched on here, so there are no matches to get a title for']),
+    ...(fairs ? [] : ['`ranked_even` is not switched on here, so there are none on the balanced ladder either']),
   ];
 }
 

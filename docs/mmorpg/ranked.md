@@ -44,7 +44,7 @@ Mọi luật ở trên vẫn đúng, trừ các điểm sau:
 - **Điểm hạng:** không cộng gì cho Lực chiến. Trận với người chưa đủ năm trận ở luồng này chỉ nặng **một nửa**, cho cả người thắng lẫn người thua. Nhờ vậy tạo nhiều tài khoản mới để nhường điểm không có lợi.
 - **Ghép trận:** chỉ theo điểm hạng của luồng này. Trong lúc chờ không có bóng, vì bóng đấu bằng đồ thật.
 - **Nhận cả hai luồng:** ai bật lựa chọn này thì gặp được người ở cả hai hàng chờ. Người chỉ nhận một luồng quyết định loại trận. Nếu cả hai đều nhận cả hai thì theo người chờ lâu hơn. Chưa đủ điều kiện ở một luồng thì không bật được.
-- **Danh hiệu** là đá, không phải nước, nên nhìn là biết của luồng nào. Mỗi luồng có một danh hiệu riêng. Chỗ chỉ đủ cho một, như cạnh tên ở sảnh, thì hiện cái cao hơn, và nếu bằng nhau thì hiện của Thế Giới Mở. Trong trận thì hiện danh hiệu của luồng đang đấu.
+- **Danh hiệu** là đá, không phải nước, nên nhìn là biết của luồng nào. Mỗi luồng có một danh hiệu riêng. Chỗ chỉ đủ cho một, như cạnh tên ở sảnh, thì hiện cái cao hơn, và nếu bằng nhau thì hiện của Thế Giới Mở. Người chơi chọn cái khác được trong Hồ sơ. Trong trận thì hiện danh hiệu của luồng đang đấu.
 - **Trong lúc chờ** có thể đánh với máy mà không mất lượt tìm. Trang ghi số người đang tìm ở luồng đó. Sảnh cũng ghi, và hỏi lại mỗi 15 giây qua `GET /world/waiting`.
 - **Dùng chung:** rời trận ở luồng nào cũng phải chờ ở **cả hai**. Mức 210 tro mỗi ngày là một. Mức ba trận mỗi ngày với cùng một người thì tính riêng từng luồng.
 

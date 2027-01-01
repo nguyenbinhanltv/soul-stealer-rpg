@@ -27,6 +27,10 @@
   font-size: var(--type-5);
   line-height: 1.25;
 }
+/* The line below the chosen one is as long as its words. */
+.ladders__one > .button {
+  justify-self: start;
+}
 .ladders__about {
   color: var(--text-soft);
   font-size: var(--type-2);
