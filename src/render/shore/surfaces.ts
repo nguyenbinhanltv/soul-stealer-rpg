@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { flags } from '../../flags';
 import type { BiomeId } from '../../game/types';
 import type { AssetName } from '../contracts';
 import { fewerLeaves, recedes, receding } from '../farShape';
@@ -9,7 +10,9 @@ import { stageSurface } from '../world/diorama';
 import { plainerLantern } from '../world/lanterns';
 import type { PondContext } from '../world/water';
 import { billboards } from './billboards';
+import { crag, CRAGS } from './crags';
 import { icy } from './floes';
+import { rng } from './ground';
 import { shade } from './shade';
 
 /** Trees of one kind sway together, however many of them are drawn at once. */
@@ -81,6 +84,8 @@ export class Surfaces {
   private readonly dressed = new Map<T.MeshStandardMaterial, T.MeshStandardMaterial>();
   /** Shapes that got their shade here, by those they were made from. */
   private readonly shades = new Map<T.BufferGeometry, T.BufferGeometry>();
+  /** Rocks that were made here. */
+  private readonly crags: T.BufferGeometry[] = [];
   /** What grows here, by season, and what all of it is made of. */
   private readonly growths = new Map<string, T.BufferGeometry>();
   private readonly leaves = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, side: T.DoubleSide });
@@ -127,6 +132,14 @@ export class Surfaces {
       o.castShadow = a !== 'diorama' && a !== 'trees' && !n.startsWith('lotus');
       if (this.context.env.air && (a === 'grove' || n === 'lantern_stone' || n === 'lotus_flower' || n.startsWith('foliage'))) o.geometry = this.grown(o.geometry as T.BufferGeometry, n);
     });
+    return body;
+  }
+  /** A rock in the room of the old one. There are a few, and they take turns. */
+  rock(turn: number): T.Object3D {
+    if (!flags.crags || !this.context.env.season) return this.prop('props', 'stone_peak');
+    const k = turn % CRAGS;
+    const body = new T.Mesh((this.crags[k] ??= crag(rng(11 + k * 17))));
+    body.castShadow = body.receiveShadow = true;
     return body;
   }
   /** Something that grows, as the season has it: one of it, or a patch that is still to be laid out. */
@@ -227,7 +240,7 @@ export class Surfaces {
   }
   dispose() {
     if (this.context.env.season) this.lamp.map?.dispose();
-    for (const shape of [...this.shades.values(), ...this.growths.values()]) shape.dispose();
+    for (const shape of [...this.shades.values(), ...this.growths.values(), ...this.crags]) shape.dispose();
     for (const material of [this.granite, this.snow, this.basalt, this.painted, this.ice, this.leaves]) material.dispose();
     for (const material of [this.shadow, this.lamp, this.glow, this.flame, ...this.dressed.values()]) material.dispose();
   }

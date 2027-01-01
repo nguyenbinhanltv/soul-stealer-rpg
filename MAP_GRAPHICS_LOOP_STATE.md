@@ -42,7 +42,7 @@ Trận đánh diễn ra trên **một hồ nước đổi theo mùa**. Mỗi t�
 | T4 | Bầu trời và màn mở đầu | 9 | 8,5 | 9 | 9 | 8,5 | 8,8 | 8,8 |
 | T5 | Điềm báo: bão, huyết nguyệt, nhật thực | 8 | 8 | 8 | 8 | 8,5 | 8,1 | 8,1 |
 | T6 | Tầng trùm | 8 | 8 | 7 | 8 | 8,5 | 7,9 | 7,9 |
-| T7 | Chuyển mùa giữa các tầng | 8 | 8 | 7 | 8,5 | 8 | 7,9 | 7,9 |
+| T7 | Chuyển mùa giữa các tầng | 8 | 8 | 7 | 8,5 | 8 | 7,9 | 8,1 |
 | T8 | Mối nguy trên sàn: hố băng, xoáy, nước dâng | | | | | | chưa chấm | chưa chấm |
 | T9 | Bốn xưởng Tứ Nghệ | | | | | | của chủ game | không đụng tới |
 
@@ -56,13 +56,14 @@ Một bờ sông ba mùa (xuân, hạ, thu) và một mặt hồ mùa đông. M�
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | W1 | Mặt đất theo mùa | 4 | 4,5 | 5,5 | 7 | 9 | 6,0 | **8,5** |
 | W2 | Đường mòn | 3 | 3,5 | 5 | 3 | 9 | 4,7 | **8,6** |
-| W3 | Mép nước ở bến và trước Tháp | 5 | 5 | 6 | 6 | 8,5 | 6,1 | 7,1 |
+| W3 | Mép nước ở bến và trước Tháp | 5 | 5 | 6 | 6 | 8,5 | 6,1 | **8,5** |
 | W4 | Chỗ giáp hai mùa | 5 | 5 | 5 | 6 | 9 | 6,0 | 8,1 |
 | W5 | Cầu băng và bờ hồ mùa đông | 4 | 4 | 6 | 6 | 8,5 | 5,7 | **8,5** |
 | W6 | Các mốc: đền, rừng trúc, cổng, cầu, chuông | 8 | 7,5 | 7,5 | 8 | 9 | 8,0 | 8,0 |
-| W7 | Cây, cỏ, đá, băng | 7 | 7 | 7 | 7,5 | 8,5 | 7,4 | 7,4 |
+| W7 | Đá tảng (tách khỏi cây cỏ ở vòng 7) | 7 | 7 | 7 | 7,5 | 8,5 | 7,4 | **8,5** |
+| W10 | Cây và cỏ | 8 | 8 | 7,5 | 8 | 8,5 | 8,0 | 8,0 |
 | W8 | Bến đò | 8,5 | 8,5 | 8 | 8,5 | 8 | 8,3 | 8,3 |
-| W9 | Ánh sáng mùa thu | 6 | 6 | 5 | 6,5 | 9 | 6,5 | 6,5 |
+| W9 | Ánh sáng mùa thu | 6 | 6 | 5 | 6,5 | 9 | 6,5 | **8,6** |
 
 Tầm vẽ và LOD nằm trong cột Máy: ô 32 m, ngoài 66 m không vẽ, cây và đèn đá đổi sang hình đơn giản khi xa. Trong lời giao việc có mà game không có: địa hình cao thấp, bầu trời nhìn thấy lúc chơi.
 
@@ -97,11 +98,12 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 2. ~~A2: vành Lôi Đài.~~ Xong ở vòng 2. A1 còn 8,0, làm tiếp cùng A3.
 3. ~~T2: nước và độ sâu của hồ.~~ Xong ở vòng 3.
 4. ~~W5: cầu băng, bờ hồ.~~ Xong ở vòng 4.
-5. A3: ánh sáng cho hai đấu thủ, lấy từ sân chứ không sửa chất liệu nhân vật.
-6. W3, W4: mép nước, chỗ giáp hai mùa.
-7. T3, T6, T7: bờ hồ, tầng trùm, chuyển mùa.
-8. W9, W7, W6, W8.
-9. A4, T5, rồi chụp và chấm T8, A5, C3.
+5. ~~W3: mép nước.~~ Xong ở vòng 5. ~~W9: ánh sáng mùa thu.~~ Xong ở vòng 6. ~~W7: đá tảng.~~ Xong ở vòng 7.
+6. A3, A1: ánh sáng cho hai đấu thủ, lấy từ sân chứ không sửa chất liệu nhân vật.
+7. T6, T3, T7: tầng trùm, bờ hồ, chuyển mùa.
+8. A4: cảnh quanh sàn.
+9. W4, W6, W8, W10: chỗ giáp hai mùa, các mốc, bến đò, cây cỏ.
+10. T5, rồi chụp và chấm T8, A5, C3.
 
 ## Giới hạn
 
@@ -117,8 +119,11 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 | 0 | Kiểm kê, thang điểm, bộ chụp `scripts/verify/map-gfx.mjs` | mốc gốc | cùng commit với vòng 1 |
 | 1 | Thế Giới Mở: mặt đất và đường mòn (W1, W2), kéo theo W4 | W1 6,0 → 8,5 · W2 4,7 → 8,6 · W4 6,0 → 8,1 | `0af4b592` |
 | 2 | Lôi Đài: vành ranh giới (A2), kéo theo A1 và A3 | A2 5,9 → 8,6 · A1 6,9 → 8,0 · A3 6,1 → 8,0 | `5b242970` |
-| 3 | Tháp: nước cạn (T2), kéo theo W3 | T2 7,6 → 8,5 · W3 6,1 → 7,1 | `feat(map-gfx): see the bed…` |
-| 4 | Thế Giới Mở: cầu băng và bờ hồ mùa đông (W5) | 5,7 → 8,5 | `feat(map-gfx): plates of broken ice…` |
+| 3 | Tháp: nước cạn (T2), kéo theo W3 | T2 7,6 → 8,5 · W3 6,1 → 7,1 | `a99c33a6` |
+| 4 | Thế Giới Mở: cầu băng và bờ hồ mùa đông (W5) | 5,7 → 8,5 | `d955d87c` |
+| 5 | Thế Giới Mở: mép nước (W3) | 7,1 → 8,5 | `feat(map-gfx): wet ground…` |
+| 6 | Thế Giới Mở và Tháp: ánh sáng mùa thu (W9), kéo theo T7 | W9 6,5 → 8,6 · T7 7,9 → 8,1 | `feat(map-gfx): cool shade…` |
+| 7 | Thế Giới Mở, cảnh quanh Lôi Đài: đá tảng (W7) | 7,4 → 8,5 | `feat(map-gfx): split rocks…` |
 
 ### Vòng 0 · mốc gốc
 
@@ -172,6 +177,48 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 - **File:** `src/render/shore/floes.ts` (mới), `lake.ts`, `surfaces.ts`, `index.ts`; công tắc `floes`; `tests/world/floes.test.ts`; cảnh `world-stones` trong bộ chụp.
 - **Điểm** (khối, liệu, sáng, đọc, máy): 8,5 / 9 / 8 / 8,5 / 8,5.
 - **Số:** mỗi cảnh ở hồ thêm 8 đến 12 lệnh vẽ vì có ba kiểu mảng băng, bù lại bớt 8 đến 15 nghìn tam giác. Mức cao 76 lệnh, 284 nghìn tam giác, 162 MB (gốc 67 / 292 / 162). Mức vừa 72 / 276 / 142 (gốc 64 / 284 / 142). Mức thấp 39 / 123 / 68 (gốc 37 / 127 / 67). Mức cao 1920×1080, đo xen kẽ (mới / gốc, ms): P50 7,2 / 7,4, P95 11,9 / 11,0, khung tốt nhất 6,1 / 6,3.
+
+### Vòng 5 · mép nước
+
+- **Yếu ở đâu:** đất bị cắt bằng dao ở mép nước. Không có bùn ướt, sỏi hay bọt.
+- **Tìm hiểu:** đất ướt là một lớp chất liệu riêng, trộn vào bằng mặt nạ mềm ([CRYENGINE](https://www.cryengine.com/docs/static/engines/cryengine-3/categories/1114113/pages/17072148)); nước cách điệu chỉ có bọt mỏng sát bờ, hình bọt lấy từ nhiễu ô ([80.lv](https://80.lv/articles/stylized-water-for-game-environments-in-ue4/), [Game Developer](https://www.gamedeveloper.com/programming/how-to-create-a-semi-procedural-cartoon-foam-shader)).
+- **Làm gì:** một dải đất ướt chạy dọc mọi bờ nước, mép lượn, sỏi từng cụm, cỏ thưa dần, một đường bọt mềm. Mùa đông dải này phủ sương và tuyết.
+- **File:** `src/render/shore/bank.ts` (mới), `waters.ts`, `worldQuality.ts`; công tắc `banks`; `tests/world/bank.test.ts`.
+- **Điểm** (khối, liệu, sáng, đọc, máy): 8,5 / 8,5 / 8 / 8,5 / 9.
+- **Số:** xem bảng chung ở vòng 7.
+
+### Vòng 6 · ánh sáng mùa thu
+
+- **Yếu ở đâu:** nắng, bóng, đá, đất, lá và người đều một màu cam.
+- **Tìm hiểu:** nắng ấm thì bóng phải lạnh; cảnh đục thường là do hai nguồn sáng quá giống màu nhau ([GamineAI, lighting pass](https://gamineai.com/courses/build-stylized-3d-environment-art-blender/lessons/lesson-9-lighting-pass-stylized-scenes-blender)); màu của bóng đến từ ánh sáng xung quanh ([polycount](https://polycount.com/discussion/comment/2781815)).
+- **Làm gì:** phần khuất nắng ngả xanh xám. Nắng thấp lọt qua cây thành vệt dài đúng hướng mặt trời. Lá thu và cánh hoa xuân rụng thành đám trên đất, tránh chỗ trống quanh trại.
+- **Đã thử rồi bỏ:** nắng mạnh hơn 15 % cả khi có huyết nguyệt (dấu đỏ kém rõ, 40,4 → 39,5), nên chỉ tăng khi trời quang. Vệt nắng mạnh hơn nữa (48,3, thấp hơn bản gốc).
+- **File:** `palette.ts`, `terrain.ts`, `stylized.ts`, `shore/index.ts`; công tắc `dusk`; `tests/dusk.test.ts`.
+- **Điểm** (khối, liệu, sáng, đọc, máy): 8,5 / 8,5 / 8,5 / 8,5 / 9. Lần chấm đầu, khi chưa có vệt nắng, chỉ được 8,3.
+- **Dấu báo đòn** (ΔE): Thế Giới Mở mùa thu 48,7 → 49,0; Tháp mùa thu 37,5 → 38,9.
+
+### Vòng 7 · đá tảng
+
+- **Yếu ở đâu:** đá có sọc cứng như bậc thang, tảng nào cũng giống nhau.
+- **Tìm hiểu:** đá cách điệu cần ít mặt lớn, đỉnh cắt thành một mặt nghiêng, chân tối dần, cạnh sáng ([Rock Forge](https://superhivemarket.com/products/rock-forge---procedural-rock-generator-for-blender/docs), [Stylized Procedural Cliffs](https://tomgia.artstation.com/projects/yJk8A8)).
+- **Làm gì:** khối đá nứt tựa vào nhau, cạnh vát nhạt màu, mặt đỉnh giữ tuyết. Cùng kích thước với đá cũ và cùng số lần bốc ngẫu nhiên, nên cảnh xung quanh không xê dịch.
+- **Đã thử rồi bỏ:** khối mập hơn, vì che bớt vùng báo đòn (44,7 → 43,2). Vuốt thon lại thì được 44,6.
+- **File:** `src/render/shore/crags.ts` (mới), `surfaces.ts`, `land.ts`; công tắc `crags`; `tests/world/crags.test.ts`.
+- **Điểm** (khối, liệu, sáng, đọc, máy): 8,5 / 8,5 / 8 / 8,5 / 9.
+- **Sửa bộ chụp:** khung hình mẫu giữ lại độ trễ mạng lúc chụp, nên vùng đỏ đậm nhạt tùy máy bận hay rảnh. Số ΔE của Thế Giới Mở ở vòng 1 vì thế chưa so đúng. Đo lại cùng một thời điểm (gốc / sau vòng 4 / sau vòng 7): xuân 44,7 / 45,8 / 44,6; thu 48,7 / 48,2 / 49,0. Hai lần chụp cùng một bản lệch nhau tới 0,3.
+
+**Số chung của vòng 5, 6, 7** (lệnh vẽ / nghìn tam giác / MB, gốc → nay):
+
+| Cảnh | Mức vừa 1440×900 ×1,5 | Mức thấp 1280×720 |
+| --- | --- | --- |
+| Bến | 78 / 491 / 173 → 82 / 494 / 173 | 40 / 233 / 68 → 42 / 235 / 69 |
+| Trước Tháp | 82 / 471 / 173 → 85 / 473 / 174 | 46 / 230 / 69 → 47 / 231 / 69 |
+| Cổng mùa thu | 38 / 195 / 174 → 43 / 196 / 174 | 32 / 145 / 70 → 33 / 141 / 70 |
+| Hồ mùa đông | 77 / 430 / 172 → 83 / 428 / 172 | 42 / 209 / 68 → 45 / 209 / 68 |
+| Bờ băng | 48 / 239 / 172 → 65 / 229 / 172 | 30 / 118 / 68 → 36 / 112 / 68 |
+| Tháp mùa thu | 83 / 654 / 190 → như cũ | 56 / 399 / 113 → như cũ |
+
+Thời gian mỗi khung ở mức cao 1920×1080, đo xen kẽ với bản gốc (nay / gốc, ms): bến P50 6,0 / 6,0, P95 7,0 / 6,8; cổng thu 4,9 / 4,8, 6,6 / 7,4; cầu thu 5,0 / 4,7, 6,9 / 6,4; hồ đông 6,6 / 6,5, 7,6 / 7,5; Tháp thu 9,2 / 9,6, 12,5 / 13,9. Ngưỡng của 60 khung một giây là 16,7 ms.
 
 ## Cách đo lại
 

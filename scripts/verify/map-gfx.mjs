@@ -193,10 +193,11 @@ const inWorld = async ({ area, at, arena = false, winter = false, foes = false, 
   const mine = { ...link.actors.get(link.me), ...at, face: Math.PI, anim: 'idle', hp: 100, max: 100, until: 0, warn: 0 };
   const actors = new Map([[link.me, mine]]);
   const frame = { ...link.frame, area, winter, iceOpen: true, events: [], combat: foes || arena, dead: 0 };
-  for (const name of ['practice', 'trip', 'lobby', 'run', 'duel', 'arena', 'rift', 'challenge', 'warden', 'craft', 'ward', 'petHint', 'walkAge']) delete frame[name];
+  // How long the last frame was on its way depends on the load of the machine, and a warning would be drawn further on or less far.
+  for (const name of ['transit', 'practice', 'trip', 'lobby', 'run', 'duel', 'arena', 'rift', 'challenge', 'warden', 'craft', 'ward', 'petHint', 'walkAge']) delete frame[name];
   const foe = (id, kind, x, z, more) => actors.set(id, { id, kind, x: at.x + x, z: at.z + z, face: Math.atan2(-x, -z), hp: 40, max: 40, anim: 'idle', until: 0, name: '', style: '', warn: 0, radius: 0, ...more });
   if (foes) {
-    const soon = warn ? { anim: 'windup', warn: frame.tick + 190 } : {};
+    const soon = warn ? { anim: 'windup', warn: frame.tick + 164 } : {};
     foe('h1', 'husk', -2.6, -2.2, soon);
     foe('h2', 'husk', 2.9, -2.6, soon);
     foe('h3', warn ? 'warden' : 'husk', 0.3, -4.6, { ...soon, radius: warn ? 3 : 0 });

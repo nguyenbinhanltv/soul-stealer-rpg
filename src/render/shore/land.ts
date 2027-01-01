@@ -59,6 +59,7 @@ export class Land {
   private readonly tiles = new Map<string, T.Group>();
   readonly fights: readonly Point[];
   private grown = 0;
+  private rocks = 0;
   constructor(
     readonly surfaces: Surfaces,
     readonly lamps: Lamps,
@@ -126,7 +127,7 @@ export class Land {
     this.rests.push([p.x, p.z, 8.8 * size, 0.7]);
   }
   rock(p: Point, size: number, high = 1, material: T.Material = this.lake ? this.surfaces.snow : this.surfaces.granite) {
-    const body = this.surfaces.wear(this.surfaces.prop('props', 'stone_peak'), material, true);
+    const body = this.surfaces.wear(this.surfaces.rock(this.rocks++), material, true);
     this.still(body, p, -0.16 * size, size, this.rand() * tau);
     body.scale.y *= high;
     this.rests.push([p.x, p.z, size * 0.95, 0.5]);

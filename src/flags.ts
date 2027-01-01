@@ -105,6 +105,8 @@ export const DEFAULTS = {
   banks: true,
   /** In autumn what the low sun does not reach is blue instead of orange. Leaves and petals have fallen on the ground of the open world. */
   dusk: true,
+  /** Rocks of the open world and around the arena are split blocks that lean on each other. It needs `scenery`. */
+  crags: true,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;
