@@ -85,7 +85,7 @@ describe.skipIf(!process.env.WORLD_TEST_DB)('the two ladders of the arena', () =
       const [a, b, c] = await Promise.all(['Miên', 'Sương', 'Lam'].map((name) => linked(store(), name)));
       await write(store(), match(a, b));
       await write(store(), match(a, c, even));
-      expect(await onTrial(pg)).toBe(3);
+      expect(await onTrial(pg)).toEqual({ own: 2, even: 2 });
       await pg.query("INSERT INTO world_rank_term VALUES (1,now()-interval '1 hour',now()+interval '8 weeks')");
       Reflect.set(store(), 'cleared', 0);
       await store().maintain();
