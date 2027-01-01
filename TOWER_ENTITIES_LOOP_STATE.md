@@ -72,7 +72,7 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | toad | 9 | 8 | 8 | 8.5 | 8.5 | 7.4 | 8.4 | The leap lands in dust only and leaves no mark |
 | spider | 9 | 8.5 | 8 | 8.5 | 8 | 8.4 | 8.4 | Landing leaves little |
 | mada | 8.5 | 8.5 | 8.5 | 9 | 9 | 7.4 | **8.7** | Done; linen on her shoulders still takes much of the spring's pink |
-| gate | 9 | 8 | 6.5 | 8.5 | 8 | 8.0 | 8.0 | The wind can hardly be seen |
+| gate | 9 | 8.5 | 8.5 | 8.5 | 8 | 8.0 | **8.5** | Done; eighteen thousand triangles and six draws are much for one foe |
 | elites | – | – | – | – | – | – | – | Not judged yet |
 | warden | 8.5 | 9 | 8.5 | 8.5 | 8.5 | 7.8 | **8.6** | Cleave done; barrage, leap and summon not looked at in the second phase |
 | rival | 9 | 8.5 | 8.5 | 9 | 8.5 | 7.3 | **8.7** | Lining of the coat still a little pale from one side; swarm and art not judged yet |
@@ -86,13 +86,12 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 Lords and frequent foes first, then the lowest score.
 
 1. fox, toad: marks of the pounce and the lash
-2. gate: wind
-3. elites: judge, then the weakest
-4. workshop foes: judge, then the weakest
-5. warden: barrage, leap, summon in the second phase
-6. rival: swarm and art
-7. dragon: the coil
-8. giant, brute, spider: the last tenths
+2. elites: judge, then the weakest
+3. workshop foes: judge, then the weakest
+4. warden: barrage, leap, summon in the second phase
+5. rival: swarm and art
+6. dragon: the coil
+7. giant, brute, spider: the last tenths
 
 ## Notes for whoever goes on
 
@@ -264,3 +263,19 @@ Lords and frequent foes first, then the lowest score.
 **Numbers.** 4,499 triangles as before; summer at high: twelve of them 132 (134) calls, mixed 149 (152), 156 programs, 184.2 MB; winter at low 81 (82) calls, 117.0 MB without growth over six climbs. P50 9.3 ms empty, 12.3 ms with twelve.
 
 **Seen in** spring high, summer high, winter low; both rushes, mixed wave. Not seen: one that is thrown off its way by a parry (the scratches are laid for the whole strip at once and would run on), a real phone.
+
+### 11 · Ghost Gate, the wind out of its doors (effect) and how it blows (animation)
+
+**Weakness.** The blow is a wind, and all that was seen of it was grey fog before the doors and spray; the doors reached their stop a fifth of a second after the strike.
+
+**Research.** Painters of screens draw wind as long lines that roll up at their ends. Tried first with the arcs of the foes: a large circle drifts five hundredths of its radius while it dries, so strokes of seven metres crossed each other. The ribbons of the swords take any path, and their picture already holds wet ink; a path is worked out once by adding up small steps whose direction turns faster and faster. A pen of `pens.ts` spares foes it passes before, and the gate is so large that two of three strokes vanished; so these have a veil of their own, for the ronin only. Points closer than a hundredth of a second replace each other (`trail.ts`): 22 a stroke is the most.
+
+**Change.** Three scrolls of ink, left, right and far out; less fog, and lower. The doors rattle harder, hold still for the last sixth of the warning and are blown open in five ticks; all of the gate bends forward as it draws breath and is thrown back by what it breathes out. Times and reach are those of the rules.
+
+**Files.** `src/render/vfx/gate.ts`, `src/render/actors/gate.ts`. Behind `savage`.
+
+**Scores of the layer.** S 9 → 9, A 8 → 8.5, V 6.5 → 8.5, I 8.5 → 8.5, P 8 → 8; average 8.0 → **8.5**.
+
+**Numbers.** Same triangles and draws (17,920, 6); spring at high: mixed wave 149 (152) calls against 146 (152) before the loop, 156 programs, 179.0 MB against 178.9, six climbs without growth after the fourth (one texture of the fourth floor). P95 15.4 ms against 20.4 under the load of other sessions, so no verdict.
+
+**Seen in** spring high, winter high. Not seen: the wind over the ronin himself (the veil is worked out, not looked at), low quality, a real phone.
