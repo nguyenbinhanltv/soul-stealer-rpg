@@ -58,7 +58,7 @@ Một bờ sông ba mùa (xuân, hạ, thu) và một mặt hồ mùa đông. M�
 | W2 | Đường mòn | 3 | 3,5 | 5 | 3 | 9 | 4,7 | **8,6** |
 | W3 | Mép nước ở bến và trước Tháp | 5 | 5 | 6 | 6 | 8,5 | 6,1 | 7,1 |
 | W4 | Chỗ giáp hai mùa | 5 | 5 | 5 | 6 | 9 | 6,0 | 8,1 |
-| W5 | Cầu băng và bờ hồ mùa đông | 4 | 4 | 6 | 6 | 8,5 | 5,7 | 5,7 |
+| W5 | Cầu băng và bờ hồ mùa đông | 4 | 4 | 6 | 6 | 8,5 | 5,7 | **8,5** |
 | W6 | Các mốc: đền, rừng trúc, cổng, cầu, chuông | 8 | 7,5 | 7,5 | 8 | 9 | 8,0 | 8,0 |
 | W7 | Cây, cỏ, đá, băng | 7 | 7 | 7 | 7,5 | 8,5 | 7,4 | 7,4 |
 | W8 | Bến đò | 8,5 | 8,5 | 8 | 8,5 | 8 | 8,3 | 8,3 |
@@ -96,7 +96,7 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 1. ~~W1 và W2: mặt đất, đường mòn.~~ Xong ở vòng 1.
 2. ~~A2: vành Lôi Đài.~~ Xong ở vòng 2. A1 còn 8,0, làm tiếp cùng A3.
 3. ~~T2: nước và độ sâu của hồ.~~ Xong ở vòng 3.
-4. W5: cầu băng, bờ hồ.
+4. ~~W5: cầu băng, bờ hồ.~~ Xong ở vòng 4.
 5. A3: ánh sáng cho hai đấu thủ, lấy từ sân chứ không sửa chất liệu nhân vật.
 6. W3, W4: mép nước, chỗ giáp hai mùa.
 7. T3, T6, T7: bờ hồ, tầng trùm, chuyển mùa.
@@ -118,6 +118,7 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 | 1 | Thế Giới Mở: mặt đất và đường mòn (W1, W2), kéo theo W4 | W1 6,0 → 8,5 · W2 4,7 → 8,6 · W4 6,0 → 8,1 | `0af4b592` |
 | 2 | Lôi Đài: vành ranh giới (A2), kéo theo A1 và A3 | A2 5,9 → 8,6 · A1 6,9 → 8,0 · A3 6,1 → 8,0 | `5b242970` |
 | 3 | Tháp: nước cạn (T2), kéo theo W3 | T2 7,6 → 8,5 · W3 6,1 → 7,1 | `feat(map-gfx): see the bed…` |
+| 4 | Thế Giới Mở: cầu băng và bờ hồ mùa đông (W5) | 5,7 → 8,5 | `feat(map-gfx): plates of broken ice…` |
 
 ### Vòng 0 · mốc gốc
 
@@ -162,6 +163,15 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 - **Số:** không thêm lệnh vẽ, tam giác hay MB ở cả ba mức. Mức cao 1920×1080, đo xen kẽ (mới / gốc, ms): thu đang đánh P50 8,8 / 9,2, P95 11,8 / 11,9; xuân nhìn bắc P50 8,4 / 8,3, P95 10,4 / 10,6. Mức thấp 109 đến 127 MB trên 150.
 - **Đá không đổi màu:** màu trung bình của đá mùa thu giống bản gốc đến từng đơn vị (87, 49, 29); nước bên cạnh 94, 38, 26 → 78, 60, 51. Huyết nguyệt vẫn đỏ.
 - **Kiểm tra:** chạy chung với vòng 4 trên `main` mới, xem vòng 4.
+
+### Vòng 4 · cầu băng
+
+- **Yếu ở đâu:** lối qua hồ là 30 tấm giống hệt nhau, nhìn như một tấm vải trắng có lỗ xếp hàng. Hai bờ là một hàng đá cách đều 2,5 m, sọc cứng như bậc thang.
+- **Tìm hiểu:** vết nứt nằm sâu trong băng vẽ bằng hai ba lớp lệch nhau theo góc nhìn, lớp dưới mờ hơn ([80.lv, băng nứt](https://80.lv/articles/how-to-build-cracked-ice-in-material-editor/), [Dagor, parallax ice](https://gaijinentertainment.github.io/DagorEngine/assets/shaders/rendinst_parallax_ice.html)).
+- **Làm gì:** mảng băng vỡ đủ hình, mép khít nhau, cạnh vát bắt sáng; thân băng xanh trong có vết nứt ở hai độ sâu; tuyết chỉ phủ từng dải. Dọc bờ là những mảng băng bị dồn lên, nằm nghiêng tựa nhau. Cầu đá phía đông cũng lát bằng phiến khít. Chỗ đi được không đổi: test dò từng bước chân trong lối đi của luật chơi và luôn có mảng băng bên dưới.
+- **File:** `src/render/shore/floes.ts` (mới), `lake.ts`, `surfaces.ts`, `index.ts`; công tắc `floes`; `tests/world/floes.test.ts`; cảnh `world-stones` trong bộ chụp.
+- **Điểm** (khối, liệu, sáng, đọc, máy): 8,5 / 9 / 8 / 8,5 / 8,5.
+- **Số:** mỗi cảnh ở hồ thêm 8 đến 12 lệnh vẽ vì có ba kiểu mảng băng, bù lại bớt 8 đến 15 nghìn tam giác. Mức cao 76 lệnh, 284 nghìn tam giác, 162 MB (gốc 67 / 292 / 162). Mức vừa 72 / 276 / 142 (gốc 64 / 284 / 142). Mức thấp 39 / 123 / 68 (gốc 37 / 127 / 67). Mức cao 1920×1080, đo xen kẽ (mới / gốc, ms): P50 7,2 / 7,4, P95 11,9 / 11,0, khung tốt nhất 6,1 / 6,3.
 
 ## Cách đo lại
 

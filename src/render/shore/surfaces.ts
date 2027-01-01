@@ -9,6 +9,7 @@ import { stageSurface } from '../world/diorama';
 import { plainerLantern } from '../world/lanterns';
 import type { PondContext } from '../world/water';
 import { billboards } from './billboards';
+import { icy } from './floes';
 import { shade } from './shade';
 
 /** Trees of one kind sway together, however many of them are drawn at once. */
@@ -65,6 +66,8 @@ export class Surfaces {
   readonly snow = new T.MeshStandardMaterial({ color: 0xb9d4d9, roughness: 0.81, flatShading: true });
   readonly basalt = new T.MeshStandardMaterial({ color: 0x373641, roughness: 0.91, flatShading: true });
   readonly painted = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+  /** Plates of broken ice, see floes.ts. */
+  readonly ice = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
   readonly shadow = new T.MeshBasicMaterial({ color: 0x100c21, transparent: true, opacity: 0.73, depthWrite: false });
   readonly lamp = new T.SpriteMaterial({
     color: 0xffb555,
@@ -97,6 +100,7 @@ export class Surfaces {
       stylize(material, env, { detail: 0.75, grain: 'stone', rim: 0.3, snow: true });
     }
     stylize(this.painted, env, { detail: 0.35, rim: 0.45, lamp: 0.8, snow: true });
+    icy(stylize(this.ice, env, { detail: 0.35, rim: 0.45, lamp: 0.8, snow: true }));
     if (env.air) stylize(this.leaves, env, { rim: 0.25, wind: PLANT_WIND, softNormals: true });
   }
   /** Metres across the light around a lantern. */
@@ -224,7 +228,7 @@ export class Surfaces {
   dispose() {
     if (this.context.env.season) this.lamp.map?.dispose();
     for (const shape of [...this.shades.values(), ...this.growths.values()]) shape.dispose();
-    for (const material of [this.granite, this.snow, this.basalt, this.painted, this.leaves]) material.dispose();
+    for (const material of [this.granite, this.snow, this.basalt, this.painted, this.ice, this.leaves]) material.dispose();
     for (const material of [this.shadow, this.lamp, this.glow, this.flame, ...this.dressed.values()]) material.dispose();
   }
 }

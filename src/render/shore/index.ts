@@ -198,6 +198,7 @@ export class Shore {
     this.grass?.dispose();
     this.people.dispose();
     this.ferry.dispose();
+    this.lake?.dispose();
     if (this.shore) {
       this.shore.finery.dispose();
       this.shore.keepsakes.dispose();

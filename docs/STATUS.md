@@ -72,6 +72,7 @@ The groups from `arena_skills` on opened one after the other from 31 December 20
 | page | `terrain` | In the open world the ground is turf with an edge of ink, bare soil, and trails that are seen as trails | open | 1 January 2027 |
 | page | `ring` | The floor of the arena has a border of pale stone, signs cut into it, and the light of the moon between the two who fight | open | 1 January 2027 |
 | page | `shallows` | Shallow water shows what lies under it, and that of autumn is cool under its red sky | open | 1 January 2027 |
+| page | `floes` | The way over the frozen water is made of plates of broken ice, and along its banks lie those that the ice has pushed up | open | 1 January 2027 |
 | page | `pseudo` | Longer words with more accents, to see what does not fit. Does nothing in a build | closed | never: it is a tool |
 | server | `realm` | Ten realms and the three doors between them | open | 28 December 2026 |
 | server | `classes` | The three callings of the Open World | open | 28 December 2026 |

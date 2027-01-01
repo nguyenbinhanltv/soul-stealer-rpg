@@ -98,6 +98,9 @@ export const DEFAULTS = {
   ring: true,
   /** Shallow water shows what lies under it, and that of autumn is cool under its red sky. It needs `scenery`. */
   shallows: true,
+  /** The way over the frozen water is made of plates of broken ice, and along its banks lie those that the ice has pushed up. It needs
+   * `scenery`. */
+  floes: true,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;

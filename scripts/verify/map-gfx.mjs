@@ -70,6 +70,7 @@ const world = {
   'world-lake': lake(near(lakePlaces.dock, 0, -6)),
   'world-ice': lake(near(lakePlaces.ice, 0, 2), { foes: true }),
   'world-crossing': lake(near(lakePlaces.crossing, 0, 6)),
+  'world-stones': lake(near(lakePlaces.crossing, 0, 5.5), { winter: false }),
   'world-bell': lake(near(lakePlaces.shrine, 0, 4)),
   arena: lake(near(ringCenter, -2.5, 0), { arena: true }),
   'arena-rim': lake(near(ringCenter, -9.5, -5), { arena: true }),
