@@ -72,6 +72,7 @@ export class InputQueue {
   private count = 0;
   private slash = false;
   clear() { this.count = 0; this.slash = false; }
+  get waiting() { return this.count > 0; }
   push(edge: Edge, x: number, z: number, at: number) {
     if (this.count === this.ring.length) this.drop();
     const slot = this.ring[(this.head + this.count++) % this.ring.length];
@@ -437,6 +438,12 @@ export class InputController {
   }
 
   /** A caller that consumes the sample synchronously can supply its own storage. */
+  /** Whether he does anything with the controls: walks, or has pressed something that no sample has had yet. */
+  get stirs(): boolean {
+    this.direction();
+    return this.axisX !== 0 || this.axisZ !== 0 || this.edges.size > 0 || this.queue.waiting || this.touchSlash || this.touchDash || this.touchVolley;
+  }
+
   sample(out?: PlayerInput): PlayerInput {
     this.direction();
     const press = this.precise ? this.queue.pop(performance.now()) : undefined;
