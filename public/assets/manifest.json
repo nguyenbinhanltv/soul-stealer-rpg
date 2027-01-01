@@ -1801,10 +1801,10 @@
     },
     "seal-f": {
       "file": "seal-f.glb",
-      "bytes": 1682216,
-      "sha256": "ffbaa70f55fc3a2378ded04e5bce655e23813107b183a8f5f147871b1afb1985",
-      "triangles": 33804,
-      "vertices": 23924,
+      "bytes": 1699700,
+      "sha256": "947b062ac3418c98a893f4dca0f2023d4dc6781244395e2eadeb0c64adddbbf0",
+      "triangles": 33802,
+      "vertices": 24140,
       "drawCalls": 7,
       "bounds": {
         "min": [
@@ -2013,10 +2013,10 @@
     },
     "seal-m": {
       "file": "seal-m.glb",
-      "bytes": 1603384,
-      "sha256": "1b34f62ed669af57bf999a4802f81c3043a15dea8d8e7d38b6bc64ce8cf5ed31",
-      "triangles": 34495,
-      "vertices": 23055,
+      "bytes": 1618764,
+      "sha256": "dd090419f0cca8b5b686243a7b77a5a63cd96eaffb2cb3432b8651c7ed4c204a",
+      "triangles": 34491,
+      "vertices": 22969,
       "drawCalls": 7,
       "bounds": {
         "min": [
@@ -2026,8 +2026,8 @@
         ],
         "max": [
           0.805,
-          1.706,
-          0.79
+          1.705,
+          0.791
         ]
       },
       "materials": [
