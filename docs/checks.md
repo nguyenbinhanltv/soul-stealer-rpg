@@ -355,6 +355,28 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 | A fight that was stopped goes on as soon as he walks or presses something, and without that after 1.5 seconds | `tests/regrip.test.ts` |
 | In the real page, with a finger and with keys: it starts within 0.15 seconds of the touch, nothing waits while nobody is about, and the ring is gone once it goes on | `node scripts/verify/tower-regrip.mjs` |
 
+**`pairs`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| A lotus names the pair it is a step towards once the pair is begun, and only if it brings him closer. The last step is left to the words of what it wakes | `tests/pairs.test.ts` |
+| In the real page, in both languages, at four sizes and with all eight blessings in turn: every label says the right step, no words of two labels meet, and none is cut off. The places of the labels on a phone held sideways do not hang on the switch | `node scripts/verify/tower-pairs.mjs` |
+
+**`reels`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| The line says what the rules say: the same limit, the same time in which nothing shakes him, full as he reels and empty once he kneels | `tests/reels.test.ts`, which also plays a run of every calling |
+| In the real page, at four sizes: it stands where he is shaken to, tells of his reeling within 0.12 seconds, and lies on no word | `node scripts/verify/tower-reels.mjs` |
+
+**`foils`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| A blow that meets a wind-up is told for what it has done, on the very tick, for every calling, and none goes by unsaid. Lords and gates are left out | `tests/foils.test.ts` |
+| The sign springs apart, flares up, or ends as quietly as ever; what runs out still lands | `tests/foils.test.ts` |
+| The same in the real page, with pictures | `node scripts/verify/tower-foils.mjs` |
+
 **`layers`**
 
 | What has to hold | What shows it |

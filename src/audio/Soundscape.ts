@@ -8,6 +8,7 @@ import type { BiomeId, GameEvent, SimState } from '../game/types';
 import { flags } from '../flags';
 import { cueFor, cueForMark, pitchOf, type Cue } from './cues';
 import { noiseSource, RATE } from './dsp';
+import { Foils, type Foil } from '../engine/foils';
 import type { Flute } from './flute';
 import { Composer, sceneOf, type Scene } from './music';
 import { voiceLimit, type VoicePriority } from './voices';
@@ -45,6 +46,8 @@ const SOUL_TOP = 12;
 
 /** A mark that has been there for longer than this many seconds was drawn before anybody listened. */
 const FRESH = 0.2;
+/** A blow that breaks an attack off cuts higher, and one that does not falls dull. Both are further off than chance takes a cut. */
+const MET: Record<Foil, number> = { foiled: 1.26, stands: 0.7 };
 
 /** Milliseconds of work before the page gets a turn. */
 const STINT = 12;
@@ -124,6 +127,7 @@ export class Soundscape {
   private lastSoul = 0;
   /** The last mark on the ground that it has looked at, and the moment of the run it did. */
   private mark = 0;
+  private readonly foils = new Foils();
   private tick = 0;
 
   constructor(private volume: SoundLevel = 'full') {
@@ -186,6 +190,8 @@ export class Soundscape {
     if (event.type === 'windRise' || event.type === 'windBlow') this.blow(mixer, sim.biome, event.type === 'windBlow', event.duration, mixer.context.currentTime + delay);
     const lands = flags.overhead && event.type === 'enemyWindup' ? sim.telegraphs.findLast(({ ownerId, time }) => ownerId === event.enemyId && time < FRESH)?.duration : undefined;
     const cue = cueFor(event, unseen, sim.calling, lands);
+    const foil = flags.foils ? this.foils.read(event, sim.enemies) : null;
+    if (cue && foil && event.type === 'hit' && !event.warded) cue.rate = (cue.rate ?? 1) * MET[foil];
     if (cue) this.effect(cue, sim.player.x, sim.biome, delay);
   }
 
@@ -216,6 +222,7 @@ export class Soundscape {
     const { mixer } = this;
     if (!mixer || mixer.context.state !== 'running') return;
     if (flags.overhead) this.listen(sim);
+    if (flags.foils) this.foils.look(sim.enemies);
     const scene = sceneOf(sim);
     if (this.paused) Object.assign(scene, { mood: 'calm', ending: null });
     this.playScene(mixer, scene, sim.omen?.id === 'storm', sim.still.left > 0);

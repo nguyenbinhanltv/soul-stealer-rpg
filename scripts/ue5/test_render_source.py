@@ -83,6 +83,8 @@ class SharedRendererTests(unittest.TestCase):
                 ('vfx/telegraphs', 'vShape > 2.5 ? vSize.z : r', 'vShape > 1.5 ? vSize.z : r'),
                 ('vfx/telegraphs', 'vShape < 1.5', 'vShape < 2.5'),
                 ('vfx/telegraphs', 'line: 2, band: 3', 'line: 3, band: 2'),
+                ('vfx/telegraphs', 'snap == 0.0', 'snap >= 0.0'),
+                ('vfx/telegraphs', 'if (snap < 0.0) {', 'if (snap <= 0.0) {'),
                 ('vfx/clear', "shape === 'band'", "shape !== 'circle'"),
                 ('vfx/clear', 'distance > radius + ROOM', 'distance > radius'),
                 ('vfx/bolts', "Pick<Kit, 'uniforms'>", 'any')]:
@@ -95,6 +97,7 @@ class SharedRendererTests(unittest.TestCase):
                 self.assertFalse(render_source.matches(name, source + '// drift', pins[name]))
         for text in ink.source('telegraphs'), ink.source('clear'):
             self.assertNotIn('band', text)
+            self.assertNotIn('foil', text)
 
     def test_the_layers_of_the_open_world_do_not_reach_the_pond(self):
         pins = {'post': grade.POST, 'vfx/arcs': ink.HASHES['arcs'], 'vfx/glints': ink.HASHES['glints'], 'vfx/shading': ink.HASHES['shading']}
