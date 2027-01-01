@@ -77,6 +77,28 @@
   font-size: var(--type-2);
 }
 
+/* Put the record beside the floor when a signed run has room for both. Leave long gifts on their own row. */
+.tower .fallen:has(.fallen__brought:not(:empty)) .fallen__result {
+  container: signed-run / inline-size;
+}
+@container signed-run (min-width: 620px) {
+  .tower .fallen__wave {
+    grid-area: 1 / 1 / 3;
+    margin-right: var(--space-9);
+  }
+  .tower .fallen__best {
+    grid-area: 1 / 2;
+    align-self: end;
+  }
+  .tower .fallen__rank {
+    grid-area: 2 / 2;
+    align-self: start;
+  }
+  .tower .fallen__result > :not(.fallen__wave, .fallen__best, .fallen__rank) {
+    grid-column: 1 / 3;
+  }
+}
+
 .tower .fallen__brought:not(:empty) {
   margin-top: var(--space-4);
   color: rgb(var(--soul));

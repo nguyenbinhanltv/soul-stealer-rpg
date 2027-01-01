@@ -251,12 +251,14 @@ async function check(town, database, store) {
       const { top, bottom, left, right } = line.getBoundingClientRect();
       const actions = document.querySelector('.fallen > .menu__actions').getBoundingClientRect();
       const ranks = document.querySelector('.signature__news').getBoundingClientRect();
-      return { top, bottom, left, right, ranks: ranks.bottom, controls: actions.top, height: innerHeight, width: innerWidth };
+      const wave = document.querySelector('.fallen__wave').getBoundingClientRect();
+      return { top, bottom, left, right, ranks: ranks.bottom, controls: actions.top, wave: wave.top, height: innerHeight, width: innerWidth };
     });
     console.log('Receipt', visible);
     assert.ok(visible.top >= 0 && visible.bottom <= Math.min(visible.controls, visible.height) + 1);
     assert.ok(visible.left >= 0 && visible.right <= visible.width + 1);
     assert.ok(visible.ranks <= visible.controls + 1);
+    if (tour) assert.ok(visible.wave >= 0, 'floor heading is clipped');
     await page.screenshot({ path: file('ranked') });
     console.log({
       reward,

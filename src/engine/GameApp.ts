@@ -92,7 +92,7 @@ import { SeasonChoice } from './seasonChoice';
 import { readChosen, settingsOf, SHARE, writeChosen, type Chosen, type Settings } from './settings';
 import { Ledger, Recent, windupsOf } from './ledger';
 import { opensVows, readVows, writeVows } from './vows';
-import { isRoaring, midwayOf, WORTH } from './midway';
+import { isRoaring, midwayHint, midwayOf, WORTH } from './midway';
 import { readRecords, surpasses, writeRecord, type Records, type RunRecord } from './record';
 import { balanceOf } from './reels';
 import { swellOf } from './swells';
@@ -2322,7 +2322,7 @@ export class GameApp implements GameCommands {
     const balance = flags.reels ? alike(this.hud.get().boss?.balance ?? null, balanceOf(host)) : null;
     if (balance?.state === 'stands' && balance.share > 0.2) this.explain('reels');
     const midway = flags.midway && boss ? midwayOf(boss) : undefined;
-    if (midway === 'near' && (balance?.state === 'stands' || balance?.state === 'close') && balance.share >= WORTH) this.explain('midway');
+    if (midway === 'near' && (balance?.state === 'stands' || balance?.state === 'close') && balance.share >= WORTH) this.explain(midwayHint(host));
     // Not in the moment in which he takes it: there is enough to be read then.
     if (guard.lords.length > 0 && guard.restLeft === 0) this.explain('guard');
     if (issen && !last) this.explain('issen');

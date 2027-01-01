@@ -4,7 +4,10 @@ import { freshSeal } from '../src/game/seal';
 import { recorded } from '../src/game/tape';
 import { createWorld } from '../src/game/world';
 import { startWave } from '../src/game/waves';
-import { raise } from '../src/game/enemies';
+import { raise, updateEnemies } from '../src/game/enemies';
+import { shakePoise } from '../src/game/enemies/boss';
+import { isRoaring, midwayHint, midwayOf } from '../src/engine/midway';
+import { balanceOf } from '../src/engine/reels';
 import { DAILY_MARK } from '../src/game/daily';
 import { openFloor, pondLord, siteAt } from '../src/game/workshops/route';
 import { beatSpot, railPath } from '../src/game/workshops/minds';
@@ -171,6 +174,28 @@ describe('The four workshops', () => {
       }
     }
   });
+  it.each([10, 20, 30, 40])('shows the stagger and recovery of the workshop lord on floor %i', (floor) => {
+    const w = createWorld();
+    w.mainTower = true;
+    const s = w.state;
+    s.seed = 321;
+    s.phase = 'playing';
+    s.wave.number = floor;
+    startWave(w);
+    const host = s.enemies.find((e) => e.id === s.boss!.enemyId)!;
+    expect(host.workshopRole).toBe(ROLES[siteAt(s.seed, floor)!][2]);
+    host.anim = 'idle';
+    shakePoise(w, host, 75);
+    expect(balanceOf(host)).toEqual({ state: 'close', share: 0.76 });
+    shakePoise(w, host, 25);
+    expect(balanceOf(host)).toEqual({ state: 'reels', share: 1 });
+    host.animTime = host.animDuration;
+    updateEnemies(w);
+    expect(balanceOf(host)?.state).toBe('steady');
+    shakePoise(w, host, 100);
+    expect(host.mind?.poise).toBe(0);
+    expect(balanceOf(host)?.state).toBe('steady');
+  });
   it('changes each lord to the second phase exactly once, even if the threshold is crossed during a windup', () => {
     for (const site of SITES) {
       const sim = createSim();
@@ -178,12 +203,24 @@ describe('The four workshops', () => {
       sim.debug.setInvulnerable(true);
       for (let i = 0; i < 1000 && !sim.state.workshop?.casts.length; i++) sim.step(idle);
       expect(sim.state.workshop?.casts.length).toBeGreaterThan(0);
+      const host = sim.state.enemies.find((e) => e.id === sim.state.boss!.enemyId)!;
+      const cast = sim.state.workshop!.casts[0];
+      expect(midwayHint(host)).toBe('workshopMidway');
+      expect(midwayOf(sim.state.boss!)).toBe('ahead');
       sim.drainEvents();
       sim.debug.hurtBoss(0.51);
       let changes = 0;
       for (let i = 0; i < 400; i++) {
         sim.step(idle);
-        changes += sim.drainEvents().filter((e) => e.type === 'bossPhase').length;
+        for (const event of sim.drainEvents()) {
+          if (event.type !== 'bossPhase') continue;
+          changes++;
+          expect(midwayOf(sim.state.boss!)).toBe('past');
+          expect(isRoaring(host)).toBe(false);
+          expect(balanceOf(host)).toEqual({ state: 'stands', share: 0 });
+          expect(sim.state.workshop!.casts).toContain(cast);
+          expect(host.anim).toBe('windup');
+        }
       }
       expect(changes).toBe(1);
       expect(sim.state.boss?.phase).toBe(2);
