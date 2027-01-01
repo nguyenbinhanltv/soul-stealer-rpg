@@ -78,4 +78,22 @@ export default area({
   huntedGives_seal: 'Souls count twice for your Pháp Lực',
   huntedTakes: 'Foes are quicker and hit harder',
   huntedVowed: 'Foes are far quicker and hit twice as hard',
+
+  // How much it gives: `much` is `12 → 18`, or `18` where there was nothing before. On a small phone each has one line of a hundred pixels.
+  worthTo: '{from} → {to}',
+  worthRests: 'Ready in {much} s',
+  worthDash: 'Dash deals {much}',
+  worthLeaps: 'Leaps to {much} foes',
+  worthCrit: 'Critical {much}%',
+  worthLesser: 'Lesser ones {much}%',
+  worthBlades: 'Damage +{much}%',
+  worthLasts: 'Lasts {much} s',
+  worthRises: 'Rises {much}% faster',
+  worthFades: 'Fades {much}% slower',
+  worthSoul: 'A soul heals {much}',
+  worthHealth: 'Health {much}',
+  worthBears: 'Hurts {much}% less',
+  worthAnswers: 'Answers {much} times',
+  worthPull: 'Pull ×{much}',
+  worthInside: 'Faster by {much}%',
 });

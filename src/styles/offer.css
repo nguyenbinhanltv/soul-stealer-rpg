@@ -58,6 +58,14 @@
   font-size: 13px;
   line-height: 1.35;
 }
+/* How much it gives, under what it does. */
+.offer__effect + .amounts {
+  margin-top: 2px;
+}
+.offer__label .amounts {
+  color: rgb(var(--bright));
+  white-space: nowrap;
+}
 /* What it would wake together with its twin. */
 .offer__bond {
   margin-top: 7px;
@@ -243,9 +251,10 @@
     width: 5px;
     height: 5px;
   }
-  /* No room for both: what the bond does matters more than one level of a gift he knows. */
+  /* No room for all: what the bond does matters more than one level of a gift he knows, and how much it gives more than what its name means. */
   .offer__label[data-bond] :is(.offer__meaning, .offer__effect),
   .offer__label[data-pair] .offer__meaning,
+  .offer__label[data-worth='true'] .offer__meaning,
   .offer__song {
     display: none;
   }
@@ -300,6 +309,12 @@
   }
   .gift__name {
     font-size: 16px;
+  }
+}
+/* The smallest have no room for the words and the numbers. Of a gift he does not know yet the words matter more. */
+@media (--side-tight) {
+  .offer__effect + .amounts {
+    display: none;
   }
 }
 
