@@ -88,7 +88,7 @@ Một sàn đá tròn bán kính 12 m trên mặt hồ đóng băng ban đêm. M
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | C1 | Chất liệu đá, gỗ, tuyết | 8,5 | 8,5 | 8,5 | 8,5 | 8,5 | 8,5 | 8,5 |
 | C2 | Hậu kỳ: bloom, tone, viền tối | 8,5 | 8,5 | 8,5 | 8,5 | 8,5 | 8,5 | 8,5 |
-| C3 | Bản đồ nhỏ và mốc trong thế giới | | | | | | chưa chấm | chưa chấm |
+| C3 | Bản đồ nhỏ và mốc trong thế giới | 5,5 | 5 | 5,5 | 6,5 | 9 | 6,3 | **8,6** |
 | C4 | Dấu báo đòn | 9 | 8,5 | 8,5 | 9 | 8,5 | 8,7 | 8,7 |
 
 Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới Mở 6,5 · Lôi Đài 6,7.
@@ -106,7 +106,7 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 7. T3, T7: bờ hồ, chuyển mùa.
 8. ~~A4: cảnh quanh sàn.~~ Xong ở vòng 10. Còn A1: mặt sàn.
 9. W4, W8: chỗ giáp hai mùa, bến đò. ~~W10: cây cỏ.~~ Xong ở vòng 11. ~~W6: các mốc.~~ Xong ở vòng 12.
-10. ~~T5: điềm báo.~~ Xong ở vòng 9. ~~T8: mối nguy trên sàn.~~ Xong ở vòng 13. ~~T9: bốn xưởng.~~ Xong ở vòng 14. ~~A5: vết còn lại trên sàn.~~ Xong ở vòng 15. Còn chụp và chấm C3.
+10. ~~T5: điềm báo.~~ Xong ở vòng 9. ~~T8: mối nguy trên sàn.~~ Xong ở vòng 13. ~~T9: bốn xưởng.~~ Xong ở vòng 14. ~~A5: vết còn lại trên sàn.~~ Xong ở vòng 15. ~~C3: la bàn.~~ Xong ở vòng 16.
 
 ## Giới hạn
 
@@ -134,7 +134,8 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 | 12 | Thế Giới Mở và Tháp: bệ đá của chuông lớn (W6) | W6 8,0 → 8,5 | `41e9b7f0` |
 | 13 | Tháp: nước dâng của Giao Long (T8) | T8 7,8 → 8,6 | `e2358b6b` |
 | 14 | Tháp: nền bốn xưởng Tứ Nghệ (T9) | T9a 8,1 → 8,5 · T9b 7,9 → 8,5 · T9c 7,9 → 8,5 · T9d 8,4 → 8,7 | `b2205c56` |
-| 15 | Lôi Đài: vết chém và vết nứt ở lại trên sàn (A5) | A5 5,7 → 8,6 | cùng commit với mục này |
+| 15 | Lôi Đài: vết chém và vết nứt ở lại trên sàn (A5) | A5 5,7 → 8,6 | `26a98d82` |
+| 16 | La bàn của Thế giới mở có đất, nước và hướng nhìn (C3) | C3 6,3 → 8,6 | cùng commit với mục này |
 
 ### Vòng 0 · mốc gốc
 
@@ -354,6 +355,18 @@ Từ đây bộ kiểm của mỗi lần phát hành chạy thêm ba mục này.
 - **Số** (lệnh vẽ / nghìn tam giác / MB): thêm một lệnh vẽ. Mức cao 55 đến 73 / 349 đến 373 / 148, mức vừa 52 đến 70 / 342 đến 366 / 113, mức thấp 29 đến 37 / 146 đến 152 / 49.
 - **Thời gian mỗi khung**, mức cao 1920×1080, đo xen kẽ (nay / gốc, ms): sau trận đòn P50 9,3 / 8,4, P95 13,1 / 12,8, khung tốt nhất 7,4 / 6,8; lúc ra đòn 8,0 / 7,3, 11,7 / 13,0, 6,4 / 5,8; ở vành 6,0 / 5,6, 7,1 / 8,1, 5,4 / 4,8. Số này gồm cả 15 vòng.
 - **Chưa kiểm:** chưa đấu thật hai người với đủ ba phái; `world-arena` chạy ở lượt kiểm trước khi phát hành.
+
+### Vòng 16 · la bàn của Thế giới mở
+
+- **Yếu ở đâu:** la bàn chỉ có nét xám dày trên nền đen. Không thấy hồ quanh bến, dải nước chia đôi Hồ Tuyết gần như trùng màu nền (tương phản 1,2), và mũi tên chỉ cao 11 điểm ảnh nên khó biết mình đang nhìn về đâu.
+- **Tìm hiểu:** hướng dẫn của Xbox tính la bàn là phần phải có tương phản đủ, đo bằng tỉ lệ độ sáng ([XAG 102](https://devdocs.xbox.com/gaming/accessibility/xbox-accessibility-guidelines/102)). Nên đo tương phản từng cặp thay vì nhìn bằng mắt.
+- **Làm gì:** đất mang tông của mùa (ranh giới lấy đúng như `seasonAt`), nước xanh mực có bờ sáng, đường mòn mảnh hơn và có viền mực, bãi quái là vòng rỗng. Có hình quạt chỉ hướng nhìn, nằm dưới chấm quái. Mũi tên lớn hơn một phần ba. Rìa la bàn tối dần như mực loang. Ký hiệu lò rèn, hình nộm, cầu phà giữ như cũ.
+- **Tương phản** (tỉ lệ độ sáng, trước → sau): chấm quái 2,55 → 2,61 đến 2,65; đường mòn 4,8 → 5,2 đến 5,3; nước với đất 1,2 → 1,4, cộng nét bờ 2,8 đến 2,9.
+- **Đã thử rồi bỏ:** đất mùa đông sáng hơn (chấm quái tụt còn 2,1); hình quạt phủ lên chấm quái.
+- **File:** `src/ui/Chart.tsx` (mới), `src/ui/WorldHub.tsx`, `tests/world/chart.test.ts` (ranh giới mùa, chỗ nước và lối qua nước khớp với luật đi lại, đủ mọi mốc); công tắc `chart`.
+- **Điểm** C3 (khối, liệu, sáng, đọc, máy): 8,7 / 8,5 / 8,5 / 8,8 / 8,7.
+- **Số** trên trang thật, máy tính 1280×720 và cỡ điện thoại 844×390, lúc đang đi (nay / cũ): P50 16,7 / 16,7 ms, P95 16,8 / 16,8 ms; tính kiểu dáng và dàn trang mỗi khung 0,16 / 0,17 ms và 0,41 / 0,36 ms. Khung bị chặn ở 60 hình một giây và máy đang chạy bộ kiểm khác. Cảnh 3D không đổi lệnh vẽ nào.
+- **Chưa kiểm:** điện thoại thật. Bản đồ lớn (phím G) không đổi.
 
 ## Cách đo lại
 

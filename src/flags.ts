@@ -121,6 +121,8 @@ export const DEFAULTS = {
   drowned: true,
   /** Ash of the kiln lies on the bricks of its yard, so that a red warning stands out from them. */
   ashen: true,
+  /** The compass of the open world shows land and water under its trails, and which way one looks. */
+  chart: true,
   /** Third cuts and broken ground stay on the floor of the arena for some seconds. It needs `scenery`. */
   gouges: true,
   /** Rocks of the open world and around the arena are split blocks that lean on each other. It needs `scenery`. */
