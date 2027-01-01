@@ -34,7 +34,7 @@ it('draws a fighter without robe and jade as before, and leaves the bare materia
   expect(material.customProgramCacheKey()).not.toBe(key);
   expect(weldedMaterial(env).customProgramCacheKey()).toBe(key);
   const shader = compiled(material);
-  expect(shader.vertexShader).toContain('vRest = position;');
+  expect(shader.vertexShader).toContain('vRobe = position;');
   expect(bare.fragmentShader).not.toContain('uWeave');
   // The cloth is only touched under this condition, and the light of a jade is added after what glows is settled.
   expect(shader.fragmentShader).toContain('if (uWeave > 0.5 && vSurface.x > 0.88)');
@@ -50,6 +50,16 @@ it('draws a fighter without robe and jade as before, and leaves the bare materia
   put(worn);
   expect(worn.uWeave.value).toBe(0);
   expect(worn.uGleam.value.getHex()).toBe(0);
+});
+it('declares every name once, or the card refuses the shader and nobody is seen', () => {
+  const material = weldedMaterial(env);
+  dress(material);
+  const { vertexShader, fragmentShader } = compiled(material);
+  for (const source of [vertexShader, fragmentShader]) {
+    const names = [...source.matchAll(/^\s*(?:varying|uniform|attribute)\s+(?:(?:low|medium|high)p\s+)?\w+\s+(\w+)/gm)].map(([, name]) => name);
+    expect(names).toContain('vSurface');
+    expect(names.filter((name, i) => names.indexOf(name) !== i)).toEqual([]);
+  }
 });
 it('knows cloth and steel by the numbers the three models are made with', () => {
   for (const [name, steel] of [['ronin', 1], ['vophu', 0], ['transu', 0]] as const) {
