@@ -81,22 +81,21 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | fox | 8.5 | 8 | 8.6 | 8.7 | 8 | 7.8 | 8.4 | Rump bare under the tails; the leap itself is stiff |
 | paper mill: marten, brush, painter | 9 | 7.5 | 8.7 | 9 | 9 | 7.9 | **8.6** | The brush lifts where it should strike; the marten lands like a statue |
 | kiln: fan, beetle, potter | 9 | 7.5 | 8.8 | 9 | 9 | 7.9 | **8.7** | The plates in flight are small and plain; the potter moves his arms and little else |
-| theatre: buffalo, jester, master | 9 | 7 | 5.5 | 8.5 | 9 | 7.8 | 7.8 | The buffalo is there without having run; slam and sweep show nothing |
+| theatre: buffalo, jester, master | 9 | 7 | 8.6 | 9 | 9 | 7.8 | **8.5** | The buffalo itself still jumps from end to end; the master lifts one arm |
 | drums: stork, strongman, keeper | 9 | 7.5 | 6 | 8.5 | 9 | 8.0 | 8.0 | A beat is a thin ring; slam and sweep show nothing |
 
 ## Queue
 
 Lords and frequent foes first, then the lowest score.
 
-1. theatre: the run of the buffalo, pegs, the two blows of the master
-2. drums: the beat, the two blows of the keeper
-3. workshop foes: bodies that wind up and strike
-4. fox: the leap, and the rump under the tails
-5. brute: ring and cracks of its own
-6. warden: barrage, leap, summon in the second phase
-7. rival: swarm and art
-8. dragon: the coil
-9. giant: dust of the sweep, and what it costs
+1. drums: the beat, the two blows of the keeper
+2. workshop foes: bodies that wind up and strike
+3. fox: the leap, and the rump under the tails
+4. brute: ring and cracks of its own
+5. warden: barrage, leap, summon in the second phase
+6. rival: swarm and art
+7. dragon: the coil
+8. giant: dust of the sweep, and what it costs
 
 ## Notes for whoever goes on
 
@@ -350,3 +349,19 @@ Lords and frequent foes first, then the lowest score.
 **Numbers.** Autumn, high: 101 calls at the most with the fire, 93 without it, of 147. Winter, low: 59 of 105. 162 and 159 programs, 192 and 127 MB, the same as without.
 
 **Not seen.** Two cones at once in the second phase, a real phone.
+
+### 16 · puppet theatre: strings, pegs and wheels (effect)
+
+**Weakness.** The warning on the rails is a marvel, 2.4 s of a red way with a turntable in it. Then the buffalo stands at the other end and nobody has seen it pass. The peg is a small cross on a pad. The two blows of the master show nothing.
+
+**Research.** Each workshop should strike with its own material, or four of them look like one: the mill writes with a wide brush, the kiln burns, so here it is the string. A string is thin and hard, leaves no wash, and there are always several that move together. What runs on rails leaves two lines and not one, and takes longer over a long way than over a short one.
+
+**What changed.** The buffalo leaves the ruts of both its wheels over the whole way, down to the turntable and out again in 0.16 s, grinding sparks and standing dust along it, and it skids on the corner. The calf of the strong ones has a narrower track. The peg comes down on three strings and breaks the boards. The master sweeps with five strings off five fingers, the outer ones ahead. For his slam ten strings tighten from all sides round whoever stands there, and the boards break under them.
+
+**Files.** New: `src/render/vfx/crafts/theatre.ts`.
+
+**Seen.** Buffalo, jester and master in autumn and spring at high, in winter at low.
+
+**Numbers.** Autumn, high: 100 calls at the most, of 147; winter, low: 59 of 105. 162 and 159 programs, as without.
+
+**Not seen.** The calf, the way out to the left and right side, a real phone.

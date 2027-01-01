@@ -9,12 +9,13 @@ import { whose } from '../pool';
 import { createKiln } from './kiln';
 import { createHand } from './lines';
 import { createPaper } from './paper';
+import { createTheatre } from './theatre';
 
 type Works = Partial<Record<Move, (c: Cast) => void>>;
 
 export function createCrafts(kit: Kit): SceneSystem {
   const hand = createHand(kit);
-  const works: Partial<Record<Site, Works>> = { paper: createPaper(kit, hand), kiln: createKiln(kit, hand) };
+  const works: Partial<Record<Site, Works>> = { paper: createPaper(kit, hand), kiln: createKiln(kit, hand), puppet: createTheatre(kit, hand) };
   // Who is on the way, and when each of them is due: the rules wipe that as soon as it has fallen.
   let known: Cast[] = [];
   let fresh: Cast[] = [];
