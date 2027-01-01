@@ -14,6 +14,7 @@ import { createBolts } from './bolts';
 import { createBonds } from './bonds';
 import { createCoils } from './coils';
 import { createCounters } from './counters';
+import { createCrafts } from './crafts';
 import { createCrescents } from './crescents';
 import { createDipper } from './dipper';
 import { createFlourishes } from './flourishes';
@@ -47,10 +48,12 @@ import { createRideEffects } from './ride';
 import { createRivalry } from './rivalry';
 import { createRushes } from './rushes';
 import { createScars } from './scars';
+import { createSlabs } from './slabs';
 import { createSevered } from './severed';
 import { createLastStroke } from './last';
 import { createShockwaves } from './shockwaves';
 import { createSlashes } from './slashes';
+import { createPounces } from './pounces';
 import { createSpits } from './spits';
 import { createSouls } from './souls';
 import { createSpirits } from './spirits';
@@ -131,7 +134,7 @@ export function createVfxSystems(ctx: RenderContext) {
     createBeacon(kit),
     createSouls(kit),
     createBolts(kit),
-    ...(flags.savage ? [createSpits(kit)] : []),
+    ...(flags.savage ? [createSpits(kit), createPounces(kit), createSlabs(kit), createCrafts(kit)] : []),
     createDipper(kit),
     createParry(kit),
     createFlourishes(kit),

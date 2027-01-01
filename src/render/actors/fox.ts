@@ -3,6 +3,7 @@
  * same shape, the same light and the same fires, but only she herself stands in the way of the moon, and only she is in the mirror.
  */
 import { Color, MathUtils, Quaternion, Vector3, type AnimationClip, type Object3D } from 'three';
+import { flags } from '../../flags';
 import { FOX } from '../../game/config';
 import { leapAt } from '../../game/maze';
 import type { DenState, EnemyState, SimState, TelegraphState } from '../../game/types';
@@ -59,8 +60,16 @@ const FANS = {
   folds: { spread: 0.9, wrap: 1.9, lift: 0.3, curl: 0.05, droop: 0.2, sway: 0.08, beat: 5 },
   pants: { spread: 0.85, wrap: 0.35, lift: -0.02, curl: -0.03, droop: 0.12, sway: 0.09, beat: 4 },
   lies: { spread: 1.1, wrap: 0.4, lift: -0.2, curl: -0.04, droop: 0.05, sway: 0.03, beat: 1.8 },
+  /** In a leap they stream out behind her: down while she climbs, and up over her once she dives, see `stream`. */
+  streams: { spread: 0.14, wrap: 0, lift: 0, curl: 0, droop: 0, sway: 0.05, beat: 14 },
+  slams: { spread: 1.25, wrap: 0, lift: -0.3, curl: -0.1, droop: 0, sway: 0.02, beat: 14 },
   rages: { spread: 1.55, wrap: 0, lift: 1.2, curl: 0.1, droop: 0.45, sway: 0.13, beat: 23 },
 } satisfies Record<string, Fan>;
+
+/** How steeply she climbs and dives, when they open over her, and in which share of the rest after it they come down behind her. */
+const LEAP = { steep: 0.85, opens: 0.72, slams: 0.3 };
+/** How fast her tails take another pose, and how fast while she leaps. */
+const EAGER = { usual: 13, leap: 36 };
 
 /** The clip that goes with what the rules say, where it is, and how her tails are held. */
 interface Act {
@@ -129,7 +138,7 @@ class Vixen {
     }
     motion.seek(act.at);
     motion.update(dt);
-    const k = 1 - Math.exp(-13 * dt);
+    const k = 1 - Math.exp(-(act.fan === FANS.streams || act.fan === FANS.slams ? EAGER.leap : EAGER.usual) * dt);
     for (const key of Object.keys(fan) as (keyof Fan)[]) fan[key] += (act.fan[key] - fan[key]) * k;
     // Time runs on through a change of beat, so that nothing jumps.
     fan.beat = act.fan.beat;
@@ -177,6 +186,16 @@ const act: Act = { clip: 'idle', at: 0, pace: 0, fan: FANS.stands, fade: 0.18 };
 
 function show(clip: ClipName, at: number, fan: Fan, pace = 1, fade = 0.09): void {
   Object.assign(act, { clip, at, fan, pace, fade });
+}
+
+/** Her tails at the share `t` of a leap: where she has just been. */
+function stream(t: number): Fan {
+  const { streams } = FANS;
+  if (!flags.savage) return t < 0.78 ? FANS.flies : FANS.pants;
+  const opens = smooth(t, LEAP.opens, 1);
+  streams.lift = LEAP.steep * (2 * t - 1) + 0.35 * opens;
+  streams.spread = lerp(0.14, 1.1, opens);
+  return streams;
 }
 
 /** Down on her belly, and up again in time unless she is to stay there. */
@@ -243,7 +262,7 @@ export function createFox(ctx: RenderContext, shape: Shape): SceneSystem {
       const { x, z } = leapAt(den, leaping);
       const t = Math.min(1, leaping / MAZE.leap);
       vixen.at.set(x, 4 * LEAPS * t * (1 - t), z);
-      show('pounce', t * vixen.duration('pounce'), t < 0.8 ? FANS.flies : FANS.pants, vixen.duration('pounce') / MAZE.leap);
+      show('pounce', t * vixen.duration('pounce'), stream(t), vixen.duration('pounce') / MAZE.leap);
     } else {
       vixen.at.set(den.x, 0, den.z);
       if (warning) {
@@ -311,9 +330,9 @@ export function createFox(ctx: RenderContext, shape: Shape): SceneSystem {
         if (attack === 'fires') return play('fires', FANS.calls);
         if (attack === 'flit') return play('flit', FANS.flies, 0.04);
         if (attack === 'roar') return play('roar', FANS.rages);
-        return play('pounce', t < 0.78 ? FANS.flies : FANS.pants, 0.04);
+        return play('pounce', stream(t), 0.04);
       case 'recover':
-        return play('recover', FANS.pants);
+        return play('recover', flags.savage && attack === 'pounce' && t < LEAP.slams ? FANS.slams : FANS.pants);
       case 'hurt':
         return play('hurt', FANS.crouches, 0.04);
       case 'stagger':

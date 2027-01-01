@@ -18,7 +18,7 @@ import {puppetDeck} from '../src/render/workshops/puppetYard';
 import {kilnDeck} from '../src/render/workshops/kilnYard';
 import { paperDeck } from '../src/render/workshops/paperYard';
 
-const bones:Record<Role,number>={marten:12,brush:9,painter:11,fan:10,beetle:10,potter:13,buffalo:11,jester:9,master:9,stork:6,strongman:9,keeper:10};
+const bones:Record<Role,number>={marten:12,brush:11,painter:13,fan:10,beetle:10,potter:13,buffalo:11,jester:11,master:9,stork:6,strongman:11,keeper:12};
 const frame={alpha:1,dt:1/60,simDt:1/60,time:5,foeAlpha:1,foeDt:1/60};
 
 async function pack(site:Site):Promise<WorkshopPack>{

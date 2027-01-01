@@ -413,7 +413,7 @@ def quill(g, j, s, grip, large):
 
 
 def painter_sleeves(g):
-    for j, s in [(9, -1), (10, 1)]:
+    for j, s in [(9, -1), (11, 1)]:
         hold = s > 0
         shoulder = (0.208 * s, 1.219, 0)
         elbow = (0.373 * s, 1.012, 0.039)
@@ -438,7 +438,8 @@ def painter_sleeves(g):
             mapping=lambda u, v: (u, 0.99 - v * 0.29),
         )
         cuff(g, j, start, Vector(palm) + Vector((0, 0.019, -0.042)), BRASS)
-        hand(g, j, palm, s, skin=0xE9D6C7, hold=hold)
+        # The hand turns with the brush. Behind every arm comes its wrist.
+        hand(g, j + 1 if hold else j, palm, s, skin=0xE9D6C7, hold=hold)
         # Bell sleeves in two weights. Edge and lining are separately turned back.
         y = 1.029 if hold else 0.925
         z = 0.14 if hold else 0.077
@@ -500,7 +501,7 @@ def painter_sleeves(g):
                 mapping=lambda u, v: (u, 0.14 + 0.105 * v),
             )
         if hold:
-            quill(g, j, s, palm, True)
+            quill(g, j + 1, s, palm, True)
 
 
 def painter(g):
@@ -658,7 +659,7 @@ def brush(g, elite=False):
             5,
             steps=2,
         )
-        j = 8 if s > 0 else 7
+        j = 9 if s > 0 else 7
         hold = s > 0 or elite
         g.sweep(
             j,
@@ -712,7 +713,8 @@ def brush(g, elite=False):
         )
         cuff(g, j, a, b, 0x392F37)
         g.band(j, IVORY, a, a.lerp(b, 0.21), 0.072, 10)
-        hand(g, j, p, s, hold=hold)
+        # The hand turns with the brush. Behind every arm comes its wrist.
+        hand(g, j + 1 if hold else j, p, s, hold=hold)
         if hold:
             offset = 0.139 if elite and s < 0 else 0
             scroll(
@@ -723,7 +725,7 @@ def brush(g, elite=False):
                 0.073,
                 INKWASH,
             )
-            quill(g, j, s, p, False)
+            quill(g, j + 1, s, p, False)
     g.ribbon(
         0,
         BURNT,

@@ -849,7 +849,7 @@ def jester(g):
         g.surface(5, CARP, rows, wrap=False, double=True, reverse=s < 0)
         g.line(5, GILT, [row[0] for row in rows], 0.012, 6, steps=3)
         g.line(5, GILT, rows[0], 0.011, 6)
-        j = 7 if s < 0 else 8
+        j = 7 if s < 0 else 9
         a, b, p = (
             Vector((0.251 * s, 1.23, 0)),
             Vector((0.364 * s, 1.025, 0.069)),
@@ -876,6 +876,8 @@ def jester(g):
         pin(g, j, shift(a, 0.089 * s, -0.013, 0), s, 0.035)
         pin(g, j, shift(b, 0.057 * s), s, 0.027)
         g.band(j, UMBRA, b.lerp(p, 0.825), b.lerp(p, 0.867), 0.067, 10)
+        # Peg and hammer turn over in his hands. Behind every arm comes its wrist.
+        j += 1
         hand(g, j, p, s, skin=MAPLE, bands=False)
         if s < 0:
             d = Vector((0.15, 0.89, 0.39))

@@ -1,5 +1,5 @@
 /** Gives every enemy a body from a pool built up front, and lights the pond when the warden strikes. */
-import { Color, Vector3 } from 'three';
+import { Color, Vector3, type MeshStandardMaterial, type SkinnedMesh } from 'three';
 import { isWading } from '../../game/ice';
 import type { AttackId, EnemyKind, EnemyState } from '../../game/types';
 import type { RenderContext, SceneSystem } from '../contracts';
@@ -11,6 +11,7 @@ import { flags } from '../../flags';
 import { Banners } from './banners';
 import { Crests } from './crests';
 import { EnemyView, Species, type CrowdKind } from './enemyView';
+import { bears } from './hides';
 
 /** The most of each kind the waves can put on the field at once. */
 const POOL: Record<CrowdKind, number> = { husk: 20, wisp: 9, kasa: 7, toad: 4, spider: 3, mada: 3, brute: 6, warden: 1 };
@@ -40,6 +41,7 @@ export function createEnemies(ctx: RenderContext, kinds: readonly CrowdKind[], w
   const idle = {} as Record<CrowdKind, EnemyView[]>;
   const active: EnemyView[] = [];
   const views = new Map<number, EnemyView>();
+  const skins = new Map<EnemyView, MeshStandardMaterial>();
   const lantern = new Color();
   const at = new Vector3();
   let crests: Crests | undefined;
@@ -53,6 +55,8 @@ export function createEnemies(ctx: RenderContext, kinds: readonly CrowdKind[], w
   const build = (kind: CrowdKind) => {
     const view = new EnemyView(ctx, species[kind]);
     all.push(view);
+    const body = view.model.children.find((o): o is SkinnedMesh => 'isSkinnedMesh' in o);
+    if (body) skins.set(view, body.material as MeshStandardMaterial);
     return view;
   };
   for (const kind of kinds) {
@@ -134,6 +138,7 @@ export function createEnemies(ctx: RenderContext, kinds: readonly CrowdKind[], w
           if (share < (quality.level === 'low' ? .12 : .08)) cadence = quality.level === 'low' ? 1/20 : 1/30;
         }
         view.show(enemy, frame, enemy.kind === 'warden' ? lantern : HOSTILE_COLOR, isWading(sim, enemy), cadence);
+        if (flags.savage) bears(skins.get(view)!, enemy, env.uniforms.uTime.value);
         if (env.accents && enemy.trait && enemy.kind !== 'warden') (crests ??= new Crests(ctx)).add(view, enemy);
         if (enemy.trait) banners?.add(view, enemy);
       }

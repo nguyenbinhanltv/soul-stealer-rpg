@@ -21,7 +21,7 @@
 
 ![Tễu từ các góc nhìn](concepts/jester.png)
 
-- [pivots.json](../../src/render/workshops/pivots.json) giữ vị trí nghỉ và thứ tự xương của vai cũ. Một điểm `(x, y, z)` trong game thành `(x, −z, y)` trong Blender. Cùng một khung xương phục vụ cả bản thường và tinh anh của một loài.
+- [pivots.json](../../src/render/workshops/pivots.json) giữ vị trí nghỉ và thứ tự xương của vai cũ. Một điểm `(x, y, z)` trong game thành `(x, −z, y)` trong Blender. Cùng một khung xương phục vụ cả bản thường và tinh anh của một loài. Năm vai cầm dụng cụ (brush, painter, jester, strongman, keeper) có thêm khớp cổ tay ngay sau mỗi khớp vai tay, để bút, vồ, búa và dùi lật được khi ra đòn. Thế lấy đà và ra đòn nằm ở [strikes.ts](../../src/render/workshops/strikes.ts).
 - [library.json](../../src/render/workshops/library.json) ghi tên các lưới phải có. Mỗi thân là một mesh có trọng số. Gắn tay công cụ, cờ và phần thân cứng vào đúng nhóm đỉnh, trộn xương ở khuỷu, vai và nếp áo. Giữ nguyên hệ mét và điểm đặt chân. Bán kính va chạm lấy từ mô phỏng.
 - Xem ảnh bốn hướng bằng [review.py](../../scripts/blender/workshops/review.py). Kiểm tra lại trong game khi lấy đà, tung chiêu, trúng đòn, quỳ, dừng hình và nhảy sang pha hai. Nếu chi tiết xuyên thân, sửa tiết diện hoặc trọng số ở nguồn rồi xuất lại. Tệp `.blend` sinh lại khi chạy build mỹ thuật. Muốn sửa trực tiếp bằng tay, hãy lưu bản riêng trước và đưa thay đổi vào nguồn dựng để giữ qua lần xuất sau.
 
