@@ -24,6 +24,7 @@ const PARS = /* glsl */ `
 #define BAND_FROM ${n(CUT.band[0])}
 #define BAND_WIDE ${n(CUT.band[1] - CUT.band[0])}
 #define SIGN ${n(CUT.sign)}
+#define RING ${n(ringRadius)}
 #define SQUARE ${n(SQUARE)}
 uniform vec2 uRing;
 uniform vec3 uLit;
@@ -88,6 +89,14 @@ const CARVED = /* glsl */ `
   float fLamp = length(fR * vec2(cos(fOff), sin(fOff)) - vec2(uLampsAt, 0.0));
   diffuseColor.rgb *= 1.0 + uLampLight * (1.5 * exp(-fLamp * fLamp * 0.075) * fUp * uLit.z);
 
+  #ifdef FAR_STONES
+  // The stones out on the ice are no floor: they lie in the dark around it, under snow.
+  float fOut = smoothstep(RING + 0.35, RING + 1.3, fR);
+  float fSnow = smoothstep(0.34, 0.50, fFine * 0.6 + fWorn * 0.4 + 0.04 * smoothstep(1.3, 4.0, fR - RING)) * fUp;
+  vec3 fCold = mix(diffuseColor.rgb * 0.55, vec3(0.44, 0.52, 0.62), fSnow * 0.85);
+  diffuseColor.rgb = mix(diffuseColor.rgb, fCold * mix(1.0, 0.30 + 0.9 * exp(-fLamp * fLamp * 0.22), uLit.z), fOut);
+  #endif
+
   // A breath of rime lies along the band, thinner the further in.
   float fRime = smoothstep(9.4, 11.4, fR + (fWorn - 0.5) * 3.0) * (0.35 + 0.65 * smoothstep(0.35, 0.75, fFine));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.52, 0.66), fRime * 0.16 * fUp * (1.0 - fIn));
@@ -96,12 +105,12 @@ const CARVED = /* glsl */ `
 
 /**
  * Goes over the stone of the floor after stylize(). `lit`: where the light of the stage falls, x and z, and 1 if it is dark away from it. `lamps`: how far from the middle the eight
- * lamps stand, and the colour of their light.
+ * lamps stand, and the colour of their light. `far`: the stones beyond the border lie in the dark with all else there, and under snow.
  */
-export function carve(stone: MeshStandardMaterial, lit: Vector3, lamps: number, light: Color) {
-  return extendShader(stone, 'arena floor', (shader) => {
+export function carve(stone: MeshStandardMaterial, lit: Vector3, lamps: number, light: Color, far = false) {
+  return extendShader(stone, far ? 'arena floor and far stones' : 'arena floor', (shader) => {
     Object.assign(shader.uniforms, { uRing: { value: new Vector2(ringCenter.x, ringCenter.z) }, uLaid: { value: LAID }, uMetal: { value: METAL }, uLit: { value: lit }, uLampsAt: { value: lamps }, uLampLight: { value: light } });
-    rewrite(shader, 'fragmentShader', 'uniform float uStLamp;', `uniform float uStLamp;\n${PARS}`);
+    rewrite(shader, 'fragmentShader', 'uniform float uStLamp;', `uniform float uStLamp;\n${far ? '#define FAR_STONES\n' : ''}${PARS}`);
     // After the stone has its own tone and before water darkens it.
     rewrite(shader, 'fragmentShader', '#ifdef ST_WET\n{', `${CARVED}\n#ifdef ST_WET\n{`);
   });

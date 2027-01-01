@@ -81,6 +81,9 @@ const world = {
   // The same two places without a skill, so that one can tell what the skills change.
   'arena-quiet': lake(near(ringCenter, -2.5, 1), { arena: true }),
   'arena-quiet-rim': lake(near(ringCenter, 4.5, 7.5), { arena: true }),
+  // What stands around the floor: seen from its northern edge, and from low down once a match is over.
+  'arena-north': lake(near(ringCenter, -2.5, -9.5), { arena: true }),
+  'arena-ended': lake(near(ringCenter, -2.5, 1), { arena: true, ended: true }),
 };
 
 /** What is counted in a page: every call that draws, in the whole of a frame. */
@@ -177,7 +180,7 @@ const inTower = async ({ season, from, omen = null, at, fight, blend, wave, titl
   }
 };
 
-const inWorld = async ({ area, at, arena = false, winter = false, foes = false, warn = false, blows = false }) => {
+const inWorld = async ({ area, at, arena = false, winter = false, foes = false, warn = false, blows = false, ended = false }) => {
   const view = window.__HON_KIEM__.world;
   if (!window.really) {
     const draw = view.draw.bind(view);
@@ -213,6 +216,7 @@ const inWorld = async ({ area, at, arena = false, winter = false, foes = false, 
   // Sparks and threads are thrown by chance. Both builds get the same chance.
   let seed = 4321;
   Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+  view.lingers = ended;
   view.resume(staged);
   view.restart();
   const step = () => {

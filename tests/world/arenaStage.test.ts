@@ -192,3 +192,42 @@ it('lets the light of the stage follow the middle between the two, without a jum
   expect(env.uniforms.uLightColor.value[LANTERN_LIGHTS - 1].r).toBeGreaterThan(0);
   made.dispose();
 });
+
+it('shows the sky behind it only to a camera that comes down to the horizon', () => {
+  const made = stage(),
+    sky = made.root.getObjectByName('backdrop')!;
+  // In a fight, wherever it goes.
+  for (const z of [0, -11, 11]) {
+    made.arrange(eye(0, z), sun);
+    expect(sky.visible, 'z ' + z).toBe(false);
+  }
+  const low = eye(0, 0);
+  low.position.set(ringCenter.x, 3.5, ringCenter.z + 11);
+  low.lookAt(ringCenter.x, 1.2, ringCenter.z);
+  low.updateMatrixWorld();
+  made.arrange(low, sun);
+  expect(sky.visible).toBe(true);
+  // It goes along with the eye, so no edge of it is ever seen, and the ice does not mirror it.
+  expect(sky.position.distanceTo(low.position)).toBeLessThan(1e-6);
+  expect(sky.layers.isEnabled(LAYER_REFLECT)).toBe(false);
+  made.dispose();
+});
+
+it('has ice without snow along the border, and a sign on every banner that hangs with its cloth', () => {
+  const shore = (swept: boolean) => frozen(ringRadius, swept).getAttribute('uv').getX(0);
+  expect(shore(false)).toBeGreaterThan(0.5);
+  expect(shore(true)).toBeLessThan(-0.5);
+  const plain = banner().cloth,
+    painted = banner(true).cloth,
+    at = painted.getAttribute('position'),
+    first = plain.getAttribute('position').count;
+  expect(at.count).toBeGreaterThan(first);
+  plain.computeBoundingBox();
+  const { min, max } = plain.boundingBox!;
+  for (let i = first; i < at.count; i++) {
+    expect(at.getX(i)).toBeGreaterThan(min.x);
+    expect(at.getX(i)).toBeLessThan(max.x);
+    // In front of the cloth, near enough to cast no light of its own.
+    expect(at.getZ(i) - max.z).toBeCloseTo(0.014, 3);
+  }
+});

@@ -77,6 +77,7 @@ The groups from `arena_skills` on opened one after the other from 31 December 20
 | page | `dusk` | In autumn what the low sun does not reach is blue instead of orange, and leaves and petals lie on the ground of the Open World | open | 1 January 2027 |
 | page | `crags` | Rocks of the Open World and around the Arena are split blocks that lean on each other | open | 1 January 2027 |
 | page | `moonpath` | In the Tower the pond shows the moon or the sun as a disc that ripples cut into strips, not as a stain | open | 1 January 2027 |
+| page | `outskirts` | Around the arena: banners with a sign on them, bare dark ice along the border, and ridges and a moon once the camera comes down | open | 2 January 2027 |
 | page | `nightfall` | Beyond the border of the Arena it is night, and around a fight with a lord of the Tower it grows dark, so that the two who fight are what one sees | open | 1 January 2027 |
 | page | `savage` | In the Tower the blows of foes and lords leave a stroke of their own in the air and a mark of their own on the ground, such as four nails where a drowned husk claws | open | 1 January 2027 |
 | page | `pseudo` | Longer words with more accents, to see what does not fit. Does nothing in a build | closed | never: it is a tool |

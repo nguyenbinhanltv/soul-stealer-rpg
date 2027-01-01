@@ -14,6 +14,7 @@ import { Land } from '../shore/land';
 import { Surfaces } from '../shore/surfaces';
 import { stylize } from '../stylized';
 import { createPond, type PondContext } from '../world/water';
+import { backdrop } from './backdrop';
 import { carve } from './floor';
 import { banner, bed, frozen } from './shapes';
 
@@ -41,6 +42,8 @@ export const AIR = 0.01;
 const MOON = { high: 3.6, back: 1.7, reach: 10, power: 1.7, floor: 0.06, warm: 0.5, follows: 3.2 };
 /** How much of the light of the moon is gone beyond the border. Snow in it is brighter than anything on the floor, and the eye would go there. */
 const NIGHT = 0.86;
+/** How much of the light of the lamps the banners take. */
+const CLOTH = 1.7;
 /** From where one looks at whoever has just fought here: near and low, with the gate and the bell behind him. */
 export const ENDED: Shot = { distance: 11, pitch: 0.24, yaw: 0, lift: 1.7, aside: 0, fov: 32 };
 
@@ -53,6 +56,7 @@ export class ArenaStage implements Place {
   private readonly land: Land;
   private readonly pond: ReturnType<typeof createPond>;
   private readonly own: { dispose(): void }[] = [];
+  private readonly behind?: ReturnType<typeof backdrop>;
   private readonly view = new T.Frustum();
   private readonly lens = new T.Matrix4();
   private elapsed = 0;
@@ -73,6 +77,7 @@ export class ArenaStage implements Place {
     this.pond = createPond(context);
     this.freeze();
     this.pave();
+    if (this.vast) this.behind = this.keep(backdrop(context.env));
     // North, where the camera looks, is where the angles are half a turn.
     for (let k = 0; k < 8; k++) land.lamp(offset(ringCenter, ((k + 0.5) * tau) / 8, FAR.lamps));
     this.raise();
@@ -80,6 +85,7 @@ export class ArenaStage implements Place {
       // The soft dark on the ground faces up, so the mirror never sees it, and the ice is the mirror.
       if (o.name !== 'ice' && !(o instanceof T.Mesh && o.material === this.surfaces.shadow)) o.layers.enable(LAYER_REFLECT);
     });
+    if (this.behind) this.root.add(this.behind.dome);
     land.copies.settle();
     context.selectReflection = (mirror) => {
       if (mirror) land.copies.reflect(mirror);
@@ -87,7 +93,7 @@ export class ArenaStage implements Place {
   }
   private freeze() {
     const { water } = this.pond,
-      ice = new T.Mesh(this.keep(frozen(ringRadius)), water.material);
+      ice = new T.Mesh(this.keep(frozen(ringRadius, this.vast)), water.material);
     water.removeFromParent();
     ice.position.set(ringCenter.x, WATER_LEVEL, ringCenter.z);
     ice.name = 'ice';
@@ -99,7 +105,7 @@ export class ArenaStage implements Place {
       floor = this.surfaces.prop('diorama', 'ground'),
       stone = this.keep(new T.MeshStandardMaterial({ color: STONE, vertexColors: true, roughness: 0.86 }));
     stylize(stone, env, { rim: 0.25, detail: 0.75, grain: 'stone', wet: true, lamp: this.cut ? MOON.floor : 1, stage: true });
-    if (this.cut) carve(stone, this.lit, FAR.lamps, this.context.env.palette.lantern);
+    if (this.cut) carve(stone, this.lit, FAR.lamps, this.context.env.palette.lantern, this.vast);
     this.surfaces.wear(floor, stone, true);
     this.land.add(floor, ringCenter, 0, SIZE);
     if (!this.cut) return;
@@ -123,11 +129,12 @@ export class ArenaStage implements Place {
     const bell = new T.Group();
     bell.add(surfaces.prop('bell', 'bell_rack'), surfaces.prop('bell', 'bell_body'));
     put(bell, north(0.52, FAR.bell), 1.25, 0.5);
-    const { pole, cloth } = banner(),
+    const { pole, cloth } = banner(this.vast),
       post = surfaces.solid(this.keep(pole));
     this.own.push(cloth);
     const hung = this.keep(new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.95 }));
-    stylize(hung, env, { rim: 0.2, wind: 0.5 });
+    // Thin cloth, and a lamp stands right below it.
+    stylize(hung, env, { rim: 0.2, wind: 0.5, lamp: this.vast ? CLOTH : 1 });
     for (const side of [-1, 1])
       for (const turn of [0.27, 0.8, 1.15]) {
         const p = north(side * turn, FAR.poles);
@@ -154,6 +161,10 @@ export class ArenaStage implements Place {
   /** Whether the floor is cut and lit as it is now. */
   private get cut() {
     return flags.ring && !!this.context.env.season;
+  }
+  /** Whether what lies around the floor is drawn as it is now. */
+  private get vast() {
+    return flags.outskirts && this.cut;
   }
   /** Whether it is night beyond the border. */
   private get dim() {
@@ -199,6 +210,7 @@ export class ArenaStage implements Place {
     const { copies } = this.land;
     copies.show(this.view, sun.castShadow ? sun.shadow.getFrustum() : undefined, camera.position);
     copies.keep();
+    this.behind?.seenBy(camera);
   }
   reflect(_: Point, dt: number) {
     this.pond.drawPond(dt);

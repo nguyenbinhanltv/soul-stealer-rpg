@@ -76,7 +76,7 @@ Một sàn đá tròn bán kính 12 m trên mặt hồ đóng băng ban đêm. M
 | A1 | Mặt sàn | 7 | 6 | 5 | 7,5 | 9 | 6,9 | 8,3 |
 | A2 | Vành ranh giới | 5 | 5,5 | 5 | 5 | 9 | 5,9 | **8,6** |
 | A3 | Ánh sáng cho hai đấu thủ | 5 | 6 | 4,5 | 6 | 9 | 6,1 | **8,6** |
-| A4 | Cảnh quanh sàn: cổng, chuông, cờ, đèn | 8 | 7,5 | 7 | 8 | 8,5 | 7,8 | 7,8 |
+| A4 | Cảnh quanh sàn: cổng, chuông, cờ, đèn | 8 | 7,5 | 7 | 8 | 8,5 | 7,8 | **8,6** |
 | A5 | Vết chém, vết nứt còn lại trên sàn | | | | | | chưa chấm | chưa chấm |
 
 ### Lớp chung
@@ -101,7 +101,7 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 5. ~~W3: mép nước.~~ Xong ở vòng 5. ~~W9: ánh sáng mùa thu.~~ Xong ở vòng 6. ~~W7: đá tảng.~~ Xong ở vòng 7.
 6. ~~A3: ánh sáng cho hai đấu thủ. T6: tầng trùm.~~ Xong ở vòng 8.
 7. T3, T7: bờ hồ, chuyển mùa.
-8. A4 và A1: cảnh quanh sàn, mặt sàn.
+8. ~~A4: cảnh quanh sàn.~~ Xong ở vòng 10. Còn A1: mặt sàn.
 9. W4, W6, W8, W10: chỗ giáp hai mùa, các mốc, bến đò, cây cỏ.
 10. ~~T5: điềm báo.~~ Xong ở vòng 9. Còn chụp và chấm T8, A5, C3.
 
@@ -126,6 +126,7 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 | 7 | Thế Giới Mở, cảnh quanh Lôi Đài: đá tảng (W7) | 7,4 → 8,5 | `696b01a0` |
 | 8 | Lôi Đài và Tháp: bóng tối quanh trận đấu (A3, T6), kéo theo A1 | A3 8,0 → 8,6 · T6 7,9 → 8,5 · A1 8,0 → 8,3 | `718de009` |
 | 9 | Tháp: trăng trên mặt hồ (T5), kéo theo T2 và T3 | T5 8,1 → 8,5 · T2 8,5 → 8,6 · T3 7,9 → 8,2 | `0c243c23` |
+| 10 | Lôi Đài: cảnh quanh sàn (A4) | A4 7,8 → 8,6 | `feat(map-gfx): banners, bare ice…` |
 
 ### Vòng 0 · mốc gốc
 
@@ -254,6 +255,25 @@ Thời gian mỗi khung ở mức cao 1920×1080, đo xen kẽ với bản gốc
 - **Dấu báo đòn** (ΔE so với sàn, gốc → nay): huyết nguyệt 40,8 → 41,6; xuân 42,0 → 41,5; hạ 39,4 → 40,4. Trăng máu so với màu báo đòn, đo 160 ô nước quanh trăng (ngay trước vòng 9 → nay, số lớn là khác nhiều hơn): ô giống nhất 15,5 → 17,3; trung bình mười ô giống nhất 16,5 → 20,1; số ô dưới 20 còn 2, trước là 29. Lần đo đầu chỉ lấy một ô tối trên mặt trăng (18,1 → 25,0) nên quá đẹp, đã bỏ.
 - **Số** (lệnh vẽ / nghìn tam giác / MB): mức cao 81 đến 93 / 888 đến 1013 / 170 đến 179, không thêm lệnh vẽ nào. Mức vừa 72 đến 84 / 686 đến 732 / 157 đến 165. Mức thấp 49 đến 56 / 399 đến 420 / 110 đến 118.
 - **Thời gian mỗi khung**, mức cao 1920×1080, máy đang bận (nay / gốc, ms): huyết nguyệt P50 11,3 / 10,6, P95 14,9 / 13,2; xuân 11,4 / 11,1, 14,1 / 14,3. Bản nay còn gồm cả phần mới của `main`. Dưới ngưỡng 16,7 ms.
+
+### Kiểm tra đầy đủ sau vòng 8
+
+Chạy trên cây `38614296` (vòng 8 cộng `main` a3bf7ffc). Kiểu, build, tài nguyên, 5.178 test và `verify:web` (425 mục) đều qua. `world-scenes` qua.
+`world-memory` dừng ở dòng 92, cũng như ở bản gốc. `world-arena` dừng vì một lỗi có sẵn trong `main`:
+
+- **Mất thân nhân vật.** Từ PR 365, `hides.ts` và `worldRobes.ts` cùng khai báo `vRest`, nên shader hỏng. Trong Thế Giới Mở và Lôi Đài chỉ còn vạt áo và bóng. Sửa ở `bd4c8bfd` (đổi tên biến, thêm test đếm tên trùng), vì không sửa thì không kiểm tra được Lôi Đài.
+- `world-scenes` vẫn báo đạt dù có lỗi shader ấy. Nên cho nó dừng khi shader hỏng; đây là việc riêng, chưa làm.
+
+### Vòng 10 · cảnh quanh Lôi Đài
+
+- **Yếu ở đâu:** cờ gần như đen. Tuyết sát vành sáng hơn cả ranh giới. Đá ngoài vành sáng như sàn, trông như vật tạm. Lúc hết trận máy quay hạ thấp thì trời là một mảng phẳng, cắt ngang mặt băng bằng một đường cứng.
+- **Làm gì:** cờ vải sáng hơn, vẽ một vòng bút và ba nét. Băng quanh vành sạch tuyết. Đá ngoài vành tối đi và phủ tuyết. Sau cổng có ba dãy núi mực, sương ở chân núi và trăng ở chỗ trũng; phông này chỉ vẽ khi máy quay nhìn tới chân trời.
+- **Nguyên tắc dùng:** chỗ sáng nhất phải là chỗ hai người đánh, nền thì tối và lặng, như đã ghi ở vòng 8. Không tra thêm nguồn mới.
+- **File:** `arena/backdrop.ts` (mới), `arena/shapes.ts`, `arena/floor.ts`, `arena/stage.ts`; công tắc `outskirts`; `tests/world/arenaStage.test.ts`. Kịch bản chụp có thêm `arena-north` và `arena-ended`.
+- **Điểm** A4 (khối, liệu, sáng, đọc, máy): 8,7 / 8,5 / 8,7 / 8,6 / 8,5.
+- **Ranh giới so với băng ngay ngoài nó** (độ sáng L): trước 38 so với 47, băng sáng hơn. Nay 38 so với 29, ranh giới sáng hơn.
+- **Số** (lệnh vẽ / nghìn tam giác / MB): mức cao 54 đến 74 / 349 đến 384 / 148, trong trận không thêm lệnh vẽ nào, lúc hết trận thêm một. Mức vừa 68 đến 71 / 371 đến 376 / 128. Mức thấp 36 đến 38 / 159 đến 164 / 49.
+- **Thời gian mỗi khung**, mức cao 1920×1080, máy rảnh (nay / gốc, ms): P50 6,4 / 6,0, P95 7,3 đến 7,7 / 6,9 đến 7,0.
 
 ## Cách đo lại
 
