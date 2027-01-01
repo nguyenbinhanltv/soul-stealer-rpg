@@ -18,8 +18,8 @@ float slack(float x, float seed) {
 }
 `;
 
-/** How a stroke through the air is drawn, see \`Arc.hand\`. */
-export const HAND = { sheet: 0, threads: 1, dry: 2 } as const;
+/** How a stroke through the air is drawn, see \`Arc.hand\`. The nails are those of the foes and need no depth, see arcs.ts. */
+export const HAND = { sheet: 0, threads: 1, dry: 2, nails: 3 } as const;
 export type Hand = (typeof HAND)[keyof typeof HAND];
 
 /** For vfx/arcs.ts. \`s\`: share of the way, \`along\` in metres, \`across\` from the edge inwards. */

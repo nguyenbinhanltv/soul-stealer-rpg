@@ -41,10 +41,8 @@ attribute vec4 aSweep;  // from, to, roll, reach
 attribute vec4 aShape;  // width, thickness, gather, seed
 attribute vec4 aTime;   // age, sweep, fade, power
 attribute vec3 aTint;
-#ifdef DEEP
 attribute float aHand;
 varying float vHand;
-#endif
 varying vec4 vStroke;   // metres along, across (0 edge .. 1 inner), seconds since the tip passed, side
 varying vec4 vLook;     // seed, power, fade, position along
 varying vec3 vTint;
@@ -75,9 +73,7 @@ void main() {
   vStroke = vec4(s * abs(aSweep.y - aSweep.x) * aSweep.w, across, age, side);
   vLook = vec4(aShape.w, aTime.w, aTime.z, s);
   vTint = aTint;
-#ifdef DEEP
   vHand = aHand;
-#endif
   gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
 }
 `;
@@ -86,15 +82,43 @@ const FRAGMENT = /* glsl */ `
 varying vec4 vStroke;
 varying vec4 vLook;
 varying vec3 vTint;
-#ifdef DEEP
 varying float vHand;
+#ifdef DEEP
 ${STROKES_GLSL}
 #endif
+/** Four nails side by side. Each is a furrow of ink with a rim that burns, so it reads as black on snow and as light at night. */
+void nails(float s, float along, float across, float age, float fade, float seed, float power, vec3 tint) {
+  float lane = across * 4.0;
+  float n = min(floor(lane), 3.0);
+  float off = abs(lane - n - 0.5);
+  float px = fwidth(along) * 2.0 + fwidth(off);
+  // The long finger leads; the others set in later and lift off sooner.
+  float from = 0.02 + 0.055 * abs(n - 1.0);
+  float t = (s - from) / (0.99 - 0.06 * abs(n - 1.4) - from);
+  float rag = spread(texture2D(uNoise, vec2(along * 0.34 + seed, n * 0.29 + seed * 5.0), -0.6).r);
+  float wide = 0.47 * smoothstep(0.0, 0.3, t) * pow(saturate(1.0 - t), 0.45) * (0.78 + 0.42 * rag);
+  float body = (1.0 - smoothstep(wide - px, wide + px, off)) * step(0.02, wide);
+  float rim = body * smoothstep(0.45, 0.95, off / max(wide, 1e-3));
+  float gone = age / fade;
+  // It tears from where it began, and its heat goes long before its ink.
+  float left_ = smoothstep(gone * 1.35 - 0.35, gone * 1.35, rag * 0.5 + s * 0.5);
+  float lead = exp(-age * 22.0);
+  float warm = exp(-age * 9.0);
+  vec3 light = kindle(tint) * (rim * (0.35 * warm + 2.2 * lead) + body * lead * 0.9)
+    + tint * (rim * 1.2 + body * 0.06 + 0.5 * exp(-max(off - wide, 0.0) * 11.0) * step(0.02, wide)) * warm;
+  paint(light * left_ * power, body * (0.94 - 0.35 * lead) * left_);
+}
 void main() {
   float age = vStroke.z;
   if (age < 0.0) discard;
   float across = saturate(vStroke.y);
   float seed = vLook.x;
+  if (vHand > 2.5) {
+    // The strip is folded along its edge, and one side is enough.
+    if (vStroke.w < 0.0) discard;
+    nails(vLook.w, vStroke.x, across, age, vLook.z, seed, vLook.y, vTint);
+    return;
+  }
 #ifdef DEEP
   if (vHand > 0.5) {
     if (vHand > 1.5) bristles(vLook.w, vStroke.x, across, age, vLook.z, seed, vStroke.w, vLook.y, vTint);

@@ -1,0 +1,125 @@
+# Tower entities loop state
+
+Loop over the looks of all foes and lords of the Infinite Tower: models, motion, effects and warnings. Started 1 January 2027 from `11fb9f91`, scored again on `deb17f5c` after the four workshops came in. One small slice per round, one commit per round that held, one pull request after every tenth round. A slice stays only if it scores at least 8.5 on average and nothing else got worse. The loop ends when every line of the table of scores stands at 8.5 or more.
+
+**Out of reach:** `src/game/` and `server/` stay as they are, because ranked runs are played again by the same rules. Lengths of warnings, blows and recoveries are theirs, and clips and effects are fitted to them. Maps, signs of the Tower and the six characters of the players belong to other work.
+
+**Switch:** `savage` (open). `?try=-savage` shows the effects as they were before the loop. Changes of a model have no switch.
+
+## How a score is given
+
+Judged from pictures of a production build, before and after with the same seed (321), floor, season, quality and window, taken by `scripts/verify/tower-foes.mjs`. Marks between the steps are allowed.
+
+| Criterion | 2 | 5 | 8 | 10 |
+| --- | --- | --- | --- | --- |
+| Silhouette & Model Craft | Cannot be told from others, holes or wrong normals in sight | Told by its outline from close by, but plain surfaces, blobs for hands or feet, or a wrong colour at some angle | Known from the game's own camera in one look; faces, hands, cloth and metal hold up at two body heights | Could stand in a book of the game's art: no flaw at one body height, from any side, in any season |
+| Animation & Hit-Stop Readability | Slides or jumps; the blow lands where nothing moves | Warning, blow and recovery are there, but the effect or the limb points another way, or feet slide | The blow is prepared, strikes on the tick of the rules and settles; reeling and dying read at once | Weight in every pose, overlap in cloth and limbs, and the kind of blow is told from the pose alone |
+| VFX & Shader Depth | None, or only the sign on the ground | One of the four phases (charge, release, impact, linger) is clear, the others faint | All four are there, in ink and light, and read on snow, on autumn red and at night | As above, and the shape belongs to nobody else; nothing of it hides a warning |
+| Floor-to-Floor Identity | Same look as another foe | Differs in colour only | Differs in shape, motion and blow; elites and second phases are seen without reading a bar | One frame without the body still says who it was |
+| Performance (Draw Calls, Bones & VRAM) | Over the budget of its level, or grows with every floor | Inside the budget, but allocates per frame or needs several calls per body | One call and one shadow call per body, pooled, nothing grows over six climbs | As above, and cheaper than it was with the same look |
+
+The score of a round is the average over the layer it changed. The table below gives the whole entity.
+
+## Measured at the start
+
+RTX 3060 Ti, Chromium 161 (ANGLE, D3D11), 1280×720, quality high, spring, pond floor 13. Other programs held the card at 60 to 90 % and the processor near 100 %, so frame times are only good for comparing two builds taken in turns. Apple Silicon: not measured.
+
+| Scene | P50 ms | P95 ms | Draw calls (P95) | Triangles |
+| --- | ---: | ---: | ---: | ---: |
+| Nobody | 11.6 to 15.4 | 17.9 to 24.3 | 96 (98) | 1,018,087 |
+| 12 husks | 14.5 to 18.1 | 29.3 | 130 (130) | 1,177,680 |
+| 12 brutes | 16.8 | 26.3 | 126 (131) | 1,290,998 |
+| 12 spiders | 15.5 | 26.8 | 126 (128) | 1,359,850 |
+| 20 mixed | 15.1 to 17.7 | 20.5 to 28.4 | 146 (152) | 1,257,046 |
+
+156 programs, 178.9 MB on the card. Six climbs over floors 3, 5, 8, 10, 13, 15: 156 programs each time, 92 to 96 geometries, 78 to 79 textures, 178.8 to 178.9 MB, and no growth after the fourth. Budgets: `scripts/verify/budgets.mjs` and `src/render/gpuMemory.ts`. On a workshop floor nobody at all already costs 1,485,237 triangles.
+
+## Inventory
+
+Each pond foe is one skinned mesh of one welded material. Times are warning / blow / recovery in seconds.
+
+| Who | Where | Model & Rig/Sockets | Animation & Timing | VFX & Telegraph |
+| --- | --- | --- | --- | --- |
+| Drowned husk `husk` | Every floor from 1, 32 and more per wave | 4,964 triangles, 32 bones, `socket_core` | claw 0.50 / 0.30 / 0.40 | Sector |
+| Lantern wisp `wisp` | From 2 | 3,444, 27 | bolt 0.80 / 0.30 / 0.40 | Line, ball of fire |
+| Paper umbrella `kasa` | From 3 | 4,499, 29 | rush 0.90 / 0.65, again 0.65 / 0.65 / 1.30 | Strip |
+| Stone brute `brute` | From 3 | 8,520, 29 | slam 0.95 / 0.35 / 0.90 | Circle, cracks, ring from 6 |
+| Moon toad `toad` | From 6 | 9,403, 26 | pounce 0.80 / 0.55 / 0.55, tongue, croak | Circle, line, ring |
+| Silk spider `spider` | From 7 | 9,834, 22 | spin 0.70 / 0.40 / 0.40, pounce 0.75 / 0.50 / 0.80 | Webs, circle |
+| Water ghost `mada` | From 8 | 6,790, 42 | grasp 0.85 / 0.30 / 1.40, drag | Circle, ropes of hair |
+| Ghost gate `gate` | Fourth floor of a zone | 17,920, 8, moved by code | exhale 1.00 / 3.80 / 0.70 | Strip of wind |
+| Elites: volatile, aegis, shade | From 3, every kind but wisp and mada | The same body, 1.2 times as tall | As the kind | Core, shield and banner, ghost of itself |
+| Drowned warden `warden` | 5, then in turn | 23,820, 51 | cleave 0.90 / 0.40 / 0.70, leap 0.70 / 0.70 / 0.80, barrage 0.80 / 1.20 / 0.50, summon, art | Sector, circle, lines |
+| Inner demon `rival` | From 10, in turn | Body of the swordsman | iai 0.82 / 0.44 / 1.25, cut 0.62 / 0.36, swarm 0.70 / 1.53, reap 0.87 / 0.50 / 1.10 | Strip, sector, swords |
+| River dragon `dragon` | From 10, in turn | 13,236, 48, moved by code | breach 1.10 / 0.72 / 0.45, jets 0.95 / 0.84 / 0.75, coil 1.35 / 0.30 / 1.50, bite 0.80 / 0.36 / 0.95 | Circle, lines, ring |
+| Giant of bones `giant` | From 10, in turn | 25,108, 76, moved by code | dig 1.05 / 0.25 / 1.45, sweep 1.15 / 0.62 / 1.35, spit 0.80 / 0.72 / 0.50, palm, clap, cage | Circle, sector, pits |
+| Nine-tailed fox `fox` | From 10, in turn | 21,990, 68 | lash 0.82 / 0.66 / 0.95, pounce 0.74 / 0.42 / 0.80, maze, fires 0.95 / 0.85 / 0.80, flit | Sector, circle, fires |
+| Paper mill: marten, brush (elite), painter | Workshop zones, 6 to 10 and every other zone | 9,134 / 11,354 (14,326) / 14,980, 9 to 12 bones, moved by code | skitter, ink; painter also sweep, slam | Ink stripes |
+| Kiln: fan, beetle (elite), potter | As above | 10,422 / 10,454 (11,638) / 25,866, 10 to 13 | flame, salvo; potter also slam, sweep | Flame lanes, shards |
+| Puppet stage: buffalo (elite), jester, master | As above | 13,460 (17,622) / 13,578 / 22,290, 9 to 11 | rail, peg; master also sweep, slam | Rails |
+| Drum terrace: stork (elite), strongman, keeper | As above | 14,362 (16,562) / 17,382 / 24,634, 6 to 10 | beat; keeper also slam, sweep | Beats of the drum |
+
+## Scores
+
+S silhouette and model, A animation, V effects, I identity, P performance. Start: as first judged. Now: after the last round that touched it.
+
+| Who | S | A | V | I | P | Start | Now | What is weakest |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| husk | 8 | 8.5 | 8.5 | 8.5 | 9 | 7.0 | **8.5** | Was: hardly any stroke, and it ran against the hand |
+| wisp | 8 | 7 | 6 | 7 | 9 | 7.4 | 7.4 | No flash where the ball leaves, nothing stays |
+| kasa | 8 | 8 | 6.5 | 7 | 9 | 7.7 | 7.7 | Little trace after the rush |
+| brute | 8.5 | 8.5 | 8.5 | 7.5 | 8.5 | 8.3 | 8.3 | Ring and cracks like those of others |
+| toad | 6.5 | 8 | 7 | 7 | 8.5 | 7.4 | 7.4 | Skin plain, glow of the eyes has a jagged edge |
+| spider | 9 | 8.5 | 8 | 8.5 | 8 | 8.4 | 8.4 | Landing leaves little |
+| mada | 6 | 7.5 | 7 | 7.5 | 9 | 7.4 | 7.4 | Black hair turns pink at flat angles |
+| gate | 9 | 8 | 6.5 | 8.5 | 8 | 8.0 | 8.0 | The wind can hardly be seen |
+| elites | – | – | – | – | – | – | – | Not judged yet |
+| warden | 8.5 | 8.5 | 6.5 | 7.5 | 8 | 7.8 | 7.8 | Cleave is one thin line, and leaves nothing |
+| rival | 7 | 8 | 6.5 | 7.5 | 7.5 | 7.3 | 7.3 | Coat shines like rose plastic, cut hardly seen |
+| dragon | 7.5 | 8 | 7 | 8.5 | 8.5 | 7.9 | 7.9 | Bite without a mark, mane of flat slabs |
+| giant | 9 | 8.5 | 8 | 8.5 | 7.5 | 8.3 | 8.3 | Dust of the sweep thin |
+| fox | 6.5 | 8 | 8 | 8.5 | 8 | 7.8 | 7.8 | Paws are blobs, body smooth |
+| workshop foes and lords | 9 | – | – | – | – | – | – | Portraits seen, blows not judged yet |
+
+## Queue
+
+Lords and frequent foes first, then the lowest score.
+
+1. warden: cleave (release, mark, linger)
+2. rival: cut, then the sheen of the coat
+3. mada: hair
+4. wisp: muzzle and hit of the ball
+5. fox: paws
+6. toad: eyes and skin
+7. dragon: bite
+8. kasa: trace of the rush
+9. gate: wind
+10. elites: judge, then the weakest
+11. workshop foes: judge, then the weakest
+12. giant, brute, spider: the last tenths
+
+## Notes for whoever goes on
+
+- There is no lint command in this repository. `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm assets:check` and `pnpm verify:web` are the checks, and none was added.
+- Blender 5.3 stands in for the 5.2 of the README. Eleven models built with it have the same triangles as the committed ones, and for husk, wisp, kasa and mada every position, normal and colour is the same. Clips differ by at most 0.00044 rad. Files are not the same byte for byte (signs of quaternions, order of weights). Not compared: warden.
+- Tell it where Blender is: `BLENDER_BIN="C:/Program Files/Blender Foundation/Blender 5.3/blender.exe"`.
+- On Windows the page with the open world is built with `VITE_WORLD=1 node node_modules/vite/bin/vite.js build --outDir <folder>`; `pnpm build:world:web` needs a POSIX shell. Never build while models are being built.
+- Warnings may turn yellow for who cannot tell red from green: take `COLORS.hostile` by reference and copy it at the moment of use.
+
+## Iterations
+
+### 1 · husk, claw (effect)
+
+**Weakness.** 32 and more husks per wave, and their blow was three hairlines in the air for a sixth of a second. They ran from its left to its right, while the clip rakes from high on its right down to its left.
+
+**Research.** A claw reads as one gesture if its lines share one sweep and differ in start, length and width; ink keeps it visible on snow where added light is lost (the house rule of premultiplied light and cover in `vfx/shading.ts`). One instance that draws four nails in its fragment is cheaper than four instances. Marks on the ground give the linger without hiding the next warning, if their heat goes within a second.
+
+**Change.** `HAND.nails` in `vfx/arcs.ts`: one stroke, four furrows of ink with a burning rim, exactly as long as the blow reaches, on the path of the hand. `rake` in `vfx/scars.ts`: four scratches in the stone where the hand comes down, gone after 7.5 s. Sparks, and grit or water, on the tick the blow strikes.
+
+**Files.** `src/render/vfx/{arcs,hands,scars,slashes}.ts`, `src/flags.ts`, `docs/STATUS.md`, `scripts/verify/tower-foes.mjs` (new), `docs/checks.md`.
+
+**Scores of the layer.** S 5 → 8.5, A 5 → 8.5, V 4 → 9, I 5 → 9, P 9 → 9; average 5.6 → **8.8**.
+
+**Numbers.** 12 husks: 128 (130) → 130 (132) draw calls, 1,170,322 → 1,167,618 triangles. Programs 156 → 156, memory 178.9 → 178.9 MB, the same over six climbs. P50 14.5 → 9.7 ms and P95 29.3 → 14.3 ms under changing load of other programs, so: not slower, no more is claimed.
+
+**Seen in** spring and winter at high, autumn at low. Not seen: yellow warnings, a real phone.
