@@ -4,9 +4,9 @@ import type { Say } from '../i18n';
 import { useT } from '../i18n/useT';
 import { serverNow } from '../net/world';
 import { current, strength, type Family, type Hero } from '../world/build';
-import { callingOf } from '../world/callings';
+import { callingOf, callings, type Calling } from '../world/callings';
 import { charmName, weaponName } from '../world/compare';
-import { enabled } from '../world/journey';
+import { classFor, enabled, picksClass } from '../world/journey';
 import { HZ } from '../world/protocol';
 import { thing } from '../world/say';
 import {
@@ -35,11 +35,21 @@ export const useDevice = () => (useMediaQuery('(pointer: coarse)') ? ':touch' : 
 export interface Arms {
   blade: Family;
   even: boolean;
+  /** As whom, in a match with equal numbers. Nobody has to choose: without it he stays what he is. */
+  calling?: Calling;
   /** Whether the search is for a match that counts for the place. */
   ranked?: boolean;
   /** How well a shadow is to play. */
   level: Level;
 }
+
+type Terms = Pick<Arms, 'even' | 'calling'>;
+/** As whom somebody goes into a match on these terms. */
+export const classIn = (hero: Hero, { even, calling }: Terms) => (even ? classFor(hero, calling) : callingOf(hero));
+/** Said after the blade of an order: whether both fight with equal numbers, and then as whom. */
+export const termsOf = (hero: Hero, terms: Terms) => (terms.even ? ':even' + (picksClass(hero) ? ':' + classIn(hero, terms) : '') : '');
+/** The terms are those of whoever has asked, so an answer names nothing but the class. */
+export const answerTo = (hero: Hero, terms: Terms) => (picksClass(hero) ? termsOf(hero, terms) : '');
 
 /** How far the search has come: the clock, whom it can meet by now, and what comes next. */
 export function Searching({ search, others = 0, hero, tick, send }: { search: Search; others?: number; hero: Hero; tick: number; send: Send }) {
@@ -61,7 +71,10 @@ export function Searching({ search, others = 0, hero, tick, send }: { search: Se
       <h3 className="display">
         {t(search.ranked ? 'ranked.searching' : 'arena.searching')} <time>{clock(waited)}</time>
       </h3>
-      <p>{search.even ? t('arena.anybody') : range}</p>
+      <p>
+        {search.even ? t('arena.anybody') : range}
+        {search.calling && '. ' + t('arena.searchesAs', { calling: t(`glossary.${search.calling}`) })}
+      </p>
       {!search.even && !search.wide && search.might > strength(hero).total && <p className="hub-soft">{t('arena.strongest')}</p>}
       <div className="hub-search__way" aria-hidden="true">
         <i style={{ width: share(waited) }} />
@@ -122,12 +135,32 @@ const Asked = ({ about, children }: { about: string; children: ReactNode }) => (
     {children}
   </div>
 );
-export function Blade({ hero, arms, bring }: Bringing) {
+/** `even` is given where the terms are not those of his next match: a shadow is fought with the own strength, and whoever is
+ * asked takes what the other one has chosen. */
+type Chosen = Bringing & { even?: boolean };
+export function Blade({ hero, arms, bring, even = arms.even }: Chosen) {
   const t = useT('world'),
-    label = t(`arena.${callingOf(hero)}Family`);
+    calling = classIn(hero, { ...arms, even }),
+    label = t(`arena.${calling}Family`);
   return (
     <Asked about={label}>
-      <BladeChoice hero={hero} label={label} value={arms.blade} onChange={(blade) => bring({ ...arms, blade })} />
+      <BladeChoice hero={hero} as={calling} label={label} value={arms.blade} onChange={(blade) => bring({ ...arms, blade })} />
+    </Asked>
+  );
+}
+/** As whom he fights the next match with equal numbers. Nothing at all where that is not a choice. */
+export function ClassChoice({ hero, arms, bring, even = arms.even }: Chosen) {
+  const t = useT('world');
+  if (!even || !picksClass(hero)) return null;
+  return (
+    <Asked about={t('glossary.calling')}>
+      <Choice<Calling>
+        label={t('glossary.calling')}
+        className="choice--words"
+        options={callings.map((value) => ({ value, name: t(`glossary.${value}`), content: t(`glossary.${value}`) }))}
+        value={classIn(hero, { ...arms, even })}
+        onChange={(calling) => bring({ ...arms, calling })}
+      />
     </Asked>
   );
 }
@@ -152,7 +185,7 @@ export function Shade({ hero, offered, arms, bring, send }: Bringing & { offered
       <Button primary onClick={() => send('vs:shade:' + blade + ':' + level + device)}>
         {t('arena.shade')}
       </Button>
-      <Blade {...{ hero, arms, bring }} />
+      <Blade {...{ hero, arms, bring }} even={false} />
       <Asked about={t('arena.level')}>
         <Choice<Level>
           label={t('arena.level')}
@@ -204,7 +237,7 @@ export function Rivals({ hero, view, friends, arms, send }: { hero: Hero; view?:
       <span className="display">
         <span className="sr-only">{t('glossary.power')}</span> {count(p.might)}
       </span>
-      <Button disabled={waits || p.busy} onClick={() => send(order + arms.blade + ':' + p.id + (arms.even ? ':even' : '') + device)}>
+      <Button disabled={waits || p.busy} onClick={() => send(order + arms.blade + ':' + p.id + termsOf(hero, arms) + device)}>
         {t('arena.ask')} <span className="sr-only">{p.name}</span>
       </Button>
     </li>
@@ -242,6 +275,7 @@ export function ArmsChoice({ hero, arms, bring }: Bringing) {
       <Asked about={t('arena.strength')}>
         <StrengthChoice value={arms.even} onChange={(even) => bring({ ...arms, even })} />
       </Asked>
+      <ClassChoice {...{ hero, arms, bring }} />
     </>
   );
 }

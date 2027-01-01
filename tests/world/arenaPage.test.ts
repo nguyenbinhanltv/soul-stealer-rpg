@@ -6,6 +6,7 @@ import { Found, Pause } from '../../src/ui/arena/Pause';
 import { useRematch } from '../../src/ui/arena/rematch';
 import { Result } from '../../src/ui/arena/Result';
 import { WorldArena } from '../../src/ui/WorldArena';
+import { answerTo, termsOf } from '../../src/ui/WorldRivals';
 import { Sets, setsOf } from '../../src/ui/WorldBout';
 import { Party, type Team } from '../../src/ui/WorldPanels';
 import { Training } from '../../src/ui/WorldTraining';
@@ -171,7 +172,7 @@ it('tells what decided a match, how its rounds went and who was stronger, and of
   expect(home).toMatch(/\[Đóng\] $/);
 });
 const fallen = { winner: null, score: [100, 100], duration: 31, sets: [0, 0], blades: ['slash', 'slash'], might: [1000, 1000] } satisfies Outcome['rounds'][number];
-const pair = (): [Corner, Corner] => [corner('a', hero('An', 'sword'), 'slash', false), corner('b', hero('Liên', 'seal'), 'slash', false)];
+const pair = (mine: Calling = 'sword'): [Corner, Corner] => [corner('a', hero('An', mine), 'slash', false), corner('b', hero('Liên', 'seal'), 'slash', false)];
 it('says that both fell instead of blaming the time', () => {
   const late = { ...fallen, score: [40, 40] as [number, number], duration: 90 },
     match = { id: 'm', sides: pair(), score: [0, 0] as [number, number] };
@@ -214,7 +215,46 @@ it('asks for another match with the blade of the last one, also if no round of i
   expect(press({ from: lien })).toBe('vs:accept:pierce:b:desk');
   expect(press({}, { shade: true })).toBe('vs:shade:pierce:used:desk');
   expect(press({}, { shade: true, machine: 'good' })).toBe('vs:machine:pierce:desk');
-  expect(press({}, { shade: true, machine: 'good', even: true })).toBe('vs:machine:pierce:even:desk');
+  // With equal numbers also as the same class, which need not be his own.
+  const even = { even: true as const, sides: pair('seal') };
+  expect(press({}, { ...even, shade: true, machine: 'good' })).toBe('vs:machine:pierce:even:seal:desk');
+  expect(press({}, even)).toBe('vs:invite:pierce:b:even:seal:desk');
+  expect(press({ from: { ...lien, even: true } }, even)).toBe('vs:accept:pierce:b:even:seal:desk');
+});
+it('lets him choose a class for a match with equal numbers, and for no other', () => {
+  const classes = '[Kiếm Sĩ] [Võ phu] [Trận sư]';
+  expect(search({})).not.toContain(classes);
+  const even = { ...arms, even: true };
+  expect(shown({}, { arms: even })).toContain(classes);
+  // The names of the arms are those of the class he has chosen.
+  expect(shown({}, { arms: even })).toContain('Hệ quyền');
+  expect(shown({}, { arms: { ...even, calling: 'seal' } })).toContain('Hệ trận');
+  expect(shown({}, { arms: { ...arms, calling: 'seal' } })).toContain('Hệ quyền');
+  // The terms of an invitation are those of whoever has asked.
+  const asked = (from: object, more: object = {}) => shown({ from: { ...lien, ...from } }, { arms: { ...arms, calling: 'seal', ...more } });
+  expect(asked({ even: true })).toContain(classes);
+  expect(asked({}, { even: true })).not.toContain(classes);
+  const before = hero();
+  before.journey!.features = before.journey!.features.filter((f) => f !== 'arena_even');
+  expect(shown({}, { hero: before, arms: even })).not.toContain(classes);
+});
+it('puts the class into an order only where it is a choice', () => {
+  const now = hero(),
+    before = hero();
+  before.journey!.features = before.journey!.features.filter((f) => f !== 'arena_even');
+  const terms = { even: true, calling: 'seal' } as const;
+  expect([termsOf(now, terms), termsOf(now, { even: true }), termsOf(now, { ...terms, even: false })]).toEqual([':even:seal', ':even:fist', '']);
+  expect([termsOf(before, terms), termsOf(before, { ...terms, even: false })]).toEqual([':even', '']);
+  // A server from before the classes knows no such answer.
+  expect([answerTo(now, terms), answerTo(now, { ...terms, even: false }), answerTo(before, terms)]).toEqual([':even:seal', '', '']);
+});
+it('names the classes of a match with equal numbers afterwards, in the result and in the list', () => {
+  const last: Outcome = { id: 'm', even: true, sides: pair('seal'), score: [0, 0], winner: null, rounds: [fallen], blades: ['slash', 'slash'] };
+  expect(result(last)).toContain('Trận sư đấu Trận sư');
+  expect(result({ ...last, even: undefined })).not.toContain(' đấu Trận sư');
+  const own = hero();
+  own.journey!.record!.last.push({ id: 'm', opponent: { id: 'b', name: 'Liên' }, at: now, summary: 'x', callings: ['seal', 'sword'] });
+  expect(shown({}, { hero: own, tab: 'record' })).toContain('Trận sư đấu Kiếm Sĩ');
 });
 it('keeps health and danger on the result of whoever is out in the open world again', () => {
   const last: Outcome = { id: 'm', sides: pair(), score: [0, 0], winner: null, rounds: [fallen], blades: ['slash', 'slash'], home: true };

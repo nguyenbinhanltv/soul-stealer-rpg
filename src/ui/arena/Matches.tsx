@@ -23,6 +23,7 @@ export function Matches({ hero, frame, chat, busy }: Props) {
           <p>{words(kept(m.summary, m.said && [m.said]))}</p>
           {m.ranked && <RankLine verdict={m.ranked} />}
           <small>
+            {m.callings && t('arena.asClasses', { mine: t(`glossary.${m.callings[0]}`), theirs: t(`glossary.${m.callings[1]}`) }) + ', '}
             {when(m.at)}, {t('arena.matchId', { id: m.id.slice(0, 8) })}
           </small>
           {[m.opponent, ...(m.others ?? [])].map((p) => (

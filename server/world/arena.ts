@@ -1,8 +1,8 @@
 import { families, requireRule, RuleError, type Family, type Hero } from '../../src/world/build';
-import { callingOf, callings } from '../../src/world/callings';
+import { callingOf, callings, type Calling } from '../../src/world/callings';
 import { blocked, reachable } from '../../src/world/community';
 import type { Fighter } from '../../src/world/hits';
-import { enabled, levelled, setsIn } from '../../src/world/journey';
+import { classFor, enabled, levelled, picksClass, setsIn } from '../../src/world/journey';
 import { HZ, neutral, type Frame } from '../../src/world/protocol';
 import { cultivation, honour, running, type Standing } from '../../src/world/ranks';
 import {
@@ -41,7 +41,7 @@ const renews = 60;
 /** So many of those who are there are named to each other, the nearest in strength. */
 const listed = 12;
 const shadeOrder = /^vs:shade:(slash|crush|pierce):(new|used|good)(?::(touch|desk))?$/;
-const machineOrder = /^vs:machine:(slash|crush|pierce)(:even)?(?::(touch|desk))?$/;
+const machineOrder = /^vs:machine:(slash|crush|pierce)(?::(even)(?::(sword|fist|seal))?)?(?::(touch|desk))?$/;
 /** After so many matches with real people somebody is no beginner any more, and a machine begins a step higher. */
 const beginner = 3;
 const pick = <T>(of: readonly T[]) => of[Math.floor(Math.random() * of.length)];
@@ -430,11 +430,12 @@ export class Arena implements Runtime {
   }
   private contestant(g: Guest, arms: Arms, even = false): Contestant {
     const { id, auto, session, standing } = g;
-    return { id, hero: this.fields(g, even), arms, auto, session, title: honour(standing) };
+    return { id, hero: this.fields(g, arms, even), arms, auto, session, title: honour(standing) };
   }
-  /** Whoever goes into the room for them. With equal numbers it is not the fighter they have made of themselves. */
-  private fields({ hero }: Guest, even: boolean) {
-    return even && enabled(hero, 'arena_even') ? levelled(hero) : hero;
+  /** Whoever goes into the room for them. With equal numbers it is not the fighter they have made of themselves, and need not be
+   * one of the same class either. */
+  private fields({ hero }: Guest, { calling }: Arms, even: boolean) {
+    return even && enabled(hero, 'arena_even') ? levelled(hero, classFor(hero, calling)) : hero;
   }
   private open(sides: [Contestant, Contestant], terms: Room['terms']) {
     const room = new Room(sides, this.t, { ...terms, ...(this.boot.areaPreview && { areaPreview: true }) });
@@ -473,14 +474,14 @@ export class Arena implements Runtime {
     const m = machineOrder.exec(arg);
     requireRule(m, 'refusals.chooseArms');
     this.admitShadow(g);
-    const arms = { blade: m[1] as Family, touch: m[3] ? m[3] === 'touch' : undefined };
+    const arms: Arms = { blade: m[1] as Family, touch: m[4] ? m[4] === 'touch' : undefined, ...(m[3] && { calling: m[3] as Calling }) };
     this.queue.seek(g.id, { arms, even: !!m[2], party }, this.t);
     this.fightMachine(g, this.queue.waits.get(g.id)!);
   }
   /** Nobody has come, so a machine does. The search goes on behind the match, and ends with it. */
   private fightMachine(g: Guest, { arms, even }: Wait) {
     const calling = pick(enabled(g.hero, 'classes') ? callings : [callingOf(g.hero)]),
-      gear = machineFor(this.fields(g, even), calling, pick(families), even);
+      gear = machineFor(this.fields(g, arms, even), calling, pick(families), even);
     this.asking.clear(g.id);
     this.open([this.contestant(g, arms, even), { id: shadowId, arms: gear, auto: false, session: true, gear }], {
       ...{ shade: levels[g.grade], machine: true },
@@ -590,7 +591,7 @@ export class Arena implements Runtime {
       shade = g.room ? undefined : g.shade?.corner;
     return {
       since: wait.since,
-      ...(wait.even && { even: true }),
+      ...(wait.even && { even: true, ...(picksClass(g.hero) && { calling: classFor(g.hero, wait.arms.calling) }) }),
       ...(wait.ranked && { ranked: true }),
       might: this.best(g),
       reach: reach(wait, this.t),
@@ -629,7 +630,7 @@ export class Arena implements Runtime {
       out = this.asking.asked(g.id);
     return {
       peers: this.peers(g, crowd),
-      ...(from && { from: { ...this.card(from), ...(offer.even && { even: true }) } }),
+      ...(from && { from: { ...this.card(from), ...(offer.even && { even: true, calling: classFor(from.hero, offer.calling) }) } }),
       ...(out && {
         out: { name: this.guests.get(out)!.hero.name, ...(this.asking.offers.get(out)!.even && { even: true }) },
       }),

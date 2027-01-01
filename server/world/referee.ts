@@ -1,20 +1,26 @@
 import { social } from '../../src/world/community';
 import { requireRule, type Family, type Hero } from '../../src/world/build';
+import type { Calling } from '../../src/world/callings';
 import { HZ } from '../../src/world/protocol';
 import type { Spar } from './spar';
 
-/** What somebody takes into a match, and on what kind of device. */
-export type Arms = { blade: Family; touch?: boolean };
-const order = /^vs:(open|war|sub|invite|accept):(slash|crush|pierce)(?::([a-f0-9-]{1,36}))?(?::(even|ranked))?(?::(touch|desk))?$/;
-/** The words of a challenge are the same at the ring and in the arena. */
+/** What somebody takes into a match, and on what kind of device. `calling` is the class they have asked for in a match with equal
+ * numbers, and without it they fight as what they are. */
+export type Arms = { blade: Family; touch?: boolean; calling?: Calling };
+/** Nothing but the arms, of an offer or a flag that keeps more beside them. */
+export const bare = ({ blade, touch, calling }: Arms): Arms => ({ blade, touch, ...(calling && { calling }) });
+const order =
+  /^vs:(open|war|sub|invite|accept):(slash|crush|pierce)(?::([a-f0-9-]{1,36}))?(?::(?:(even)(?::(sword|fist|seal))?|(ranked)))?(?::(touch|desk))?$/;
+/** The words of a challenge are the same at the ring and in the arena. Whoever accepts says `even` only to name a class: the terms
+ * are those of whoever has asked. */
 export function parseOrder(arg: string) {
   const m = order.exec(arg);
   requireRule(m, 'refusals.chooseArms');
-  const arms: Arms = { blade: m[2] as Family, touch: m[5] ? m[5] === 'touch' : undefined };
+  const arms: Arms = { blade: m[2] as Family, touch: m[7] ? m[7] === 'touch' : undefined, ...(m[5] && { calling: m[5] as Calling }) };
   return {
     what: m[1] as 'open' | 'war' | 'sub' | 'invite' | 'accept',
     who: m[3],
-    ...{ even: m[4] === 'even', ranked: m[4] === 'ranked' },
+    ...{ even: !!m[4], ranked: !!m[6] },
     arms,
   };
 }

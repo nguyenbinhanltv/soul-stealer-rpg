@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode }
 import type { Say } from '../../i18n';
 import { useT } from '../../i18n/useT';
 import type { Hero } from '../../world/build';
+import { picksClass } from '../../world/journey';
 import { thrown, type Blows, type Counted } from '../../world/tally';
 import { advantage, changed, leftIn, share, timedOut, verdictOf } from '../../world/verdict';
 import { apart, type ArenaView, type Corner, type Outcome, type Round, type Side } from '../../world/versus';
@@ -12,7 +13,7 @@ import { Meter } from '../parts/Meter';
 import { Menu } from '../screens/Menu';
 import type { Notice } from '../hub/Frame';
 import { clock, count, sideOf } from '../WorldBout';
-import { beside, useDevice } from '../WorldRivals';
+import { beside, termsOf, useDevice } from '../WorldRivals';
 import { kept, useWords } from '../words';
 import { RankChange, rankedOrder, verdictOn } from './Ranked';
 import { useRematch } from './rematch';
@@ -269,7 +270,8 @@ export function Result({ last, me, hero, counted, view, touch, open, busy, level
     ? t(last.winner === side ? 'arena.victory' : 'arena.defeat')
     : t(last.winner === null ? 'arena.drawn' : last.winner === side ? 'arena.won' : 'arena.lost', wins);
   const search = () => {
-    send(last.ranked ? rankedOrder(blade, device) : `vs:open:${blade}${last.even ? ':even' : ''}${device}`);
+    const terms = { even: !!last.even, calling: last.sides[side].calling };
+    send(last.ranked ? rankedOrder(blade, device) : `vs:open:${blade}${termsOf(hero, terms)}${device}`);
     close();
   };
   const enter = (e: KeyboardEvent) => {
@@ -292,6 +294,9 @@ export function Result({ last, me, hero, counted, view, touch, open, busy, level
             <h2 className="result__title display" id="result-title">
               {title}
             </h2>
+            {last.even && picksClass(hero) && (
+              <p className="result__soft">{t('arena.asClasses', { mine: t(`glossary.${last.sides[side].calling}`), theirs: t(`glossary.${foe.calling}`) })}</p>
+            )}
             <p>{why(t, last, side, me, name, counted)}</p>
           </header>
           {last.rounds.length > 0 && <Rounds rounds={last.rounds} side={side} />}

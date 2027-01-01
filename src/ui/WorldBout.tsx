@@ -5,7 +5,7 @@ import { useT } from '../i18n/useT';
 import { hasArts, numbersOf } from '../world/bouts';
 import { setsIn } from '../world/journey';
 import { current, type Family, type Hero } from '../world/build';
-import { wearing, type DuelView, type Pairing, type Rival, type Round, type Side } from '../world/versus';
+import { wearing, type ArenaView, type DuelView, type Pairing, type Rival, type Round, type Side } from '../world/versus';
 import { charmName, weaponName } from '../world/compare';
 import { thing } from '../world/say';
 import { Key } from './parts/Button';
@@ -22,6 +22,9 @@ export const facing = (match: Pairing, me: string) => {
   const side = sideOf(match, me);
   return [match.sides[side], match.sides[1 - side]] as const;
 };
+/** As whom somebody fights at the moment, which with equal numbers need not be what they are. */
+export const classOn = (view: ArenaView | undefined, me: string | undefined) =>
+  view?.match && me !== undefined ? facing(view.match, me)[0].calling : undefined;
 /** A machine and a shadow are called what they are, and a shadow only then after whoever lends it their name. */
 export const nameIn = (t: Say, { shade, machine }: Pick<Pairing, 'shade' | 'machine'>, { name }: Pick<Rival, 'name'>) =>
   machine ? t('arena.machine') : !shade ? name : name ? t('arena.shadowOf', { name }) : t('arena.shadow');
