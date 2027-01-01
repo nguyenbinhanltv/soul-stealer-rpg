@@ -3,7 +3,7 @@ import { flags } from '../flags';
 import { BIOME_ORDER, isBoss, LANTERNS } from '../game/config';
 import { clamp } from '../game/math';
 import { STAGES } from '../game/sealTable';
-import type { AttackId, BiomeId, BladeArchetype, CallingId, CutForm, DamageSource, GameEvent, LordKind } from '../game/types';
+import type { AttackId, BiomeId, BladeArchetype, CallingId, CutForm, DamageSource, GameEvent, LordKind, SimState, TelegraphState } from '../game/types';
 import * as fist from '../world/crafts/fist';
 import * as seal from '../world/crafts/seal';
 import type { Heard } from '../world/frames';
@@ -17,6 +17,8 @@ export interface Cue {
   gain?: number;
   /** Where it happened; left out for sounds that belong to no place. */
   x?: number;
+  /** Seconds to wait before it. */
+  after?: number;
 }
 
 /** Semitones above the root. Each has the fifth, so fanfares fit all four. */
@@ -43,6 +45,25 @@ const TELLS: Partial<Record<AttackId, SoundName>> = {
   cleave: 'steel', cut: 'steel', sweep: 'steel', lash: 'steel',
   barrage: 'embers', spit: 'embers', fires: 'embers',
 };
+/** What is drawn by something other than a foe who winds up, or by one who has wound up already, is heard from the moment it is drawn. */
+const DRAWN: Record<TelegraphState['shape'], SoundName> = { circle: 'quake', line: 'draft', sector: 'steel' };
+const LATE: ReadonlySet<AttackId> = new Set<AttackId>(['art', 'jets']);
+/** How loud a bolt or a spear is that does not come down on him. */
+const ASTRAY = 0.5;
+/** No voice is drawn out further than this. For a longer one it waits. */
+const SLOWEST = 0.6;
+const swell = (seconds: number) => clamp(STRUCK / seconds, SLOWEST, 2);
+
+/** The voice of a mark on the ground that no event tells of, loudest when it strikes. Null if it has one already, or is a light one. */
+export function cueForMark({ ownerId, shape, x, z, radius, time, duration }: TelegraphState, { omen, ordeal, army, enemies, player }: Readonly<SimState>): Cue | null {
+  const left = duration - time, rate = swell(left), after = Math.max(0, left - STRUCK / SLOWEST);
+  const sky = ownerId === ordeal?.ownerId || (omen?.id === 'storm' && ownerId === omen.ownerId);
+  if (sky || ownerId === army?.id)
+    return { sound: sky ? 'charge' : 'quake', rate, after, gain: Math.hypot(x - player.x, z - player.z) < radius + 0.5 ? 1 : ASTRAY, x };
+  const attack = enemies.find(({ id }) => id === ownerId)?.attack;
+  return attack && LATE.has(attack) ? { sound: DRAWN[shape], rate, after, x } : null;
+}
+
 /** Seconds the warning takes to swell. A quicker attack sounds higher and more urgent. */
 const SWELL = 0.55;
 /** How much louder a heavy attack is that nobody can see, and how loud a light one, which is silent otherwise. */
@@ -128,8 +149,8 @@ function moved({ skill, stage, family, x }: Extract<GameEvent, { type: 'act' }>)
   return { sound: name, rate, gain, x };
 }
 
-/** `unseen`: it happens beyond the edge of the picture. `calling`: of whoever plays. */
-export function cueFor(event: GameEvent, unseen = false, calling: CallingId = 'sword'): Cue | null {
+/** `unseen`: it happens beyond the edge of the picture. `calling`: of whoever plays. `lands`: seconds until the mark of a wind-up strikes, which for a leap is later than its end. */
+export function cueFor(event: GameEvent, unseen = false, calling: CallingId = 'sword', lands = 0): Cue | null {
   const rates = RATES[calling];
   switch (event.type) {
     case 'act':
@@ -178,7 +199,7 @@ export function cueFor(event: GameEvent, unseen = false, calling: CallingId = 's
     case 'wardBreak':
       return { sound: 'frost', rate: 1.35, gain: 0.8, x: event.x };
     case 'core':
-      return { sound: 'warn', rate: SWELL / event.duration, x: event.x };
+      return flags.overhead ? { sound: 'quake', rate: swell(event.duration), x: event.x } : { sound: 'warn', rate: SWELL / event.duration, x: event.x };
     case 'slip':
       return { sound: 'dash', rate: 0.6, gain: 1.2, x: event.x };
     case 'devour':
@@ -389,10 +410,10 @@ export function cueFor(event: GameEvent, unseen = false, calling: CallingId = 's
       return { sound: 'toggle', rate: event.enabled ? 1 : 0.75 };
     case 'enemyWindup': {
       // What he cannot see he has to hear, the light ones as well.
-      const tell = flags.tells ? TELLS[event.attack] : undefined, sound = tell ?? WARNINGS[event.attack] ?? (unseen ? 'warn' : undefined);
+      const tell = flags.tells && !(flags.overhead && LATE.has(event.attack)) ? TELLS[event.attack] : undefined, sound = tell ?? WARNINGS[event.attack] ?? (unseen ? 'warn' : undefined);
       if (!sound) return null;
       // A tell rises for as long as they wind up, so whoever listens knows when.
-      const rate = tell ? clamp(STRUCK / event.duration, 0.6, 2) : sound === 'warn' ? clamp(SWELL / event.duration, 0.6, 1.6) : 0.5;
+      const rate = tell ? swell(Math.max(event.duration, lands)) : sound === 'warn' ? clamp(SWELL / event.duration, 0.6, 1.6) : 0.5;
       const cue: Cue = { sound, rate, x: event.x };
       return unseen ? { ...cue, gain: WARNINGS[event.attack] ? UNSEEN.heavy : UNSEEN.light } : cue;
     }
@@ -439,7 +460,9 @@ export function cueFor(event: GameEvent, unseen = false, calling: CallingId = 's
       if (rates && !event.hostile) return null;
       return { sound: 'boom', rate: event.hostile ? 0.85 : 1, x: event.x };
     case 'artDraw':
-      return event.round ? { sound: 'warn', rate: 0.6, gain: 0.7, x: event.x } : { sound: 'boom', rate: 0.7, gain: 1.2, x: event.x };
+      // His sword goes into the ground. The figures themselves are heard as marks.
+      if (event.round) return flags.overhead ? null : { sound: 'warn', rate: 0.6, gain: 0.7, x: event.x };
+      return { sound: 'boom', rate: 0.7, gain: 1.2, x: event.x };
     case 'artStrike':
       return ART_STRIKES[event.season];
     case 'waveStart':

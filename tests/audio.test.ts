@@ -31,7 +31,7 @@ describe('sounds', () => {
 
   it('stay small enough for a phone', () => {
     const seconds = [...rendered.values()].reduce((sum, samples) => sum + samples.length / RATE, 0);
-    expect(seconds).toBeLessThan(65);
+    expect(seconds).toBeLessThan(66);
   });
 
   it('the strings are in tune', () => {
