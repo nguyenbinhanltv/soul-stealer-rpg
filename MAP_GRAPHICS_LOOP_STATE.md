@@ -129,7 +129,7 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 | 10 | Lôi Đài: cảnh quanh sàn (A4) | A4 7,8 → 8,6 | `60dd1044` |
 | 11 | Thế Giới Mở và Tháp: cây anh đào (W10, kéo theo T3) | W10 8,0 → 8,5 · T3 8,2 → 8,3 | `589eda01` |
 | 12 | Thế Giới Mở và Tháp: bệ đá của chuông lớn (W6) | W6 8,0 → 8,5 | `41e9b7f0` |
-| 13 | Tháp: nước dâng của Giao Long (T8) | T8 7,8 → 8,6 | `COMMIT13` |
+| 13 | Tháp: nước dâng của Giao Long (T8) | T8 7,8 → 8,6 | `e2358b6b` |
 
 ### Vòng 0 · mốc gốc
 

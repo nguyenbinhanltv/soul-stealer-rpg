@@ -4,6 +4,8 @@ import pivots from './pivots.json';
 
 export const tau=Math.PI*2;
 const sides=[-1,1] as const;
+/** Who turns a tool over in the hand: behind every arm of theirs comes its wrist, see strikes.ts. */
+export const TOOLS:readonly Role[]=['brush','painter','jester','strongman','keeper'];
 export interface Pose {
   age: number;
   stride: number;
@@ -121,6 +123,7 @@ function artisan(b:Bone[],p:Pose,role:Role,elite:boolean){
     const power=.84*p.ready-.98*p.hit;
     b[id++].rotation.set(-raise*power+.16*s*p.moving*p.stride+.09*Math.sin(p.age*3+s),
       s*(.32*p.ready-.7*p.hit),s*(.15+p.ready*(sleeve?.9:.4)-.21*p.weary));
+    if(TOOLS.includes(role))id++;
   }
   if(role==='fan'){
     b[id].rotation.y=-.47+.65*p.ready;

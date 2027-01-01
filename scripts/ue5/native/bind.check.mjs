@@ -73,7 +73,7 @@ it('reconstructs all source skins including the thirteen non-root meshes', async
   }
   assert.equal(Object.keys(results).length, 14);
   assert(results.ronin);
-  assert.equal(Object.values(results).reduce((n, row) => n + row.vertices, 0), 161498);
+  assert.equal(Object.values(results).reduce((n, row) => n + row.vertices, 0), 161738);
   assert.deepEqual(Object.keys(results).filter(id => results[id].maxPrimitive > 64), ['fox', 'giant', 'ronin']);
   if (process.env.HK_BIND_REPORT === '1') console.table(results);
 });

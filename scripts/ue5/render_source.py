@@ -754,6 +754,12 @@ SAVAGE = {
         ("dressed(kind, familyOf(kind) === 'pierce' ? { ...RIMS, M_Cloth: PAPER } : RIMS));",
          "familyOf(kind) === 'pierce' ? { ...RIMS, M_Cloth: PAPER } : RIMS);"),
     ],
+    # The crags of a stone brute glow in the colour of a warning, see slabs.ts.
+    'vfx/growths': [
+        ('shape: BufferGeometry, heat?: Color);', 'shape: BufferGeometry);'),
+        ('shape?: BufferGeometry, heat = HEAT[kind]) {', 'shape?: BufferGeometry) {'),
+        ('uHeat: { value: heat }', 'uHeat: { value: HEAT[kind] }'),
+    ],
 }
 
 

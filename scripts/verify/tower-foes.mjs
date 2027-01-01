@@ -1,7 +1,9 @@
 /** What the foes and lords of the Tower look like, for the loop in TOWER_ENTITIES_LOOP_STATE.md. Every foe is called out alone with a fixed seed and steps on by the clock
  * of the rules alone, so two builds show the very same moments: each of its attacks from the warning to the recovery, close by and as the game shows it, its body from four
  * sides, how it is struck, reels and dies, and a dense wave with what that costs. Needs a build of the page.
- *   node scripts/verify/tower-foes.mjs --kinds husk,brute [--what attacks,body,falls,wave,leaks] [--web dist] [--name before-] [--try=-flag] [--season winter] [--quality high] [--attacks slam]
+ *   node scripts/verify/tower-foes.mjs --kinds husk,brute [--what attacks,body,falls,elites,crafts,wave,leaks] [--web dist] [--name before-] [--try=-flag] [--season winter] [--quality high] [--attacks slam]
+ * `crafts` takes the foes of the four workshops by their role, as in --kinds marten,painter,jester-elite --what crafts.
+ * There --stand 0,6 says where the ronin is, and --then 0,-5.5 where they go as soon as the blow has fallen.
  * With --after 2,5,9 an attack is shown that many ticks after it was let go, and larger; --yaw turns the near view.
  * Contact sheets and numbers are left in artifacts/tower-foes. */
 import assert from 'node:assert/strict';
@@ -14,7 +16,7 @@ const text = (value) => ({ type: 'string', default: value });
 const { values } = parseArgs({
   options: {
     ...{ kinds: text('husk'), what: text('attacks'), web: text('dist'), name: text(''), try: text(''), season: text('spring') },
-    ...{ quality: text('high'), attacks: text(''), seconds: text('40'), out: text('artifacts/tower-foes'), pages: text('1'), size: text('1280x720'), trait: text(''), phase: text('1'), after: text(''), yaw: text('1.05') },
+    ...{ quality: text('high'), attacks: text(''), seconds: text('40'), out: text('artifacts/tower-foes'), pages: text('1'), size: text('1280x720'), trait: text(''), phase: text('1'), after: text(''), stand: text(''), then: text(''), yaw: text('1.05') },
   },
 });
 const [width, height] = values.size.split('x').map(Number);
@@ -232,6 +234,11 @@ const SCENES = {
       sim.show({ sort: 'foe', kind: o.kind }, false);
       for (let i = 0; i < 170; i++) await t.step(i > 165);
       const foe = t.foe(o.kind);
+      if (o.trait) {
+        // The book knows no elites.
+        Object.assign(foe, { trait: o.trait, radius: foe.radius * 1.2, height: foe.height * 1.2 });
+        for (let i = 0; i < 90; i++) await t.step(i > 80);
+      }
       const size = o.near ?? Math.max(1.3, foe.height), tiles = [];
       sim.state.player.x = 99;
       for (const [words, yaw, pitch, far, lift] of [['front', 0, 0.12, 2.9, 0.5], ['three quarters', 0.8, 0.2, 2.9, 0.5], ['side', Math.PI / 2, 0.12, 2.9, 0.5], ['back', Math.PI * 0.85, 0.2, 2.9, 0.5], ['face', 0.35, 0.05, 1.35, 0.78], ['from above', 0.4, 0.82, 3.2, 0.45]]) {
@@ -240,6 +247,139 @@ const SCENES = {
         tiles.push({ picture, crop: [(picture.width - w) / 2, 0, w, picture.height], words });
       }
       return { sheet: t.sheet([{ tiles: tiles.slice(0, 3) }, { tiles: tiles.slice(3) }], [528, 480], `${o.kind} · ${o.season} · ${o.quality} ${o.try}`) };
+    }, options),
+
+  /** One of each trait among three others, as the game shows it and from close by: how it stands, and what it does by its trait. */
+  elites: (page, options) =>
+    page.evaluate(async (o) => {
+      const t = window.tools, { sim } = window.__HON_KIEM__, rows = [];
+      for (const trait of ['aegis', 'volatile', 'shade']) {
+        await t.begin({ ...o, trait });
+        const { enemies, player } = sim.state;
+        enemies.length = 0;
+        Object.assign(player, { x: 0, z: 3.4, facing: Math.PI });
+        const id = sim.debug.spawn(o.kind, 0, -1.2, trait), it = () => sim.state.enemies.find((e) => e.id === id);
+        for (const [x, z] of [[-2.4, -2.2], [2.5, -2], [0.4, -3.6]]) sim.debug.spawn('husk', x, z);
+        const far = [], close = [];
+        let spot = { x: 0, y: 0, z: 0 };
+        const shoot = (words) => {
+          const foe = it();
+          if (foe) spot = { x: foe.x, y: foe.y, z: foe.z };
+          const picture = t.look(), w = picture.height * 1.34;
+          far.push({ picture, crop: [(picture.width - w) / 2, 0, w, picture.height], words: `${trait}: ${words}` });
+          const near = t.look({ at: [spot.x, 0.9, spot.z], yaw: 0.5, pitch: 0.32, far: 7.5 });
+          close.push({ picture: near, crop: [(near.width - w) / 2, 0, w, near.height], words: 'close' });
+        };
+        // They stand still: how it strikes is another scene.
+        const hold = () => sim.state.enemies.forEach((e) => { if (e.anim === 'idle' || e.anim === 'move' || e.anim === 'windup') Object.assign(e, { anim: 'idle', attack: null, animTime: 0, animDuration: 0, rest: 9, vx: 0, vz: 0 }); });
+        for (let i = 0; i < 110; i++) { await t.step(i > 100); sim.state.telegraphs.length = 0; hold(); }
+        shoot('stands');
+        const wait = async (ticks) => { for (let i = 0; i < ticks; i++) { await t.step(i > ticks - 8); sim.state.telegraphs = sim.state.telegraphs.filter(({ ownerId }) => !sim.state.enemies.some((e) => e.id === ownerId)); hold(); } };
+        if (trait === 'shade') {
+          Object.assign(it(), { slipRest: 0, x: 0, z: -3, px: 0, pz: -3 });
+          for (let i = 0; i < 400 && it()?.anim !== 'slip'; i++) { await t.step(i % 4 === 0); if (it() && it().anim !== 'slip') Object.assign(it(), { rest: 0, slipRest: 0 }); }
+          for (const [ticks, words] of [[10, 'slips +10'], [20, '+30'], [22, '+52'], [14, '+66'], [12, '+78']]) { for (let i = 0; i < ticks; i++) await t.step(i > ticks - 8); shoot(words); }
+        } else {
+          const foe = it();
+          foe.hp = 1;
+          Object.assign(player, { x: foe.x, z: foe.z + 1.5, facing: Math.PI });
+          for (let i = 0; i < 240 && it()?.anim !== 'death' && it(); i++) { sim.state.player.autoSlash = true; window.__HON_KIEM__.app.frame(1 / 60, false); }
+          Object.assign(player, { x: 0, z: 5 });
+          for (const [ticks, words] of trait === 'aegis' ? [[2, 'falls +2'], [6, '+8'], [10, '+18'], [16, '+34'], [30, '+64']] : [[20, 'falls +20'], [36, '+56'], [18, '+74'], [6, '+80'], [8, '+88']]) { await wait(ticks); shoot(words); }
+        }
+        rows.push({ tiles: far }, { tiles: close });
+      }
+      return { sheet: t.sheet(rows, [370, 276], `${o.kind} · ${o.season} · ${o.quality} ${o.try}`) };
+    }, options),
+
+  /** Somebody of a workshop: each of their works from the warning to the rest after it, and how they reel and die. */
+  crafts: (page, options) =>
+    page.evaluate(async (o) => {
+      const t = window.tools, { app, sim } = window.__HON_KIEM__, rows = [], [role, elite] = o.kind.split('-');
+      const site = Object.entries({ paper: ['marten', 'brush', 'painter'], kiln: ['fan', 'beetle', 'potter'], puppet: ['buffalo', 'jester', 'master'], drum: ['stork', 'strongman', 'keeper'] }).find(([, all]) => all.includes(role))[0];
+      const lord = ['painter', 'potter', 'master', 'keeper'].includes(role);
+      t.seed(77);
+      app.start();
+      await t.turn(o.season);
+      let id = 0;
+      const it = () => sim.state.enemies.find((e) => e.id === id);
+      const seek = async () => {
+        for (const step of lord ? [5] : elite ? [4] : [3, 2, 4, 1]) {
+          app.startWorkshop({ site, step, biome: o.season, calling: 'sword', seed: 321 });
+          sim.debug.setInvulnerable(true);
+          for (let i = 0; i < 1500; i++) {
+            await t.step(i % 120 === 119);
+            const foe = sim.state.enemies.find((e) => e.workshopRole === role && !!e.workshopElite === !!elite && e.anim !== 'spawn');
+            if (foe) return foe.id;
+          }
+        }
+      };
+      id = await seek();
+      if (!id) throw Error('Nobody of that role came');
+      if (+o.phase === 2) sim.debug.hurtBoss(0.55);
+      const alone = async (drawn) => {
+        await t.step(drawn);
+        const { enemies, player } = sim.state;
+        for (let i = enemies.length; i--; ) if (enemies[i].id !== id) enemies.splice(i, 1);
+        Object.assign(player, { hp: player.maxHp });
+        const spot = (o.fell && o.then) || o.stand;
+        if (spot) [player.x, player.z] = spot.split(',').map(Number);
+        const foe = it();
+        if (foe && foe.anim !== 'death' && !o.dying) foe.hp = Math.max(foe.hp, foe.maxHp * (+o.phase === 2 ? 0.4 : 0.9));
+      };
+      const shoot = (row, words) => {
+        const foe = it(), { player } = sim.state, game = t.look(), { camera: v } = app;
+        const middle = v.position.clone().set((foe.x + player.x) / 2, foe.height * 0.35, (foe.z + player.z) / 2).project(v);
+        const h = game.height * (lord ? 0.9 : 0.72), w = Math.min(game.width, h * 1.45);
+        const x = Math.min(game.width - w, Math.max(0, ((middle.x + 1) / 2) * game.width - w / 2)), y = Math.min(game.height - h, Math.max(0, ((1 - middle.y) / 2) * game.height - h / 2));
+        row[0].push({ picture: game, crop: [x, y, w, h], words });
+        const near = t.look({ at: [foe.x, foe.y + foe.height * 0.5, foe.z], yaw: foe.facing + +o.yaw, pitch: 0.2, far: Math.max(1, foe.height) * 3.3 }), nw = near.height * 1.45;
+        row[1].push({ picture: near, crop: [(near.width - nw) / 2, 0, nw, near.height], words: 'close' });
+      };
+      const told = [], costs = { calls: 0, triangles: 0 }, seen = new Set(), wanted = o.attacks ? o.attacks.split(',') : null;
+      for (let i = 0; i < o.seconds * 60 && seen.size < (lord ? 4 : 1); i++) {
+        await alone(i % 30 === 0);
+        const foe = it();
+        if (!foe) break;
+        const cast = foe.anim === 'windup' && sim.state.workshop.casts.find((c) => c.owner === id);
+        if (!cast || seen.has(cast.move) || foe.animTime > 0.05) continue;
+        seen.add(cast.move);
+        if (wanted && !wanted.includes(cast.move)) continue;
+        const lasts = cast.due - sim.state.workshop.clock, row = [[], []], moments = [0.12, 0.5, 0.92].map((s) => [Math.round(lasts * s), `${cast.move} ${Math.round(s * 100)} % of ${(lasts / 60).toFixed(2)} s`]);
+        if (o.after) moments.length = 0;
+        for (const n of o.after ? o.after.split(',').map(Number) : [1, 5, 11, 20, 34]) moments.push([lasts + n, `+${n}`]);
+        for (let tick = 1; tick <= moments.at(-1)[0]; tick++) {
+          o.fell = tick > lasts;
+          const now = moments.find(([at]) => at === tick);
+          await alone(!!now || moments.some(([at]) => at - tick < 4 && at > tick));
+          if (tick > lasts) {
+            app.renderer.info.reset();
+            app.frame(0, true);
+            const { calls, triangles } = app.renderer.info.render;
+            Object.assign(costs, { calls: Math.max(costs.calls, calls), triangles: Math.max(costs.triangles, triangles) });
+          }
+          if (now && it()) shoot(row, `${now[1]}${row[0].length ? '' : ` ${role}`} ${it().anim}`);
+        }
+        rows.push({ tiles: row[0] }, { tiles: row[1] });
+        told.push(`${cast.move} ${lasts}`);
+      }
+      if (!wanted) {
+        const row = [[], []], foe = it();
+        for (let i = 0; i < 20; i++) await alone();
+        Object.assign(foe, { anim: 'stagger', animTime: 0, animDuration: 1.1, attack: null, flash: 1 });
+        for (let i = 1; i <= 34; i++) { await alone(true); if (i === 4 || i === 14 || i === 34) shoot(row, `reels +${i}`); }
+        o.dying = true;
+        for (let i = 0; i < 900 && it() && it().anim !== 'death' && !it().kneels; i++) {
+          const e = it();
+          if (i % 50 === 0) e.hp = 1;
+          Object.assign(sim.state.player, { x: e.x, z: e.z + 1.5, facing: Math.PI });
+          sim.state.player.autoSlash = true;
+          app.frame(1 / 60, false);
+        }
+        for (let i = 1; i <= 50 && it(); i++) { await alone(true); if ([2, 10, 20, 32, 48].includes(i) && it()) shoot(row, `dies +${i} ${it().anim}`); }
+        rows.push({ tiles: row[0] }, { tiles: row[1] });
+      }
+      return { sheet: t.sheet(rows, o.after ? [560, 386] : [290, 200], `${o.kind} · ${o.season} · ${o.quality} ${o.try}`), told, costs: { ...costs, programs: app.renderer.info.programs.length, mb: +(app.memory.report().total / 1e6).toFixed(1) } };
     }, options),
 
   /** How it rises, is struck, reels and dies. */

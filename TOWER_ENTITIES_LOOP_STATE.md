@@ -68,30 +68,30 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | husk | 8 | 8.5 | 8.5 | 8.5 | 9 | 7.0 | **8.5** | Was: hardly any stroke, and it ran against the hand |
 | wisp | 8.5 | 8.5 | 8.5 | 8.5 | 9 | 7.4 | **8.6** | Done; drift and idle are plain |
 | kasa | 8.5 | 8 | 8.5 | 8.5 | 9 | 7.7 | **8.5** | Paper without fibre; the leg is a plain tube |
-| brute | 8.5 | 8.5 | 8.5 | 7.5 | 8.5 | 8.3 | 8.3 | Ring and cracks like those of others |
-| toad | 9 | 8 | 8 | 8.5 | 8.5 | 7.4 | 8.4 | The leap lands in dust only and leaves no mark |
-| spider | 9 | 8.5 | 8 | 8.5 | 8 | 8.4 | 8.4 | Landing leaves little |
+| brute | 8.5 | 8.5 | 8.8 | 8.7 | 8.5 | 8.3 | **8.6** | Seen from above its moss hides the face |
+| toad | 9 | 8 | 8.6 | 8.5 | 8.5 | 7.4 | **8.5** | Done; the crouch could be deeper |
+| spider | 9 | 8.5 | 8.5 | 8.5 | 8 | 8.4 | **8.5** | Done; twenty-two bones for each of a dozen |
 | mada | 8.5 | 8.5 | 8.5 | 9 | 9 | 7.4 | **8.7** | Done; linen on her shoulders still takes much of the spring's pink |
 | gate | 9 | 8.5 | 8.5 | 8.5 | 8 | 8.0 | **8.5** | Done; eighteen thousand triangles and six draws are much for one foe |
-| elites | – | – | – | – | – | – | – | Not judged yet |
+| elites | 8.7 | 8.5 | 8.7 | 8.8 | 8.5 | 8.3 | **8.6** | Done; the break of a shield is still a plain ring |
 | warden | 8.5 | 9 | 8.5 | 8.5 | 8.5 | 7.8 | **8.6** | Cleave done; barrage, leap and summon not looked at in the second phase |
 | rival | 9 | 8.5 | 8.5 | 9 | 8.5 | 7.3 | **8.7** | Lining of the coat still a little pale from one side; swarm and art not judged yet |
 | dragon | 8.5 | 8.5 | 8.5 | 9 | 8 | 7.9 | **8.5** | The coil closes with little more than a ring; mane from behind is a few slabs |
 | giant | 9 | 8.5 | 8 | 8.5 | 7.5 | 8.3 | 8.3 | Dust of the sweep thin |
-| fox | 8.5 | 8 | 8 | 8.5 | 8 | 7.8 | 8.2 | Pounce and lash leave light but no furrow; rump bare under the tails |
-| workshop foes and lords | 9 | – | – | – | – | – | – | Portraits seen, blows not judged yet |
+| fox | 8.7 | 8.7 | 8.6 | 8.8 | 8 | 7.8 | **8.6** | Nine simulated tails cost more than any other foe; lash and fires keep their old clips |
+| paper mill: marten, brush, painter | 9 | 8.6 | 8.7 | 9 | 9 | 7.9 | **8.9** | The brush of the painter still passes through the sleeve at the lowest point |
+| kiln: fan, beetle, potter | 9 | 8.5 | 8.8 | 9 | 9 | 7.9 | **8.9** | The fan bearer is small beside the flames |
+| theatre: buffalo, jester, master | 9 | 8.5 | 8.6 | 9 | 9 | 7.8 | **8.8** | The puppets on the master's poles do not swing |
+| drums: stork, strongman, keeper | 9 | 8.7 | 8.7 | 9 | 9 | 8.0 | **8.9** | The red waves are quieter than the blue ones |
 
 ## Queue
 
 Lords and frequent foes first, then the lowest score.
 
-1. fox, toad: marks of the pounce and the lash
-2. elites: judge, then the weakest
-3. workshop foes: judge, then the weakest
-4. warden: barrage, leap, summon in the second phase
-5. rival: swarm and art
-6. dragon: the coil
-7. giant, brute, spider: the last tenths
+1. warden: barrage, leap, summon in the second phase
+2. rival: swarm and art
+3. dragon: the coil
+4. giant: dust of the sweep, and what it costs
 
 ## Notes for whoever goes on
 
@@ -279,3 +279,151 @@ Lords and frequent foes first, then the lowest score.
 **Numbers.** Same triangles and draws (17,920, 6); spring at high: mixed wave 149 (152) calls against 146 (152) before the loop, 156 programs, 179.0 MB against 178.9, six climbs without growth after the fourth (one texture of the fourth floor). P95 15.4 ms against 20.4 under the load of other sessions, so no verdict.
 
 **Seen in** spring high, winter high. Not seen: the wind over the ronin himself (the veil is worked out, not looked at), low quality, a real phone.
+
+### 12 · fox, toad, spider: how they come down (effect)
+
+**Weakness.** Three foes that have nothing in common leap in the same way, and all three landed in the same dust, ring and web of cracks. Nothing on the stone told who had been there. The tails of the fox came down with fire, and two frames later nothing was left of it.
+
+**Research.** A mark on the ground that outlives the blow tells where the reach was, and a mark of its own tells whose it was. Ink laid flat under the red fields (order of `ORDER`) makes a warning stronger and never hides one. The pictures are in the brush sheet already, so there is no new program, texture or draw.
+
+**What changed.** The fox leaves as many strokes as she has tails, in a fan behind her, the middle ones first, and both forepaws tear four furrows each. The toad leaves a blot that is thrown out in seven directions, and a crown of water. The spider leaves eight legs, each with its cut in the stone. Each tail that whips down leaves a long furrow that glows and cools. Cracks under fox and spider are gone; the heavy toad keeps them. A foe that lands on the ronin is pushed aside in the same tick, so it is looked for within a metre.
+
+**Files.** `src/render/vfx/pounces.ts` (new), `scars.ts`, `index.ts`. Nothing of the rules. All of it behind `savage`.
+
+**Seen.** Landing at 28 to 64 ticks after the leap, in spring at high and in winter at low, before and after from the same seed. Lash before and after in spring.
+
+**Numbers.** Autumn at high: twelve toads 127 (P95 134) calls, mixed wave 149 (156) against 149 (152) in round 11, 156 programs, 182.5 MB. Six climbs: no growth after the fourth. Frame times were taken under the load of other sessions: P50 11.6 ms with twelve toads against 8.7 ms in the empty arena. Apple Silicon: not measured.
+
+**Not seen.** The maze of the fox with its copies, a real phone.
+
+### 13 · elites: what they are made of (material, effect)
+
+**Weakness.** First judged now: 8, 8.4, 8, 8.4, 8.5, so 8.3. One that will burst was wrapped in a fog of orange light as large as itself, which hid the very body it should tell of. One that shields the others wore a golden rim and nothing else once its banner was out of the picture. A shade that stood still was a foe with a pink edge.
+
+**Research.** A trait has to be read from the body at any angle and distance, so it belongs into its material. The worn material has the place at rest and the noise already. One uniform more is no new program: all bodies of the crowd share one source, and a branch on a uniform costs those without a trait next to nothing. Joining a broken bowl with gold (kintsugi) is the picture for whoever holds the others together.
+
+**What changed.** Cracks run out from the heart of a volatile one, wide and white hot there and as thin as hair at its hands. They beat with its heart, and what lies round them is burnt to coal. The fog is a third of what it was. An aegis is a body that broke once and was joined with gold: thin seams of metal all over it. A shade is seven tenths ink. Fire and gold go out in the first 0.4 s of a death. The same works on stone, paper, warts, shell and cloth.
+
+**Files.** `src/render/actors/hides.ts` (`SEAMS`, `bears`), `enemies.ts`, `src/render/vfx/traits.ts`, `scripts/verify/tower-foes.mjs` (scene `elites`, and `--trait` for the portraits, which did not work before). Nothing of the rules. All of it behind `savage`; the record of the desktop build is untouched.
+
+**Seen.** Stone demon and husk in spring, umbrella, toad, spider and drowned woman in autumn, all at high: each trait standing, broken, bursting and slipping.
+
+**Numbers.** 156 programs as before. Mixed wave 149 (P95 156) calls, 179.1 MB, no growth after the fourth climb. The PC was full (3.4 GB of memory free, two other sessions with browsers and Blender): P50 19.1 ms for the mixed wave against 18.2 ms for the empty arena, so the share of the foes is about 1 ms. Apple Silicon: not measured.
+
+**Not seen.** Elites at low quality and in winter, several elites at once, a real phone.
+
+### 14 · paper mill: a stroke that is there when it falls (effect)
+
+**Weakness.** All four workshops judged for the first time, with a new scene that plays every work of a role from the warning to the rest after it. The warnings are the best of the whole Tower. Then the time is up, the red goes out, and nothing at all is seen: no stroke, no fire, no dust. The loop asks for four phases, and here three of them were missing. The rules send no event for these blows, so nobody drew them. Paper, kiln, theatre: V 5.5. Drums: 6, for a thin ring.
+
+**Research.** The rules stay as they are, so the blow has to be read off: a cast that is gone although its time had come has fallen, one that is gone earlier was stopped. In ink painting the gesture is the blow: the brush is set down round and thick, runs in a tenth of a second and lifts off in hairs. Ink then dries, it does not shine; anything that stays red for longer than a blink would be taken for a warning. Hence the light goes out with e^-7t and only the black stays.
+
+**What changed.** The line of the brush lies across the mill, 22 m in 0.11 s, with spray beside it and scraps of paper. Where a channel has washed it out it is open, as the warning promised. The sweep of the lord is one turn of a great brush from side to side. His slam is a circle in one breath, just as wide as the blow was, with his seal in cinnabar in it. The marten used to stand six metres further on from one tick to the next: now a streak leads to it, thin where it set out and thick where it is, with wet paws to both sides.
+
+**Files.** New: `src/render/vfx/crafts.ts`. `src/render/vfx/index.ts`, `scripts/verify/tower-foes.mjs` (scene `crafts`). Nothing of the rules, all behind `savage`, the record of the desktop build untouched.
+
+**Seen.** Painter in spring and autumn at high and in winter at low; marten and brush in spring and autumn.
+
+**Numbers.** In the mill, autumn, high: 71 calls with the blow on the ground, 68 without it. 163 programs and 194 MB with and without. Lines go into the batch of strokes that is there already; nothing is made anew while drawing.
+
+**Not seen.** The echo of the second phase beside another line, a real phone.
+
+### 15 · kiln: fire runs out of the fan and leaves soot (effect)
+
+**Weakness.** The fan of the kiln opens, the cone of the warning fills with red, and when the fire comes there is none. The jar of the potter is thrown without a jar, his poker is drawn through the embers without embers.
+
+**Research.** Fire seen from above is no flat cone: it runs in tongues that part, sway and lick at different lengths, its front is hot and what it has passed is soot at once. In ink it is drawn from its root, black below and light only in the gaps. The tip has to run in the time the rules take for the blow, so the eye sees from where to where; what stays must be dark, for the next warning is laid over it.
+
+**What changed.** Five tongues out of the fan, seven out of the lord's, each with its own length and sway, run to the edge in 0.2 s. Along them flames leap up with the same mark that stone and water are thrown up with, sparks rise, and soot stays for a second and a half. The lord's poker draws one thick stroke and throws embers off its end. His jar breaks into clay and glaze from half way out, with cracks of fire under it. The beetle spits soot where the plates leave it. The fire is more yellow than any warning and lies under the red of the next one.
+
+**Taken back on the way.** Tongues as straight stripes (looked like a searchlight). Flames from the marks for feathers (looked like feathers). Blocks with a broken side that glows: their light is the blue of the ronin. Sherds thrown from the middle: they pass in front of the ronin, who then shines through in blue.
+
+**Files.** New: `src/render/vfx/crafts/kiln.ts`. What was `crafts.ts` is now `crafts/index.ts` (who has fallen), `crafts/lines.ts` (the strokes) and `crafts/paper.ts`.
+
+**Seen.** Fan, beetle and potter in autumn at high, in winter at low and at high.
+
+**Numbers.** Autumn, high: 101 calls at the most with the fire, 93 without it, of 147. Winter, low: 59 of 105. 162 and 159 programs, 192 and 127 MB, the same as without.
+
+**Not seen.** Two cones at once in the second phase, a real phone.
+
+### 16 · puppet theatre: strings, pegs and wheels (effect)
+
+**Weakness.** The warning on the rails is a marvel, 2.4 s of a red way with a turntable in it. Then the buffalo stands at the other end and nobody has seen it pass. The peg is a small cross on a pad. The two blows of the master show nothing.
+
+**Research.** Each workshop should strike with its own material, or four of them look like one: the mill writes with a wide brush, the kiln burns, so here it is the string. A string is thin and hard, leaves no wash, and there are always several that move together. What runs on rails leaves two lines and not one, and takes longer over a long way than over a short one.
+
+**What changed.** The buffalo leaves the ruts of both its wheels over the whole way, down to the turntable and out again in 0.16 s, grinding sparks and standing dust along it, and it skids on the corner. The calf of the strong ones has a narrower track. The peg comes down on three strings and breaks the boards. The master sweeps with five strings off five fingers, the outer ones ahead. For his slam ten strings tighten from all sides round whoever stands there, and the boards break under them.
+
+**Files.** New: `src/render/vfx/crafts/theatre.ts`.
+
+**Seen.** Buffalo, jester and master in autumn and spring at high, in winter at low.
+
+**Numbers.** Autumn, high: 100 calls at the most, of 147; winter, low: 59 of 105. 162 and 159 programs, as without.
+
+**Not seen.** The calf, the way out to the left and right side, a real phone.
+
+### 17 · bronze drums: waves, the star and the Lac birds (effect)
+
+**Weakness.** A beat was one thin ring on a pad, while the blow itself covers a cone of fifteen metres. Nothing told that it is sound that strikes. When the ronin answers the beat in time, the blow is theirs, and it looked no different. The two blows of the keeper showed nothing.
+
+**Research.** Sound is seen by what it moves: fronts that leave one middle one after the other, each wider and weaker at its ends, and dust that jumps where they pass. The drum has its own pictures, cast in bronze for two thousand years: a star of fourteen rays in the middle and birds that fly round it. They say where one is faster than any shape out of a kit.
+
+**What changed.** Six waves run through the cone in 0.2 s, each in two halves from the line it was struck along. An answer in time sends them out in the blue of souls, with light, and a missed one in red. The keeper's mallet drives four Lac birds of bronze before it. His slam makes the star of the drum spring up with its fourteen rays, and the skin swings in three rings under it.
+
+**Files.** New: `src/render/vfx/crafts/drums.ts`. `crafts/index.ts` tells a blow whether it was kept. `scripts/verify/tower-foes.mjs` can put the ronin somewhere (`--stand`, `--then`).
+
+**Seen.** Stork, strongman and keeper in autumn at high, strongman and keeper in winter at low and high, an answer that was kept.
+
+**Numbers.** Autumn, high: 101 calls at the most, of 147; winter, low: 58 of 105. 162 and 159 programs, as without.
+
+**Not seen.** The feint of the strong ones, an answer that was missed, a real phone.
+
+### 18 · the twelve foes of the workshops: bodies that wind up, strike and run (animation, sockets)
+
+**Weakness.** All twelve stood upright through their blows. A painter lifted an arm by half a hand's breadth, the strongman held his mallet over his head while the blow landed, and buffalo and marten were at the end of their lane one tick after they had been at its start. The tools were skinned to the arm, so no pose could have brought a mallet down.
+
+**Research.** What makes a blow read from above is the line of the whole body: weight back and the far shoulder turned away while it is drawn, then hips low, one foot forward, the back foot planted. The head stays on its target. A tool has to trail the arm at the draw and overtake it at the strike, which takes a joint in the hand. The rules fix the tick of the blow, so the draw is fitted to the cast (full at 84 % of it) and the strike to the 0.06 s after it.
+
+**What changed.** *Animation:* `strikes.ts` gives every move a drawn and a struck shape (bend, turn, lift, reach, step, lean of the tool) and lays them over the old motion: brushes sweep low, mallet and pegs come down on the floor, the master throws both arms out, the potter's six arms open as a wheel, the beetle rears and stamps, the stork stabs. Buffalo and marten now cross the floor in 0.13 s and 0.1 s. Where they stand for the rules did not change. *Sockets:* brush, painter, jester, strongman and keeper have a wrist behind each arm (`pivots.json`), and hand and tool hang on it. Proof first: with Blender 5.3 the unchanged drums came out byte for byte as in git.
+
+**Files.** `src/render/workshops/strikes.ts` (new), `actors.ts`, `motion.ts`, `pivots.json`, `models/paper.glb`, `puppet.glb`, `drum.glb`, `scripts/blender/workshops/paper.py`, `puppet.py`, `drum.py`, `src/render/vfx/crafts/theatre.ts` (the ruts run with the buffalo), `tests/workshop-render.test.ts`, `docs/tower/atelier.md`.
+
+**Seen.** All twelve roles from the camera of the fight and from close by, 45 and 4 ticks before the blow and 2 to 30 after it, in spring high; five of them in winter low or in autumn in the second phase; the elites of brush, stork, beetle and buffalo. Before and after with the same seed, floor and window.
+
+**Numbers.** At most 102 draw calls and 163 programs on high (as before), 59 and 160 on low; 194 and 130 MB on the card. Triangles of the models the same, two more joints in each of five roles. Packs +0.8 kB, +0.4 kB and +0.5 kB. No object is made per frame.
+
+**Not seen.** Jester, fan, potter and the marten have no elite of their own. Frame time was not measured in this round; it is due before the release after round 20.
+
+### 19 · fox: the leap, and the fur under her tails (animation, model)
+
+**Weakness.** She flew like a board. From the crouch to the landing her spine hardly moved, the tails stood up while she climbed, and nothing gave way when she came down. From behind, two bare haunches stood under nine brushes.
+
+**Research.** A fox that hunts mice under the snow leaves the ground as steep as a wave, folds in the air with all four paws under her, turns nose down at the top and lands on her forepaws, and her hind feet come last. Three shapes of the spine say it all: hollow, arched, hollow again. Tails have no will of their own in the air: they lie where the body has just been, down behind while she climbs and up over her while she dives.
+
+**What changed.** *Animation:* `pounce_windup`, `pounce` and `recover` have new poses in the same seconds: hind feet under her, a steep start, an arch at the top, a dive, and a landing that gives way by 12 cm. *Tails:* they follow the path of the leap (behind `savage`), open over her before she lands, and come down in the same moment as the strokes of round 12. The shadows of the maze leap alike. *Model:* twenty locks in three rows fall from the roots of the tails.
+
+**Files.** `scripts/blender/models/fox.py`, `public/assets/{fox.glb,manifest.json}`, `src/render/actors/fox.ts`, and the records for the desktop build (`docs/ue5/*`, `scripts/ue5/native/bind.check.mjs`, `tests/ue5-assets.test.mjs`).
+
+**Seen.** The leap from 4 ticks before it to 40 after it, from the camera of the fight and from close by, in spring high and winter low, all her attacks in the second phase in autumn, her body from six sides, her falls.
+
+**Numbers.** 22,996 triangles (22,756 before, 23,000 allowed), 3 draw calls, 68 bones, file +10 kB. Draw calls and programs of the scene unchanged. Frame time is measured after round 20.
+
+**Not seen.** A shadow in the maze at the moment of its leap from close by.
+
+### 20 · brute: the floor answers its fists (effect)
+
+**Weakness.** The heaviest of the common foes left the ring, the web of cracks and the chips that everybody leaves. Only the model told who had struck.
+
+**Research.** Stone that is pressed down comes up beside it: round a fist in wet clay stands a crown that leans outwards. Solid pieces with faces read as weight where flat marks read as light. The game already has such a thing: the crags of a relic, one draw call for all of them, whose shader takes the colour of its heat as a uniform. A second batch of it needs no new program, and the budget of 156 leaves no room for one.
+
+**What changed.** `slabs.ts`: nine crags lean away from the blow in an arc ahead of the brute, the highest in the middle, stand for a second, glow faintly in their clefts and sink back. From wave 6 on, where a ring runs out, lower ones come up 0.05 s behind its front, so they are never taken for the ring. Small stones jump on the spot during the second half of the windup. Two fists leave two pits with a furrow each, in place of one web. The plain ring and crack of the impact are left out for the brute. No crag comes up within a metre of the ronin.
+
+**Files.** `src/render/vfx/slabs.ts` (new), `growths.ts` (colour of the heat), `scars.ts`, `impacts.ts`, `index.ts`. All of it behind `savage`.
+
+**Seen.** The slam from 6 ticks before it to 50 after, from the camera of the fight and from close by, spring high and winter low; twelve brutes at once and a mixed wave.
+
+**Numbers.** Wave of twelve, with and without, in turns: 126 and 125 draw calls, 1,297,476 triangles, 156 programs both, P50 12.9 and 12.4 ms with, 12.9 and 13.5 ms without (RTX 3060 Ti at 30 % load by others, so these say only that nothing is slower). On the card +0.05 MB.
+
+**Mended after the full tests.** The clefts held a copy of the colour of warnings and would have stayed red for a player who has chosen yellow; they follow it now. The record of the desktop build knows of the new argument in `growths.ts`.
+
+**Not seen.** A brute that strikes on open water in the rain season.

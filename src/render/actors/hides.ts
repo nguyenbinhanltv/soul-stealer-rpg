@@ -2,8 +2,11 @@
  * What some foes wear instead of plain cloth and skin: wet hair, hide with warts, scales, eyes with an iris, a pearl, and
  * ink with embers in its folds. All of it is worked out in the shader of weld.ts, so nobody needs a picture or a draw of his own.
  */
-import type { BufferAttribute, InterleavedBufferAttribute, IUniform, MeshStandardMaterial, WebGLProgramParametersWithUniforms } from 'three';
+import { Vector4, type BufferAttribute, type InterleavedBufferAttribute, type IUniform, type MeshStandardMaterial, type WebGLProgramParametersWithUniforms } from 'three';
 import { flags } from '../../flags';
+import { ELITE } from '../../game/config';
+import type { EnemyState } from '../../game/types';
+import { TRAIT_COLORS } from '../palette';
 import type { CrowdKind } from './enemyView';
 import { addAfter, rewrite } from './patch';
 import type { Rims } from './weld';
@@ -21,6 +24,9 @@ const SKIN = 'M_Skin';
 /** An eye that glows, where there is a `rims.eyes`. The model is painted with the place on the iris there, which takes the room of roughness and metal. And a pearl with fire in it. */
 const EYE = 0.9;
 const PEARL = 0.8;
+
+/** Where the heart of somebody lies, for his height. */
+const HEART = 0.6;
 
 /** Who of the crowd wears what. */
 const WORN: Partial<Record<CrowdKind, Partial<Rims>>> = { mada: { hair: 0.14 }, toad: { hide: 0.85, eyes: 1 }, kasa: { eyes: 1 } };
@@ -125,6 +131,36 @@ const EYES = /* glsl */ `if (abs(vSurface.w - ${EYE.toFixed(1)}) < 0.05) {
   }`;
 
 /**
+ * What an elite is made of. `uSeams.w` is the height of the heart of one that will burst: cracks run out from there, with fire
+ * in them, and what lies round them is burnt to coal. Below 0 it is a body that broke once and was joined again with gold.
+ */
+const SEAMS = /* glsl */ `vec3 seamLight = vec3(0.0);
+if (uSeams.w != 0.0 && vSurface.w < 0.7) {
+  bool seamGold = uSeams.w < 0.0;
+  vec3 seamWay = pow(abs(normalize(vRestNormal)), vec3(4.0));
+  seamWay /= seamWay.x + seamWay.y + seamWay.z;
+  vec3 seamAt = vRest * (seamGold ? 0.21 : 0.3);
+  float seamPlate = texture2D(uNoise, seamAt.zy + 0.19).r * seamWay.x + texture2D(uNoise, seamAt.xz + 0.37).r * seamWay.y + texture2D(uNoise, seamAt.xy + 0.71).r * seamWay.z;
+  float seamFine = texture2D(uNoise, vec2(vRest.x + vRest.z * 0.7, vRest.y) * 1.1).r;
+  float seamGap = abs(seamPlate - 0.5) + (seamFine - 0.5) * 0.05;
+  if (seamGold) {
+    float seamLine = 1.0 - smoothstep(0.008, 0.016, seamGap);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.56, 0.16), seamLine);
+    roughnessFactor = mix(roughnessFactor, 0.28, seamLine);
+    metalnessFactor = mix(metalnessFactor, 0.85, seamLine);
+    seamLight = uSeams.rgb * seamLine * 0.5;
+  } else {
+    vec3 seamFrom = (vRest - vec3(0.0, uSeams.w, 0.0)) / uSeams.w;
+    float seamNear = exp(-1.5 * dot(seamFrom, seamFrom));
+    float seamWide = 0.008 + 0.055 * seamNear;
+    float seamLine = 1.0 - smoothstep(seamWide * 0.45, seamWide, seamGap);
+    float seamCore = 1.0 - smoothstep(0.0, seamWide * 0.5, seamGap);
+    diffuseColor.rgb *= 1.0 - 0.75 * seamNear;
+    seamLight = uSeams.rgb * (seamLine * (0.45 + 1.7 * seamNear) + 0.4 * seamNear * exp(-seamGap * 22.0)) + uSeams.r * vec3(1.0, 0.62, 0.18) * seamCore * seamNear * 1.3;
+  }
+}`;
+
+/**
  * Light that follows the angle alone lies on a wide skirt like the shine on plastic. Who is made of ink burns as paper
  * does instead: in a thin line where he ends, torn by the grain, and in threads that climb his folds from the hem.
  */
@@ -152,15 +188,32 @@ export function inked(material: MeshStandardMaterial, share = 1): MeshStandardMa
   return material;
 }
 
+const seamsOf = ({ userData }: MeshStandardMaterial): IUniform<Vector4> => (userData.seams ??= { value: new Vector4() });
+/** How much of a shade is ink. */
+const SHADY = 0.7;
+
+/** Shows on a body what its trait makes of it, see SEAMS. To be called in every frame; whoever has no trait is as he was. */
+export function bears(material: MeshStandardMaterial, { anim, animTime, height, id, radius, trait }: Readonly<EnemyState>, time: number): void {
+  const seams = seamsOf(material).value.set(0, 0, 0, 0);
+  inkOf(material).value = trait === 'shade' ? SHADY : 0;
+  if (trait !== 'aegis' && trait !== 'volatile') return;
+  const { r, g, b } = TRAIT_COLORS[trait];
+  // The fire goes out with the life, and the heart beats as the light around it does.
+  const left = anim === 'death' ? Math.max(0, 1 - 2.5 * animTime) : 1;
+  const beat = trait === 'aegis' ? 1 : 0.75 + 0.5 * Math.sin(time * 7 + id) ** 3;
+  seams.set(r * left * beat, g * left * beat, b * left * beat, trait === 'aegis' ? -1 : (HEART * Math.max(height, radius)) / ELITE.size);
+}
+
 /** Adds all of it to the shader of a welded material, which weld.ts has just made. */
 export function hides(shader: WebGLProgramParametersWithUniforms, material: MeshStandardMaterial): void {
   shader.uniforms.uInk = inkOf(material);
+  shader.uniforms.uSeams = seamsOf(material);
   addAfter(shader, 'vertexShader', '#include <common>', 'varying vec3 vRest;\nvarying vec3 vRestNormal;');
   addAfter(shader, 'vertexShader', 'vSurface = surface;', 'vRest = position;\nvRestNormal = normal;');
-  addAfter(shader, 'fragmentShader', '#include <common>', '// The place on the model at rest, which does not swim when he moves.\nvarying vec3 vRest;\nvarying vec3 vRestNormal;\nuniform float uInk;\nuniform float uTime;');
-  addAfter(shader, 'fragmentShader', 'metalnessFactor *= vSurface.y;', `${HAIR}\n${WARTS}`);
+  addAfter(shader, 'fragmentShader', '#include <common>', '// The place on the model at rest, which does not swim when he moves.\nvarying vec3 vRest;\nvarying vec3 vRestNormal;\nuniform float uInk;\nuniform float uTime;\nuniform vec4 uSeams;');
+  addAfter(shader, 'fragmentShader', 'metalnessFactor *= vSurface.y;', `${HAIR}\n${WARTS}\n${SEAMS}`);
   addAfter(shader, 'fragmentShader', '#include <normal_fragment_maps>', PEBBLES);
-  addAfter(shader, 'fragmentShader', 'totalEmissiveRadiance = fire * (0.3 + 0.85 * heart);', EYES);
+  addAfter(shader, 'fragmentShader', 'totalEmissiveRadiance = fire * (0.3 + 0.85 * heart);', `${EYES}\n  totalEmissiveRadiance += seamLight;`);
   // Soot has no gloss at flat angles; the steel in his hand keeps it.
   addAfter(shader, 'fragmentShader', '#include <lights_physical_fragment>', '{ float inkSoot = 1.0 - 0.9 * uInk * step(metalnessFactor, 0.5); material.specularF90 *= inkSoot; material.specularColor *= inkSoot; }');
   // Where stylize() begins to add light at all, and where it lights the silhouette and veils what lies under that light.
