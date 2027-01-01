@@ -67,6 +67,7 @@ The groups from `arena_skills` on opened one after the other from 31 December 20
 | page | `heat` | In the Tower a ring round his face says how high his fervor is, for all three callings, he is told once what it does, and his page says how much harder and faster his blows are just now. The rules stay as they are | open | 1 January 2027 |
 | page | `swells` | In the Tower the sign of a blow that sends out a ring has a broken line around it where that ring will end, with arrows running out to it, and the first of them is explained | open | 1 January 2027 |
 | page | `beckons` | In the Tower a round sign at the edge of the picture shows the way to the great bell when it is time to strike it, and to the boat of the dead while one of its lanterns hangs. Both are out of the picture more than half of that time. It steps back while a blow is coming from beyond the edge | open | 1 January 2027 |
+| page | `midway` | In the Tower the mark in the middle of a lord's bar lights up in the last stretch before he roars and changes, a note says once that the roar empties the line below, and the line under his bar says that nothing touches him while he roars | open | 1 January 2027 |
 | page | `pseudo` | Longer words with more accents, to see what does not fit. Does nothing in a build | closed | never: it is a tool |
 | server | `realm` | Ten realms and the three doors between them | open | 28 December 2026 |
 | server | `classes` | The three callings of the Open World | open | 28 December 2026 |

@@ -1,6 +1,6 @@
 /** Who has to be beaten, at the top of the screen: one lord or two, what to do about them, and a warning to the party. One bar for every mode. */
-import type { CSSProperties, ReactNode } from 'react';
-import { roman } from '../format';
+import type { ReactNode } from 'react';
+import { percent, roman } from '../format';
 import { Brush } from './Brush';
 import { Meter } from './Meter';
 
@@ -52,12 +52,27 @@ interface LordBarProps {
   short?: boolean;
   /** He is beaten, and the bar fades with what is left on it. */
   leaving?: boolean;
-  /** How many times he changes, how far he has come, and that in words. The bar is marked where he does. */
-  stages?: { now: number; of: number; says: string };
+  /** How many times he changes, how far he has come, and that in words. The bar is marked where he does, and `near` lights the next mark. */
+  stages?: { now: number; of: number; says: string; near?: boolean };
   /** One line about him, or about what to do. */
   line: ReactNode;
   /** Stands under the bar and moves with it. */
   children?: ReactNode;
+}
+
+/** What is drawn over his health stays on it, wherever the bar is put: on a phone a note takes the place of his name. */
+function Marked({ cracks, stages, children }: Pick<LordBarProps, 'stages'> & { cracks: number; children: ReactNode }) {
+  if (!cracks && !stages) return children;
+  return (
+    <div className="boss__bar">
+      {children}
+      <Cracks count={cracks} />
+      {stages &&
+        Array.from({ length: stages.of - 1 }, (_, i) => (
+          <i key={i} className="boss__stage" data-state={i + 1 < stages.now ? 'past' : stages.near && i + 1 === stages.now ? 'near' : 'ahead'} style={{ left: percent((i + 1) / stages.of) }} />
+        ))}
+    </div>
+  );
 }
 
 export function LordBar({ foes, label, short, leaving, stages, line, children }: LordBarProps) {
@@ -75,9 +90,9 @@ export function LordBar({ foes, label, short, leaving, stages, line, children }:
               name
             )}
           </h2>
-          <Meter label={health} className="meter--boss" value={hp} text={text} trail />
-          <Cracks count={cracks} />
-          {stages && <i className="boss__stages" style={{ '--stages': stages.of } as CSSProperties} />}
+          <Marked cracks={cracks} stages={stages}>
+            <Meter label={health} className="meter--boss" value={hp} text={text} trail />
+          </Marked>
           {below}
         </div>
       ))}

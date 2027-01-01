@@ -270,18 +270,32 @@
 .tower .boss {
   animation: appear 700ms 1500ms backwards;
 }
-.boss__stages,
+.boss__bar {
+  position: relative;
+}
 .tower .boss__cracks {
   position: absolute;
-  inset: auto 0 0;
-  height: 7px;
+  inset: 0;
+  height: 100%;
 }
-.boss__stages {
-  background: repeating-linear-gradient(
-    90deg,
-    transparent 0 calc(100% / var(--stages) - 1px),
-    rgb(var(--ink)) calc(100% / var(--stages) - 1px) calc(100% / var(--stages))
-  );
+/* Where he roars and changes. It lights up as his health comes near, and is gone once he has changed. */
+.boss__stage {
+  position: absolute;
+  inset: 0 auto;
+  width: 2px;
+  margin-left: -1px;
+  background: rgb(var(--ink));
+  transition: background 200ms;
+}
+.boss__stage[data-state='near'] {
+  top: -2px;
+  width: 4px;
+  margin-left: -2px;
+  background: rgb(var(--paper));
+  box-shadow: 0 0 6px rgb(var(--paper) / 0.9);
+}
+.boss__stage[data-state='past'] {
+  display: none;
 }
 /* How near he is to reeling: a line under his health, out to where that one begins to narrow. */
 .boss__balance {
@@ -312,10 +326,6 @@
   to {
     opacity: 0.35;
   }
-}
-/* What is drawn over his health stays on it. */
-.hub-foe:has(.boss__balance) > :is(.boss__stages, .boss__cracks) {
-  bottom: 5px;
 }
 .tower .boss__phase {
   gap: 7px;

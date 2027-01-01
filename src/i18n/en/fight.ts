@@ -113,6 +113,7 @@ export default area({
   balanceSteady: 'Cannot be shaken',
   reels: 'Reeling. Dash to cut through',
   kneels: 'Beaten down. Dash to end it',
+  roars: 'It roars. Nothing touches it',
   duel: 'Crossing swords',
   left: '{n} left',
   gates: 'Gate {gate}/{gates} · {time}',
