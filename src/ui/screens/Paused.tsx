@@ -12,6 +12,7 @@ import { Lords } from '../parts/Lords';
 import { useHud, type GameCommands } from '../store';
 import { useVoice } from '../voice';
 import { PracticeResult } from './Sandbox';
+import { WorkshopReport } from '../tower/WorkshopFight';
 import { Menu, type MenuScreenProps } from './Menu';
 import { nameOf, PAGES } from './pages';
 
@@ -62,6 +63,7 @@ export function Paused({ game, open, touch }: MenuScreenProps<GameCommands>) {
         {duel ? <DuelSummary kind={duel} /> : <RunSummary />}
         {note && <p role="status">{inWords(t, note)}</p>}
         <PracticeResult game={game} />
+        <WorkshopReport />
         <div className="menu__actions">
           <Button ref={resume} primary hint={touch ? undefined : 'Esc'} onClick={() => game.resume()}>
             {t('run.resume')}

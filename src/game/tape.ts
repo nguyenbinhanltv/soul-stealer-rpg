@@ -118,16 +118,20 @@ class Recorder {
   }
 }
 
+/** Only a local reader may supply this. The ranked reader always uses the course of its rules bundle. */
+export type LocalRoute = 'pond' | NonNullable<RunOptions['workshop']>;
+
 export interface RecordedSim extends Sim {
   /** Ends the recording and hands it over. Null if there is none, or if a debug shortcut had a hand in the run. */
   takeTape(): Uint8Array<ArrayBuffer> | null;
   snapshotTape(): Uint8Array<ArrayBuffer> | null;
-  resumeTape(bytes: Uint8Array, seed: number): () => boolean;
+  resumeTape(bytes: Uint8Array, seed: number, route?: LocalRoute): () => boolean;
 }
 
 /** The same simulation, which writes down what it is given. */
 export function recorded(sim: Sim): RecordedSim {
   let recorder: Recorder | null = null;
+  let localRoute = false;
   const steady = nothing();
   const stop = () => {
     recorder = null;
@@ -147,9 +151,9 @@ export function recorded(sim: Sim): RecordedSim {
   const self: RecordedSim = {
     state: sim.state,
     snapshotTape: () => recorder?.end() ?? null,
-    resumeTape(bytes, seed) {
+    resumeTape(bytes, seed, route) {
       // Decoded axes already represent integer steps. Do not truncate a second time.
-      const next = openTape(self, bytes, seed);
+      const next = openTape(self, bytes, seed, undefined, route);
       return () => {
         restoring = true;
         try { return next(); } finally { restoring = false; }
@@ -176,6 +180,8 @@ export function recorded(sim: Sim): RecordedSim {
     },
     drainEvents: (reuse) => sim.drainEvents(reuse),
     startRun(options: RunOptions = {}) {
+      // A real run can visit all four workshops. Only a supplied route or a shortcut disqualifies it.
+      localRoute = !!(options.workshop || options.pondOnly);
       recorder = new Recorder(options.calling ?? 'sword', options.vows ?? [], options.biome ?? sim.state.biome, sim.state.player.autoSlash, options.arms ?? 'pair');
       sim.startRun(options);
     },
@@ -198,7 +204,7 @@ export function recorded(sim: Sim): RecordedSim {
     },
     debug: spoiling(sim.debug),
     takeTape() {
-      const tape = recorder?.end() ?? null;
+      const tape = localRoute ? null : recorder?.end() ?? null;
       stop();
       return tape;
     },
@@ -253,13 +259,13 @@ export function playTape(sim: Sim, bytes: Uint8Array, seed: number, each: () => 
 }
 
 /** One tick per call so the viewer can stop between inputs. */
-export function openTape(sim: Sim, bytes: Uint8Array, seed: number, observe?:(input:Readonly<PlayerInput>)=>void) {
+export function openTape(sim: Sim, bytes: Uint8Array, seed: number, observe?: (input: Readonly<PlayerInput>) => void, route?: LocalRoute) {
   const reader = new Reader(bytes);
   const self = reader.self();
   const biome = BIOME_ORDER[reader.byte(BIOME_ORDER.length - 1)];
   sim.state.player.autoSlash = reader.byte(1) === 1;
   const arms = ARMS_ORDER[reader.byte(ARMS_ORDER.length - 1)];
-  sim.startRun({ seed, biome, arms, ...self });
+  sim.startRun({ seed, biome, arms, ...self, ...(route === 'pond' ? { pondOnly: true } : route && { workshop: route }) });
   const input = nothing();
   let left = 0;
   const next = () => {

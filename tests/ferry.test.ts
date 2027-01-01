@@ -8,7 +8,8 @@ const { course, hull, lamps, pole, souls, thanks, waits } = FERRY;
 
 /** The boat of the given wave, just out of the mist, with nobody else about. */
 function sailing(seed = 1, wave: number = FERRY.first): { field: Field; ferry: Ferry } {
-  const field = new Field({ seed });
+  // Exercise the original FERRY.first floor and its exact soul payout in isolation.
+  const field = new Field({ seed, pondOnly: true });
   const { state } = field;
   state.blades.length = 0;
   state.player.autoSlash = false;
@@ -32,10 +33,18 @@ function abreast(gap = 1.3): { field: Field; ferry: Ferry } {
 describe('the boat of the dead', () => {
   it('comes in the first wave of a zone, but not in the first zone', () => {
     const field = new Field({ waves: true });
-    for (const wave of [1, 2, 5, 6, 7, 10, 11, 16]) {
+    const visits = [11, 21, 31, 41, 46, 56];
+    const sides = [];
+    for (let wave = 1; wave <= 56; wave++) {
       field.sim.debug.gotoWave(wave);
-      expect(field.state.ferry !== null, `wave ${wave}`).toBe(wave >= FERRY.first && wave % 5 === 1);
+      const { ferry } = field.state;
+      expect(ferry !== null, `wave ${wave}`).toBe(visits.includes(wave));
+      if (ferry) {
+        expect(ferry.wave).toBe(wave);
+        sides.push(ferry.side);
+      }
     }
+    for (let i = 1; i < sides.length; i++) expect(sides[i]).toBe(-sides[i - 1]);
   });
 
   it('comes from the other side in the next zone', () => {

@@ -79,7 +79,7 @@ export interface Ticket {
   callings?: string[];
   /** The rules of Tầng Kiếp that it has boards for. One from before there were any does not say so, and takes no such run. */
   vows?: string[];
-  /** The rules that the server came with. Whoever is not the swordsman has to play by them (`isLevel` in limits.ts). */
+  /** The rules that the server came with. Every new ordinary ticket must match them (isLevel in limits.ts). */
   rules?: string;
 }
 

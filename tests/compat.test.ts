@@ -10,7 +10,7 @@ import { outcomeOf, replay, type Outcome } from '../src/game/replay';
 import { createSim } from '../src/game/sim';
 import { openTape, recorded } from '../src/game/tape';
 import type { SimState } from '../src/game/types';
-import { compatible, TODAY } from '../src/storage/compat';
+import { compatible, pondRoute, TODAY } from '../src/storage/compat';
 import { slots } from '../src/storage/database';
 import { importProfile, portable } from '../src/storage/portable';
 import { Bot } from './bot';
@@ -48,8 +48,27 @@ it('takes what the versions before have saved, and nothing it does not know', ()
   // Tầng Kiếp is weighed anew from version to version, whoever swears.
   for (const calling of CALLING_ORDER) for (const name of [TODAY, ...before]) expect(compatible(name, TODAY, calling, ['frail'])).toBe(name === TODAY);
   expect(compatible('0123456789abcdef', TODAY)).toBe(false);
+  expect(pondRoute(TODAY)).toBeUndefined();
+  for (const old of [...before, '8e16d7ad11f40890', '7a7915834d36fda6', '8759124fc18bcfa1']) expect(pondRoute(old)).toBe('pond');
   // A page from before does not know the skill or the callings, and must not play a tape that has them.
   for (const name of before) expect(compatible(TODAY, name)).toBe(false);
+});
+
+it('keeps every calling on the preceding pond rules, including sworn runs on this release', () => {
+  for (const calling of CALLING_ORDER) {
+    expect(compatible('8759124fc18bcfa1', TODAY, calling)).toBe(true);
+    expect(compatible('8759124fc18bcfa1', TODAY, calling, ['frail'])).toBe(true);
+    expect(compatible(TODAY, '8759124fc18bcfa1', calling)).toBe(false);
+    expect(compatible('7a7915834d36fda6', TODAY, calling)).toBe(true);
+    expect(compatible('7a7915834d36fda6', TODAY, calling, ['soulless', 'frail', 'hunted'])).toBe(true);
+    expect(compatible('7a7915834d36fda6', '0123456789abcdef', calling, ['frail'])).toBe(false);
+    expect(compatible('7a7915834d36fda6', '8e16d7ad11f40890', calling)).toBe(false);
+    expect(compatible(TODAY, '7a7915834d36fda6', calling)).toBe(false);
+    expect(compatible('8e16d7ad11f40890', TODAY, calling)).toBe(true);
+    expect(compatible('8e16d7ad11f40890', TODAY, calling, ['frail'])).toBe(true);
+    expect(compatible('8e16d7ad11f40890', '0123456789abcdef', calling, ['frail'])).toBe(false);
+    expect(compatible(TODAY, '8e16d7ad11f40890', calling)).toBe(false);
+  }
 });
 
 it('goes on with a run that the version before has left unfinished', () => {

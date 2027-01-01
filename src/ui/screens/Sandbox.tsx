@@ -10,6 +10,7 @@ import { useT } from '../../i18n/useT';
 import { schoolEnabled } from '../../storage/school';
 import { pointed } from '../format';
 import { useFocusWhen } from '../hooks';
+import { WorkshopDoor } from '../tower/WorkshopChoices';
 import { inWords } from '../notices';
 import { Button } from '../parts/Button';
 import { Choice } from '../parts/Choice';
@@ -223,6 +224,7 @@ export function SandboxParts({ game, setup, set, children }: SetupProps & { game
           </button>
         )}
       </section>
+      {game.startWorkshop && <WorkshopDoor game={game} />}
       <Rows setup={setup} set={set} />
       {children}
       <Codex game={game} setup={setup} set={set} />

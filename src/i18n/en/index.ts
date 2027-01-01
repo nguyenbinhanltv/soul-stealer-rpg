@@ -26,6 +26,7 @@ import notices from './notices';
 import pages from './pages';
 import picture from './picture';
 import practice from './practice';
+import workshops from './workshops';
 import ranked from './ranked';
 import record from './record';
 import relics from './relics';
@@ -68,6 +69,7 @@ const english = {
   pages,
   picture,
   practice,
+  workshops,
   ranked,
   record,
   relics,

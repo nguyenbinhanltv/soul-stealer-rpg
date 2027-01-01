@@ -8,6 +8,7 @@ import { inWords } from '../notices';
 import { ControlList } from '../parts/ControlList';
 import { remember } from '../remember';
 import { PracticeResult } from '../screens/Sandbox';
+import { WorkshopReport } from './WorkshopFight';
 import { useHud, type GameCommands, type HudState } from '../store';
 import { cameByGate, leaveByGate } from '../towerGate';
 import type { Place } from './place';
@@ -77,6 +78,7 @@ function Standing({ game }: { game: GameCommands }) {
       <RunLine />
       {note && <p role="status">{inWords(t, note)}</p>}
       <PracticeResult game={game} />
+      <WorkshopReport />
     </section>
   );
 }

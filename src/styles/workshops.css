@@ -1,0 +1,303 @@
+/* The Four Crafts use the same paper, metal and display faces as the rest of the Tower. */
+.atelier {
+  display: grid;
+  gap: var(--space-6);
+  font: 400 var(--type-3)/1.4 var(--body);
+  color: var(--text);
+  container-type: inline-size;
+}
+.atelier p,
+.atelier-end p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.atelier__row > div,
+.atelier__resume,
+.atelier__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-6);
+}
+.atelier__resume {
+  justify-content: space-between;
+  font-size: var(--type-2);
+  padding-inline: var(--space-4);
+  background-color: rgb(var(--soul) / .07);
+}
+.atelier__row button {
+  display: block;
+  padding-inline: var(--space-5);
+  min-height: 44px;
+  min-width: 44px;
+  color: var(--text-soft);
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+}
+.atelier__row button[aria-pressed='true'] {
+  border-bottom-color: rgb(var(--divine));
+  color: rgb(var(--divine));
+}
+.atelier__sites {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.atelier__sites button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--space-2);
+  border: 1px solid var(--rule);
+  padding: var(--space-4) var(--space-2);
+  background: rgb(var(--iron-3) / .5);
+  color: var(--text-soft);
+  font: var(--type-5)/1.1 var(--display);
+  text-wrap: balance;
+}
+.atelier__sites button[aria-pressed='true'] {
+  color: rgb(var(--divine));
+  background: linear-gradient(rgb(var(--divine) / .12), transparent);
+  border-color: currentColor;
+}
+.atelier :is(.atelier__row, .atelier__sites) button:is(:hover,:focus-visible) {
+  background-color: rgb(var(--paper) / .11);
+  color: rgb(var(--bright));
+}
+.atelier__mark {
+  display: block;
+  width: 44px;
+  height: auto;
+  flex: none;
+}
+.atelier__row {
+  display: grid;
+  grid-template-columns: minmax(7em, 25%) minmax(0, 1fr);
+  align-items: center;
+}
+.atelier__row > span {
+  color: var(--text-soft);
+}
+.atelier__row > div {
+  gap: var(--space-1);
+}
+.atelier__row button {
+  font: 500 var(--type-3)/1.2 var(--body);
+}
+.atelier__row input {
+  text-align: left;
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  padding-inline: var(--space-5);
+  min-height: 44px;
+  color: var(--text);
+  background: rgb(var(--ink) / .45);
+  font: 500 var(--type-4)/1.2 var(--body);
+  font-variant-numeric: tabular-nums;
+  max-width: 100%;
+  width: 11em;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.atelier [role='alert'] {
+  color: rgb(var(--danger-text));
+}
+.atelier__lesson {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-4) var(--space-6);
+  border-left: 2px solid rgb(var(--divine) / .75);
+  background: linear-gradient(90deg, rgb(var(--divine) / .08), transparent);
+}
+.atelier__lesson > .display {
+  font-size: var(--type-5);
+  line-height: 1.2;
+}
+.atelier__actions {
+  gap: var(--space-4) var(--space-7);
+}
+.atelier__footer {
+  position: sticky;
+  align-self: end;
+  bottom: 0;
+  z-index: var(--layer-hold);
+  padding-block: 6px;
+  border-top: 1px solid var(--rule);
+  background: rgb(var(--ink) / .98);
+  box-shadow: 0 -8px 12px rgb(var(--ink) / .5);
+}
+.atelier__footer .atelier__actions {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+.atelier .atelier__footer .button {
+  min-width: 0;
+  min-height: 44px;
+  white-space: normal;
+  font-size: var(--type-5);
+  line-height: 1.15;
+  text-align: center;
+  text-wrap: balance;
+}
+.atelier .atelier__footer .button--primary {
+  padding-inline: 14px 24px;
+}
+.atelier__more {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  margin-left: auto;
+  color: rgb(var(--divine));
+}
+.atelier__more:hover {
+  background: rgb(var(--paper) / .12);
+}
+.atelier :is(.atelier__sites, .atelier__row) :is(button, input) {
+  scroll-margin-block: 4px 72px;
+}
+.atelier__row button[data-workshop-step],
+.atelier__row input {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+@media (--small) {
+  .atelier {
+    gap: var(--space-3);
+  }
+  .atelier__sites button {
+    font-size: var(--type-4);
+    padding-block: 4px;
+  }
+  .atelier__sites .atelier__mark {
+    width: 32px;
+  }
+  .atelier__lesson {
+    padding-block: 5px;
+  }
+}
+.atelier-end.menu {
+  display: grid;
+  justify-items: center;
+  align-items: safe center;
+  padding: calc(var(--top) + 18px) calc(var(--right) + 18px) calc(var(--bottom) + 18px) calc(var(--left) + 18px);
+  background: linear-gradient(180deg, rgb(var(--ink) / .65), rgb(var(--ink) / .94));
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+.atelier-end__body {
+  width: min(590px, 100%);
+  min-width: 0;
+  display: grid;
+  gap: var(--space-7);
+  padding: clamp(12px, 4vmin, 28px);
+  border-block: 1px solid var(--rule);
+  background: rgb(var(--ink) / .8);
+  font: var(--type-3)/1.4 var(--body);
+}
+.atelier-end__body > header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-7);
+  color: rgb(var(--divine));
+}
+.atelier-end__body > header .atelier__mark {
+  width: clamp(44px, 10vmin, 84px);
+}
+.atelier-end__body h2 {
+  color: var(--text);
+  font-size: var(--type-8);
+  line-height: 1.12;
+  margin: 0;
+}
+.atelier__scroll {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-block: 1px solid var(--rule);
+}
+.atelier__book li,
+.atelier__route li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  padding-block: var(--space-4);
+  border-bottom: 1px solid var(--rule);
+}
+.atelier__book li .display,
+.atelier__route li .display {
+  font-size: var(--type-5);
+}
+.atelier__book li .atelier__mark,
+.atelier__route li > svg {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  color: var(--text-faint);
+}
+.atelier__route [aria-current] > svg,
+.atelier__book [data-earned='true'] .atelier__mark,
+.atelier__book [data-earned='true'] .display-italic {
+  color: rgb(var(--divine));
+}
+.atelier__cue {
+  position: absolute;
+  bottom: calc(var(--bottom) + 17vh);
+  left: calc(var(--left) + 14px);
+  width: fit-content;
+  max-width: min(30vw, 25em);
+  background: linear-gradient(90deg, var(--shade) 66%, transparent);
+  padding: 5px 18px 5px 8px;
+  color: var(--text);
+  font: 500 var(--type-2)/1.3 var(--body);
+  text-shadow: 0 1px 2px rgb(var(--ink));
+  pointer-events: none;
+}
+.atelier__cue span:first-child {
+  display: block;
+  color: rgb(var(--divine));
+}
+.ui[data-touch='true'] .atelier__cue {
+  bottom: auto;
+  top: calc(var(--top) + max(84px, 15vh));
+}
+@container (max-width: 415px) {
+  .atelier .atelier__footer .button {
+    padding-inline: 6px;
+    font-size: var(--type-4);
+  }
+  .atelier .atelier__footer .button--primary {
+    padding-right: 14px;
+  }
+  .atelier__row {
+    grid-template-columns: 1fr;
+    gap: var(--space-2);
+  }
+  .atelier__row button {
+    padding-inline: 6px;
+  }
+  .atelier__sites button {
+    font-size: var(--type-4);
+  }
+  .atelier__sites .atelier__mark {
+    width: 32px;
+  }
+}
+@container (max-width: 280px) {
+  .atelier__sites {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (--side) {
+  .atelier__cue {
+    font-size: var(--type-1);
+    bottom: calc(var(--bottom) + 26vh);
+  }
+}
+@media (--upright) {
+  .atelier__cue {
+    max-width: 43vw;
+  }
+}
