@@ -45,7 +45,8 @@ export const DEFAULTS = {
    * flows, see worldArrays.ts. The pictures for it are fetched only then. */
   seal_real: true,
   /** In every mode one's own blows and skills of fists and of the brush get a breath before them and a flash as they land, some of it high
-   * above the ground, and whoever fights so holds his pose before a blow and after it. What a rival does is drawn as before. See worldShine.ts.
+   * above the ground, and whoever fights so holds his pose before a blow and after it. Every Q looks like what goes with it, the one of the open
+   * world and the former one alike. What a rival does is drawn as before. See worldShine.ts.
    * It needs `layers`, and in the Tower `tower_layers`. */
   shine: true,
   /** The six new figures: a man and a woman for each calling, and the choice between them. Without it everybody is drawn as before. */
