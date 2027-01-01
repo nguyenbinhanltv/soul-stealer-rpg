@@ -933,6 +933,8 @@ async function playIaido(game) {
     const { state, debug } = window.__HON_KIEM__.sim;
     Object.assign(state.player, { x: 0, z: 1.5, vx: 0, vz: 0, facing: 0.3, autoSlash: true });
     window.__DRAWS__.length = 0;
+    // The blades he has just commanded are on their way back, and would take one of them before he draws.
+    state.blades.length = 0;
     // Three come at him together; the fourth stands behind his back.
     for (const [kind, x, z, hp] of [['husk', -2.3, 5.4, 1], ['brute', 0.6, 6.1, 1e5], ['husk', 2.9, 4.6, 1], ['husk', 0, -2.4, 1e5]]) {
       const id = debug.spawn(kind, x, z);
