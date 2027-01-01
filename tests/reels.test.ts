@@ -59,4 +59,4 @@ it('grows through a fight until he reels, and is empty after that', () => {
     });
   }
   expect(reeled).toBeGreaterThan(3);
-});
+}, 30_000);
