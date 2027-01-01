@@ -916,3 +916,12 @@
     font-size: var(--type-4);
   }
 }
+/* On the smallest phones the two cards say what the line above them would. */
+@media (max-width: 340px) and (max-height: 620px) {
+  .lobby__mode {
+    min-height: 44px;
+  }
+  .lobby__side:has(.lobby__streams) .lobby__mode[aria-pressed='true'] .lobby__line {
+    display: none;
+  }
+}
