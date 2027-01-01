@@ -79,19 +79,25 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | dragon | 8.5 | 8.5 | 8.5 | 9 | 8 | 7.9 | **8.5** | The coil closes with little more than a ring; mane from behind is a few slabs |
 | giant | 9 | 8.5 | 8 | 8.5 | 7.5 | 8.3 | 8.3 | Dust of the sweep thin |
 | fox | 8.5 | 8 | 8.6 | 8.7 | 8 | 7.8 | 8.4 | Rump bare under the tails; the leap itself is stiff |
-| workshop foes and lords | 9 | – | – | – | – | – | – | Portraits seen, blows not judged yet |
+| paper mill: marten, brush, painter | 9 | 7.5 | 8.7 | 9 | 9 | 7.9 | **8.6** | The brush lifts where it should strike; the marten lands like a statue |
+| kiln: fan, beetle, potter | 9 | 7.5 | 5.5 | 8.5 | 9 | 7.9 | 7.9 | Flame, slam and sweep come down without anything to be seen |
+| theatre: buffalo, jester, master | 9 | 7 | 5.5 | 8.5 | 9 | 7.8 | 7.8 | The buffalo is there without having run; slam and sweep show nothing |
+| drums: stork, strongman, keeper | 9 | 7.5 | 6 | 8.5 | 9 | 8.0 | 8.0 | A beat is a thin ring; slam and sweep show nothing |
 
 ## Queue
 
 Lords and frequent foes first, then the lowest score.
 
-1. workshop foes: judge, then the weakest
-2. fox: the leap, and the rump under the tails
-3. brute: ring and cracks of its own
-4. warden: barrage, leap, summon in the second phase
-5. rival: swarm and art
-6. dragon: the coil
-7. giant: dust of the sweep, and what it costs
+1. kiln: fire, shards and the two blows of the potter
+2. theatre: the run of the buffalo, pegs, the two blows of the master
+3. drums: the beat, the two blows of the keeper
+4. workshop foes: bodies that wind up and strike
+5. fox: the leap, and the rump under the tails
+6. brute: ring and cracks of its own
+7. warden: barrage, leap, summon in the second phase
+8. rival: swarm and art
+9. dragon: the coil
+10. giant: dust of the sweep, and what it costs
 
 ## Notes for whoever goes on
 
@@ -311,3 +317,19 @@ Lords and frequent foes first, then the lowest score.
 **Numbers.** 156 programs as before. Mixed wave 149 (P95 156) calls, 179.1 MB, no growth after the fourth climb. The PC was full (3.4 GB of memory free, two other sessions with browsers and Blender): P50 19.1 ms for the mixed wave against 18.2 ms for the empty arena, so the share of the foes is about 1 ms. Apple Silicon: not measured.
 
 **Not seen.** Elites at low quality and in winter, several elites at once, a real phone.
+
+### 14 · paper mill: a stroke that is there when it falls (effect)
+
+**Weakness.** All four workshops judged for the first time, with a new scene that plays every work of a role from the warning to the rest after it. The warnings are the best of the whole Tower. Then the time is up, the red goes out, and nothing at all is seen: no stroke, no fire, no dust. The loop asks for four phases, and here three of them were missing. The rules send no event for these blows, so nobody drew them. Paper, kiln, theatre: V 5.5. Drums: 6, for a thin ring.
+
+**Research.** The rules stay as they are, so the blow has to be read off: a cast that is gone although its time had come has fallen, one that is gone earlier was stopped. In ink painting the gesture is the blow: the brush is set down round and thick, runs in a tenth of a second and lifts off in hairs. Ink then dries, it does not shine; anything that stays red for longer than a blink would be taken for a warning. Hence the light goes out with e^-7t and only the black stays.
+
+**What changed.** The line of the brush lies across the mill, 22 m in 0.11 s, with spray beside it and scraps of paper. Where a channel has washed it out it is open, as the warning promised. The sweep of the lord is one turn of a great brush from side to side. His slam is a circle in one breath, just as wide as the blow was, with his seal in cinnabar in it. The marten used to stand six metres further on from one tick to the next: now a streak leads to it, thin where it set out and thick where it is, with wet paws to both sides.
+
+**Files.** New: `src/render/vfx/crafts.ts`. `src/render/vfx/index.ts`, `scripts/verify/tower-foes.mjs` (scene `crafts`). Nothing of the rules, all behind `savage`, the record of the desktop build untouched.
+
+**Seen.** Painter in spring and autumn at high and in winter at low; marten and brush in spring and autumn.
+
+**Numbers.** In the mill, autumn, high: 71 calls with the blow on the ground, 68 without it. 163 programs and 194 MB with and without. Lines go into the batch of strokes that is there already; nothing is made anew while drawing.
+
+**Not seen.** The echo of the second phase beside another line, a real phone.
