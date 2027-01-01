@@ -69,7 +69,7 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | wisp | 8.5 | 8.5 | 8.5 | 8.5 | 9 | 7.4 | **8.6** | Done; drift and idle are plain |
 | kasa | 8 | 8 | 6.5 | 7 | 9 | 7.7 | 7.7 | Little trace after the rush |
 | brute | 8.5 | 8.5 | 8.5 | 7.5 | 8.5 | 8.3 | 8.3 | Ring and cracks like those of others |
-| toad | 6.5 | 8 | 7 | 7 | 8.5 | 7.4 | 7.4 | Skin plain, glow of the eyes has a jagged edge |
+| toad | 9 | 8 | 8 | 8.5 | 8.5 | 7.4 | 8.4 | The leap lands in dust only and leaves no mark |
 | spider | 9 | 8.5 | 8 | 8.5 | 8 | 8.4 | 8.4 | Landing leaves little |
 | mada | 8.5 | 8.5 | 8.5 | 9 | 9 | 7.4 | **8.7** | Done; linen on her shoulders still takes much of the spring's pink |
 | gate | 9 | 8 | 6.5 | 8.5 | 8 | 8.0 | 8.0 | The wind can hardly be seen |
@@ -85,16 +85,15 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 
 Lords and frequent foes first, then the lowest score.
 
-1. toad: eyes and skin
-2. dragon: bite
+1. dragon: bite
+2. fox, toad: marks of the pounce and the lash
 3. kasa: trace of the rush
 4. gate: wind
 5. elites: judge, then the weakest
 6. workshop foes: judge, then the weakest
-7. fox: marks of pounce and lash
-8. warden: barrage, leap, summon in the second phase
-9. rival: swarm and art
-10. giant, brute, spider: the last tenths
+7. warden: barrage, leap, summon in the second phase
+8. rival: swarm and art
+9. giant, brute, spider: the last tenths
 
 ## Notes for whoever goes on
 
@@ -217,3 +216,19 @@ Lords and frequent foes first, then the lowest score.
 **Numbers.** 21,990 → 22,756 triangles (limit 23,000), 3 draws as before, file 1194 → 1251 KB; 116.9 MB at low, the same over six climbs. `assets:check` 0.
 
 **Seen in** spring at high from six sides, winter at low with lash and pounce. She is also a lord of the Open World, where the same model is drawn: its tests passed, it was not looked at there. Not seen: summer, autumn, a real phone.
+
+### 8 · toad, skin and eyes (model, material)
+
+**Weakness.** Skin as smooth as plastic, and eyes that were two flat orange discs with a jagged lower edge where the ball came out of the bulge.
+
+**Research.** Warts as geometry cost 20 triangles each, and a toad needs hundreds. Cell noise laid on from three sides (the place at rest, blended by the normal at rest) gives them to every pixel, and the slope of that height turns the normal as three's own bump map does. The house noise has cells in its second channel, so no picture is added. For an iris the shader must know where on the eye it is: glowing vertices use neither roughness nor metal, so those two numbers carry the place.
+
+**Change.** Pebbled bronze with ink in the furrows, wet on top, dark spots with a pale border on the back. Iris with veins, gold around the slit, dark at the rim. In the model: a lower lid along the line where ball and bulge meet, three horns on each brow, nine warts on each limb; what of a wart sits in the skin is gone, which pays for all of it.
+
+**Files.** `src/render/actors/weld.ts` (`rims.hide`), `enemyView.ts`, `scripts/blender/models/toad.py`, `public/assets/{toad.glb,manifest.json}`, the record for the desktop build. Without the switch `savage` the material draws as before.
+
+**Scores of the layer.** S 6.5 → 9, A 8 → 8, V 6.5 → 9, I 7 → 8.5, P 8.5 → 8.5; average 7.3 → **8.6**.
+
+**Numbers.** 9,403 → 9,268 triangles, 3 draws; autumn at high: twelve toads 127 (130) calls as before the loop, 156 programs, 184.1 MB against 182.3; P50 13.5 ms against 12.0 with 10.9 against 10.0 for the empty arena, other sessions working, so a few tenths of a millisecond at most are its own. No growth over six climbs.
+
+**Seen in** spring high, autumn high (rise, stagger, death in halves, twelve at once), winter low. The model is in the Open World as well; its tests passed, it was not looked at there. Not seen: summer, a real phone.

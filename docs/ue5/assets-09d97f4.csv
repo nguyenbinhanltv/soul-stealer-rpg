@@ -20,7 +20,7 @@ onesword,onesword.glb,509440,10272,4,0,0,0,,,,,,db17a6b4557fe6588c510da6d567e602
 props,props.glb,217712,8306,8,0,0,0,,,,,,4768d469a2ff76ba6cbdab39c54979da37dfb163284749fd7de86607319e5f41
 ronin,ronin.glb,2323180,33428,14,122,30,0,,,,,,fff69dfb730fb0d361a5d58595eb952e25849efb7d6c0edae79cb33f9a66d620
 spider,spider.glb,467528,9834,4,22,11,0,NODE_SKINNED_MESH_NON_ROOT,/nodes/22,spider_rig,Không khai báo,0,ec3b8f41a6dd6b5d71c6db162f612e9631a4d5920b33b313e5a01117ff45a9d2
-toad,toad.glb,456684,9403,3,26,13,0,NODE_SKINNED_MESH_NON_ROOT,/nodes/26,toad_rig,Không khai báo,0,30ddd72f5a6a88a1047bdb415076844896bac8fbd74c9df79b1d3e59eb0ada69
+toad,toad.glb,468720,9268,3,26,13,0,NODE_SKINNED_MESH_NON_ROOT,/nodes/26,toad_rig,Không khai báo,0,13b033c9693079a11b021c18499122e8eb251916425fc9ff816140fd9e813421
 trees,trees.glb,3164772,64115,15,0,0,0,,,,,,868ace1c803a402f1cfe7097e28819b9d8b6ef610ce8015219d3605c1f781fa1
 warden,warden.glb,2100748,23820,5,51,18,0,NODE_SKINNED_MESH_NON_ROOT,/nodes/51,warden,Không khai báo,0,7275fd5d0e5b408e115ba1d8dfd636b49060e88058d7ed1c0575646cc7d17d1a
 wisp,wisp.glb,344064,3444,3,27,8,0,NODE_SKINNED_MESH_NON_ROOT,/nodes/27,wisp_rig,Không khai báo,0,3e8c33e19bbba1a61055274cedb5c918d8acc577cdd5bd8db46a8ad80093a544

@@ -2725,10 +2725,10 @@
     },
     "toad": {
       "file": "toad.glb",
-      "bytes": 456684,
-      "sha256": "30ddd72f5a6a88a1047bdb415076844896bac8fbd74c9df79b1d3e59eb0ada69",
-      "triangles": 9403,
-      "vertices": 6037,
+      "bytes": 468720,
+      "sha256": "13b033c9693079a11b021c18499122e8eb251916425fc9ff816140fd9e813421",
+      "triangles": 9268,
+      "vertices": 6462,
       "drawCalls": 3,
       "bounds": {
         "min": [
@@ -2738,7 +2738,7 @@
         ],
         "max": [
           0.964,
-          1.071,
+          1.132,
           0.92
         ]
       },

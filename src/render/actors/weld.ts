@@ -17,6 +17,11 @@ const STORMY = 0.5;
 const HAIRY = 0.2;
 const HAIR_OF = 'M_Cloth';
 const HAIR_TONE = 0.06;
+/** Skin with warts: `rims.hide` is its rim light. */
+const HIDE = 0.35;
+const HIDE_OF = 'M_Skin';
+/** An eye that glows. The model is painted with the place on the iris there, which takes the room of roughness and metal. */
+const EYE = 0.9;
 
 export type Part = Mesh<BufferGeometry, MeshStandardMaterial>;
 
@@ -85,6 +90,9 @@ export function weld(parts: readonly Part[], rims: Rims, skeleton?: Skeleton, me
       if (picture && spots) uv.set([spots.getX(i), spots.getY(i)], to * 2);
       surface.set(kind, to * 4);
       if (rims.hair !== undefined && material.name === HAIR_OF && color[to * 3] + color[to * 3 + 1] + color[to * 3 + 2] < 3 * HAIR_TONE) surface.set([Math.round((rims.hair / RIM) * 255), Math.round(HAIRY * 255)], to * 4 + 2);
+      // Flesh, the red cord and the black of the eyes have none.
+      if (rims.hide !== undefined && material.name === HIDE_OF && color[to * 3] < 3 * color[to * 3 + 1] && color[to * 3] > 0.003) surface.set([Math.round((rims.hide / RIM) * 255), Math.round(HIDE * 255)], to * 4 + 2);
+      if (rims.hide !== undefined && glows && paint && paint.getZ(i) < 0.5) surface.set([Math.round(paint.getX(i) * 255), Math.round(paint.getY(i) * 255), 0, Math.round(EYE * 255)], to * 4);
       if (pieces) piece[to] = pieces.getX(i);
       for (let k = 0; skeleton && k < JOINTS; k++) {
         skinIndex[to * JOINTS + k] = skinned ? joints.getComponent(i, k) : k === 0 ? carrier : 0;
@@ -118,6 +126,15 @@ const EMBERS = /* glsl */ `{
   vec3 fire = totalEmissiveRadiance * step(0.75, vSurface.w);
   if (fire.r > max(fire.g, fire.b)) fire.g = mix(fire.g, max(fire.g, min(fire.r * 0.36, fire.g * 2.8)), heart * heart);
   totalEmissiveRadiance = fire * (0.3 + 0.85 * heart);
+  if (abs(vSurface.w - ${EYE.toFixed(1)}) < 0.05) {
+    // Veins run from the slit to a dark rim, and what glows is brightest around the slit.
+    vec2 eyeAt = vSurface.xy * 2.0 - 1.0;
+    float eyeOut = length(eyeAt);
+    float eyeTurn = atan(eyeAt.y, eyeAt.x) * 0.1591549;
+    float eyeVein = smoothstep(0.34, 0.66, textureLod(uNoise, vec2(eyeTurn * 5.0, eyeOut * 0.22), 0.0).r);
+    float eyeNear = 1.0 - smoothstep(0.9, 2.3, length(eyeAt / vec2(0.6, 0.19)));
+    totalEmissiveRadiance = mix(fire * (0.16 + 0.95 * eyeVein), fire.r * vec3(1.0, 0.62, 0.16) * (0.75 + 0.5 * eyeVein), eyeNear) * (1.0 - smoothstep(0.74, 0.95, eyeOut));
+  }
 }`;
 
 /** Where stylize() adds the rim light. */
@@ -157,11 +174,12 @@ export function weldedMaterial(env: Environment, { picture, thin }: Look = { pic
   material.userData.ink = ink;
   return extendShader(material, 'welded', (shader) => {
     shader.uniforms.uInk = ink;
-    addAfter(shader, 'vertexShader', '#include <common>', 'attribute vec4 surface;\nvarying vec4 vSurface;\nvarying vec3 vRest;');
-    addAfter(shader, 'vertexShader', '#include <begin_vertex>', 'vSurface = surface;\nvRest = position;');
-    addAfter(shader, 'fragmentShader', '#include <common>', '// Roughness, metalness, share of the rim light, and 1 for what glows or half of it where lightning runs.\nvarying vec4 vSurface;\n// The place on the model at rest, which does not swim when he moves.\nvarying vec3 vRest;\nuniform float uInk;\nuniform float uTime;');
+    addAfter(shader, 'vertexShader', '#include <common>', 'attribute vec4 surface;\nvarying vec4 vSurface;\nvarying vec3 vRest;\nvarying vec3 vRestNormal;');
+    addAfter(shader, 'vertexShader', '#include <begin_vertex>', 'vSurface = surface;\nvRest = position;\nvRestNormal = normal;');
+    addAfter(shader, 'fragmentShader', '#include <common>', '// Roughness, metalness, share of the rim light, and 1 for what glows or half of it where lightning runs.\nvarying vec4 vSurface;\n// The place on the model at rest, which does not swim when he moves.\nvarying vec3 vRest;\nvarying vec3 vRestNormal;\nuniform float uInk;\nuniform float uTime;');
     addAfter(shader, 'fragmentShader', '#include <roughnessmap_fragment>', 'roughnessFactor *= vSurface.x;');
-    addAfter(shader, 'fragmentShader', '#include <metalnessmap_fragment>', `metalnessFactor *= vSurface.y;\n${HAIR}`);
+    addAfter(shader, 'fragmentShader', '#include <metalnessmap_fragment>', `metalnessFactor *= vSurface.y;\n${HAIR}\n${WARTS}`);
+    addAfter(shader, 'fragmentShader', '#include <normal_fragment_maps>', PEBBLES);
     addAfter(shader, 'fragmentShader', '#include <emissivemap_fragment>', EMBERS);
     // Soot has no gloss at flat angles; the steel in his hand keeps it.
     addAfter(shader, 'fragmentShader', '#include <lights_physical_fragment>', '{ float inkSoot = 1.0 - 0.9 * uInk * step(metalnessFactor, 0.5); material.specularF90 *= inkSoot; material.specularColor *= inkSoot; }');
@@ -187,6 +205,36 @@ const HAIR = /* glsl */ `if (abs(vSurface.w - ${HAIRY.toFixed(1)}) < 0.05) {
   hairStrand = smoothstep(0.36, 0.64, hairStrand);
   diffuseColor.rgb = diffuseColor.rgb * (0.3 + 1.2 * hairStrand) + vec3(0.016, 0.03, 0.04) * (hairStrand * hairStrand);
   roughnessFactor = mix(0.62, 0.3, hairStrand);
+}`;
+
+/**
+ * Skin of bronze with warts close together, each round and wet with ink in the furrow around it, and on the back spots
+ * with a pale border as toads have them. It is a picture laid on from three sides, so the model needs none.
+ */
+const WARTS = /* glsl */ `float hideHeight = 0.0;
+if (abs(vSurface.w - ${EYE.toFixed(1)}) < 0.05) {
+  roughnessFactor = 0.22;
+  metalnessFactor = 0.0;
+}
+if (abs(vSurface.w - ${HIDE.toFixed(2)}) < 0.05) {
+  vec3 hideWay = pow(abs(normalize(vRestNormal)), vec3(4.0));
+  hideWay /= hideWay.x + hideWay.y + hideWay.z;
+  vec3 hideAt = vRest * 2.0;
+  vec2 hideCell = texture2D(uNoise, hideAt.zy).rg * hideWay.x + texture2D(uNoise, hideAt.xz + 0.37).rg * hideWay.y + texture2D(uNoise, hideAt.xy + 0.71).rg * hideWay.z;
+  float hideFine = texture2D(uNoise, hideAt.zy * 2.7).g * hideWay.x + texture2D(uNoise, hideAt.xz * 2.7).g * hideWay.y + texture2D(uNoise, hideAt.xy * 2.7).g * hideWay.z;
+  hideHeight = (1.0 - smoothstep(0.12, 0.62, hideCell.g)) + 0.35 * (1.0 - smoothstep(0.1, 0.6, hideFine));
+  float hideTop = smoothstep(-0.25, 0.35, normalize(vRestNormal).y);
+  float hidePatch = texture2D(uNoise, vRest.xz * 0.85 + vRest.y * 0.5 + 0.13).r;
+  float hideSpot = smoothstep(0.55, 0.585, hidePatch) * hideTop;
+  float hideRing = smoothstep(0.485, 0.53, hidePatch) * hideTop - hideSpot;
+  diffuseColor.rgb *= (0.4 + 0.75 * min(1.0, hideHeight)) * (1.0 - 0.62 * hideSpot + 0.55 * hideRing);
+  roughnessFactor = mix(0.8, 0.36, min(1.0, hideHeight));
+}`;
+const PEBBLES = /* glsl */ `if (hideHeight > 0.0) {
+  vec3 hideX = dFdx(vViewPosition), hideY = dFdy(vViewPosition);
+  vec3 hideA = cross(hideY, normal), hideB = cross(normal, hideX);
+  float hideArea = dot(hideX, hideA);
+  normal = normalize(abs(hideArea) * normal + sign(hideArea) * 0.0055 * (dFdx(hideHeight) * hideA + dFdy(hideHeight) * hideB));
 }`;
 
 /** Turns a welded body to ink, see INK_EDGE: 0 is cloth and skin, 1 is ink through and through. */

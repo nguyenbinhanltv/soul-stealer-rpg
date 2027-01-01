@@ -184,12 +184,14 @@ def add_warts(geo, rng):
             add_wart(geo, p, n, 0.085 - 0.014 * k, rng)
 
 
-def add_wart(geo, at, normal, size, rng):
+def add_wart(geo, at, normal, size, rng, weight=None):
     verts, faces = ico(1.0, 2 if size > 0.045 else 1)
+    # What sits in the skin is seen by nobody.
+    faces = [f for f in faces if max(verts[i].z for i in f) > 0.02]
     turn = Vector((0, 0, 1)).rotation_difference(normal)
     top = mix(BRONZE, PALE, rng.uniform(0.1, 0.6))
     placed = [at + turn @ Vector((v.x * size, v.y * size, v.z * size * 0.72)) for v in verts]
-    geo.add((placed, faces), lambda p: mix(BRONZE_DARK, top, smooth(-0.1, 0.75, (p - at).dot(normal) / (size * 0.72))), "M_Skin", body_weight(at))
+    geo.add((placed, faces), lambda p: mix(BRONZE_DARK, top, smooth(-0.1, 0.75, (p - at).dot(normal) / (size * 0.72))), "M_Skin", weight or body_weight(at), closed=False)
 
 
 def add_stars(geo):
@@ -215,15 +217,37 @@ def add_eyes(geo):
         verts, faces = sphere(1.0, 13, 7, (0.185, 0.205, 0.19))
         geo.add(([v + eye - gaze * 0.075 - Vector((0, 0, 0.055)) for v in verts], faces), tone, "M_Skin", "head")
         verts, faces = sphere(0.142, 14, 8)
-        geo.add(([v + eye for v in verts], faces), WHITE, "M_Glow", "head")
+        level = Vector((-gaze.y, gaze.x, 0)).normalized()
+        up = gaze.cross(level).normalized()
+        # Where on the iris it lies, seen along the gaze. The game paints it by that; no blue tells it from the stars.
+        iris = lambda p, eye=eye, level=level, up=up: (0.5 + 0.5 * (p - eye).dot(level) / 0.142, 0.5 + 0.5 * (p - eye).dot(up) / 0.142, 0.0)
+        geo.add(([v + eye for v in verts], faces), iris, "M_Glow", "head")
         profile = [(0.166 * math.sin(a), -0.166 * math.cos(a)) for a in (math.radians(d) for d in (0, 25, 50, 75, 97, 112))]
         profile.append((0.146 * math.sin(math.radians(114)), -0.146 * math.cos(math.radians(114))))
         verts, faces = lathe(profile, 14, False, False)
         scowl = Quaternion(Vector((1, 0, 0)), math.radians(30)) @ Quaternion(Vector((0, 1, 0)), math.radians(-14 * side)) @ to_gaze
         geo.add(([eye + scowl @ v for v in verts], faces), lambda p, eye=eye, gaze=gaze: mix(BRONZE_DARK, tone(p), smooth(0.075, -0.02, (p - eye).dot(gaze))), "M_Skin", "head", closed=False)
+        # The lower lid, a fold along the line on which the ball comes out of the bulge.
+        bulge, wide = eye - gaze * 0.075 - Vector((0, 0, 0.055)), Vector((0.185, 0.205, 0.19))
+        fold = []
+        for k in range(11):
+            a = math.radians(188 + 164 * k / 10)
+            out = level * math.cos(a) + up * math.sin(a)
+            for step in range(90, 0, -2):
+                p = eye + (gaze * math.cos(math.radians(step)) + out * math.sin(math.radians(step))) * 0.142
+                q = p - bulge
+                if (q.x / wide.x) ** 2 + (q.y / wide.y) ** 2 + (q.z / wide.z) ** 2 > 1:
+                    break
+            fold.append(p)
+        geo.add(tube(fold, [0.010 + 0.011 * math.sin(math.pi * k / 10) for k in range(11)], n=5, up=gaze), lambda p: scale_color(mix(tone(p), PALE, 0.25), 0.8), "M_Skin", "head")
+        # Three horns on the brow.
+        for k, (a, high) in enumerate(((-34, 0.075), (2, 0.105), (38, 0.080))):
+            out = (up * math.cos(math.radians(a)) - level * side * math.sin(math.radians(a)) + gaze * 0.12).normalized()
+            horn = place(lathe([(0.034, 0.0), (0.021, high * 0.5), (0.0, high)], 6, False, False), (0, 0, 0))
+            turn = Vector((0, 0, 1)).rotation_difference((out - gaze * 0.30).normalized())
+            foot = eye + out * 0.150
+            geo.add(([foot + turn @ v for v in horn[0]], horn[1]), lambda p, foot=foot, high=high: mix(BRONZE_DARK, PALE, smooth(0.2, 1.0, (p - foot).length / high)), "M_Skin", "head", closed=False)
         # The slit of a toad lies flat.
-        level = Vector((-gaze.y, gaze.x, 0)).normalized()
-        up = gaze.cross(level).normalized()
         slit = [eye + (gaze * math.cos(a) * math.cos(b) + level * math.sin(a) + up * math.sin(b)).normalized() * 0.1455
                 for a, b in ((0.62 * math.cos(TAU * i / 14), 0.17 * math.sin(TAU * i / 14)) for i in range(14))]
         geo.add(([eye + gaze * 0.149, *slit], [(0, 1 + i, 1 + (i + 1) % 14) for i in range(14)]), PUPIL, "M_Skin", "head", closed=False)
@@ -287,6 +311,7 @@ def add_arm(geo):
                            ELBOW.lerp(WRIST, 0.22) + Vector((0.03, 0.02, 0.0)), ELBOW.lerp(WRIST, 0.62), WRIST + Vector((0, 0.01, 0.0)), WRIST.lerp(FINGERS, 0.25)],
                           (0.175, 0.182, 0.138, 0.138, 0.104, 0.070, 0.056), 2)
     geo.add(tube(path, radii, n=11, up=(0, 0, 1)), limb_tone, "M_Skin", rig.chain(joints, 0.13))
+    add_knobs(geo, path, radii, rig.chain(joints, 0.13), Vector((0.35, -0.25, 1.0)), 23)
     add_foot(geo, WRIST + Vector((0, -0.03, -0.045)), (FINGERS - WRIST), 0.27, (-42, -14, 14, 44), 0.027, "hand_L", 0.45)
 
 
@@ -296,7 +321,22 @@ def add_leg(geo):
                            KNEE.lerp(ANKLE, 0.42) + Vector((0, 0.035, 0.0)), KNEE.lerp(ANKLE, 0.78), ANKLE + Vector((0, 0.01, 0.0)), ANKLE.lerp(TOES, 0.2)],
                           (0.250, 0.285, 0.235, 0.165, 0.158, 0.108, 0.082, 0.066), 2)
     geo.add(tube(path, radii, n=13, up=(1, 0, 0)), limb_tone, "M_Skin", rig.chain(joints, 0.14))
+    add_knobs(geo, path, radii, rig.chain(joints, 0.14), Vector((0, 0.45, 1.0)), 29)
     add_foot(geo, ANKLE + Vector((0, 0.02, -0.055)), TOES - ANKLE, 0.46, (-52, -26, 0, 26, 52), 0.034, "foot", 0.72)
+
+
+def add_knobs(geo, path, radii, weight, above, seed):
+    """Warts on the upper side of a limb."""
+    rng = random.Random(seed)
+    points = [Vector(p) for p in path]
+    for k in range(9):
+        i = 1 + (k * (len(points) - 4)) // 9
+        way = (points[i + 1] - points[i]).normalized()
+        f = rng.uniform(0, 1)
+        out = Quaternion(way, rng.uniform(-1.1, 1.1)) @ (above - way * above.dot(way)).normalized()
+        size = rng.uniform(0.018, 0.040)
+        at = points[i].lerp(points[i + 1], f) + out * ((radii[i] + (radii[i + 1] - radii[i]) * f) * 0.985)
+        add_wart(geo, at, out, size, rng, weight(at))
 
 
 def limb_tone(p):
