@@ -101,6 +101,8 @@ export const DEFAULTS = {
   /** The way over the frozen water is made of plates of broken ice, and along its banks lie those that the ice has pushed up. It needs
    * `scenery`. */
   floes: true,
+  /** Wet ground with stones in it and a line of foam lies over the edge of every water of the open world. It needs `scenery`. */
+  banks: true,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;
