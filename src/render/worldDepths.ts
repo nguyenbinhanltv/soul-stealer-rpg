@@ -81,7 +81,11 @@ export class WorldDepths extends Layers {
     this.middle = skill === 'wheel' && stage < swords.wheel.flies ? e : skill === 'myriad' && stage < swords.myriad.falls ? to : undefined;
     if (heavy && e.type === 'rush') this.heavy.rush(e, to, face, now);
     else if (heavy && e.type === 'palm') this.heavy.palm(e, to, face, now);
-    else if (heavy) this.heavy.act(e, face, now);
+    else if (heavy) {
+      if (skill === 'quake') this.shine?.quakes(e, stage, face, now);
+      else this.shine?.skill(e, stage, face, now);
+      this.heavy.act(e, face, now);
+    }
     else if (e.type === 'rush') this.rush(e, to, face, now);
     else if (e.type === 'palm') this.palm(e, to, face, now);
     else if (e.by === 'seal' && this.hand.ready) this.carves(e, to, face, now);
@@ -93,7 +97,9 @@ export class WorldDepths extends Layers {
 
   /** Something came in between, and what the picture was waiting for never comes. */
   broken({ remote, hostile }: Effect) {
-    if (!remote && !hostile) this.known.field.hush?.(0);
+    if (remote || hostile) return;
+    this.known.field.hush?.(0);
+    this.shine?.broken(this.kit.now);
   }
 
   /** Somebody has been struck by a skill. Its heart burns where it goes off, so he has the line and the outline. */
@@ -109,7 +115,10 @@ export class WorldDepths extends Layers {
     // A circle beats on for seconds. Only its first beat is a blow.
     if (type === 'pulse' && !cut.chained) return;
     // What a fist does to him comes out behind him already.
-    if (this.kit.heavy?.ready && (by === 'fist' || type === 'palm')) return;
+    if (this.kit.heavy?.ready && (by === 'fist' || type === 'palm')) {
+      if (type === 'act') this.shine?.struck(hit, cut, nth, now);
+      return;
+    }
     // And what comes out of a circle of stone stands round him.
     if (by === 'seal' && this.hand.ready) return;
     const pierced = skill === 'thrust' || skill === 'issen';

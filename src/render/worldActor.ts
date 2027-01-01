@@ -42,6 +42,7 @@ import { weld, weldedMaterial, type Look, type Part } from './actors/weld';
 import { LAYER_REFLECT, type AssetLibrary, type AssetName } from './contracts';
 import { callingIn, figureOf, isFigure, learnsLate, rigOf, STAND_IN, type Figure, type Rig } from './figures';
 import { Environment } from './environment';
+import { HELD, heldAt } from './heldPoses';
 import { HOSTILE_COLOR, SOUL_COLOR } from './palette';
 import { dress, put, type Dress } from './worldRobes';
 
@@ -66,6 +67,8 @@ export class WorldCast {
   private readonly kits = new Map<Figure, Kit>();
   /** Everybody moves as one does oneself. */
   footwork = flags.footwork;
+  /** With the flag `shine`: poses are held before a blow and after it, see heldPoses.ts. Not in a fight between players. */
+  holds = flags.shine;
   /** Whoever is not a swordsman moves like none. */
   ownClips = flags.clips;
   /** Weapons, and in `lit` the same ones in the light of a jade. */
@@ -684,6 +687,14 @@ export class WorldActor {
     const duration = dead ? figure.secondsOf('death') : round ? ROUND.seconds : (stretch?.seconds ?? this.duration);
     const speed = jump || dt <= 0 || (riding && footwork) ? 0 : Math.min(1 / dt, 10 / Math.max(0.0001, moved));
     const facing = this.body.model.rotation.y;
+    let progress = dead ? Math.min(1, this.elapsed / duration) : round ? bearing!.progress : stretch ? Math.min(1, (stretch.elapsed / stretch.seconds + inPart) * seen) : this.progress + share;
+    // Whoever borrows a part of a clip goes through it at a pace of its own.
+    const holds = this.cast.holds && !riding && !round && a.calling && !own?.part ? HELD[a.calling]?.[clip] : undefined;
+    if (holds) {
+      const whole = figure.secondsOf(clip) * HZ,
+        [from, to] = stretch ? [stretch.from, stretch.to + room] : [0, whole];
+      if (to > from) progress = (heldAt(holds, from + (to - from) * progress, whole) - from) / (to - from);
+    }
     const roams = footwork && !riding && (clip === 'idle' || clip === 'run');
     figure.update(
       dt,
@@ -693,7 +704,7 @@ export class WorldActor {
         roams,
         goes: footwork ? (goes ?? (roams ? clip === 'run' : undefined)) : undefined,
         aloft: apart && own?.aloft,
-        progress: dead ? Math.min(1, this.elapsed / duration) : round ? bearing!.progress : stretch ? Math.min(1, (stretch.elapsed / stretch.seconds + inPart) * seen) : this.progress + share,
+        progress,
         duration,
         part: stretch && [stretch.from, stretch.to + room],
         steady: true,

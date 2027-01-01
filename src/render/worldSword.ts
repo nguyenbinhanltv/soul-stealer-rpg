@@ -18,6 +18,7 @@ import type { SparkRecipe } from './vfx/sparks';
 import { STROKE } from './vfx/strokes';
 import { bundle, focus, pillar, RESTS, RIM, runsOut, Spin, starred } from './vfx/threads';
 import { beats, crown, dropped, GREAT, greatAt, inkFall, newBearing, ONLY, OVER, STARTS, SwordRain } from './vfx/swordRain';
+import type { Limb } from './vfx/phantomArm';
 import { beside } from './worldFists';
 import type { WorldKit } from './worldKit';
 import type { Bend } from './worldLens';
@@ -32,6 +33,9 @@ export interface Field {
   face(id: string): number | undefined;
   /** His left and his right hand, until somebody else's are asked for. */
   hands(id: string): readonly [Vector3, Vector3] | undefined;
+  /** His own body, for whatever takes its shape from it, and light on the outline of it. */
+  limb?(): Limb | undefined;
+  glows?(tint: Color): void;
   /** The tip of the brush in her right hand. */
   tip?(id: string): Vector3 | undefined;
   /** The two that fly around the player himself. */

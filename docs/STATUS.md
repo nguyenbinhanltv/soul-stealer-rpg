@@ -44,6 +44,7 @@ The groups from `arena_skills` on opened one after the other from 31 December 20
 | page | `clips` | Ways of their own for the Brawler and the Seal Master to guard, dash, call, die and greet, and for all three to stand, walk and turn | open | 31 December 2026 |
 | page | `scenery` | Light from the sky of the season, mist on the ground, and stone, wood, earth and snow drawn as such | open | 31 December 2026 |
 | page | `layers` | One's own blows and skills drawn in layers, in a hand of its own for each calling, in the Open World and the Arena | open | 31 December 2026 |
+| page | `shine` | Light, height and held poses for one's own blows of fists and of the brush, all skills of the Brawler but his Q, Bày Trận and Khai Trận, in the Open World and not in the Arena | open | 1 January 2027 |
 | page | `tower_layers` | The same in the Tower | open | 31 December 2026 |
 | page | `fist_real` | The Brawler's own blows and skills as simulated dust, broken stone and breath, wherever they are drawn in layers | open | 31 December 2026 |
 | page | `seal_real` | The Seal Master's own circles cut into the ground, standing stones and flowing ink, wherever they are drawn in layers | open | 31 December 2026 |

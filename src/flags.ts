@@ -44,6 +44,9 @@ export const DEFAULTS = {
   /** The circles of the player's own array master are cut into the ground, with stones that stand up out of it, and what she writes is ink that
    * flows, see worldArrays.ts. The pictures for it are fetched only then. */
   seal_real: true,
+  /** In the Open World one's own blows and skills of fists and of the brush get a breath before them and a flash as they land, some of it
+   * high above the ground, and whoever fights so holds his pose before a blow and after it. Not in the Arena. See worldShine.ts. It needs `layers`. */
+  shine: true,
   /** The six new figures: a man and a woman for each calling, and the choice between them. Without it everybody is drawn as before. */
   figures: true,
   /** Whom he sets out as in the Tower. It only hides the choice: the rules know every calling with it or without. */
