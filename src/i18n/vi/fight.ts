@@ -104,6 +104,7 @@ export default areaLike<typeof english>()({
   balanceSteady: 'Đang đứng vững',
   reels: 'Đang choáng. Lướt để chém xuyên',
   kneels: 'Đã quỵ. Lướt để kết liễu',
+  roars: 'Đang gầm, không đòn nào chạm tới',
   duel: 'Luận Kiếm',
   left: 'Còn {n}',
   gates: 'Ải {gate}/{gates} · {time}',
