@@ -339,6 +339,10 @@
   margin-right: 8px;
   vertical-align: 1px;
 }
+/* Keep the advice close to the health and balance bars so the attack stays visible below them. */
+.tower.field .boss .boss__line {
+  padding-block: 1px;
+}
 .tower .boss__line b {
   font-weight: 500;
   color: rgb(var(--danger-text));

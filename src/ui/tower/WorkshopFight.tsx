@@ -13,9 +13,16 @@ import { CraftMark } from './WorkshopScroll';
 /** The lord's combat body is shared with the warden. Never advertise the warden's art instead of the current scene. */
 export function useWorkshopLord(t: Say) {
   const site = useHud((s) => s.workshop?.site);
+  const role = useHud((s) => s.workshop?.role);
   const second = useHud((s) => !!s.workshop?.site && s.boss?.phase === 2);
   if (!site) return null;
-  return { name: t(`workshops.${ROLES[site][2]}`), hint: second ? t(`workshops.${site}Second`) : t(`workshops.${site}Hint`) };
+  const lord = ROLES[site][2];
+  return {
+    // A defeat animation can outlive a practice restart. Only linger on the floor of that boss.
+    present: role === lord,
+    name: t(`workshops.${lord}`),
+    hint: second ? t(`workshops.${site}Return`) : t(`workshops.${site}Cue`),
+  };
 }
 
 export function useWorkshopBanner(t: Say, kind?: HudBanner['kind']) {

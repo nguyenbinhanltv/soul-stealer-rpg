@@ -25,7 +25,7 @@ export function BossBar() {
   const art = useHud((s) => s.boss?.art ?? null);
   const cracks = useHud((s) => s.boss?.cracks ?? 0);
   const phase = useLinger(useHud((s) => s.boss?.phase ?? null), FAREWELL_MS);
-  if (!name.shown) return null;
+  if (!name.shown || (workshop && !workshop.present)) return null;
 
   return (
     <section className="boss" aria-label={t('fight.boss')} data-phase={phase.shown} data-leaving={name.leaving}>

@@ -46,7 +46,7 @@ async function play() {
     const seen = { damage: {}, hurt: {}, acts: {}, fell: {}, forces: {}, visited: {}, used: {}, offered: {}, borrowed: {} };
     const stages = [];
     let lastSite = 'pond';
-    let floor = 0, used = false, offered = false, borrowed = false;
+    let floor = 0, used = false, offered = false;
     let last = '';
     const count = (table, key, more = 1) => (table[key] = (table[key] ?? 0) + more);
     const { wave, seconds, died, bossTimes, zoneTimes } = playRun({
@@ -72,7 +72,7 @@ async function play() {
         if (scene?.site && (state.wave.phase === 'fighting' || state.wave.phase === 'boss')) {
           if (floor !== state.wave.number) {
             floor = state.wave.number;
-            used = offered = borrowed = false;
+            used = offered = false;
             count(seen.visited, scene.site);
           }
           if (!used && scene.successes) {
@@ -82,10 +82,22 @@ async function play() {
           if (!offered && scene.seal) {
             count(seen.offered, scene.site);
             offered = true;
-          }
-          if (!borrowed && scene.effect?.type === 'stamp' && scene.borrow === 'spent' && offered && scene.effect.z === 0 && Math.abs(scene.effect.x) === 2) {
-            count(seen.borrowed, scene.site);
-            borrowed = true;
+            // This worker counts marks visible for at least one tick. The kiln flashes the stamp
+            // and the new shield on the same tick, so sampling only the final effect loses that use.
+            const mark = scene.seal;
+            let effect = scene.effect;
+            Object.defineProperty(scene, 'effect', {
+              configurable: true,
+              enumerable: true,
+              get: () => effect,
+              set(next) {
+                effect = next;
+                if (next?.type === 'stamp' && next.x === mark.x && next.z === mark.z && scene.borrow === 'spent') {
+                  count(seen.borrowed, scene.site);
+                  Object.defineProperty(scene, 'effect', { value: next, writable: true, configurable: true, enumerable: true });
+                }
+              },
+            });
           }
         }
         if (state.wave.number % 10 === 0) seen.forces[state.wave.number] ??= (state.fist ?? state.seal)?.force ?? 0;

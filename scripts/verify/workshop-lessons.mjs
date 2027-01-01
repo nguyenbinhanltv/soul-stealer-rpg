@@ -38,8 +38,11 @@ try {
         sim.step(input);
         app.captureStep();
         const { workshop } = sim.state;
-        if (until === 'complete' ? workshop.complete : workshop.casts.some((c) => c.move === until && workshop.clock - c.born > 20)
-            && !sim.state.enemies.some((e) => e.flash > 0)) return sim.state.tick;
+        const ready = until === 'complete' ? workshop.complete
+          : until === 'gap' ? workshop.casts.some((c) => c.move === 'ink' && c.gaps === 1 && c.due > workshop.clock)
+          : workshop.casts.some((c) => c.move === until && workshop.clock - c.born > 20)
+            && !sim.state.enemies.some((e) => e.flash > 0);
+        if (ready) return sim.state.tick;
       }
       return -1;
     }, until);
@@ -55,6 +58,10 @@ try {
     return localStorage.getItem('hon-kiem.workshops.local.v1');
   });
   assert.ok(saved);
+  await start('paper', 2, true);
+  await advance('gap');
+  await page.screenshot({ path: root + '/gap.jpg', quality: 95 });
+  await back();
   await start('puppet', 5);
   await advance('rail');
   await page.screenshot({ path: root + '/puppet-rail.jpg', quality: 90 });

@@ -70,7 +70,7 @@ export function Lord({ children }: { children?: ReactNode }) {
   const hp = useHud((s) => s.boss?.hp ?? 0);
   const cracks = useHud((s) => s.boss?.cracks ?? 0);
   const near = useHud((s) => s.boss?.midway === 'near');
-  if (!name) return children;
+  if (!name || (workshop && !workshop.present)) return children;
   const now = phase ?? 1;
   return (
     <>

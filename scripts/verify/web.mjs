@@ -5023,7 +5023,8 @@ async function playGuard(game) {
   await until((state) => state.enemies.some((e) => e.kneels > 0));
   await page.keyboard.up('KeyJ');
   await page.evaluate(() => Object.assign(window.__HON_KIEM__.sim.state.player, { x: -3.4, z: 2.4, px: -3.4, pz: 2.4, vx: 0, vz: 0 }));
-  await page.waitForTimeout(300);
+  // A slow frame can leave the sword in its first swing after 300 ms. Wait on the action in the simulation.
+  await until((state) => state.player.action === 'idle' && state.enemies.some((e) => e.kneels > 0));
   await dash('KeyD', 'KeyW');
   await freezeWhen((state) => state.enemies.some((e) => e.kind === 'warden' && e.anim === 'death' && e.animTime > 0.44), undefined, 20_000);
   await shoot('guard-soul');

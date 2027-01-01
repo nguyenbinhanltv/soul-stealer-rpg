@@ -64,14 +64,15 @@ async function check(town, database, store) {
   const shelf = new Shelf(folder);
   shelf.own = shelf.put(rules);
   const scores = new Store(':memory:');
-  if (tour) {
-    // This process owns one in-memory board. Deal the same first ordinary seed as the receipt test.
+  const testSeed = tour ? 100368 : { sword: 321, fist: 322, seal: 327 }[calling];
+  {
+    // Deal the first ordinary ticket from the same sample as tests/towerClimb and the receipt tests.
     // Only the synchronous call generating that fixture sees the test UUID. The client never chooses a ticket.
     const begin = scores.begin.bind(scores);
     scores.begin = (time, version, daily, own) => {
       if (daily) return begin(time, version, daily, own);
       scores.begin = begin;
-      const key = (100368).toString(16).padStart(8, '0') + crypto.randomUUID().slice(8);
+      const key = testSeed.toString(16).padStart(8, '0') + crypto.randomUUID().slice(8);
       const deal = mock.method(crypto, 'randomUUID', () => key, { times: 1 });
       try {
         syncBuiltinESMExports();
@@ -136,7 +137,7 @@ async function check(town, database, store) {
     if (calling !== 'sword') await lobby.locator('.lobby__calling button', { hasText: names[calling] }).first().click();
     await page.evaluate((tour) => {
       const { app } = window.__HON_KIEM__;
-      if (tour) app.setBiome('spring');
+      app.setBiome(tour ? 'spring' : 'summer');
       app.framesEnabled = false;
       cancelAnimationFrame(app.raf);
       app.frozen = false;
@@ -151,7 +152,11 @@ async function check(town, database, store) {
         throw Error('Unexpected tour start ' + JSON.stringify([s.seed, s.biome, s.arms]));
       }
       // A short run stops moving at the first workshop boss. In a full tour, fight until death.
-      app.nextInput = () => (!tour && s.wave.number >= 10 && !s.offer ? app.tickInput : bot.decide(s));
+      app.nextInput = () => {
+        if (tour || s.wave.number < 10 || s.offer) return bot.decide(s);
+        // Turning off auto attack is itself recorded. Idle hands can otherwise finish a boss.
+        return s.player.autoSlash ? { ...app.tickInput, toggleAuto: true } : app.tickInput;
+      };
       const ready = async () => {
         const started = performance.now();
         while (app.held) {
@@ -189,9 +194,9 @@ async function check(town, database, store) {
           by: hud.get().downfall?.byCraft,
         };
       };
-      return { ticket: !!app.ladder.attempt?.ticket, practice: !!hud.get().practice, start: s.wave.number, calling: s.calling };
+      return { ticket: !!app.ladder.attempt?.ticket, practice: !!hud.get().practice, start: s.wave.number, calling: s.calling, seed: s.seed };
     }, tour);
-    assert.deepEqual(start, { ticket: true, practice: false, start: 1, calling });
+    assert.deepEqual(start, { ticket: true, practice: false, start: 1, calling, seed: testSeed });
     console.log('Ordinary ticket', start, shelf.own);
     const advance = async (floor) => {
       const result = await page.evaluate((n) => window.advanceTower(n), floor);

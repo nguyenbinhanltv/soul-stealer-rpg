@@ -241,6 +241,9 @@ try {
         const result=await settle();
         assert.equal(result.site,site); assert.equal(result.step,step);assert.equal(result.calling,calling);
         console.log(view, JSON.stringify(result));
+        // The preceding view may have been a boss. Its fading bar and advice belong to that floor only.
+        const titles = await page.locator('.hud .boss__name').count();
+        assert.equal(titles, step === 5 ? 1 : 0, site + ' ' + view + ' boss bar');
         samples.push({view,...result});
         await page.screenshot({path:dest(site+'-'+view+'.jpg'),quality:95});
         save('gallery',{device,samples,issues});

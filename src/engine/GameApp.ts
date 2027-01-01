@@ -1069,7 +1069,7 @@ export class GameApp implements GameCommands {
     this.endRun();
     this.workshopStart = undefined;
     this.checkpointRules = RULES;
-    this.hud.set({ workshop: null });
+    this.hud.set({ workshop: null, boss: null });
     this.season.settle();
     this.offline = false;
     this.index=undefined;
