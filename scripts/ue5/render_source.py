@@ -477,7 +477,7 @@ DEPTH = {
         ("import { BRUSH_GLSL, effectMaterial, ORDER, WET_GLSL } from './shading';\n",
          "import { BRUSH_GLSL, effectMaterial, ORDER } from './shading';\n"),
         (' *\n'
-         ' * and what has depth, see hands.ts: sheaf, dry, burst and bloom\n',
+         ' * and what has depth, see hands.ts: sheaf, dry, burst and bloom, and with the flag `shine` flower, pillar, dart and forked\n',
          ''),
         ('const KIND = { loop: -2, drum: -1, star: 0, halo: 1, ring: 2, comet: 3, cut: 4, brushed: 5, ...BUNDLES } as const;\n',
          'const KIND = { loop: -2, drum: -1, star: 0, halo: 1, ring: 2, comet: 3, cut: 4, brushed: 5 } as const;\n'),
@@ -495,12 +495,16 @@ DEPTH = {
          ''),
         ('#ifdef DEEP\n'
          '  if (vKind > 5.5) {\n'
-         '    if (vKind > 6.5) dragged();\n'
+         '    if (vKind > 9.5) dart();\n'
+         '    else if (vKind > 8.5) forked();\n'
+         '    else if (vKind > 7.5) pillar();\n'
+         '    else if (vKind > 6.5) dragged();\n'
          '    else sheaf();\n'
          '    return;\n'
          '  }\n'
          '  if (vKind < -2.5) {\n'
-         '    if (vKind < -3.5) bloom();\n'
+         '    if (vKind < -4.5) flower();\n'
+         '    else if (vKind < -3.5) bloom();\n'
          '    else burst();\n'
          '    return;\n'
          '  }\n'
@@ -514,8 +518,16 @@ DEPTH = {
         ('      material: depth?.wears(material) ?? material,\n',
          "      material: effectMaterial('glints', { uNoise: uniforms.uNoise }, VERTEX, inked ? INKED : FRAGMENT),\n"),
         ('      // Both of these come and go by themselves.\n'
-         '      else if (g.kind === KIND.burst || g.kind === KIND.bloom) power = g.power;\n',
+         '      else if (g.kind === KIND.burst || g.kind === KIND.bloom) power = g.power;\n'
+         '      else if (g.kind === KIND.flower) {\n'
+         '        power = g.power;\n'
+         '        head = g.line;\n'
+         '      }\n',
          ''),
+        ('        power = g.kind === KIND.pillar || g.kind === KIND.forked ? g.power : g.power * (1 - smooth(0.55, 1, t));\n',
+         '        power = g.power * (1 - smooth(0.55, 1, t));\n'),
+        ('  private readonly pool = new Pool<Glint>(144, () => ({\n',
+         '  private readonly pool = new Pool<Glint>(72, () => ({\n'),
     ],
     'vfx/shading': [
         ('/** Wet ink, darker than anything it is written on, so it reads on snow and on wet stone alike. */\n'

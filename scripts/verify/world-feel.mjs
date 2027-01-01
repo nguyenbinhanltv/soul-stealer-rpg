@@ -1,7 +1,7 @@
 /** How a blow is felt in the open world, with the flag `feel` and without it: the same fight twice, on a clock of its own, picture by
  * picture. Nobody may stand anywhere else for it, and the region may not notice anything.
  *   node scripts/verify/world-feel.mjs [--calling sword,fist,seal] [--moves cuts,narrow,wide,thrust] [--who own,other]
- *     [--foe husk] [--size 1280x720] [--set shake=soft] [--still] [--frames -3,-2,-1,0,1,2,3,4,5,6,8,11] [--whole] [--name …] [--port 5900]
+ *     [--foe husk] [--try shine, for any other flag than `feel`] [--hits, to see what the struck give off as well] [--size 1280x720] [--set shake=soft] [--still] [--frames -3,-2,-1,0,1,2,3,4,5,6,8,11] [--whole] [--name …] [--port 5900]
  * writes a sheet of the frames around each blow to artifacts/world-feel, the old one above the new one, and says when its trace is at its
  * brightest, for how long both keep their pose, what is heard and how far the view goes. */
 import { strict as assert } from 'node:assert';
@@ -14,7 +14,7 @@ import { modules } from './world-motion-stage.mjs';
 const { values } = parseArgs({
   options: {
     calling: { type: 'string', default: 'sword,fist,seal' }, moves: { type: 'string', default: 'cuts' }, who: { type: 'string', default: 'own,other' },
-    size: { type: 'string', default: '1280x720' }, set: { type: 'string', default: '' }, still: { type: 'boolean', default: false }, quality: { type: 'string', default: 'high' },
+    try: { type: 'string', default: 'feel' }, hits: { type: 'boolean', default: false }, size: { type: 'string', default: '1280x720' }, set: { type: 'string', default: '' }, still: { type: 'boolean', default: false }, quality: { type: 'string', default: 'high' },
     frames: { type: 'string', default: '-3,-2,-1,0,1,2,3,4,5,6,8,11' }, whole: { type: 'boolean', default: false }, name: { type: 'string', default: '' }, foe: { type: 'string', default: 'husk' }, port: { type: 'string', default: '5900' },
   },
 });
@@ -56,7 +56,7 @@ async function open(browser, feel) {
   await page.route('**/stage?automation*', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<!doctype html><style>*{margin:0}#host{position:fixed;inset:0}#host canvas{position:absolute;inset:0;width:100%;height:100%}</style><div id=host></div>' }),
   );
-  await page.goto(vite.resolvedUrls.local[0] + 'stage?automation&try=' + (feel ? 'feel' : '-feel'));
+  await page.goto(vite.resolvedUrls.local[0] + 'stage?automation&try=' + (feel ? values.try : '-' + values.try));
   await page.evaluate(
     async ({ modules, quality, set, still }) => {
       const load = (file) => import(file);
@@ -134,7 +134,7 @@ const MOVES = {
 /** One fight, picture by picture. `empty`: nobody stands there, so that only the trace is to be seen. */
 const play = (page, job) =>
   page.evaluate(
-    async ({ calling, empty, foe, frames, name, what, whole, who }) => {
+    async ({ calling, empty, foe, frames, hits, name, what, whole, who }) => {
       const { M, Stage, heard, light, page, view, world } = window;
       const START = 1.5;
       const caster = who === 'own' ? 0 : 1;
@@ -144,7 +144,7 @@ const play = (page, job) =>
       let spots = [];
       const held = (t, at) => t >= at && t < at + 0.04;
       window.again();
-      window.bare = true;
+      window.bare = !hits;
       heard.length = 0;
       const stage = new Stage(world, page, {
         callings: [calling, calling], home, gap: 3.4, delay: 40,
@@ -251,7 +251,7 @@ try {
       if (!what) continue;
       for (const who of values.who.split(','))
         for (const empty of [false, true]) {
-          const job = { calling, foe: values.foe, name, what, who, frames, whole: values.whole, empty };
+          const job = { calling, foe: values.foe, name, what, who, frames, hits: values.hits, whole: values.whole, empty };
           const [old, now] = [await play(pages[0], job), await play(pages[1], job)];
           assert.deepEqual(now.region, old.region, 'The region has noticed something');
           assert.deepEqual(now.pictures.map((p) => p.places), old.pictures.map((p) => p.places), 'Somebody stands elsewhere');

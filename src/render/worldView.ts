@@ -268,6 +268,8 @@ export class WorldView {
         }
         found?.actor.struck(tint);
       },
+      limb: () => this.actors.get(this.mine)?.actor.body,
+      glows: (tint) => this.actors.get(this.mine)?.actor.struck(tint),
       hush: (deep) => (deep ? this.lens.hush(deep, this.effects.kit.now) : this.lens.lets(this.effects.kit.now)),
       gives: (kind, at, to, strength, back = 0) => this.lens.gives(kind, at, to, strength, back, this.effects.kit.now),
     };

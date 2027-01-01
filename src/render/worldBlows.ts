@@ -5,6 +5,7 @@
  *
  * Whatever somebody else does is drawn as it always was.
  */
+import type { PerspectiveCamera } from 'three';
 import { SLASH } from '../game/config';
 import type { Effect } from '../world/protocol';
 import { distance, offset, toward, type Point } from '../world/shore';
@@ -13,8 +14,10 @@ import { COLORS, INK } from './vfx/shading';
 import { CarvedHand } from './worldArrays';
 import { HeavyFists } from './worldHeavy';
 import { AIR, CHEST, DUST, MIST, puffs } from './worldFists';
-import { blots, boulders, chips, clouds, frames, FULL, gusts, HAZE, Layers, LOOKS, motes, plumes, slivers, STONE, stones, TAU } from './worldLayers';
+import { blots, boulders, chips, clouds, frames, FULL, gusts, HAZE, Layers, LOOKS, motes, plumes, slivers, STONE, stones, TAU, type Glare, type Kit } from './worldLayers';
 import { JADE } from './worldSeals';
+import type { Shine } from './worldShine';
+import type { Field } from './worldSword';
 
 /** How far to his left a cut from his right goes when it meets somebody straight ahead. */
 const ACROSS = 1.15;
@@ -29,6 +32,10 @@ type Wound = { at: Point; way: number; nth: number; when: number };
 export type Told = Effect & { rises?: true };
 
 export class WorldBlows extends Layers {
+  /** `shine`: with the flag of that name, see worldShine.ts. */
+  constructor(kit: Kit, light: { readonly flash: number }, ctx: { readonly camera: Pick<PerspectiveCamera, 'position'> }, known: { readonly field: Field }, glare?: Glare, private readonly shine?: Shine) {
+    super(kit, light, ctx, known, glare);
+  }
   private wounds: Wound[] = [];
   private readonly heavy = new HeavyFists(this.kit, this.light, this.ctx, this.known, this.glare);
   private readonly hand = new CarvedHand(this.kit, this.light, this.ctx, this.known, this.glare);
@@ -101,7 +108,10 @@ export class WorldBlows extends Layers {
       heel = offset(offset(e, face, -0.35), face + Math.PI / 2, -side),
       [x, z] = [Math.sin(face), Math.cos(face)],
       { sparks } = this.kit;
-    if (this.kit.heavy?.ready) return this.heavy.swing(e, to, face, met);
+    if (this.kit.heavy?.ready) {
+      this.shine?.fist(e, to, face, met, wait);
+      return this.heavy.swing(e, to, face, met);
+    }
     if (wait)
       for (const turn of [2.2, -2.2]) {
         const from = offset(heel, face + turn, 0.75);
@@ -141,7 +151,10 @@ export class WorldBlows extends Layers {
     const { amount = 1, form } = e,
       sets = met - frames(4),
       tip = offset(e, face, 1.4);
-    if (this.hand.ready) return this.hand.swing(e, to, face, met);
+    if (this.hand.ready) {
+      this.shine?.brush(e, to, face, met, wait);
+      return this.hand.swing(e, to, face, met);
+    }
     if (wait) {
       const at = this.known.field.tip?.('') ?? { ...offset(e, face - 1.2, 1.1), y: 1 },
         drop = this.kit.lights.add('halo', sets, frames(5), at.x, at.y, at.z, 0.14);
@@ -256,7 +269,10 @@ export class WorldBlows extends Layers {
 
   /** Ink breaks open behind him and dust goes along. Beneath him the ground gives a little, and under the last blow all around. */
   private punched(p: Point, e: Effect, face: number, whole: boolean, first: boolean, now: number) {
-    if (this.kit.heavy?.ready) return this.heavy.punched(p, e, face, whole, first, now);
+    if (this.kit.heavy?.ready) {
+      this.shine?.punched(p, e, face, whole, first, now);
+      return this.heavy.punched(p, e, face, whole, first, now);
+    }
     const { amount = 1, form } = e;
     const { sparks, splinters } = this.kit,
       last = amount === 3,
@@ -298,7 +314,10 @@ export class WorldBlows extends Layers {
   /** Ink bursts on him the way of the stroke, and only then there is light in it. The first writes the lower half of the rim, the second
    * the upper one, and the third stamps the star of the drum into the middle, and all of it flies apart. */
   private written(p: Point, e: Effect, face: number, whole: boolean, now: number) {
-    if (this.hand.ready) return this.hand.written(p, e, face, whole, now);
+    if (this.hand.ready) {
+      this.shine?.written(p, e, face, whole, now);
+      return this.hand.written(p, e, face, whole, now);
+    }
     const { amount = 1, form, to } = e;
     const { lights, sparks, stamps } = this.kit,
       last = amount === 3,

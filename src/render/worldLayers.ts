@@ -121,7 +121,7 @@ export class Layers {
     return toward(p, { x, z });
   }
 
-  protected streak(kind: 'cut' | 'comet' | 'brushed' | 'sheaf' | 'dry', at: number, life: number, from: Point, y: number, to: Point, end: number, width: number, tint: Color, power: number, cover = 0.35) {
+  protected streak(kind: 'cut' | 'comet' | 'brushed' | 'sheaf' | 'dry' | 'dart', at: number, life: number, from: Point, y: number, to: Point, end: number, width: number, tint: Color, power: number, cover = 0.35) {
     const line = this.kit.lights.add(kind, at, life, from.x, y, from.z, width);
     line.to.set(to.x, end, to.z);
     line.tint.copy(tint);

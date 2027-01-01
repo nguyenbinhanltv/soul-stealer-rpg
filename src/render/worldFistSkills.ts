@@ -1,4 +1,5 @@
 import { Color, Vector3 } from 'three';
+import { flags } from '../flags';
 import { chain, familyOf, felt, isChain, lastsFor, notchesOf, out, quake, skills, stages, type Chain } from '../world/crafts/fist';
 import { secondsOf } from '../world/frames';
 import type { Effect } from '../world/protocol';
@@ -10,6 +11,8 @@ import type { ShardRecipe } from './vfx/shards';
 import type { SparkRecipe } from './vfx/sparks';
 import { AIR, beside, CHEST, chips, DUST, puffs, type WorldFists } from './worldFists';
 import { inkFor } from './worldInk';
+import { THUNDER } from './worldGlow';
+import type { Stands } from './worldShineFists';
 import type { WorldKit } from './worldKit';
 import type { Field } from './worldSword';
 
@@ -120,7 +123,8 @@ export class FistSkills {
     private readonly kit: Pick<WorldKit, 'arcs' | 'gusts' | 'lights' | 'marks' | 'now' | 'plain' | 'sparks' | 'splinters' | 'walls'> & Partial<Pick<WorldKit, 'depth'>>,
     private readonly light: { readonly flash: number },
     private readonly fists: WorldFists,
-    private readonly known: { readonly field: Field; readonly match?: boolean },
+    /** `shine`: with the flag of that name, who draws his ward. */
+    private readonly known: { readonly field: Field; readonly match?: boolean; readonly shine?: { bell(ward: Stands, now: number): void } },
   ) {}
 
   clear() {
@@ -281,6 +285,7 @@ export class FistSkills {
       radius = RING.radius * (1 - 0.7 * goes);
     const dry = this.fists.drawn(w);
     const weighs = this.fists.weighs(w);
+    if (w.own && weighs) this.known.shine?.bell({ at, face, notches, stood, here, goes }, now);
     // Strokes that point at him and go out one after the other say the same as a ring that empties.
     if (dry) marks.teeth(at.x, at.z, 0, radius + 0.12, STROKES.long, STROKES.count, AIR, 0.8 * power, 0.75 * share * here, left, 'dabs');
     else marks.circle(at.x, at.z, radius, RING.line, RING.seed, AIR, 0.95 * power, 0.4 * share * here, Math.max(0.02, left));
@@ -535,7 +540,7 @@ export class FistSkills {
     const left = Math.max(0, 1 - (now - q.struck) / secondsOf(skills.quake.echo)),
       opens = Math.min(1, (now - q.struck) / 0.1);
     // A rival's stays as it was: it is a warning.
-    if (dry) marks.teeth(at.x, at.z, 0, quake.again, DABS.long, DABS.count, tint, 1.2 * power * opens, 0.75 * share * opens * goes, left, 'dabs');
+    if (dry) marks.teeth(at.x, at.z, 0, quake.again, DABS.long, DABS.count, flags.shine ? THUNDER : tint, 1.2 * power * opens, 0.75 * share * opens * goes, left, 'dabs');
     else marks.teeth(at.x, at.z, 0, quake.again, TEETH.long, TEETH.count, tint, 0.8 * power * opens, 0.42 * share * opens * goes, left);
     if (beat > 0.02 && !weighs) marks.glow(at.x, at.z, quake.reach * 0.8, tint, 0.35 * beat * power, 0.12 * share * goes);
     return true;

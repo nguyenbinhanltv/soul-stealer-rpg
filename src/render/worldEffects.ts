@@ -4,6 +4,7 @@ import type { CutForm } from '../game/types';
 import type { Sign } from './vfx/telegraphs';
 import { SLASH } from '../game/config';
 import { array, moves, type Calling } from '../world/callings';
+import { flags } from '../flags';
 import { layered } from '../world/feel';
 import { combos } from '../world/moves';
 import { HZ, type Effect } from '../world/protocol';
@@ -18,6 +19,7 @@ import type { PondContext } from './world/water';
 import type { WorldBlades } from './worldBlades';
 import { WorldBlows } from './worldBlows';
 import { WorldDepths } from './worldDepths';
+import { Shine } from './worldShine';
 import { FistSkills } from './worldFistSkills';
 import { ascend, puffs, WorldFists, type Run, type Stance } from './worldFists';
 import { WorldFlights } from './worldFlights';
@@ -103,11 +105,15 @@ export class WorldEffects {
     this.kit.depth.on = on;
     // All of them share one second, so a blow and a skill together do not flash more often than one of them.
     const glare = new Glare();
-    this.blows = this.fists.layers = this.seals.layers = on ? new WorldBlows(this.kit, this.light, this.ctx, this, glare) : undefined;
-    const depths = (this.depths = on ? new WorldDepths(this.kit, this.light, this.ctx, this, glare) : undefined);
+    this.shine?.dispose();
+    const shine = (this.shine = on && flags.shine ? new Shine(this.kit, this.light, this.ctx, this, glare) : undefined);
+    this.blows = this.fists.layers = this.seals.layers = on ? new WorldBlows(this.kit, this.light, this.ctx, this, glare, shine) : undefined;
+    const depths = (this.depths = on ? new WorldDepths(this.kit, this.light, this.ctx, this, glare, shine) : undefined);
     this.seals.hand = depths?.hand;
     this.flights.arrives = depths && ((e, now) => depths.arrives(e, now));
   }
+  /** With the flag of that name, see worldShine.ts. */
+  shine?: Shine;
   private blows?: WorldBlows;
   private depths?: WorldDepths;
   /** Whether everybody has the other skills of his calling, too. */
@@ -138,6 +144,7 @@ export class WorldEffects {
     this.traces.clear();
     this.blows?.clear();
     this.depths?.clear();
+    this.shine?.clear();
   }
   hoof(at: Point, facing: number, side: number, winter: boolean) {
     this.tracks.step(at, facing, side, winter, this.kit.now);
@@ -349,6 +356,7 @@ export class WorldEffects {
     this.ink.draw(kit.now, player, fields);
     this.tracks.draw(kit.now);
     this.stroke.draw(kit.now, this.ctx.camera.position, warned);
+    this.shine?.draw(kit.now);
     kit.flush();
   }
   dispose() {
@@ -357,5 +365,6 @@ export class WorldEffects {
     this.kit.dispose();
     this.tracks.dispose();
     this.stroke.dispose();
+    this.shine?.dispose();
   }
 }

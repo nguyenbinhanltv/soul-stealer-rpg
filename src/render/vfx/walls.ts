@@ -14,7 +14,7 @@ import { effectMaterial, ORDER } from './shading';
  * pillar  a quiet shaft of light
  * ripple  a low smooth swell with a bright crest
  *
- * and what has depth, see hands.ts: dust, dial and curtain
+ * and what has depth, see hands.ts: dust, dial, curtain, funnel, bell and front
  */
 const KIND = { wave: 0, crown: 1, pillar: 2, ripple: 3, ...RINGS } as const;
 export type WallKind = keyof typeof KIND;
@@ -116,7 +116,10 @@ void main() {
 #ifdef DEEP
   if (vKind > 3.5) {
     float across = saturate(vWall.y);
-    if (vKind > 5.5) curtain(vWall.x, across, vWall.z, vWall.w);
+    if (vKind > 8.5) front(vWall.x, across, vWall.z, vWall.w);
+    else if (vKind > 7.5) bell(vWall.x, across, vWall.z, vWall.w);
+    else if (vKind > 6.5) funnel(vWall.x, across, vWall.w);
+    else if (vKind > 5.5) curtain(vWall.x, across, vWall.z, vWall.w);
     else if (vKind > 4.5) dial(vWall.x, across, vWall.z, vWall.w);
     else bank(vWall.x, across, saturate(vWall.z), vWall.w);
     return;
@@ -267,8 +270,9 @@ export class Walls {
       const alive = now - w.born;
       const radius = lerp(w.from, w.to, easeOut(t, 2.4));
       // A crown is thrown up and falls back; a pillar swells and thins; a ripple sinks as it spreads.
-      const height = w.kind === KIND.crown ? w.height * (0.12 + 3.5 * t * (1 - t)) : w.kind === KIND.ripple ? w.height * (1 - 0.75 * t) : w.height;
-      const power = w.kind === KIND.pillar ? w.power * Math.min(1, t * 6) * (1 - t) ** 1.3 : w.power * (w.kind === KIND.ripple ? (1 - t) ** 1.2 : 1);
+      const height = w.kind === KIND.funnel ? w.height * easeOut(Math.min(1, alive / 0.2), 2.2) : w.kind === KIND.crown ? w.height * (0.12 + 3.5 * t * (1 - t)) : w.kind === KIND.ripple ? w.height * (1 - 0.75 * t) : w.height;
+      // Bright while it stands up, and then a quarter of that, so that whoever is inside can be seen.
+      const power = w.kind === KIND.funnel ? w.power * (0.11 + 0.89 * Math.exp(-5.5 * Math.max(0, alive - 0.1))) : w.kind === KIND.pillar ? w.power * Math.min(1, t * 6) * (1 - t) ** 1.3 : w.power * (w.kind === KIND.ripple ? (1 - t) ** 1.2 : 1);
       this.write(w.kind, w.x, w.y, w.z, radius, w.width, height, w.lean, w.tint, w.cover * (w.kind === KIND.ripple ? 1 - t : 1), power, t, w.seed, alive);
     }
     this.batch.flush();

@@ -5,7 +5,7 @@
  *
  * Nothing here says where a skill reaches or when it strikes. It only follows what the region tells, stage by stage.
  */
-import { Color } from 'three';
+import { Color, type PerspectiveCamera } from 'three';
 import { WHEEL } from '../game/config';
 import { array } from '../world/callings';
 import { chain, isChain, notchesOf, out, quake, stages as fists } from '../world/crafts/fist';
@@ -20,8 +20,10 @@ import { AIR, CHEST, DUST, MIST } from './worldFists';
 import { CarvedHand } from './worldArrays';
 import { HeavyFists } from './worldHeavy';
 import { inkFor } from './worldInk';
-import { blots, boulders, chips, clouds, frames, FULL, GREY, HAZE, Layers, LOOKS, motes, plumes, slabs, slivers, STONE, stones, TAU } from './worldLayers';
+import { blots, boulders, chips, clouds, frames, FULL, GREY, HAZE, Layers, LOOKS, motes, plumes, slabs, slivers, STONE, stones, TAU, type Glare, type Kit } from './worldLayers';
 import { JADE } from './worldSeals';
+import type { Shine } from './worldShine';
+import type { Field } from './worldSword';
 
 /** What he does, and not what comes of it. */
 const DOES: readonly Effect['type'][] = ['act', 'rush', 'palm', 'cast'];
@@ -44,6 +46,11 @@ const MOSS = new Color('#6fc7a0');
 const STEEL = new Color('#8fb3bd');
 
 export class WorldDepths extends Layers {
+  /** `shine`: with the flag of that name, see worldShine.ts. */
+  constructor(kit: Kit, light: { readonly flash: number }, ctx: { readonly camera: Pick<PerspectiveCamera, 'position'> }, known: { readonly field: Field }, glare?: Glare, private readonly shine?: Shine) {
+    super(kit, light, ctx, known, glare);
+    this.hand.shine = shine;
+  }
   /** What was drawn last. A circle with two systems tells of everything twice in one frame. */
   private last = '';
   private readonly heavy = new HeavyFists(this.kit, this.light, this.ctx, this.known, this.glare);
@@ -81,7 +88,11 @@ export class WorldDepths extends Layers {
     this.middle = skill === 'wheel' && stage < swords.wheel.flies ? e : skill === 'myriad' && stage < swords.myriad.falls ? to : undefined;
     if (heavy && e.type === 'rush') this.heavy.rush(e, to, face, now);
     else if (heavy && e.type === 'palm') this.heavy.palm(e, to, face, now);
-    else if (heavy) this.heavy.act(e, face, now);
+    else if (heavy) {
+      if (skill === 'quake') this.shine?.quakes(e, stage, face, now);
+      else this.shine?.skill(e, stage, face, now);
+      this.heavy.act(e, face, now);
+    }
     else if (e.type === 'rush') this.rush(e, to, face, now);
     else if (e.type === 'palm') this.palm(e, to, face, now);
     else if (e.by === 'seal' && this.hand.ready) this.carves(e, to, face, now);
@@ -93,7 +104,9 @@ export class WorldDepths extends Layers {
 
   /** Something came in between, and what the picture was waiting for never comes. */
   broken({ remote, hostile }: Effect) {
-    if (!remote && !hostile) this.known.field.hush?.(0);
+    if (remote || hostile) return;
+    this.known.field.hush?.(0);
+    this.shine?.broken(this.kit.now);
   }
 
   /** Somebody has been struck by a skill. Its heart burns where it goes off, so he has the line and the outline. */
@@ -109,7 +122,10 @@ export class WorldDepths extends Layers {
     // A circle beats on for seconds. Only its first beat is a blow.
     if (type === 'pulse' && !cut.chained) return;
     // What a fist does to him comes out behind him already.
-    if (this.kit.heavy?.ready && (by === 'fist' || type === 'palm')) return;
+    if (this.kit.heavy?.ready && (by === 'fist' || type === 'palm')) {
+      if (type === 'act') this.shine?.struck(hit, cut, nth, now);
+      return;
+    }
     // And what comes out of a circle of stone stands round him.
     if (by === 'seal' && this.hand.ready) return;
     const pierced = skill === 'thrust' || skill === 'issen';

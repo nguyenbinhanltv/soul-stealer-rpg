@@ -99,7 +99,8 @@ export class Rings {
     return 0.35 + 0.65 * this.flash;
   }
 
-  private stand(p: Point, way: number, far: number, seed: number, out: number, { long, high, deep }: { long: number; high: number; deep: number }, tint: Color, below: number, lit = 0, tall = false, leans = 0) {
+  /** For this frame only. */
+  stand(p: Point, way: number, far: number, seed: number, out: number, { long, high, deep }: { long: number; high: number; deep: number }, tint: Color, below: number, lit = 0, tall = false, leans = 0) {
     if (out <= 0.004) return;
     const stone = (this.pool[this.used++] ??= { x: 0, z: 0, yaw: 0, long: 1, high: 1, deep: 1, out: 0, kind: 'low', seed: 0, leans: 0, tint: new Color(), below: 0, lit: 0 });
     Object.assign(stone, offset(p, way, far), { yaw: way, long, high, deep, out, kind: tall ? 'tall' : 'low', seed, leans, below, lit });

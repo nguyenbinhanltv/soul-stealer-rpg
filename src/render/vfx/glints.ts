@@ -20,7 +20,7 @@ import { BRUSH_GLSL, effectMaterial, ORDER, WET_GLSL } from './shading';
  * drum     the star of a bronze drum with sawteeth around it, in ink and light
  * loop     a ring whose edges are ink
  *
- * and what has depth, see hands.ts: sheaf, dry, burst and bloom
+ * and what has depth, see hands.ts: sheaf, dry, burst and bloom, and with the flag `shine` flower, pillar, dart and forked
  */
 const KIND = { loop: -2, drum: -1, star: 0, halo: 1, ring: 2, comet: 3, cut: 4, brushed: 5, ...BUNDLES } as const;
 export type GlintKind = keyof typeof KIND;
@@ -135,12 +135,16 @@ ${BUNDLES_GLSL}
 void main() {
 #ifdef DEEP
   if (vKind > 5.5) {
-    if (vKind > 6.5) dragged();
+    if (vKind > 9.5) dart();
+    else if (vKind > 8.5) forked();
+    else if (vKind > 7.5) pillar();
+    else if (vKind > 6.5) dragged();
     else sheaf();
     return;
   }
   if (vKind < -2.5) {
-    if (vKind < -3.5) bloom();
+    if (vKind < -4.5) flower();
+    else if (vKind < -3.5) bloom();
     else burst();
     return;
   }
@@ -214,7 +218,7 @@ export interface Glint extends Timed {
 
 export class Glints {
   private readonly batch: LiveBatch;
-  private readonly pool = new Pool<Glint>(72, () => ({
+  private readonly pool = new Pool<Glint>(144, () => ({
     born: 0, life: 1, kind: 0, from: new Vector3(), to: new Vector3(), follow: null, size: 1, start: 0, line: 0.03, stroke: 0.4, heat: 1, turn: 0, power: 1, cover: 0.3, pull: 0.5, tint: new Color(), seed: 0,
   }));
 
@@ -278,6 +282,10 @@ export class Glints {
       else if (g.kind === KIND.drum) size *= 0.8 + 0.2 * easeOut(t * 5);
       // Both of these come and go by themselves.
       else if (g.kind === KIND.burst || g.kind === KIND.bloom) power = g.power;
+      else if (g.kind === KIND.flower) {
+        power = g.power;
+        head = g.line;
+      }
       else if (g.kind === KIND.ring || g.kind === KIND.loop) {
         const closing = g.start > g.size;
         const radius = lerp(g.start, g.size, closing ? t * t : easeOut(t, 2.8));
@@ -290,7 +298,7 @@ export class Glints {
       } else {
         head = easeOut(t / 0.42, 2.2);
         tail = clamp01((t - 0.16) / 0.84) ** 1.5;
-        power = g.power * (1 - smooth(0.55, 1, t));
+        power = g.kind === KIND.pillar || g.kind === KIND.forked ? g.power : g.power * (1 - smooth(0.55, 1, t));
       }
       const streak = g.kind >= KIND.comet;
       this.write(
