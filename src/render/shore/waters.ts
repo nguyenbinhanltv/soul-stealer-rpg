@@ -4,6 +4,7 @@ import { flags } from '../../flags';
 import type { QualitySettings } from '../contracts';
 import { WATER_LEVEL } from '../environment';
 import { createPond, type PondContext } from '../world/water';
+import { mirroredSky } from './mirroredSky';
 import { UNDER } from '../worldQuality';
 import { outline, strip, wetGround } from './bank';
 
@@ -44,12 +45,15 @@ export class Waters {
   private readonly patches: T.BufferGeometry[] = [];
   /** What the wet ground along every water is made of, if it is drawn. */
   private readonly wet?: T.Material;
+  /** What the water looks up at. */
+  private readonly sky?: ReturnType<typeof mirroredSky>;
   private foot = pt(Infinity, Infinity);
   constructor(
     context: PondContext,
     private readonly lake: boolean,
   ) {
     this.pond = createPond(context);
+    if (flags.moonpath && flags.moonwater && context.env.season) this.sky = mirroredSky(context);
     const { water } = this.pond;
     water.position.set(origin.x, 0, origin.z);
     this.root.add(water);
@@ -101,7 +105,9 @@ export class Waters {
     const nearDock = distance(origin, p) < 38;
     this.pond.water.visible = nearDock;
     this.root.visible = nearDock || (this.lake ? Math.abs(p.z + 15) < 28 : distance(pt(33, 84), p) < 46);
-    if (this.root.visible) this.pond.drawPond(dt);
+    if (!this.root.visible) return;
+    this.sky?.over(p, dt);
+    this.pond.drawPond(dt);
   }
   onContextRestored() {
     this.pond.onContextRestored?.();
@@ -111,6 +117,7 @@ export class Waters {
   }
   dispose() {
     this.pond.dispose();
+    this.sky?.dispose();
     this.root.removeFromParent();
     for (const geometry of this.patches) geometry.dispose();
     this.wet?.dispose();

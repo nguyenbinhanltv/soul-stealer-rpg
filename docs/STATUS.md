@@ -83,6 +83,7 @@ The groups from `arena_skills` on opened one after the other from 31 December 20
 | page | `drowned` | The stones in the middle can be made out under the flood of the dragon | open | 2 January 2027 |
 | page | `ashen` | Ash lies on the bricks of the kiln's yard, and a red warning stands out from them | open | 2 January 2027 |
 | page | `chart` | The compass of the open world shows land and water under its trails, and which way one looks | open | 2 January 2027 |
+| page | `moonwater` | The waters of the open world mirror a sky of their season, with the moon on them; it needs `moonpath` | open | 2 January 2027 |
 | page | `gouges` | Third cuts and broken ground stay on the floor of the arena for some seconds | open | 2 January 2027 |
 | page | `nightfall` | Beyond the border of the Arena it is night, and around a fight with a lord of the Tower it grows dark, so that the two who fight are what one sees | open | 1 January 2027 |
 | page | `savage` | In the Tower the blows of foes and lords leave a stroke of their own in the air and a mark of their own on the ground, such as four nails where a drowned husk claws | open | 1 January 2027 |

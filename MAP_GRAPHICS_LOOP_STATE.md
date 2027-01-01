@@ -65,7 +65,7 @@ Một bờ sông ba mùa (xuân, hạ, thu) và một mặt hồ mùa đông. M�
 | W6 | Các mốc: đền, rừng trúc, cổng, cầu, chuông | 8 | 7,5 | 7,5 | 8 | 9 | 8,0 | **8,5** |
 | W7 | Đá tảng (tách khỏi cây cỏ ở vòng 7) | 7 | 7 | 7 | 7,5 | 8,5 | 7,4 | **8,5** |
 | W10 | Cây và cỏ | 8 | 8 | 7,5 | 8 | 8,5 | 8,0 | **8,5** |
-| W8 | Bến đò | 8,5 | 8,5 | 8 | 8,5 | 8 | 8,3 | 8,3 |
+| W8 | Bến đò | 8,5 | 8,5 | 8 | 8,5 | 8 | 8,3 | **8,6** |
 | W9 | Ánh sáng mùa thu | 6 | 6 | 5 | 6,5 | 9 | 6,5 | **8,6** |
 
 Tầm vẽ và LOD nằm trong cột Máy: ô 32 m, ngoài 66 m không vẽ, cây và đèn đá đổi sang hình đơn giản khi xa. Trong lời giao việc có mà game không có: địa hình cao thấp, bầu trời nhìn thấy lúc chơi.
@@ -105,7 +105,7 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 6. ~~A3: ánh sáng cho hai đấu thủ. T6: tầng trùm.~~ Xong ở vòng 8.
 7. T3, T7: bờ hồ, chuyển mùa.
 8. ~~A4: cảnh quanh sàn.~~ Xong ở vòng 10. Còn A1: mặt sàn.
-9. W4, W8: chỗ giáp hai mùa, bến đò. ~~W10: cây cỏ.~~ Xong ở vòng 11. ~~W6: các mốc.~~ Xong ở vòng 12.
+9. W4: chỗ giáp hai mùa. ~~W8: bến đò.~~ Xong ở vòng 17. ~~W10: cây cỏ.~~ Xong ở vòng 11. ~~W6: các mốc.~~ Xong ở vòng 12.
 10. ~~T5: điềm báo.~~ Xong ở vòng 9. ~~T8: mối nguy trên sàn.~~ Xong ở vòng 13. ~~T9: bốn xưởng.~~ Xong ở vòng 14. ~~A5: vết còn lại trên sàn.~~ Xong ở vòng 15. ~~C3: la bàn.~~ Xong ở vòng 16.
 
 ## Giới hạn
@@ -135,7 +135,8 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 | 13 | Tháp: nước dâng của Giao Long (T8) | T8 7,8 → 8,6 | `e2358b6b` |
 | 14 | Tháp: nền bốn xưởng Tứ Nghệ (T9) | T9a 8,1 → 8,5 · T9b 7,9 → 8,5 · T9c 7,9 → 8,5 · T9d 8,4 → 8,7 | `b2205c56` |
 | 15 | Lôi Đài: vết chém và vết nứt ở lại trên sàn (A5) | A5 5,7 → 8,6 | `26a98d82` |
-| 16 | La bàn của Thế giới mở có đất, nước và hướng nhìn (C3) | C3 6,3 → 8,6 | cùng commit với mục này |
+| 16 | La bàn của Thế giới mở có đất, nước và hướng nhìn (C3) | C3 6,3 → 8,6 | `a7d89e2e` |
+| 17 | Thế giới mở: trời và trăng trên mặt nước (W8) | W8 8,3 → 8,6 | cùng commit với mục này |
 
 ### Vòng 0 · mốc gốc
 
@@ -367,6 +368,20 @@ Từ đây bộ kiểm của mỗi lần phát hành chạy thêm ba mục này.
 - **Điểm** C3 (khối, liệu, sáng, đọc, máy): 8,7 / 8,5 / 8,5 / 8,8 / 8,7.
 - **Số** trên trang thật, máy tính 1280×720 và cỡ điện thoại 844×390, lúc đang đi (nay / cũ): P50 16,7 / 16,7 ms, P95 16,8 / 16,8 ms; tính kiểu dáng và dàn trang mỗi khung 0,16 / 0,17 ms và 0,41 / 0,36 ms. Khung bị chặn ở 60 hình một giây và máy đang chạy bộ kiểm khác. Cảnh 3D không đổi lệnh vẽ nào.
 - **Chưa kiểm:** điện thoại thật. Bản đồ lớn (phím G) không đổi.
+- **Sửa sau đó:** năm màu của la bàn viết thẳng trong mã nên `tests/styles.test.ts` chặn lại, trên máy và trên CI. Màu giờ nằm trong `styles/base.css` như mọi màu khác của giao diện; hình không đổi.
+
+### Vòng 17 · trời và trăng trên mặt nước của Thế giới mở
+
+- **Yếu ở đâu:** nước ở bến và ở Hồ Tuyết là một mảng xanh đen phẳng. Gương nước ở Tháp soi cả bầu trời, còn ở Thế giới mở chỉ soi đúng một màu nền.
+- **Tìm hiểu:** dùng lại cách của vòng 9 (trăng trên nước là từng dải ngang kéo về phía người nhìn, [Astronomy](https://www.astronomy.com/observing/the-long-track-of-the-moon/)). Không tra thêm nguồn mới.
+- **Làm gì:** trên mặt nước có một vòm trời mà chỉ gương nhìn thấy: màu trời của mùa, mây, dãy núi xa. Nước tự vẽ trăng như ở Tháp, nhờ vậy bóng cây cũng hiện rõ.
+- **Chỗ của trăng:** máy quay ở bến nhìn thấp, lúc đánh nhau nhìn từ cao. Trăng giữ một chỗ trong khung hình, trên khoảng nước trống bên trái lối đá, thay vì một chỗ trên trời. Không ai thấy trăng thật nên không lộ.
+- **Đã thử rồi bỏ:** đúng hướng trăng của Tháp (ở bến bị đèn che) và năm hướng cố định khác (đẹp ở lò rèn thì mất ở bến).
+- **File:** `src/render/shore/mirroredSky.ts` (mới), `src/render/shore/waters.ts`, `src/render/world/water.ts`, `tests/world/mirroredSky.test.ts`; công tắc `moonwater`.
+- **Điểm** W8 (khối, liệu, sáng, đọc, máy): 8,6 / 8,6 / 8,8 / 8,5 / 8,5.
+- **Số** (lệnh vẽ / nghìn tam giác / MB): thêm một lệnh vẽ trong gương, không thêm ở mức thấp. Bến: cao 88 / 514 / 163, vừa 85 / 503 / 128, thấp 41 / 226 / 68.
+- **Thời gian mỗi khung**, mức cao 1920×1080, máy gần rảnh, đo xen kẽ (nay / gốc, ms): bến P50 5,8 / 5,7, P95 7,5 / 7,5; lò rèn 5,4 / 5,5, 6,6 / 7,4; cầu đá trên hồ 4,6 / 4,3, 5,6 / 6,2; đường mòn 4,5 / 4,2, 5,7 / 5,5. Số này gồm cả 17 vòng.
+- **Chưa kiểm:** điện thoại thật; đi từ bến ra trận để xem trăng trượt khi máy quay đổi độ cao (chỉ mới so từng ảnh đứng yên).
 
 ## Cách đo lại
 
