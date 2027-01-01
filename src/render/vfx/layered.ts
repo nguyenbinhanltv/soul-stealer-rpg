@@ -220,6 +220,7 @@ export class Layered {
   private opens({ x, y, z }: Event<'hit'>, cut: Told | undefined): void {
     const { lights, now } = this.pieces;
     const { glareScale } = this.kit.ctx.env;
+    if (this.shine && cut?.by === 'fist') return this.shine.opened({ x, z }, now);
     if (!glareScale) return;
     const look = LOOKS[cut?.by ?? 'sword'];
     const fist = cut?.by === 'fist';
