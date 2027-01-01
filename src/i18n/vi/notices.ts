@@ -167,6 +167,7 @@ export default areaLike<typeof english>()({
   reels: 'Đòn nặng lấp vạch dưới máu nó: đầy vạch là nó loạng choạng',
   midwayName: 'Nửa máu',
   midway: 'Tới vạch giữa nó gầm, thế bạn đã dồn mất hết',
+  workshopMidway: 'Tới nửa máu, thế đã dồn mất hết. Đòn đang ra vẫn tiếp tục.',
   lampsName: 'Hoa Đăng',
   lamps: 'Mỗi trùm ngã xuống để lại một ngọn đèn trên mặt hồ',
   heat: 'Hồn làm đầy vòng quanh chân dung: đòn mạnh và nhanh hơn',

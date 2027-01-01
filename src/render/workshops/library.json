@@ -1,0 +1,63 @@
+{
+  "paper": {
+    "skins": [
+      "brush-elite",
+      "brush",
+      "marten",
+      "painter"
+    ],
+    "props": [
+      "prop-basket",
+      "prop-inkstand",
+      "prop-crane"
+    ]
+  },
+  "kiln": {
+    "skins": [
+      "beetle-elite",
+      "beetle",
+      "fan",
+      "potter"
+    ],
+    "props": [
+      "prop-clay",
+      "prop-crack",
+      "prop-glaze",
+      "prop-oven",
+      "prop-turntable",
+      "prop-vases",
+      "prop-offering"
+    ]
+  },
+  "puppet": {
+    "skins": [
+      "buffalo-elite",
+      "buffalo",
+      "jester",
+      "master"
+    ],
+    "props": [
+      "prop-carp",
+      "prop-flag",
+      "prop-lotus",
+      "prop-pavilion",
+      "prop-greeter"
+    ]
+  },
+  "drum": {
+    "skins": [
+      "keeper",
+      "stork-elite",
+      "stork",
+      "strongman"
+    ],
+    "props": [
+      "prop-banner",
+      "prop-drum",
+      "prop-gong",
+      "prop-mallets",
+      "prop-stand",
+      "prop-echo"
+    ]
+  }
+}

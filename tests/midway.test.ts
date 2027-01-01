@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { isRoaring, midwayOf } from '../src/engine/midway';
+import { isRoaring, midwayHint, midwayOf } from '../src/engine/midway';
 import { balanceOf } from '../src/engine/reels';
 import type { EnemyState } from '../src/game/types';
 import { playRun } from './bot';
@@ -31,6 +31,7 @@ it.each(['sword', 'fist', 'seal'] as const)('says of the roar what the rules do,
   let before: { hp: number; roaring: boolean } | null = null;
   playRun({
     seed: 207,
+    pondOnly: true, // Keep the original sequence of pond lords in this regression.
     calling,
     skill: { reaction: 0.26, awareness: 0.8 },
     maxSeconds: 420,
@@ -47,6 +48,7 @@ it.each(['sword', 'fist', 'seal'] as const)('says of the roar what the rules do,
         if (near > 20) warned++;
         expect(midway).toBe('past');
         expect(roaring).toBe(true);
+        expect(midwayHint(host)).toBe('midway');
         // What the line shows after he has reeled is how long he stands firm, and that the roar leaves as it is.
         const balance = balanceOf(host)!;
         if (balance.state !== 'steady') expect(balance).toEqual({ share: 0, state: 'stands' });

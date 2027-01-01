@@ -1,4 +1,5 @@
 /** Keeps count of who hurts whom, and how fast. It only listens to what the simulation reports. */
+import type { CraftFoe } from '../game/workshops/types';
 import type { AttackId, Bane, DamageSource, EnemyKind, GameEvent, SimState } from '../game/types';
 
 /** Sums over the last few seconds, by name. */
@@ -45,6 +46,9 @@ export class Recent<K> {
 export interface Downfall {
   readonly by: Bane;
   readonly worst: Bane;
+  /** Keep the base kind for old readers and localise the actual attacker on new pages. */
+  readonly byCraft?: CraftFoe;
+  readonly worstCraft?: CraftFoe;
   readonly share: number;
 }
 
@@ -59,8 +63,8 @@ export interface Windup {
 
 export class Ledger {
   /** What each has taken from him in this run. */
-  private readonly harm = new Map<Bane, number>();
-  private last: Bane | null = null;
+  private readonly harm = new Map<Bane | CraftFoe, { by: Bane; craft?: CraftFoe; damage: number }>();
+  private last: Bane | CraftFoe | null = null;
   /** What he deals out, and by what means. */
   private readonly dealt = new Recent<DamageSource>();
 
@@ -83,10 +87,15 @@ export class Ledger {
         this.dealt.clear();
         break;
       case 'playerHit':
-      case 'drain':
-        this.harm.set(event.by, (this.harm.get(event.by) ?? 0) + event.damage);
-        this.last = event.by;
+      case 'drain': {
+        const craft = event.type === 'playerHit' ? event.workshopFoe : undefined;
+        const key = craft ?? event.by;
+        const cause = this.harm.get(key) ?? { by: event.by, craft, damage: 0 };
+        cause.damage += event.damage;
+        this.harm.set(key, cause);
+        this.last = key;
         break;
+      }
       case 'hit':
         this.dealt.add(event.source, event.damage);
         break;
@@ -107,14 +116,23 @@ export class Ledger {
 
   /** What he has suffered so far, the worst first. */
   get suffered(): [Bane, number][] {
-    return [...this.harm].sort(([, a], [, b]) => b - a);
+    const totals = new Map<Bane, number>();
+    for (const { by, damage } of this.harm.values()) totals.set(by, (totals.get(by) ?? 0) + damage);
+    return [...totals].sort(([, a], [, b]) => b - a);
   }
 
   get downfall(): Downfall | null {
-    const { suffered, last } = this;
-    if (!last) return null;
-    const [worst, most] = suffered[0];
-    return { by: last, worst, share: most / suffered.reduce((sum, [, damage]) => sum + damage, 0) };
+    if (!this.last) return null;
+    const last = this.harm.get(this.last)!;
+    const suffered = [...this.harm.values()].sort((a, b) => b.damage - a.damage);
+    const worst = suffered[0];
+    return {
+      by: last.by,
+      worst: worst.by,
+      ...(last.craft && { byCraft: last.craft }),
+      ...(worst.craft && { worstCraft: worst.craft }),
+      share: worst.damage / suffered.reduce((sum, entry) => sum + entry.damage, 0),
+    };
   }
 }
 

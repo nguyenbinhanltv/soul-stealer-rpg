@@ -38,6 +38,8 @@ import { gatherIntent } from './myriad';
 import { updateRelics } from './relics';
 import { isRiding, leapOff } from './ride';
 import { Rng } from './rng';
+import { openFloor } from './workshops/route';
+import { playWorkshop, clearHazards, lessonInput } from './workshops/play';
 import { omenOf } from './signs';
 import { flow } from './still';
 import { updateToll } from './toll';
@@ -163,6 +165,7 @@ function play(w: World, input: PlayerInput, foesMove: boolean): void {
   seekLight(w);
   updatePlayer(w, input);
   if (foesMove) moveFoes(w);
+  if (w.state.workshop?.site) playWorkshop(w, foesMove);
   if (hasFallen(w)) {
     beginVigil(w);
     return;
@@ -180,8 +183,10 @@ function play(w: World, input: PlayerInput, foesMove: boolean): void {
   updateArmy(w, foesMove);
   updateFox(w, foesMove);
   updateWebs(w, heard, foesMove);
-  updateIce(w, heard, foesMove);
-  updateWind(w, foesMove);
+  if (!w.state.workshop?.site) {
+    updateIce(w, heard, foesMove);
+    updateWind(w, foesMove);
+  }
   // Bamboo, a pole and spears fell him as well.
   if (hasFallen(w)) {
     beginVigil(w);
@@ -241,6 +246,8 @@ function exhibit(w: World): void {
 }
 
 function step(w: World, input: PlayerInput): void {
+  if (w.state.workshop?.complete) return;
+  if (w.state.workshop?.options.demo) input = lessonInput(w.state, input);
   const foesMove = flow(w);
   beginTick(w, foesMove);
   if (hasFallen(w)) mourn(w, foesMove);
@@ -254,6 +261,7 @@ function step(w: World, input: PlayerInput): void {
 /** Clears everything that walks, flies or glows, and brings the blades home. */
 function clearField(w: World): void {
   const { state, director } = w;
+  if (state.workshop) clearHazards(state.workshop);
   state.enemies.length = 0;
   state.orbs.length = 0;
   for (const bolt of state.projectiles) releaseShot(w, bolt);
@@ -331,10 +339,12 @@ function reset(w: World, seed: number, blades: BladeSet, calling: CallingId = 's
   forgetEvents(w);
   w.rng = new Rng(seed);
   w.before = w.lastId;
+  w.mainTower = false;
   w.invulnerable = false;
   w.pattern = undefined;
   state.contact.tick = -100;
   delete state.school;
+  delete state.workshop;
   delete state.stance;
   delete state.decoy;
   delete state.fist;
@@ -402,6 +412,16 @@ function startRun(w: World, options: RunOptions = {}): void {
   Object.assign(state.intent, { charge: intent, ready: intent >= 1 });
   state.phase = 'playing';
   state.wave.timer = FIRST_INTERMISSION;
+  // The board supplies the seed. No input byte chooses a site, a floor, or whether the workshops exist.
+  if (!isDaily(seed) && !state.vows.length && !options.pondOnly) {
+    if (options.workshop) {
+      const { site, step, demo, legacySeal } = options.workshop;
+      state.wave.number = site && Number.isInteger(step) ? Math.max(1, Math.min(5, step)) : 1;
+      const route = { site, step: state.wave.number, demo: !!site && demo, ...(legacySeal && { legacySeal }) };
+      state.workshop = openFloor(route, seed, state.wave.number);
+      w.invulnerable = !!route.demo;
+    } else w.mainTower = true;
+  }
   emit(w, { type: 'runStart' });
   if (state.intent.ready) emit(w, { type: 'intentReady' });
   changeSeason(w, biome, omenOf(seed, 1));
@@ -496,6 +516,7 @@ export function createSim(): Sim & { capture():()=>void; windows():ReturnType<ty
         Object.setPrototypeOf(restored.rng,Rng.prototype);
         // Optional mode fields may be missing when rewinding across a transition.
         delete w.state.school;
+        delete w.state.workshop;
         delete w.state.stance;
         delete w.state.decoy;
         delete w.state.fist;
