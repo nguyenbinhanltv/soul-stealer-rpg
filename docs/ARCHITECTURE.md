@@ -68,7 +68,7 @@ What the rules call things is English, and stays in `src/game/config.ts`, becaus
 
 `src/flags.ts` lists what is built, and whether it is open to everybody. `?try=pseudo` in the address turns a closed one on for this tab, and `?try=-clips,-scenery` shuts two open ones, to see the game as it was before. The tab keeps what it was asked for across a reload, and an empty `?try=` forgets it. The name of one that has opened since does no harm there. All are read once. `pseudo` only works under `pnpm dev`: it makes every line of the dictionaries a third longer, with more accents and in brackets, so that what does not fit or is still in the code shows.
 
-Open to everybody are `languages`, `hub` (not in the desktop build), `footwork`, `scenery`, `clips`, `tower`, `keys`, `feel`, `layers`, `tower_layers`, `fist_real`, `seal_real`, `figures`, `felled`, `tower_classes`, `ordeal`, `escapes`, `tells`, `winded`, `banner`, `moonlit`, `overhead`, `regrip`, `pairs` and `reels`. Closed is `pseudo`, a tool.
+Open to everybody are `languages`, `hub` (not in the desktop build), `footwork`, `scenery`, `clips`, `tower`, `keys`, `feel`, `layers`, `tower_layers`, `fist_real`, `seal_real`, `figures`, `felled`, `tower_classes`, `ordeal`, `escapes`, `tells`, `winded`, `banner`, `moonlit`, `overhead`, `regrip`, `pairs`, `reels` and `foils`. Closed is `pseudo`, a tool.
 
 The open world has switches of its own on the server: `WORLD_FEATURES`, read by `server/world/switches.ts`. Most name a feature of the fighter (`src/world/journey.ts`); `account`, `tower` and `season` are switches of the server, the last two need `account`, and `all` leaves all three out. A page shows what the server says is open, and a server that lacks a feature keeps what was saved under it.
 

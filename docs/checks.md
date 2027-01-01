@@ -369,6 +369,14 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 | The line says what the rules say: the same limit, the same time in which nothing shakes him, full as he reels and empty once he kneels | `tests/reels.test.ts`, which also plays a run of every calling |
 | In the real page, at four sizes: it stands where he is shaken to, tells of his reeling within 0.12 seconds, and lies on no word | `node scripts/verify/tower-reels.mjs` |
 
+**`foils`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| A blow that meets a wind-up is told for what it has done, on the very tick, for every calling, and none goes by unsaid. Lords and gates are left out | `tests/foils.test.ts` |
+| The sign springs apart, flares up, or ends as quietly as ever; what runs out still lands | `tests/foils.test.ts` |
+| The same in the real page, with pictures | `node scripts/verify/tower-foils.mjs` |
+
 **`layers`**
 
 | What has to hold | What shows it |

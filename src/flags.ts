@@ -69,6 +69,8 @@ export const DEFAULTS = {
   pairs: true,
   /** In the Tower a line under the health of a lord shows how near he is to reeling. */
   reels: true,
+  /** In the Tower the sign on the ground tells whether a blow has broken an attack off, and so does the sound of it. */
+  foils: true,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;
