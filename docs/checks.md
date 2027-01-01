@@ -456,6 +456,8 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 | --- | --- |
 | Each blow and skill has more to it than without, and leaves nothing behind; whoever misses gets no flower, and bronze is never on the ground nor seen for more than six frames | `tests/world/shine.test.ts` |
 | What a rival does is drawn as it is without, with his warnings as clear as before | `tests/world/shine.test.ts`, `world-arena-skills.mjs --who other` |
+| The Q of the Open World and the former one tell the same: a fist goes in as bronze and comes out as thunder, a brush has the colour of its system and of no other, a sword is made of threads | `tests/world/shine.test.ts` |
+| A hit on the rival in a duel belongs to the blow it comes from, and looks as it does on an enemy | `tests/world/blows.test.ts`, `tests/world/shine.test.ts` |
 | Đại Trận throws its light on the ground once, with the blow, and does not come down when it is broken off | `tests/world/shine.test.ts` |
 | The Tower has the same light, and holds the same poses around the frame in which a blow lands | `tests/layered.test.ts`, `tower-callings.mjs --calling fist` and `--calling seal` |
 | A pose is held before a blow and after it, and the blow still lands in its own frame | `tests/world/held-poses.test.ts` |

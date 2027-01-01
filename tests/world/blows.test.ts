@@ -37,6 +37,14 @@ describe('which cut a hit comes from', () => {
       expect(withCuts([cut, other])[1].cut).toBeUndefined();
     expect(withCuts([{ ...cut, remote: true }, hit(pt(0, 1.5))])[1].cut).toBeUndefined();
   });
+  it('is told of a rival in a duel, whom the region tells of as hurt and as somebody else, unless those stay as they were', () => {
+    const cut = swing('sword', pt(0, 2.8)),
+      rival: Partial<Effect> = { hurt: true, remote: true, hostile: true };
+    expect(withCuts([cut, hit(pt(0, 1.5), rival)])[1].cut).toBe(cut);
+    expect(withCuts([cut, hit(pt(0, 1.5), rival)], false)[1].cut).toBeUndefined();
+    // A friend who is hit beside him is no rival of his.
+    expect(withCuts([cut, hit(pt(0, 1.5), { hurt: true, remote: true })])[1].cut).toBeUndefined();
+  });
   it('is only told of the one whom a stroke of the brush was written on', () => {
     const cut = swing('seal', pt(0, 5));
     expect(withCuts([cut, hit(pt(0, 5)), hit(pt(0, 2))]).map((e) => !!e.cut)).toEqual([false, true, false]);
