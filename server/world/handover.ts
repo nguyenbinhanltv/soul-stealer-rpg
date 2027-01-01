@@ -5,10 +5,12 @@
  *   node world.mjs --account <ref>          what is known of the account, its log and who was put out
  *   node world.mjs --hand-over <ref> <who>  gives it to one of those, by the eight signs that --account shows for them
  *   node world.mjs --season …               when the seasons are (order.ts)
+ *   node world.mjs --rename …               another name for a fighter (rename.ts)
  */
 import pg from 'pg';
 import { keepHero } from './erase';
 import { isMeant, season } from './order';
+import { rename } from './rename';
 import {
   identityOwner,
   inTurn,
@@ -107,11 +109,11 @@ export async function handOver(db: pg.Client, ref: string, who = '') {
     `every code is void and every session over. A game that is open ends within ${lookEvery} seconds`,
   ];
 }
-export const orders = ['--account', '--hand-over', '--season'];
+export const orders = ['--account', '--hand-over', '--season', '--rename'];
 export async function operate([order, ...rest]: string[], url = process.env.WORLD_DB) {
   if (!url) throw Error('Set WORLD_DB');
   const [ref = '', who] = rest,
-    writes = order === '--hand-over' || (order === '--season' && isMeant(rest));
+    writes = order === '--hand-over' || (order === '--season' && isMeant(rest)) || (order === '--rename' && who !== undefined);
   const db = new pg.Client({
     connectionString: url,
     connectionTimeoutMillis: 5000,
@@ -122,7 +124,13 @@ export async function operate([order, ...rest]: string[], url = process.env.WORL
   await db.connect();
   try {
     await db.query(writes ? inTurn : 'BEGIN READ ONLY');
-    const said = await (order === '--season' ? season(db, rest) : order === '--hand-over' ? handOver(db, ref, who) : inspect(db, ref));
+    const said = await (order === '--season'
+      ? season(db, rest)
+      : order === '--rename'
+        ? rename(db, rest)
+        : order === '--hand-over'
+          ? handOver(db, ref, who)
+          : inspect(db, ref));
     await db.query('COMMIT');
     return said;
   } finally {

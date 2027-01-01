@@ -1,8 +1,8 @@
-import { families, presetCount, requireRule, RuleError, type Family, type Hero } from '../../src/world/build';
+import { families, requireRule, RuleError, type Family, type Hero } from '../../src/world/build';
 import { callingOf, callings } from '../../src/world/callings';
 import { blocked, reachable } from '../../src/world/community';
 import type { Fighter } from '../../src/world/hits';
-import { enabled } from '../../src/world/journey';
+import { enabled, levelled, setsIn } from '../../src/world/journey';
 import { HZ, neutral, type Frame } from '../../src/world/protocol';
 import { cultivation, honour, running, type Standing } from '../../src/world/ranks';
 import {
@@ -410,7 +410,7 @@ export class Arena implements Runtime {
   /** Another set for the round after this pause. The other one does not see it before the round has begun. */
   private dress({ id, hero, room }: Guest, set: string) {
     requireRule(room?.resting, 'refusals.setInBreak');
-    requireRule(/^\d$/.test(set) && +set < presetCount(hero), 'refusals.setClosed');
+    requireRule(/^\d$/.test(set) && +set < setsIn(hero, room.terms.even), 'refusals.setClosed');
     room.dress(id, +set);
   }
   private start([a, b]: [Guest, Guest], arms: [Arms, Arms], even: boolean, waits?: [Wait, Wait]) {
@@ -418,7 +418,7 @@ export class Arena implements Runtime {
     requireRule(this.taken - shadows < this.boot.limit, 'refusals.arenasFull');
     for (const g of [a, b]) this.quit(g);
     const ranked = waits?.every((w) => w.ranked);
-    this.open([this.contestant(a, arms[0]), this.contestant(b, arms[1])], {
+    this.open([this.contestant(a, arms[0], even), this.contestant(b, arms[1], even)], {
       ...(even && { even }),
       ...(ranked && { ranked }),
       ...(waits && { waits }),
@@ -428,8 +428,13 @@ export class Arena implements Runtime {
       this.queue.stop(g.id);
     }
   }
-  private contestant({ id, hero, auto, session, standing }: Guest, arms: Arms): Contestant {
-    return { id, hero, arms, auto, session, title: honour(standing) };
+  private contestant(g: Guest, arms: Arms, even = false): Contestant {
+    const { id, auto, session, standing } = g;
+    return { id, hero: this.fields(g, even), arms, auto, session, title: honour(standing) };
+  }
+  /** Whoever goes into the room for them. With equal numbers it is not the fighter they have made of themselves. */
+  private fields({ hero }: Guest, even: boolean) {
+    return even && enabled(hero, 'arena_even') ? levelled(hero) : hero;
   }
   private open(sides: [Contestant, Contestant], terms: Room['terms']) {
     const room = new Room(sides, this.t, { ...terms, ...(this.boot.areaPreview && { areaPreview: true }) });
@@ -475,9 +480,9 @@ export class Arena implements Runtime {
   /** Nobody has come, so a machine does. The search goes on behind the match, and ends with it. */
   private fightMachine(g: Guest, { arms, even }: Wait) {
     const calling = pick(enabled(g.hero, 'classes') ? callings : [callingOf(g.hero)]),
-      gear = machineFor(g.hero, calling, pick(families), even);
+      gear = machineFor(this.fields(g, even), calling, pick(families), even);
     this.asking.clear(g.id);
-    this.open([this.contestant(g, arms), { id: shadowId, arms: gear, auto: false, session: true, gear }], {
+    this.open([this.contestant(g, arms, even), { id: shadowId, arms: gear, auto: false, session: true, gear }], {
       ...{ shade: levels[g.grade], machine: true },
       ...(even && { even }),
     });

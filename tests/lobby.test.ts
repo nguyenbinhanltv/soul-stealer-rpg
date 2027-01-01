@@ -42,6 +42,7 @@ describe('the way on', () => {
     ['a guest where nobody can sign in', session({ account: null, provider: undefined }), 'make', 'make'],
     ['an account without a character', session({ account: { codes: 0 } as Session['account'] }), 'make', 'make'],
     ['nobody, where accounts are closed', session(), 'make', 'make'],
+    ['a character made for the arena alone', { ...owner, arenaOnly: true }, 'code', 'open'],
     ['a character that is to be deleted', { ...owner, leaving: 1 }, 'look', 'look'],
     ['a character that has moved', { ...owner, moved: {} as Session['moved'] }, 'look', 'look'],
     ['a character whose account was just recovered', { ...owner, account: { codes: 3, until: 1 } }, 'open', 'open'],
@@ -67,6 +68,15 @@ describe('the way on', () => {
     expect(newcomerOf(session())).toEqual({ callings: ['sword', 'fist', 'seal'], invite: false, confirm: false });
     expect(newcomerOf(owner)).toBeUndefined();
     expect(newcomerOf(session({ callings: undefined }))).toBeUndefined();
+  });
+
+  it('asks nobody with an account for an invitation into the arena, where that is enough', () => {
+    const bare = session({ invite: true, account: { codes: 0 } as Session['account'] }),
+      callings = ['sword', 'fist', 'seal'];
+    expect(newcomerOf({ ...bare, even: true }, true)).toEqual({ callings, invite: false, confirm: false, arena: true });
+    // Into the open world it takes one all the same, and so it does where the arena is not open like that, or without an account.
+    for (const [who, arena] of [[{ ...bare, even: true }, false], [bare, true], [{ ...bare, account: null, even: true }, true]] as const)
+      expect(newcomerOf(who, arena)).toEqual({ callings, invite: true, confirm: false });
   });
 
   it('knows no stage where the server keeps no realms', () => {
@@ -530,6 +540,38 @@ describe('the arena', () => {
     await unlinked.choose('Arena');
     await unlinked.press('Sign in with Google');
     expect(unlinked.sent.at(-1)).toEqual({ action: 'link' });
+  });
+
+  it('leads somebody with nothing but an account straight to a class', async () => {
+    const store = vi.fn();
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: store });
+    const visitor = await lobby({ ...guest, invite: true, arena: true, even: true });
+    expect(visitor.mode('Arena')!.textContent).toBe('ArenaAll you need is an account');
+    expect(visitor.mode('Arena')!.attributes['data-shut']).toBeUndefined();
+    await visitor.choose('Arena');
+    await visitor.press('Sign in with Google');
+    expect(visitor.sent.at(-1)).toEqual({ action: 'signin' });
+    // So that the lobby opens there when they are back.
+    expect(store).toHaveBeenCalledWith('hk-world-mode', 'arena');
+    await visitor.leave();
+    vi.resetModules();
+    const signed = await lobby(session({ invite: true, account: { codes: 8 } as Session['account'], arena: true, even: true }));
+    await signed.choose('Arena');
+    await signed.press('Make a characterEnter');
+    expect(signed.join).toHaveBeenCalledExactlyOnceWith({ callings: ['sword', 'fist', 'seal'], invite: false, confirm: false, arena: true }, true);
+  });
+
+  it('takes an invitation later from somebody who was only let in there', async () => {
+    const page = await lobby({ ...owner, invite: true, arena: true, even: true, arenaOnly: true });
+    expect(page.mode('Open World')!.textContent).toBe('Open WorldNeeds an invite code');
+    await page.choose('Open World');
+    expect(page.text(page.find('lobby__box')!)).toContain('So far Sương can only enter the Arena.');
+    await page.press('Enter an invite code');
+    expect(page.entry).toHaveBeenCalledOnce();
+    expect(page.join).not.toHaveBeenCalled();
+    await page.choose('Arena');
+    await page.press('Enter the ArenaEnter');
+    expect(page.join).toHaveBeenCalledExactlyOnceWith(undefined, true);
   });
 });
 

@@ -17,6 +17,7 @@ import { guestDays, type WorldStore } from './store';
 import { percentile } from './host';
 import { address as addressOf, Budget, Slots } from './limits';
 import { Reader } from '../receipt';
+import { tidied } from './rename';
 import { accountMark } from './tower';
 import { answerTower, longestOrder } from './towerRoute';
 import { type PlainCode, say, textOf } from '../../src/world/say';
@@ -60,7 +61,9 @@ export function answer({
   const changes = new Budget(100),
     visits = new Budget(600),
     // Wrong invitations and codes count together, wherever they come from. Players who are already in are not held up.
-    guesses = new Budget(100);
+    guesses = new Budget(100),
+    // Without an invitation anybody with an account can make a fighter. Many phones share one address, so it is not one or two.
+    newcomers = new Budget(20, Date.now, 20_000, 3_600_000);
   const reads = new Slots(16);
   const leaving = async (token: string) => (await reads.run(() => store.lookup(token)))?.leaving ?? undefined;
   /** The version of the protocol for whoever has just come in with this session. The page heard only of the one before. */
@@ -220,7 +223,7 @@ export function answer({
         const { paid, day: _, ...view } = await reads.run(() => store.tasks(a.id, pay));
         for (const receipt of paid) game.apply(receipt);
         // A run belongs to an account, and the arena lets no guest in (`admitted`).
-        const modes = MODES.filter((mode) => mode === 'world' || (a.hero.linked && (mode === 'tower' ? store.tower : store.arena(a.id))));
+        const modes = MODES.filter((mode) => (mode === 'world' ? !a.arenaOnly : a.hero.linked && (mode === 'tower' ? store.tower : store.arena(a.id))));
         return reply({ ...view, modes, extras: store.extras } satisfies TaskView);
       };
       if (tasks && req.method === 'GET') return answerTasks(false);
@@ -278,6 +281,8 @@ export function answer({
           invite: !!invited,
           callings: store.callings,
           arena: store.arena(a ? a.id : undefined) || undefined,
+          even: (store.even(a ? a.id : undefined) && !!store.callings.length) || undefined,
+          arenaOnly: (a && a.arenaOnly) || undefined,
           ranked: a && !a.leaving && store.ranked(a.id) ? await store.standing(a.id) : undefined,
           boards: store.accounts && a && enabled(a.hero, 'boards') ? (enabled(a.hero, 'runs') ? doorsOf(a.hero) : []) : undefined,
           tower: store.tower && me ? { account: accountMark(me.id), record: await reads.run(() => store.farthest(me)) } : undefined,
@@ -312,7 +317,8 @@ export function answer({
         if (wear !== null && (typeof wear !== 'string' || !/^(tower|arena)-[1-9]\d{0,5}$/.test(wear))) return reply({}, 400);
         return (await reads.run(() => store.wear(cookie(req), wear))) ? reply({ worn: wear }) : reply({}, 401);
       }
-      const { name, invite, action, code, set, device, attempt, calling, body } = JSON.parse(raw) ?? {};
+      const { name, invite, action, code, set, device, attempt, calling, body, arena } = JSON.parse(raw) ?? {},
+        called = tidied(name);
       const again = typeof attempt === 'string' && /^[a-f0-9-]{36}$/.test(attempt) ? attempt : undefined;
       const current = cookie(req);
       if (action === 'signin' || action === 'link') {
@@ -352,14 +358,13 @@ export function answer({
         }
         if (creating && guesses.spent('')) return reply({}, 429);
         if (creating && invited && invite !== invited) return wrong('gate.wrongInvite');
-        if (creating && (typeof name !== 'string' || !/^([\p{L}\p{M}0-9 _-]){2,18}$/u.test(name.trim())))
-          return reply(refusal('gate.badName'), 400);
+        if (creating && !called) return reply(refusal('gate.badName'), 400);
         if (creating && calling !== undefined && !store.callings.includes(calling)) return reply(refusal('refusals.classClosed'), 400);
         if (creating && body !== undefined && !isBody(body)) return reply({}, 400);
         signIn.discard(loginKey);
         const data = await store.login(
           { who: proof.who, current, expected: proof.expected, undo: proof.undo, label },
-          creating ? name.trim() : undefined,
+          creating ? called : undefined,
           calling,
           body,
         );
@@ -409,6 +414,17 @@ export function answer({
         setCookie(data.token);
         setLogin('');
         return reply({ ok: true, leaving: data.leaving, account: own(data.account) });
+      }
+      // Whoever came for the arena alone has got an invitation since. Also while nobody new is let in like that.
+      if (action === 'invite') {
+        const a = current && (await reads.run(() => store.lookup(current)));
+        if (!a || a.leaving) return reply(refusal('gate.sessionOver'), 401);
+        if (!a.arenaOnly) return reply({ ok: true });
+        if (guesses.spent('')) return reply({}, 429);
+        if (invited && invite !== invited) return wrong('gate.wrongInvite');
+        await store.invited(a.id);
+        game.invited(a.id);
+        return reply({ ok: true });
       }
       if (action === 'erase' || action === 'keep') {
         const a = current && (await reads.run(() => store.lookup(current)));
@@ -493,18 +509,22 @@ export function answer({
         return reply({ name: data.name, v: await tongue(data.token), leaving: data.leaving });
       }
       if (action !== undefined) return reply({}, 400);
-      if (invited && invite !== invited) return wrong('gate.wrongInvite');
-      if (typeof name !== 'string' || !/^([\p{L}\p{M}0-9 _-]){2,18}$/u.test(name.trim()))
-        return reply(refusal('gate.badName'), 400);
+      // For the arena an account takes the place of the invitation.
+      const alone = arena === true;
+      if (alone && !store.even()) return reply(refusal('gate.arenaInvites'), 409);
+      if (alone && !me) return reply(refusal('gate.sessionOver'), 401);
+      if (!alone && invited && invite !== invited) return wrong('gate.wrongInvite');
+      if (!called) return reply(refusal('gate.badName'), 400);
       if (calling !== undefined && !store.callings.includes(calling)) return reply(refusal('refusals.classClosed'), 400);
       if (body !== undefined && !isBody(body)) return reply({}, 400);
       if (me) {
-        await store.enlist(current, name.trim(), calling, body);
-        return reply({ name: name.trim(), v: await tongue(current) });
+        if (alone && !newcomers.take(from)) return reply(refusal('gate.arenaCrowd'), 429);
+        await store.enlist(current, called, calling, body, alone && !!invited);
+        return reply({ name: called, v: await tongue(current) });
       }
-      const token = await store.create(name.trim(), again, calling, body);
+      const token = await store.create(called, again, calling, body);
       setCookie(token);
-      reply({ name: name.trim(), v: await tongue(token) });
+      reply({ name: called, v: await tongue(token) });
     } catch (e) {
       if (e instanceof RuleError) return reply(refusal(e.said), 409);
       reply({}, e instanceof SyntaxError ? 400 : 503);

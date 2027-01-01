@@ -160,7 +160,7 @@ interface Told {
 
 /** What stands in the way, and what to do about it. */
 function toldAt(t: Say, door: Door, arena: boolean, session: Session | undefined, left: number | undefined, ways: Ways): Told {
-  const { name = '', provider = '', fighter, leaving, note, account } = session ?? {};
+  const { name = '', provider = '', fighter, leaving, note, account, even, arenaOnly } = session ?? {};
   const enter = t(arena ? 'lobby.enterArena' : 'lobby.enterWorld');
   switch (door) {
     case 'away':
@@ -181,14 +181,14 @@ function toldAt(t: Say, door: Door, arena: boolean, session: Session | undefined
       };
     case 'sign':
       return {
-        text: t(arena ? 'lobby.arenaSignText' : accountTower ? 'lobby.guestJoinText' : 'lobby.guestText'),
+        text: t(arena ? (even ? 'lobby.evenSignText' : 'lobby.arenaSignText') : accountTower ? 'lobby.guestJoinText' : 'lobby.guestText'),
         main: [t('lobby.signIn', { provider }), ways.signIn],
         // A character without an account is of no use in the arena.
         others: [[t('lobby.code'), () => ways.entry(true)], ...(arena ? [] : [[t('lobby.asGuest'), ways.make] satisfies Way])],
       };
     case 'make':
       return {
-        text: t(arena ? 'lobby.arenaMakeText' : 'lobby.makeText'),
+        text: t(!arena ? 'lobby.makeText' : even ? 'lobby.evenMakeText' : 'lobby.arenaMakeText'),
         main: [arena ? t('lobby.make') : enter, ways.make],
         // Whoever has signed in without one has none.
         others: account ? undefined : [[t('lobby.haveOne'), () => ways.entry()]],
@@ -198,9 +198,11 @@ function toldAt(t: Say, door: Door, arena: boolean, session: Session | undefined
         text: t('lobby.arenaLinkText', { name: name ?? '' }),
         main: provider ? [t('lobby.signIn', { provider }), ways.link] : [t('lobby.look'), () => ways.entry()],
       };
+    case 'code':
+      return { text: t('lobby.onlyArena', { name: name ?? '' }), main: [t('lobby.giveCode'), () => ways.entry()] };
     case 'open':
       return {
-        text: arena ? t('lobby.arenaText') : fighter ? <Standing t={t} who={fighter} /> : t('lobby.goesOn', { name: name ?? '' }),
+        text: arena ? t(arenaOnly ? 'lobby.evenText' : even ? 'lobby.bothText' : 'lobby.arenaText') : fighter ? <Standing t={t} who={fighter} /> : t('lobby.goesOn', { name: name ?? '' }),
         main: [enter, () => ways.go()],
         others: arena && ways.invite ? [[t('lobby.invite'), ways.invite]] : undefined,
       };

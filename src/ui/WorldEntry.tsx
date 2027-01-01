@@ -13,7 +13,7 @@ import { eraseDays } from '../world/rules';
 import { AccountCodes } from './AccountCodes';
 import { moment, moved, settling, undo } from './accountText';
 import { useKeyboardInset } from './hooks';
-import { stageOf } from './lobby/doors';
+import { evenFor, stageOf } from './lobby/doors';
 import { Button, KeyHint } from './parts/Button';
 import { type Control, ControlList } from './parts/ControlList';
 import { Icon } from './parts/icons';
@@ -49,7 +49,13 @@ export const exit = () => {
 };
 
 /** Somebody without a fighter, on the way to choose a calling. */
-export type Newcomer = { callings: Calling[]; invite: boolean; confirm: boolean };
+export type Newcomer = {
+  callings: Calling[];
+  invite: boolean;
+  confirm: boolean;
+  /** For the arena, where an account does instead of an invitation. */
+  arena?: boolean;
+};
 /** A friend who was picked before there was a way to ask them. */
 export type Call = { id: string; even: boolean };
 /** Leaves the entry, for the world or straight for the arena. In there `call` is asked for a match. */
@@ -89,7 +95,7 @@ function summary(t: Say, player: Traveler) {
     .filter(Boolean)
     .join(' · ');
 }
-type Act = 'choose' | 'erase' | 'codes' | 'recover' | 'keep' | 'confirm' | 'continue' | 'restore' | 'create';
+type Act = 'choose' | 'erase' | 'codes' | 'recover' | 'keep' | 'confirm' | 'invite' | 'continue' | 'restore' | 'create';
 export default function WorldEntry({
   touch,
   join,
@@ -203,7 +209,9 @@ export default function WorldEntry({
               : pending
                 ? 'confirm'
                 : account.name
-                  ? 'continue'
+                  ? account.arenaOnly
+                    ? 'invite'
+                    : 'continue'
                   : restore
                     ? 'restore'
                     : 'create';
@@ -265,11 +273,11 @@ export default function WorldEntry({
     e.preventDefault();
     if (!account || busy || posting.current) return;
     const arena = (e.nativeEvent as SubmitEvent).submitter?.dataset.to === 'arena';
-    if (arena && !account.linked) return say(t('arena.unlinked'));
     if (newcomer) {
       void enterLandscape();
-      return join(newcomer);
+      return arena ? join({ ...newcomer, invite: false, arena }, arena) : join(newcomer);
     }
+    if (arena && !account.linked) return say(t('arena.unlinked'));
     if (act === 'codes') return void accountAction('codes');
     const fields = Object.fromEntries(new FormData(e.currentTarget));
     // One that belongs to an account, typed where only the code of a guest works.
@@ -285,7 +293,9 @@ export default function WorldEntry({
       const { ok, status, data } = await askSession(
         act === 'create' || act === 'restore'
           ? { ...fields, action: act === 'restore' ? act : undefined, attempt: tryId() }
-          : { ...fields, action: act },
+          : arena
+            ? { action: 'continue' }
+            : { ...fields, action: act },
         controller.signal,
       );
       if (controller.signal.aborted) return;
@@ -359,6 +369,11 @@ export default function WorldEntry({
         <p className="title__sub display-italic">{t('world.entry')}</p>
       </header>
       <form ref={form} className="title__start" onSubmit={enter} data-erase={pending?.erase}>
+        {act === 'invite' && account?.invite && (
+          <div className="world-entry__fields">
+            <input aria-label={t('entry.invite')} placeholder={t('entry.invite')} name="invite" type="password" required />
+          </div>
+        )}
         {(named || act === 'restore' || act === 'recover') &&
           (!named ? (
             <div className="world-entry__fields">
@@ -452,6 +467,7 @@ export default function WorldEntry({
                         : opening
                           ? t('account.open')
                           : t('entry.make'),
+                  invite: t('lobby.enterWorld'),
                   continue: t('hub.resume'),
                   restore: t('entry.restore'),
                   create: t('lobby.enterWorld'),
@@ -459,8 +475,9 @@ export default function WorldEntry({
             {!touch && act !== 'erase' && <KeyHint pad="start">Enter</KeyHint>}
           </button>
         )}
-        {account?.arena && account.name && !account.pending && !account.leaving && (
-          <button type="submit" className="button display" data-to="arena" disabled={busy}>
+        {account?.arena && (account.name || (newcomer && evenFor(account))) && !account.pending && !account.leaving && (
+          // It asks for no invitation, so an empty field for one is no matter.
+          <button type="submit" formNoValidate className="button display" data-to="arena" disabled={busy}>
             {t('glossary.arena')}
           </button>
         )}
@@ -526,7 +543,7 @@ export default function WorldEntry({
               : closing
                 ? t('account.closing', { day: new Date(closing) })
                 : account?.name
-                  ? t('entry.who', { name: account.name })
+                  ? t(account.arenaOnly ? 'lobby.onlyArena' : 'entry.who', { name: account.name })
                   : held
                     ? t('account.bare', { provider })
                     : account
@@ -555,6 +572,19 @@ export default function WorldEntry({
           >
             {account.name ? t('account.make') : t('account.logout')}
           </button>
+        )}
+        {/* Everybody else finds both in the journal, which is in the open world. */}
+        {held && !pending && !renewing && account.name && account.arenaOnly && !account.leaving && (
+          <>
+            <button type="button" disabled={busy} className="world-restore" onClick={() => void accountAction('logout')}>
+              {t('account.logout')}
+            </button>
+            {!held.until && (
+              <button type="button" disabled={busy} className="world-restore" onClick={() => void accountAction('erase')}>
+                {t('entry.erase', { name: account.name })}
+              </button>
+            )}
+          </>
         )}
         {held && !pending && !renewing && !account.name && !held.until && !closing && (
           <>

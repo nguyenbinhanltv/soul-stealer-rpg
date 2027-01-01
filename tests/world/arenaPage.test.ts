@@ -127,7 +127,11 @@ it('says that sets are alike instead of naming the same gear again and again', (
   expect([alike, ...sets.map(({ like }) => like)].slice(0, 4)).toEqual([false, undefined, undefined, 0]);
   expect(sets[0].gear.map((x) => line(x))).toEqual(['Kiếm trúc']);
   expect(page()).toContain('Giống bộ 1');
-  // With equal strength a weapon changes nothing.
+  // Where an account alone is enough for the arena, equal strength takes only the one set that everybody has.
+  expect(setsOf(plain, true).sets).toHaveLength(1);
+  // Before that, with equal strength a weapon changes nothing.
+  plain.journey!.features = plain.journey!.features.filter((f) => f !== 'arena_even');
+  expect(setsOf(plain, true).sets).toHaveLength(length);
   expect(setsOf(plain, true).alike).toBe(true);
   // The set he came with goes by the blade he has chosen, so it is no longer like one that begins with another.
   expect(setsOf(plain, true, 'crush').alike).toBe(false);

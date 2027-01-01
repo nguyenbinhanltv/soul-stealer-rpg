@@ -130,8 +130,17 @@ class Client {
     this.seq = 0;
     this.skipping = false;
     this.friends = this.band = '';
-    const { hero, receipt, said } = this.account;
-    this.send({ op: 'welcome', epoch: this.epoch, me: this.id, hero, receipt, ...(said && { said }), at: Date.now() });
+    const { hero, receipt, said, arenaOnly } = this.account;
+    this.send({
+      op: 'welcome',
+      epoch: this.epoch,
+      me: this.id,
+      hero,
+      receipt,
+      ...(said && { said }),
+      at: Date.now(),
+      ...(arenaOnly && { arenaOnly }),
+    });
     this.nonce = Date.now();
     this.send({ op: 'ping', nonce: this.nonce });
   }
@@ -617,6 +626,7 @@ export class WorldGame {
     c.account.device = account.device;
     c.account.expires = account.expires;
     c.account.session = account.session;
+    c.account.arenaOnly = account.arenaOnly;
     if (account.hero.linked && !c.account.hero.linked) {
       c.account.hero.linked = true;
       this.port(c.where)?.send({ op: 'update', id, hero: c.account.hero });
@@ -763,12 +773,19 @@ export class WorldGame {
       }
     });
   }
+  /** Somebody who could only be in the arena has shown an invitation. */
+  invited(id: string) {
+    const c = this.players.get(id);
+    if (c) c.account.arenaOnly = null;
+  }
   /** Why nobody more can come in there, if that is so. */
-  private shut(where: Place, { id, hero }: Account) {
+  private shut(where: Place, { id, hero, arenaOnly }: Account) {
     if (where === 'arena') {
       if (!admitted(hero)) return 'gate.arenaNeedsAccount';
       return this.full(where) ? 'gate.arenaFull' : undefined;
     }
+    // By what is written down of this one, whether the arena takes anybody in like that today or not.
+    if (arenaOnly) return 'gate.arenaOnly';
     if (this.full(where)) return 'gate.regionFull';
     return this.spare(where, [id]) ? undefined : 'gate.regionReserved';
   }

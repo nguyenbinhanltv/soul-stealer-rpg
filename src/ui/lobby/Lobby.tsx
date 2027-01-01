@@ -17,7 +17,7 @@ import { GROUPS, type Group } from '../hub/way';
 import { useFocusWhen } from '../hooks';
 import { Key } from '../parts/Button';
 import { Outdated } from '../parts/Outdated';
-import { recall } from '../remember';
+import { recall, remember } from '../remember';
 import { Menu, type MenuScreenProps } from '../screens/Menu';
 import { useHud, type GameCommands } from '../store';
 import { TasksLine } from '../tasks/TasksLine';
@@ -48,15 +48,17 @@ const SHUT = {
   closed: 'lobby.serviced',
   old: 'lobby.dated',
   link: 'lobby.arenaUnlinked',
+  code: 'lobby.needsCode',
 } as const;
 
-/** Whoever has no character can make one on the way into the open world, with an account or without. Into the arena he cannot. */
-const isShut = (door: Door, arena: boolean) => door !== 'open' && door !== 'asking' && (arena || (door !== 'make' && door !== 'sign'));
+/** Whoever has no character can make one on the way into the open world, with an account or without. Into the arena only where
+ * an account is enough for it. */
+const isShut = (door: Door, barred: boolean) => door !== 'open' && door !== 'asking' && (barred || (door !== 'make' && door !== 'sign'));
 
 function lineOf(t: Say, door: Door, arena: boolean, session?: Session): string {
   if (door === 'look') return session?.leaving && session.name ? t('lobby.leaving', { name: session.name }) : t('lobby.attention');
-  if (door === 'sign' || door === 'make') return arena ? t('lobby.arenaGuest') : t(door === 'sign' ? 'lobby.worldGuest' : 'lobby.worldLine');
-  if (door === 'open' || door === 'asking') return t(arena ? 'lobby.arenaLine' : 'lobby.worldLine');
+  if (door === 'sign' || door === 'make') return arena ? t(session?.even ? 'lobby.evenGuest' : 'lobby.arenaGuest') : t(door === 'sign' ? 'lobby.worldGuest' : 'lobby.worldLine');
+  if (door === 'open' || door === 'asking') return t(!arena ? 'lobby.worldLine' : session?.even ? 'lobby.evenLine' : 'lobby.arenaLine');
   return t(SHUT[door]);
 }
 
@@ -271,14 +273,18 @@ export function Lobby({ game, open, touch, join, entry }: LobbyProps) {
   const depart = (action: 'signin' | 'link') => () => send(action, (_, { url, error, said }) => (url ? location.assign(url) : refuse(answered(t, error, said) || undefined)));
   const ways: Ways = {
     ask,
-    signIn: depart('signin'),
+    signIn: () => {
+      // The provider sends them back to the entry, and from there they come to where they wanted to go.
+      if (mode === 'arena') remember('mode', mode);
+      void depart('signin')();
+    },
     link: depart('link'),
     entry: (restoring) => entry?.(restoring),
     make: () => {
-      const newcomer = session && newcomerOf(session);
+      const newcomer = session && newcomerOf(session, mode === 'arena');
       if (!newcomer) return entry?.();
       void enterLandscape();
-      join?.(newcomer);
+      join?.(newcomer, ...(newcomer.arena ? [true] : []));
     },
     invite: Invite ? () => pick({ mode: 'arena', inviting: true }) : undefined,
     go: (call?: Call) => {
@@ -343,7 +349,7 @@ export function Lobby({ game, open, touch, join, entry }: LobbyProps) {
             <ul className="lobby__modes" aria-label={t('lobby.modes')}>
               {modes.map((id) => (
                 <li key={id}>
-                  <button type="button" className="lobby__mode" aria-pressed={id === mode} data-shut={isShut(doors[id], id === 'arena') || undefined} onClick={() => choose(id)}>
+                  <button type="button" className="lobby__mode" aria-pressed={id === mode} data-shut={isShut(doors[id], id === 'arena' && !session?.even) || undefined} onClick={() => choose(id)}>
                     <i className="lozenge" data-on={id === mode} />
                     <span>
                       <span className="lobby__title display">{t(`glossary.${id}`)}</span>
