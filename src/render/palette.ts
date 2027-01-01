@@ -1,7 +1,9 @@
 /** Art direction: one palette per season, plus the colours that never change. */
 import { Color, Vector3 } from 'three';
+import { flags } from '../flags';
 import { BLADES, RIDE, TIER_SCALE } from '../game/config';
 import type { BiomeId, BladeArchetype, BladeState, BladeTier, BlessingId, EliteTrait, OmenId } from '../game/types';
+import { COOL } from './world/bed';
 
 export interface BiomePalette {
   skyTop: Color;
@@ -230,6 +232,11 @@ export function copyPalette(from: BiomePalette): BiomePalette {
 /** The light of a season under an omen, or under a quiet sky. */
 export function paletteOf(biome: BiomeId, omen: OmenId | null): BiomePalette {
   const palette = copyPalette(PALETTES[biome]);
+  const cool = flags.shallows && COOL[biome];
+  if (cool) {
+    palette.waterDeep.copy(cool.waterDeep);
+    palette.waterShallow.copy(cool.waterShallow);
+  }
   if (!omen) return palette;
   const { share, colors, scale, set } = VEILS[omen];
   for (const [key, color] of Object.entries(colors) as [KeysOf<Color>, Color][]) palette[key].lerp(color, share);

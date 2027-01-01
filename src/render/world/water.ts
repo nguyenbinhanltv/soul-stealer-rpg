@@ -1,5 +1,7 @@
 import { steadyMirror } from './reflectionHistory';
 import { iceSites } from './iceLut';
+import { BED, BED_GLSL } from './bed';
+import { flags } from '../../flags';
 import { reflectionScale } from '../quality';
 import { KEPT_SHADOW_GLSL, OTHER_SHADOW_GLSL } from '../keptShadow';
 import { lightFormat } from '../targets';
@@ -245,7 +247,7 @@ void main() {
   float fresnel = mix(0.3 + 0.7 * pow(1.0 - facing, 3.0), 0.92, uStill * 0.85);
 
   vec3 body = mix(shallow, deep, smoothstep(0.05, 0.85, depth));
-  body *= mix(vec3(1.), uWorkshopWater.rgb, uWorkshopWater.a);
+${BED_GLSL}  body *= mix(vec3(1.), uWorkshopWater.rgb, uWorkshopWater.a);
   body *= 0.72 + 0.28 * shadow;
   body += body * uKey * 0.10 * shadow;
   vec3 lamp = localLight(vWorld, n);
@@ -262,6 +264,10 @@ void main() {
     vec2 whirl = heavenAt(reflect(-view, normalize(vec3(n.x * 0.1, 1.0, n.z * 0.1))));
     mirror = mix(mirror * (1.0 - 0.6 * uHeaven), uSkyTint * 0.08 + slate(uSkyTint) * whirl.y * 3.0, whirl.x * 0.95);
   }
+  #endif
+  #ifdef BED
+  // One looks into shallow water rather than at it, from as high above it as the camera is.
+  fresnel *= 1.0 - ${BED.clears.toFixed(2)} * clear * (1.0 - uStill);
   #endif
   vec3 c = mix(body, mirror, fresnel * mix(1.0, 0.35, ice));
 
@@ -401,7 +407,7 @@ export function createPond(ctx: PondContext, arena?: Pick<RenderContext, 'anchor
     uniforms,
     lights: true,
     fog: true,
-    defines: { RIPPLES, HOLES: ICE.hole.most, ...(ctx.quality.reflection > 0 && { REFLECT: '' }), ...(env.kept && { KEPT: '' }) },
+    defines: { RIPPLES, HOLES: ICE.hole.most, ...(ctx.quality.reflection > 0 && { REFLECT: '' }), ...(env.kept && { KEPT: '' }), ...(flags.shallows && env.season && { BED: '' }) },
   });
   const water = new Mesh(ctx.assets.parts('diorama', 'water')[0].geometry, material);
   water.name = 'water';

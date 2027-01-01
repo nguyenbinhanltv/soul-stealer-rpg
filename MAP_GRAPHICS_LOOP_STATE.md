@@ -37,7 +37,7 @@ Trận đánh diễn ra trên **một hồ nước đổi theo mùa**. Mỗi t�
 | Mã | Hạng mục | Khối | Liệu | Sáng | Đọc | Máy | TB gốc | TB nay |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | T1 | Đài đá giữa hồ | 9 | 8,5 | 8 | 9 | 8,5 | 8,6 | 8,6 |
-| T2 | Mặt nước và độ sâu | 7 | 7,5 | 6,5 | 8,5 | 8,5 | 7,6 | 7,6 |
+| T2 | Mặt nước và độ sâu | 7 | 7,5 | 6,5 | 8,5 | 8,5 | 7,6 | **8,5** |
 | T3 | Bờ hồ, cây, cổng khi nhìn về bắc | 8 | 7,5 | 7 | 8,5 | 8,5 | 7,9 | 7,9 |
 | T4 | Bầu trời và màn mở đầu | 9 | 8,5 | 9 | 9 | 8,5 | 8,8 | 8,8 |
 | T5 | Điềm báo: bão, huyết nguyệt, nhật thực | 8 | 8 | 8 | 8 | 8,5 | 8,1 | 8,1 |
@@ -56,7 +56,7 @@ Một bờ sông ba mùa (xuân, hạ, thu) và một mặt hồ mùa đông. M�
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | W1 | Mặt đất theo mùa | 4 | 4,5 | 5,5 | 7 | 9 | 6,0 | **8,5** |
 | W2 | Đường mòn | 3 | 3,5 | 5 | 3 | 9 | 4,7 | **8,6** |
-| W3 | Mép nước ở bến và trước Tháp | 5 | 5 | 6 | 6 | 8,5 | 6,1 | 6,1 |
+| W3 | Mép nước ở bến và trước Tháp | 5 | 5 | 6 | 6 | 8,5 | 6,1 | 7,1 |
 | W4 | Chỗ giáp hai mùa | 5 | 5 | 5 | 6 | 9 | 6,0 | 8,1 |
 | W5 | Cầu băng và bờ hồ mùa đông | 4 | 4 | 6 | 6 | 8,5 | 5,7 | 5,7 |
 | W6 | Các mốc: đền, rừng trúc, cổng, cầu, chuông | 8 | 7,5 | 7,5 | 8 | 9 | 8,0 | 8,0 |
@@ -95,7 +95,7 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 
 1. ~~W1 và W2: mặt đất, đường mòn.~~ Xong ở vòng 1.
 2. ~~A2: vành Lôi Đài.~~ Xong ở vòng 2. A1 còn 8,0, làm tiếp cùng A3.
-3. T2: nước và độ sâu của hồ.
+3. ~~T2: nước và độ sâu của hồ.~~ Xong ở vòng 3.
 4. W5: cầu băng, bờ hồ.
 5. A3: ánh sáng cho hai đấu thủ, lấy từ sân chứ không sửa chất liệu nhân vật.
 6. W3, W4: mép nước, chỗ giáp hai mùa.
@@ -116,7 +116,8 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 | --- | --- | --- | --- |
 | 0 | Kiểm kê, thang điểm, bộ chụp `scripts/verify/map-gfx.mjs` | mốc gốc | cùng commit với vòng 1 |
 | 1 | Thế Giới Mở: mặt đất và đường mòn (W1, W2), kéo theo W4 | W1 6,0 → 8,5 · W2 4,7 → 8,6 · W4 6,0 → 8,1 | `0af4b592` |
-| 2 | Lôi Đài: vành ranh giới (A2), kéo theo A1 và A3 | A2 5,9 → 8,6 · A1 6,9 → 8,0 · A3 6,1 → 8,0 | `feat(map-gfx): a border…` |
+| 2 | Lôi Đài: vành ranh giới (A2), kéo theo A1 và A3 | A2 5,9 → 8,6 · A1 6,9 → 8,0 · A3 6,1 → 8,0 | `5b242970` |
+| 3 | Tháp: nước cạn (T2), kéo theo W3 | T2 7,6 → 8,5 · W3 6,1 → 7,1 | `feat(map-gfx): see the bed…` |
 
 ### Vòng 0 · mốc gốc
 
@@ -150,6 +151,17 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 - **Số:** thêm 2 lệnh vẽ, không thêm MB. Mức cao 1920×1080, đo xen kẽ với bản gốc (mới / gốc, ms): đứng ở mép P50 7,0 / 7,2, P95 9,4 / 10,1; đang ra chiêu P50 6,5 / 6,4, P95 7,9 / 8,0. Mức vừa 158 MB, mức thấp 49 MB, đều như trước.
 
 - **Kiểm tra:** build, `assets:check`, typecheck, toàn bộ test, `verify:web`, `world-arena` đều qua. Trong `verify:web` hai phần `iaido` và `forms` báo lỗi khi máy bận; chạy riêng thì đạt. `world-memory` dừng ở dòng 92 như bản gốc `deb17f5c`, lỗi có từ trước vòng lặp này. Kho không có lệnh lint.
+
+### Vòng 3 · nước cạn nhìn thấy đáy
+
+- **Yếu ở đâu:** nước quanh đài là một mảng màu phẳng, chỗ cạn và chỗ sâu chỉ khác độ sáng. Mùa thu nước đỏ như đá, nên sàn đấu, mặt hồ và dấu đỏ cùng một màu.
+- **Tìm hiểu:** ánh sáng bị nước nuốt theo hàm mũ của độ sâu (Beer-Lambert), và độ lệch khúc xạ phải giảm khi nhìn xa ([arycama](https://arycama.github.io/2021/02/13/physically-plausible-simplified-water-shading.html)); màu nước quyết định phần đáy nhìn thấy và ánh gợn trên đáy ([Unreal, Single Layer Water](https://dev.epicgames.com/documentation/en-us/unreal-engine/single-layer-water-shading-model-in-unreal-engine)).
+- **Làm gì:** chỗ cạn thấy bùn và sỏi viền mực, bị sóng bẻ cong, có lưới nắng chạy trên đáy; chỗ sâu che dần. Mặt nước bớt gương ở chỗ trong. Nước mùa thu chuyển sang lạnh để đá và dấu đỏ nổi lên. Băng mùa đông giữ nguyên.
+- **File:** `src/render/world/bed.ts` (mới), `water.ts`, `palette.ts`, `environment.ts`; công tắc `shallows`; `tests/bed.test.ts`.
+- **Điểm** (khối, liệu, sáng, đọc, máy): T2 8 / 9 / 8 / 9 / 8,5. W3 6 / 7,5 / 7 / 6,5 / 8,5, mép nước vẫn bị cắt thẳng.
+- **Số:** không thêm lệnh vẽ, tam giác hay MB ở cả ba mức. Mức cao 1920×1080, đo xen kẽ (mới / gốc, ms): thu đang đánh P50 8,8 / 9,2, P95 11,8 / 11,9; xuân nhìn bắc P50 8,4 / 8,3, P95 10,4 / 10,6. Mức thấp 109 đến 127 MB trên 150.
+- **Đá không đổi màu:** màu trung bình của đá mùa thu giống bản gốc đến từng đơn vị (87, 49, 29); nước bên cạnh 94, 38, 26 → 78, 60, 51. Huyết nguyệt vẫn đỏ.
+- **Kiểm tra:** chạy chung với vòng 4 trên `main` mới, xem vòng 4.
 
 ## Cách đo lại
 

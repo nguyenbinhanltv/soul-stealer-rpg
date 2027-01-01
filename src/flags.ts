@@ -96,6 +96,8 @@ export const DEFAULTS = {
   /** The floor of the arena has a border of pale stone that is seen from afar, signs cut into it, and the light of the moon between the two
    * who fight. It needs `scenery`. */
   ring: true,
+  /** Shallow water shows what lies under it, and that of autumn is cool under its red sky. It needs `scenery`. */
+  shallows: true,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;

@@ -6,7 +6,7 @@ import type { BiomeId, OmenId } from '../game/types';
 import { Air } from './air';
 import { KeptShadow } from './keptShadow';
 import { createNoiseTexture } from './noise';
-import { copyPalette, paletteOf, PALETTES, type BiomePalette } from './palette';
+import { paletteOf, type BiomePalette } from './palette';
 import { SeasonLight } from './season';
 
 /** Height of the pond surface. The dais and slabs the ronin walks on sit at 0. */
@@ -171,9 +171,9 @@ export class Environment {
   constructor(biome: BiomeId, open = false, scenery = flags.scenery) {
     this.biome = biome;
     this.previous = biome;
-    this.palette = copyPalette(PALETTES[biome]);
-    this.before = copyPalette(PALETTES[biome]);
-    this.after = copyPalette(PALETTES[biome]);
+    this.palette = paletteOf(biome, null);
+    this.before = paletteOf(biome, null);
+    this.after = paletteOf(biome, null);
     this.uniforms = {
       uTime: { value: 0 },
       uSnow: { value: new Vector2().setScalar(this.palette.snow) },
