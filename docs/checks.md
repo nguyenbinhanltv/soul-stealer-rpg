@@ -447,7 +447,9 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 | What has to hold | What shows it |
 | --- | --- |
 | Each blow and skill has more to it than without, and leaves nothing behind; whoever misses gets no flower, and bronze is never on the ground nor seen for more than six frames | `tests/world/shine.test.ts` |
-| Against another player everything is drawn as it is without | `tests/world/shine.test.ts` |
+| What a rival does is drawn as it is without, with his warnings as clear as before | `tests/world/shine.test.ts`, `world-arena-skills.mjs --who other` |
+| Đại Trận throws its light on the ground once, with the blow, and does not come down when it is broken off | `tests/world/shine.test.ts` |
+| The Tower has the same light, and holds the same poses around the frame in which a blow lands | `tests/layered.test.ts`, `tower-callings.mjs --calling fist` and `--calling seal` |
 | A pose is held before a blow and after it, and the blow still lands in its own frame | `tests/world/held-poses.test.ts` |
 | Nobody stands elsewhere, and the region notices nothing | `world-feel.mjs --calling fist`, with `HK_TRY=-shine` as it was before |
 | The desktop build still knows its own drawing code | `python3 -m unittest discover -s scripts/ue5` |

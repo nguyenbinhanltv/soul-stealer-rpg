@@ -7,12 +7,12 @@ import type { Effect } from '../../src/world/protocol';
 import { pt } from '../../src/world/shore';
 import { count, stage, tints } from './backdrop';
 
-export type Setting = { level?: string; flash?: number; still?: boolean; layers?: boolean; seen?: boolean; duels?: boolean };
+export type Setting = { level?: string; flash?: number; still?: boolean; layers?: boolean; seen?: boolean; shine?: boolean };
 const pieces = ['arcs', 'glints', 'marks', 'sparks', 'inks', 'faces'] as const;
 export type Piece = (typeof pieces)[number];
 
-/** `seen`: whether the page knows where he himself is drawn. `duels`: whether he fights another player. `told`: what the region tells of in which frame. The others go by without a word. `colours`: those of the first so many frames. */
-export function layered(told: Readonly<Record<number, readonly Effect[]>>, { level, flash = 1, still = false, layers = true, seen: known = false, duels = false }: Setting = {}, frames = 100, colours = 20) {
+/** `seen`: whether the page knows where he himself is drawn. `shine`: with the flag of that name or without. `told`: what the region tells of in which frame. The others go by without a word. `colours`: those of the first so many frames. */
+export function layered(told: Readonly<Record<number, readonly Effect[]>>, { level, flash = 1, still = false, layers = true, seen: known = false, shine = true }: Setting = {}, frames = 100, colours = 20) {
   const { ctx, scene } = stage(level),
     fx = new WorldEffects(ctx, { flash }, { track() {} } as unknown as ConstructorParameters<typeof WorldEffects>[2]),
     lit = vi.fn(),
@@ -25,7 +25,7 @@ export function layered(told: Readonly<Record<number, readonly Effect[]>>, { lev
   fx.field = { ...fx.field, tip: () => new Vector3(-1, 1, 0.5), lit };
   if (known) Object.assign(fx.field, { where: () => new Vector3(), hands: () => [new Vector3(0.2, 1, 0.6), new Vector3(-0.2, 1, 0.8)] });
   fx.layered = layers;
-  fx.duels = duels;
+  if (!shine) fx.shine = undefined;
   // As for whoever plays these callings, but before the pictures have come.
   for (const own of [fx.kit.heavy, fx.kit.carved]) own?.wear(true, false);
   frame();
