@@ -14,11 +14,11 @@ interface MeterProps {
   className?: string;
   /** Leaves recently lost value visible for a moment. */
   trail?: boolean;
-  /** Lights up whatever it gains at one stroke. */
-  gains?: boolean;
+  /** A count of what has been won back. When it grows, what the bar gains with it lights up. */
+  won?: number;
 }
 
-export function Meter({ label, value, text, className = '', trail = false, gains = false }: MeterProps) {
+export function Meter({ label, value, text, className = '', trail = false, won }: MeterProps) {
   return (
     <div
       className={`meter ${className}`}
@@ -31,7 +31,7 @@ export function Meter({ label, value, text, className = '', trail = false, gains
     >
       {trail && <Trail value={value} />}
       <span className="meter__fill" style={{ transform: slide(value) }} />
-      {gains && <Gain value={value} />}
+      {won !== undefined && <Gain value={value} won={won} />}
     </div>
   );
 }
@@ -77,21 +77,25 @@ function Trail({ value }: { value: number }) {
 
 /** Less than this share of a bar at one stroke is a trickle. */
 const STROKE = 0.03;
-/** Whether that much is worth lighting up. A bar that was empty is filled for whoever comes next, and nobody has won it back. */
-export const isGain = (before: number, now: number): boolean => before > 0 && clamp01(now) - before >= STROKE;
+interface Won {
+  value: number;
+  won: number;
+}
+/** Whether to light up what came between the two. A bar that is filled for a new run has gained as well, but nobody has won it back. */
+export const isGain = (before: Won, now: Won): boolean => now.won > before.won && clamp01(now.value) - before.value >= STROKE;
 
 /** The part just won. It is there at once, glows, and becomes like the rest. */
-function Gain({ value }: { value: number }) {
+function Gain({ value, won }: Won) {
   const bar = useRef<HTMLSpanElement>(null);
-  const previous = useRef(value);
+  const previous = useRef<Won>({ value, won });
 
   useLayoutEffect(() => {
-    const before = previous.current;
-    previous.current = value;
-    if (!bar.current || !isGain(before, value)) return;
-    const transform = `translateX(${clamp01(before) * 100}%) scaleX(${clamp01(value) - clamp01(before)})`;
+    const before = previous.current, now = { value, won };
+    previous.current = now;
+    if (!bar.current || !isGain(before, now)) return;
+    const transform = `translateX(${clamp01(before.value) * 100}%) scaleX(${clamp01(value) - clamp01(before.value)})`;
     bar.current.animate([{ transform, opacity: 1 }, { transform, opacity: 1, offset: 0.35 }, { transform, opacity: 0 }], { duration: 1100, easing: 'ease-out' });
-  }, [value]);
+  }, [value, won]);
 
   return <span ref={bar} className="meter__gain" />;
 }

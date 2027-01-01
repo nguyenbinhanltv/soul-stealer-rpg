@@ -84,6 +84,7 @@ export function Self({ game, touch }: SelfProps) {
   const face = useHud((s) => portraitOf(fighting(s.hand.calling), s.body));
   const hp = useHud((s) => Math.ceil(s.hp));
   const max = useHud((s) => Math.ceil(s.maxHp));
+  const won = useHud((s) => s.mended);
   const mail = useHud((s) => s.mail);
   const gauge = useHud((s) => Math.floor(s.gauge));
   const need = useHud((s) => s.need);
@@ -106,7 +107,7 @@ export function Self({ game, touch }: SelfProps) {
           label: t('fight.health'),
           value: hp / max,
           text: mail > 0 ? t('fight.healthMail', { now: hp, most: max, mail }) : t('fight.healthNow', { now: hp, most: max }),
-          gains: flags.mends,
+          won,
           shown: hp + ' / ' + max + (mail > 0 ? ' +' + mail : ''),
         }}
         rank={

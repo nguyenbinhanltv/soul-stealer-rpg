@@ -84,6 +84,17 @@ const all = await Promise.all(
       return { ...got, lit: await page.evaluate((from) => window.__LIT__.slice(from), before) };
     };
     const told = { little: await mend(0.6, 0.06, 'little'), much: await mend(0.3, 0.3, 'much'), blessed: await mend(0.5, 0, 'blessed') };
+    // From the menu he begins anew with little health left. That fills his bar too, and nobody has mended him.
+    told.anew = await page.evaluate(async (go) => {
+      const { app, sim } = window.__HON_KIEM__, run = (0, eval)(`(${go})`), { player } = sim.state;
+      player.hp = player.maxHp * 0.3;
+      await run(0.5);
+      const from = window.__LIT__.length;
+      app.pause();
+      app.again();
+      await run(1);
+      return { share: sim.state.player.hp / sim.state.player.maxHp, lit: window.__LIT__.slice(from) };
+    }, String(go));
     await page.close();
     return [calling, told];
   }),
@@ -93,7 +104,11 @@ await new Promise((done) => server.httpServer.close(done));
 for (const [calling, told] of all) console.log(calling, JSON.stringify(told, (_, v) => (typeof v === 'number' ? +v.toFixed(2) : v)));
 assert.deepEqual(broken, []);
 for (const [calling, told] of all)
-  for (const [name, { amount, lit }] of Object.entries(told)) {
+  for (const [name, { amount, share, lit }] of Object.entries(told)) {
+    if (name === 'anew') {
+      assert(share > 0.9 && !lit.length, `${calling}: a new run lights up nothing`);
+      continue;
+    }
     assert(amount >= 5, `${calling}, ${name}: too little to be told of`);
     assert.equal(lit.length, shut ? 0 : 1, `${calling}, ${name}: the bar lights up once`);
   }

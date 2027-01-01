@@ -58,7 +58,9 @@ describe('health that comes back', () => {
     expect(heal(5000).gain!).toBeLessThanOrEqual(1.2);
   });
 
-  it('lights up on his bar at one stroke, not for a trickle, and not for whoever begins anew', () => {
-    expect([isGain(0.5, 0.57), isGain(0.9, 1.4), isGain(0.5, 0.51), isGain(0.6, 0.4), isGain(0, 1), isGain(1, 1)]).toEqual([true, true, false, false, false, false]);
+  it('lights up on his bar at one stroke, not for a trickle, and not when a new run fills it', () => {
+    const gains = (from: number, to: number, won = 20) => isGain({ value: from, won: 100 }, { value: to, won: 100 + won });
+    expect([gains(0.5, 0.57), gains(0.9, 1.4), gains(0.5, 0.51), gains(0.6, 0.4), gains(1, 1)]).toEqual([true, true, false, false, false]);
+    expect([gains(0.3, 1, 0), gains(0, 1, 0)]).toEqual([false, false]);
   });
 });

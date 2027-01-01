@@ -119,6 +119,8 @@ export interface HudState {
   /** How the last picture was painted, or this one is. */
   paint: PaintStyle;
   hp: number;
+  /** All the health he has won back since the page is open. A new run fills his bar and leaves this alone. Missing without the switch. */
+  mended?: number;
   /** Armour of petals over full health. */
   mail: number;
   maxHp: number;

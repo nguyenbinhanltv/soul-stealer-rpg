@@ -50,7 +50,7 @@ interface VitalProps {
   seals: ReactNode;
   info?: string;
   /** `shown` stands in the bar where the words for screen readers would be too long. */
-  health: Gauge & { shown?: ReactNode; gains?: boolean };
+  health: Gauge & { shown?: ReactNode; won?: number };
   poise?: Gauge;
   /** What he is, and what he has. */
   rank: ReactNode;
