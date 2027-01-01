@@ -287,6 +287,17 @@ Chạy trên cây `38614296` (vòng 8 cộng `main` a3bf7ffc). Kiểu, build, t�
 - **Số** (lệnh vẽ / nghìn tam giác / MB): mức cao 49 đến 87 / 238 đến 933 / 163 đến 170, như trước. Mức vừa 46 đến 64 / 224 đến 623 / 145 đến 157. Mức thấp 35 đến 46 / 166 đến 357 / 70 đến 109.
 - **Thời gian mỗi khung**, mức cao 1920×1080 (nay / gốc, ms): Thế Giới Mở P50 5,5 / 5,6, P95 7,4 / 7,9; màn mở đầu 7,3 / 7,5 và 10,1 / 10,1; bờ bắc hồ 8,5 / 8,3 và 11,8 / 11,3.
 
+### Kiểm tra đầy đủ sau vòng 11, và ba mục CI hỏng của PR 368
+
+Chạy trên cây `60835675` (vòng 11 cộng `main` 17c843ce). Kiểu, build, tài nguyên, gói web, 5.188 test, `world-arena`, `world-scenes` đều qua. `world-memory` dừng ở dòng 92 như bản gốc.
+
+CI có hai mục bộ kiểm trên máy này chưa từng chạy, nên các vòng trước không thấy:
+
+- **Bản máy bàn** (`python -m unittest discover -s scripts/ue5`): bản này ghim mã vẽ gốc và đòi mọi thay đổi của bản web phải khai từng đoạn. Năm file `environment`, `stylized`, `palette`, `world/lights`, `world/sky` đã đổi từ vòng 1 đến 9 mà chưa khai. Nay khai đủ trong lớp `MAPS` của `scripts/ue5/render_source.py`, thêm sáu chỗ thử sai. 123 bài đạt. Bản máy bàn không đổi gì.
+- **Ảnh mẫu hồi quy** (`profile.mjs visual`): ba tư thế chém lệch 1,3 đến 2,6 trên ngưỡng 4, còn cảnh mùa đông với Chúa tể lệch 9,4. Đó là bóng tối quanh trận đánh của vòng 8, làm có chủ ý. Đã xem bốn cặp ảnh trước và sau rồi mới nhận ảnh mẫu mới.
+
+Từ đây bộ kiểm của mỗi lần phát hành chạy thêm hai mục này.
+
 ## Cách đo lại
 
 ```bash

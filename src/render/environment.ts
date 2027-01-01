@@ -114,9 +114,10 @@ export interface EnvironmentUniforms {
   uGlare: IUniform<number>;
   /** How far the clouds have closed over an ordeal, 0 to 1. */
   uHeaven: IUniform<number>;
-  /** xz: wind direction times strength; y: current gust 0..1. */
+  /** The moon or the sun as the pond shows it: where it stands, and its light. */
   uDiscAt: IUniform<Vector4>;
   uDiscLight: IUniform<Vector4>;
+  /** xz: wind direction times strength; y: current gust 0..1. */
   uWind: IUniform<Vector3>;
   /** Metres by which the wind of autumn has carried everything light so far, along x and z. */
   uBlown: IUniform<Vector2>;
