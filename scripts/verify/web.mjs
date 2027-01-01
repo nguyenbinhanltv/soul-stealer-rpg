@@ -5487,7 +5487,7 @@ async function playSettings(game) {
   check('Escape goes back to the pause, and the fight waits', await page.evaluate(() => window.__HON_KIEM__.hud.get().screen === 'paused' && !window.__HON_KIEM__.sim.state.player.autoSlash));
   await page.getByRole('button', { name: /^Resume/ }).click();
   await until((state) => state.player.autoSlash);
-  await page.keyboard.press('KeyF');
+  await page.keyboard.press('KeyT');
   await until((state, api) => !state.player.autoSlash && !api.hud.get().settings.autoSlash);
   check('what he turns on in the pause holds as soon as he goes on, and the key for it is remembered as well', await page.evaluate(() => JSON.parse(localStorage.getItem('hon-kiem.settings')).chosen.autoSlash === false));
 

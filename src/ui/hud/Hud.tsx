@@ -1,5 +1,6 @@
 /** Everything on screen during a run. It stays mounted under the menus and only fades. */
 import { useRef, type Dispatch } from 'react';
+import { REGRIP } from '../../engine/regrip';
 import { flags } from '../../flags';
 import { useT } from '../../i18n/useT';
 import { useFocusWhen } from '../hooks';
@@ -31,6 +32,22 @@ function Radar(){
   if (!text) return null;
   if (flags.hub) return <p className="tower-strikes" aria-label={t('fight.strikes')}>{text}</p>;
   return <div aria-label={t('fight.strikes')} style={{position:'absolute',top:'25%',left:'50%',transform:'translateX(-50%)',fontVariantNumeric:'tabular-nums',pointerEvents:'none',background:'#130f0ed9',padding:'3px 9px',borderBottom:'1px solid #ce755e',whiteSpace:'nowrap',color:'#fff2ca'}}>{text}</div>;
+}
+
+/** He has put a page away, and nothing moves until his hand is back or the ring has run down. */
+function Waits() {
+  const t = useT('tower');
+  const at = useHud((s) => s.regrip);
+  if (!at) return null;
+  return (
+    <div className="regrip" role="status" style={{ left: `${at.x}%`, top: `${at.y}%` }}>
+      <svg viewBox="-50 -50 100 100" aria-hidden="true">
+        <circle r="47" />
+        <circle className="regrip__left" r="47" pathLength={1} style={{ animationDuration: `${REGRIP}s` }} />
+      </svg>
+      <p>{t('fight.ready')}</p>
+    </div>
+  );
 }
 
 /** The layout that the tower has had to itself. */
@@ -83,6 +100,7 @@ export function Hud({ game, active, touch }: HudProps) {
       <Headline banner={flags.hub && headline && !SCENES.has(headline.kind) ? null : headline} dispatch={dispatch} />
       {flags.hub ? <Fight game={game} active={active} touch={touch} /> : <Corners game={game} active={active} touch={touch} notes={notes} dispatch={dispatch} />}
       {active && <Radar/>}
+      {active && <Waits />}
       <Announcer banner={spoken} />
     </div>
   );

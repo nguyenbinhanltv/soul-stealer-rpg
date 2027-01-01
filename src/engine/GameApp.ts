@@ -85,6 +85,7 @@ import { readChosen, settingsOf, SHARE, writeChosen, type Chosen, type Settings 
 import { Ledger, Recent, windupsOf } from './ledger';
 import { opensVows, readVows, writeVows } from './vows';
 import { readRecords, surpasses, writeRecord, type Records, type RunRecord } from './record';
+import { Regrip } from './regrip';
 import { fell, forge, isKnown, meet, readSouls, writeSouls } from './souls';
 
 const MAX_STEPS = 5;
@@ -100,6 +101,8 @@ const VERDICT = { boss: 3, others: 1.5 };
 /** Metres above the water at which the label of a lotus ends, just over its sign. */
 const LABEL_HEIGHT = 2.55;
 const SIGN_HEIGHT = 1.5;
+/** And how high the middle of whoever plays is. */
+const WAIST = 0.9;
 /** Seconds for which it says why a skill did nothing. */
 const REFUSED = 1.2;
 /** From this shake of the camera on, a gamepad shakes as well. */
@@ -212,6 +215,7 @@ export class GameApp implements GameCommands {
   private won: { unscathed: boolean } | null = null;
   private training: PracticeStats | null = null;
   private paused = false;
+  private readonly regrip = new Regrip();
   /** Through the pages that lie over the title or the pause, with the switch `hub`. */
   private readonly way = new Way(towerBook);
   /** Pixels for every one on the screen while a picture is taken. */
@@ -997,6 +1001,7 @@ export class GameApp implements GameCommands {
   private setOut(practice: Practice | null = null): void {
     void enterLandscape();
     this.paused = false;
+    this.goOn();
     this.hitstop = 0;
     this.feeling.clear();
     this.hints.clear(this.sim.state.calling);
@@ -1027,6 +1032,7 @@ export class GameApp implements GameCommands {
     if (this.playback) { this.speed(0); return false; }
     if (this.paused || this.lost || this.hud.get().screen !== 'playing' || this.sim.state.phase !== 'playing' || !this.ctx) return false;
     this.paused = true;
+    this.goOn();
     this.keepCheckpoint();
     // The tab may be closed from here.
     writeSouls(this.hud.get().souls);
@@ -1101,12 +1107,27 @@ export class GameApp implements GameCommands {
     this.paused = false;
     this.input.enabled = true;
     this.hud.set({ screen: 'playing' });
+    if (flags.regrip && !this.calm && !this.hud.get().practice?.benchmark) this.waitForHand();
+  }
+
+  /** The picture is clear again, and everything in it stands still. */
+  private waitForHand(): void {
+    const { player } = this.sim.state;
+    const { x, y } = this.spot.set(player.x, WAIST, player.z).project(this.camera);
+    this.regrip.begin();
+    this.hud.set({ regrip: { x: x * 50 + 50, y: 50 - y * 50 } });
+  }
+
+  private goOn(): void {
+    this.regrip.end();
+    this.hud.set({ regrip: null });
   }
 
   toTitle(): void {
     if (this.lost) return;
     leaveLandscape();
     this.closePicture();
+    this.goOn();
     this.endRun();
     this.playback = this.restoring = null;
     this.offline = false;
@@ -1488,7 +1509,7 @@ export class GameApp implements GameCommands {
     // A window dragged to another screen changes its pixel ratio without changing size.
     if (fresh || this.resized) this.applySize();
     if (this.training) {
-      if (!this.paused && !this.held && this.sim.state.phase === 'playing') this.training.frame(now);
+      if (!this.paused && !this.held && !this.regrip.waits && this.sim.state.phase === 'playing') this.training.frame(now);
       else this.training.interrupt();
     }
     const from = performance.now();
@@ -1549,9 +1570,10 @@ export class GameApp implements GameCommands {
     if (held && this.encounters && !this.fetching) this.fetchLate(this.assets!);
     if (held !== this.hud.get().awaits) this.hud.set({ awaits: held });
     if (held) this.accumulator = 0;
+    else if (this.regrip.advance(dt, this.input.stirs)) this.goOn();
     if (this.restoring && !held) this.restoreSlice();
     else if (this.playback && !held) steps = this.advanceViewer(dt);
-    else if (!this.paused && !this.frozen && !held) {
+    else if (!this.paused && !this.frozen && !this.regrip.waits && !held) {
       this.halts.advance(dt);
       if (this.hitstop > 0) {
         this.halts.add('hitstop', Math.min(dt, this.hitstop));
