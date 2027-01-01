@@ -104,7 +104,7 @@ The groups from `arena_skills` on opened one after the other from 31 December 20
 | server | `boards` | The boards of the realms and of the times in the dungeons | open | 31 December 2026 |
 | server | `daily_tasks` | Three tasks a day, in whichever mode | open | 31 December 2026 |
 | server | `tower_gate` | A gate at Bến Đèn into the Tower and back | open | 31 December 2026 |
-| server | `ranked` | Matches for a rank | closed | not yet: waits for 30 matches between real people |
+| server | `ranked` | Matches for a rank | closed | not yet: opens as a trial, together with the ladder of equal numbers |
 | server | `season` | Seasons and their titles | closed | not yet: follows `ranked`, eight weeks long |
 | server | `guild` | Guilds and what they build | closed | not yet: wants somebody on duty |
 | server | `market` | The market and trading by hand | closed | not yet: wants somebody on duty |
@@ -130,7 +130,7 @@ The groups from `arena_skills` on opened one after the other from 31 December 20
 
 ## Next
 
-1. At least 30 matches in the Arena between real people, counted by `scripts/verify/world-matches.mjs`. Then `ranked` opens ([ranked.md](mmorpg/ranked.md)), and after it `season`, with a first season of eight weeks ([seasons.md](mmorpg/seasons.md)).
+1. Two ladders in the Arena, one of them for whoever has nothing but an account ([vo-dai-hai-luong.md](mmorpg/vo-dai-hai-luong.md)). `ranked` then opens as a trial ([ranked.md](mmorpg/ranked.md)). The first season of eight weeks begins after at least 30 matches between real people, counted by `scripts/verify/world-matches.mjs` ([seasons.md](mmorpg/seasons.md)).
 2. Measure what the live server carries, then raise its limits.
 3. Play on more real phones, with a real gamepad, in Safari and in Firefox, then tune difficulty and controls.
 4. Listen to it on phone speakers and headphones, then adjust the mix in `src/audio/sounds.ts`.

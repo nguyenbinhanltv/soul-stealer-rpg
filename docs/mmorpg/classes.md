@@ -288,7 +288,7 @@ Mỗi lớp có tệp riêng, tệp chung chỉ nối chúng lại. Làm chiêu 
 `WORLD_FEATURES` trong `deploy/k3s/app.yaml` có `realm,classes` từ ngày 28/12/2026, theo quyết định của chủ dự án. Lúc đó chưa có người thật nào thử cả ba lớp. Từ ngày 31/12/2026 có thêm [nền](operations.md#mo-nen) và các phần mở rộng. Trước đó chỉ có chọn lớp và võ cảnh.
 
 - **Đang mở:** chọn lớp, đổi lớp, mười cảnh và ba lần phá cảnh, bốn chiêu của cả ba lớp, ngã và choáng nặng, Võ Đài (cả bốn chiêu trong trận), tự đi trên bản đồ (`routes`), sở trường (`arts`) và phần lớn nội dung khác.
-- **Vẫn đóng:** đấu hạng (`ranked`, chờ 30 trận giữa người thật), mùa (`season`, theo sau đấu hạng, tám tuần), bang hội và chợ (`guild`, `market`, cần người trực), và `pvp`, cách đấu cũ ở Băng Hồ mà Võ Đài đã thay. Giao đấu khác lớp chơi ở Võ Đài.
+- **Vẫn đóng:** đấu hạng (`ranked`, sẽ mở chạy thử cùng [luồng cân bằng](vo-dai-hai-luong.md)), mùa (`season`, chờ 30 trận giữa người thật, tám tuần), bang hội và chợ (`guild`, `market`, cần người trực), và `pvp`, cách đấu cũ ở Băng Hồ mà Võ Đài đã thay. Giao đấu khác lớp chơi ở Võ Đài.
 - **Đóng lại:** bỏ `classes` khỏi dòng đó rồi merge. Lớp đã chọn được giữ, ai cũng đánh như Kiếm Sĩ cho tới khi mở lại.
 - **Thử riêng phần chọn lớp:** `HK_FEATURES=realm,classes node scripts/verify/world-calling.mjs`. `tests/world/public.test.ts` đọc thẳng tệp triển khai.
 
@@ -402,7 +402,7 @@ Nằm sau cờ `arena`, mở trên bản công khai từ 31/12/2026, lúc đầu
   - Võ phu dựa mép trước Trận sư vẫn hơn 5 đến 6 điểm ở cả ba mức tay nghề. Các cặp còn lại từ kém 11 đến hơn 8 điểm.
   - Bật cờ `falls` thì gần như vậy: Kiếm Sĩ hơn tối đa 4 điểm, Võ phu trước Trận sư hơn 5 đến 7 điểm, lướt vào mép còn thắng 4 đến 30%.
 - **Cân bằng:** lời mời hoặc lượt tìm trận có lựa chọn này thì cả hai dùng số của nhân vật mới.
-- **Đấu hạng:** nằm sau cờ `ranked`, đang đóng cho tới khi có ít nhất 30 trận giữa người thật. Điểm, danh hiệu, tro và kỳ đấu ở [trang riêng](ranked.md).
+- **Đấu hạng:** nằm sau cờ `ranked`, đang đóng. Sẽ mở ở dạng chạy thử, mùa 1 chờ ít nhất 30 trận giữa người thật. Điểm, danh hiệu, tro và kỳ đấu ở [trang riêng](ranked.md).
 - **Đấu với máy:** tìm trận thường quá 30 giây mà chưa gặp ai thì tự vào đấu với máy. Máy mạnh đúng bằng người chơi, lớp và vũ khí ngẫu nhiên, luôn ghi rõ là máy. Người dưới ba trận với người thật gặp mức Mới, còn lại gặp mức Quen; thắng thì lần sau máy giỏi hơn một mức, thua thì kém đi một mức. Vẫn tìm người thật trong lúc đấu. Không ghi kết quả.
 - **Đấu bóng:** máy điều khiển đồ của một người chơi khác, ở ba mức Mới, Quen, Giỏi. Không ghi kết quả. Vào từ thẻ Bóng lúc nào cũng được. Khi tìm trận đấu hạng quá 60 giây mà chưa gặp ai, trang mời đấu bóng trong lúc chờ. Tìm được người thật thì trận với bóng dừng lại.
 
