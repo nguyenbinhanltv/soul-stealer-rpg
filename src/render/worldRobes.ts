@@ -26,7 +26,7 @@ export type Dress = ReturnType<typeof dressed>;
 /** Lines of the weave at `p`, in metres on the figure as he stands in his file. Each is a few centimetres wide, or nobody
  * would see it from where the camera hangs. */
 const WEAVE = /* glsl */ `
-varying vec3 vRest;
+varying vec3 vRobe;
 uniform vec3 uDye, uThread, uGleam;
 uniform float uWeave;
 float line(float d, float wide) { float w = fwidth(d); return 1.0 - smoothstep(wide - w, wide + w, abs(d)); }
@@ -70,8 +70,8 @@ float weave(vec3 p) {
  * folds stay, only the colour goes. */
 const CLOTH = /* glsl */ `if (uWeave > 0.5 && vSurface.x > 0.88) {
   float worn = clamp(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)) * 2.6 + 0.32, 0.32, 1.2);
-  vec3 cloth = mix(uDye, uThread, 0.75 * weave(vRest)) * worn;
-  diffuseColor.rgb = mix(diffuseColor.rgb, cloth, smoothstep(0.1, 0.16, vRest.y));
+  vec3 cloth = mix(uDye, uThread, 0.75 * weave(vRobe)) * worn;
+  diffuseColor.rgb = mix(diffuseColor.rgb, cloth, smoothstep(0.1, 0.16, vRobe.y));
 }`;
 /** Steel is the only thing on him with this much metal. A weapon that is drawn by itself shines all over. */
 const gleam = (whole: boolean) => /* glsl */ `{
@@ -86,8 +86,8 @@ export function dress(material: MeshStandardMaterial, whole = false): Dress {
     Object.assign(shader.uniforms, worn);
     if (whole) addAfter(shader, 'fragmentShader', '#include <common>', 'uniform vec3 uGleam;');
     else {
-      addAfter(shader, 'vertexShader', '#include <common>', 'varying vec3 vRest;');
-      addAfter(shader, 'vertexShader', '#include <begin_vertex>', 'vRest = position;');
+      addAfter(shader, 'vertexShader', '#include <common>', 'varying vec3 vRobe;');
+      addAfter(shader, 'vertexShader', '#include <begin_vertex>', 'vRobe = position;');
       addAfter(shader, 'fragmentShader', '#include <common>', WEAVE);
       addAfter(shader, 'fragmentShader', '#include <color_fragment>', CLOTH);
     }
