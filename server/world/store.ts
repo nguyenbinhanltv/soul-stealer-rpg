@@ -9,7 +9,7 @@ import { Books, Reader, booksSchema, type Keep } from './books';
 import { askErase, clearJournals, erase, eraseSchema, forgetRest, keepHero, nextErasure } from './erase';
 import { hallSchema, transact, type HallRequest } from './hall';
 import { nearest, shadowOf } from './shadow';
-import { boardOf, evenSchema, evenVersion, judge, leave, rankSchema, standingOf, tidyRanks } from './ranked';
+import { boardOf, evenSchema, evenVersion, judge, leave, rankSchema, seenIn, standingOf, tidyRanks } from './ranked';
 import { switchesOf, type Switches } from './switches';
 import { calendarOf, climb, seasonsOf, termsSchema, termsVersion, wear } from './terms';
 import { leftToday } from './rewards';
@@ -86,7 +86,7 @@ import {
 } from '../../src/world/build';
 import { origin, type Point } from '../../src/world/shore';
 import { FORMER, VERSION } from '../../src/world/protocol';
-import type { BoardId, Ladder } from '../../src/world/ranks';
+import { ladderOf, ladders, type BoardId, type Ladder, type Standings } from '../../src/world/ranks';
 import { brings, detailOf, joined, readSaid, say, wordsOf, type Detail, type Saying, type Word } from '../../src/world/say';
 import type { Slot } from '../../src/slots';
 import type { GateState, Settlement, ZoneState } from '../../src/world/zone';
@@ -209,6 +209,8 @@ export class WorldStore implements Readonly<Switches> {
   readonly ranks: boolean;
   /** An account alone is enough for the arena, for those that the preview takes in. */
   readonly evens: boolean;
+  /** A ladder of its own for that. */
+  readonly fairs: boolean;
   /** Whether the tables for it are there: since accounts were open for the first time, whatever is switched off later. */
   private towers = false;
   private readonly preview: Set<string>;
@@ -235,7 +237,7 @@ export class WorldStore implements Readonly<Switches> {
   committed = 0;
   private readonly queued: number[] = [];
   constructor(url: string, stop: (err: Error) => void, modes = '', preview = '') {
-    ({ accounts: this.accounts, tower: this.tower, season: this.season, ranks: this.ranks, evens: this.evens, flags: this.flags } = switchesOf(modes));
+    ({ accounts: this.accounts, tower: this.tower, season: this.season, ranks: this.ranks, evens: this.evens, fairs: this.fairs, flags: this.flags } = switchesOf(modes));
     this.preview = new Set(
       preview
         .split(',')
@@ -377,18 +379,38 @@ export class WorldStore implements Readonly<Switches> {
   even(id = '') {
     return this.evens && this.arena(id);
   }
-  /** The same for the places in it. */
-  ranked(id = '') {
-    return this.ranks && this.arena(id);
+  /** The same for the places in it, on one of the two ladders. */
+  ranked(id = '', of: Ladder = 'own') {
+    return this.plays(of) && this.arena(id);
+  }
+  private plays(of: Ladder) {
+    return of === 'even' ? this.fairs : this.ranks;
   }
   standing(id: string, of: Ladder = 'own') {
     return this.run(() => standingOf(this.db, id, of));
+  }
+  /** Where somebody stands on each ladder that is open to them. */
+  standings(id: string) {
+    return this.run(() => this.places(id));
+  }
+  private async places(id: string) {
+    const all: Standings = {};
+    for (const of of ladders) if (this.ranked(id, of)) all[of] = await standingOf(this.db, id, of);
+    return all;
+  }
+  /** Whether it has to be known who has played in the same browser: as long as there are places to play for. */
+  get watchful() {
+    return ladders.some((of) => this.plays(of));
+  }
+  /** Somebody with an account has come, in the browser that has this number. */
+  seen(id: string, browser: string) {
+    return this.run(async () => void (await seenIn(this.db, id, digest(browser))));
   }
   /** Somebody has left a match for the place before it began. */
   desert(match: string, id: string, opponent: string, calling: Calling, of: Ladder = 'own') {
     return this.run(async () => {
       await leave(this.db, of, match, id, opponent, calling);
-      return standingOf(this.db, id, of);
+      return this.places(id);
     });
   }
   /** `term`: of which season, for a page that has the seasons to choose from. */
@@ -1161,7 +1183,7 @@ export class WorldStore implements Readonly<Switches> {
       for (const e of events)
         if (e.match && (await closeMatch(this.db, e.match))) {
           const b = e.match,
-            verdicts = this.ranks && b.ranked ? await judge(this.db, b) : undefined,
+            verdicts = b.ranked && this.plays(ladderOf(b)) ? await judge(this.db, b) : undefined,
             counts = this.flags.includes('daily_tasks') ? await credited(this.db, b) : undefined;
           for (const { id } of [...b.members, ...(b.subs ?? [])]) {
             const verdict = verdicts?.get(id),

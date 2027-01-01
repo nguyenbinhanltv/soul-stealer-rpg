@@ -19,6 +19,7 @@ import {
   worthOf,
   type BoardId,
   type BoardLine,
+  unproven,
   type Ladder,
   type Place,
   type RankBoard,
@@ -85,6 +86,16 @@ DO $$ BEGIN
 END $$;`;
 
 const recent = `now()-interval '${remembered} hours'`;
+/** For so many days it is known who has played in a browser. The browser forgets its own number after as many. */
+export const browserDays = 90;
+const known = `now()-interval '${browserDays} days'`;
+/** Somebody has come in this browser, of which only a hash is kept. Once a day is enough to remember it. */
+export const seenIn = (db: Client, id: string, browser: string) =>
+  db.query(
+    `INSERT INTO world_browser AS b(fighter,browser) VALUES ($1,$2)
+     ON CONFLICT(fighter,browser) DO UPDATE SET at=now() WHERE b.at<now()-interval '1 day'`,
+    [id, browser],
+  );
 const ms = (at: string) => `floor(extract(epoch FROM ${at})*1000)::float8`;
 
 type Term = { number: number; ends?: number; name?: TermName | null };
@@ -146,13 +157,18 @@ export async function standingOf(db: Client, id: string, of: Ladder): Promise<St
   };
 }
 
-/** Two who are one person: under one account, or seen on one device. Such a pair can still fight, only not for the place. */
+/** Two who are one person, or share one computer: seen on one device, or in one browser. Somebody who signs in gets a new
+ * device each time, so two accounts of one person have none in common, only the browser. Such a pair can still fight, only not
+ * for the place. */
 export const oneDevice = async (db: Client, a: string, b: string) =>
   !!(
-    await db.query('SELECT 1 FROM world_access a JOIN world_access b ON a.device=b.device WHERE a.owner=$1 AND b.owner=$2 LIMIT 1', [
-      a,
-      b,
-    ])
+    await db.query(
+      `(SELECT 1 FROM world_access a JOIN world_access b ON a.device=b.device WHERE a.owner=$1 AND b.owner=$2 LIMIT 1)
+       UNION ALL
+       (SELECT 1 FROM world_browser a JOIN world_browser b ON a.browser=b.browser
+        WHERE a.fighter=$1 AND b.fighter=$2 AND a.at>${known} AND b.at>${known} LIMIT 1)`,
+      [a, b],
+    )
   ).rowCount;
 const accountsOf = async (db: Client, ids: string[]) =>
   new Map(
@@ -199,7 +215,8 @@ export async function judge(db: Client, m: Match): Promise<Map<string, Verdict>>
     // Without a term nobody has points. The page then only says why.
     places = term ? await placesOf(db, of, ids, term.number) : [],
     callings = ids.map((_, i) => m.callings?.[i] ?? 'sword') as [Calling, Calling],
-    might = mightIn(m),
+    // With equal numbers nobody is stronger, whatever they have earned outside.
+    might = of === 'even' ? ([1, 1] as const) : mightIn(m),
     verdicts = new Map<string, Verdict>(),
     changed: object[] = [],
     lines: object[] = [];
@@ -208,11 +225,12 @@ export async function judge(db: Client, m: Match): Promise<Map<string, Verdict>>
       [mine, theirs] = [callings[side], callings[1 - side]],
       left = m.forfeited === id,
       score = scoreOf(m, side),
-      gap = gapOf(might[side], might[1 - side]);
+      gap = gapOf(might[side], might[1 - side]),
+      share = of === 'even' && at(places, other, 'all').played < early.matches ? unproven : 1;
     const move = (board: BoardId, against: BoardId) => {
       const { rating: from, played } = at(places, id, board);
       if (why) return { from, to: from, played };
-      const to = after({ mine: from, theirs: at(places, other, against).rating, gap, score, played });
+      const to = after({ mine: from, theirs: at(places, other, against).rating, gap, score, played, share });
       changed.push({ fighter: id, term: term!.number, board, rating: to, won: +(score === 1), drawn: +(score === 0.5) });
       return { from, to, played };
     };
@@ -331,6 +349,7 @@ export const onTrial = async (db: Client) =>
 export async function tidyRanks(db: Client) {
   for (const of of ladders)
     await db.query(`DELETE FROM ${tables[of]} WHERE term=0 AND EXISTS (SELECT 1 FROM world_rank_term WHERE begins<=now())`);
+  await db.query(`DELETE FROM world_browser WHERE at<=${known}`);
   const { rows } = await db.query<{ owner: string }>(
     `SELECT DISTINCT owner FROM world_access a WHERE kind='erased'
       AND (${theirs.map((table) => `EXISTS (SELECT 1 FROM ${table} WHERE fighter=a.owner)`).join(' OR ')}) LIMIT 20`,

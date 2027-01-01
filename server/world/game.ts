@@ -442,10 +442,10 @@ export class WorldGame {
     }
     // Also of somebody who has gone altogether since then.
     if (m.op === 'desert') {
-      const { id, match, opponent, calling } = m;
+      const { id, match, opponent, calling, of } = m;
       this.db
-        .desert(match, id, opponent, calling)
-        .then((standing) => port.send({ op: 'standing', id, standing }))
+        .desert(match, id, opponent, calling, of)
+        .then((standings) => port.send({ op: 'standing', id, standings }))
         .catch(this.fail);
       return;
     }
@@ -456,8 +456,8 @@ export class WorldGame {
     else if (m.op === 'home') this.move([c], this.exit(c), m.again);
     else if (m.op === 'standing')
       this.db
-        .standing(c.id)
-        .then((standing) => port.send({ op: 'standing', id: c.id, standing }))
+        .standings(c.id)
+        .then((standings) => port.send({ op: 'standing', id: c.id, standings }))
         .catch(this.fail);
     else if (m.op === 'shade')
       this.db

@@ -412,7 +412,7 @@ describe('the wait after a match that was left', () => {
       const [b, c] = await inside(w, { b: standing(1000), c: standing(1000) });
       await b.act(seek);
       locked(w, 'b');
-      w.parts.arena!.handle({ op: 'standing', id: 'b', standing: w.ranks.standings.get('b')! });
+      w.parts.arena!.handle({ op: 'standing', id: 'b', standings: { own: w.ranks.standings.get('b')! } });
       await seconds(w, 1);
       expect(b.notes.at(-1)).toBe('Bạn đã bỏ trận đấu hạng · Tìm lại được sau 2 phút');
       await kept(w, b, c);
@@ -452,5 +452,115 @@ describe('the end of a term', () => {
       expect(a.view!.search).toBeUndefined();
       expect(a.view!.standing!.term).toBeNull();
       expect(a.notes.at(-1)).toBe(closed);
+    }));
+});
+
+describe('a match for a place with equal numbers', () => {
+  const fair = 'vs:open:slash:fair:desk',
+    machine = (more = '') => `vs:machine:slash${more}:desk`;
+  const people = async (w: World, ratings: Record<string, number>) => {
+    for (const [id, points] of Object.entries(ratings)) {
+      w.ranks.fair.set(id, standing(points));
+      if (!w.heroes.has(id)) w.heroes.set(id, fighter(id));
+    }
+    const pages = Object.keys(ratings).map((id) => w.join(id, { arena: true }));
+    await w.step(8);
+    return pages;
+  };
+  it('needs no cultivation, goes by the points of its own ladder and is fought by two who have just set out', () =>
+    arenaTest({ rooms: 4 }, async (w) => {
+      w.heroes.set('b', grown('b', (h) => (h.xp = 6000)));
+      const [a, b] = await people(w, { a: 1210, b: 1100 });
+      expect(a.view).toMatchObject({ standing: { rating: 1000 }, fair: { rating: 1210 } });
+      await a.act('vs:open:slash:fair:seal:desk');
+      await w.step(4);
+      expect(a.view!.search).toEqual(expect.objectContaining({ even: true, ranked: true, calling: 'seal' }));
+      expect(b.view!.waiting).toEqual({ fair: 1 });
+      await b.act(fair);
+      await seconds(w, 1);
+      const { match } = a.view!;
+      expect(match).toMatchObject({ even: true, ranked: true, sides: [{ id: 'a', calling: 'seal', title: 'falls' }, { id: 'b', calling: 'sword', title: 'river' }] });
+      expect(match!.sides[0].might).toBe(match!.sides[1].might);
+      await warmed(w, a, b);
+      for (const p of [a, b]) p.hold(0, 0, key.dash);
+      await seconds(w, 1);
+      await falls(w, 'b');
+      for (const p of [a, b]) p.hold(0, 0, key.dash);
+      await seconds(w, 1);
+      await falls(w, 'b');
+      await seconds(w, 3);
+      expect(w.matches).toMatchObject([{ even: true, ranked: true, winner: 0 }]);
+    }));
+  it('is not met by those who play for the other place, unless they take both', () =>
+    arenaTest({ rooms: 4 }, async (w) => {
+      for (const id of ['a', 'b', 'c']) w.heroes.set(id, grown(id));
+      const [a, b, c] = await people(w, { a: 1000, b: 1000, c: 1000 });
+      await a.act(seek);
+      await b.act(fair);
+      await seconds(w, 2);
+      expect([a, b].map((p) => p.view!.match)).toEqual([undefined, undefined]);
+      expect(c.view!.waiting).toEqual({ ranked: 1, fair: 1 });
+      // Who takes both comes after them and fights by the rules of the one who has waited longest.
+      await c.act('vs:open:slash:fair:fist:both:desk');
+      await seconds(w, 1);
+      expect(a.view!.match).toMatchObject({ ranked: true, sides: [{ id: 'a' }, { id: 'c', calling: 'sword' }] });
+      expect(a.view!.match!.even).toBeUndefined();
+      expect(b.view!.search).toMatchObject({ even: true });
+    }));
+  it('asks whoever takes both for what both need', () =>
+    arenaTest({}, async (w) => {
+      const [a] = await people(w, { a: 1000 });
+      await a.act('vs:open:slash:fair:both:desk');
+      expect(a.notes.at(-1)).toBe('Cần 480 tu vi để đấu hạng');
+      expect(a.view!.search).toBeUndefined();
+      // Nobody is asked or answered for a place, and the ring at the lake has none.
+      await a.act('vs:invite:slash:b:fair');
+      expect(a.notes.at(-1)).toBe('Đấu hạng chỉ gặp đối thủ qua Tìm trận');
+      await a.act('vs:open:slash:even:both');
+      await w.step(4);
+      expect(a.view!.search!.both).toBeUndefined();
+    }));
+  it('is closed by itself, and the other one goes on', () =>
+    arenaTest({}, async (w) => {
+      w.heroes.set('a', fighter('a', features.filter((f) => f !== 'ranked_even')));
+      const [a] = await people(w, { a: 1000 });
+      expect(a.view!.fair).toBeUndefined();
+      await a.act(fair);
+      expect(a.notes.at(-1)).toBe('Đấu hạng chưa mở');
+    }));
+  it('goes on being looked for while somebody fights a machine, and takes them out of that', () =>
+    arenaTest({ rooms: 4 }, async (w) => {
+      const [a, b] = await people(w, { a: 1000, b: 1000 });
+      await a.act(fair);
+      await seconds(w, 40);
+      // Nobody is put before a machine who plays for a place, and nobody with equal numbers before a shadow of somebody grown.
+      expect(a.view!.match).toBeUndefined();
+      await seconds(w, 30);
+      expect(w.shades.asked).toEqual([]);
+      const { since } = a.view!.search!;
+      await a.act(machine(':even:fist'));
+      await w.step(8);
+      expect(a.view!.match).toMatchObject({ machine: expect.any(String), even: true, sides: [{ calling: 'fist' }, {}] });
+      expect(a.view!.match!.ranked).toBeUndefined();
+      expect(a.view!.search).toMatchObject({ ranked: true, even: true, since });
+      await a.act('vs:leave');
+      await seconds(w, 1);
+      expect(a.view!.match).toBeUndefined();
+      expect(a.view!.search).toMatchObject({ ranked: true, since });
+      await a.act(machine());
+      await seconds(w, 1);
+      await b.act(fair);
+      await seconds(w, 1);
+      expect(a.view!.match).toMatchObject({ ranked: true, even: true, sides: [{ id: 'a' }, { id: 'b' }] });
+      expect(w.matches).toEqual([]);
+      // Whoever does not play for a place begins another search with each machine, and has none after it.
+      await b.act('vs:leave');
+      await w.step(8);
+      expect(w.ranks.left).toEqual(['b']);
+      expect(w.ranks.on).toEqual(['even']);
+      await b.act(machine());
+      await b.act('vs:leave');
+      await seconds(w, 1);
+      expect(b.view!.search).toBeUndefined();
     }));
 });

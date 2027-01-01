@@ -24,8 +24,9 @@ export const setOf = (group) => {
 };
 export const checksOf = (group) => steps[group][1];
 /** Nobody opens these with the rest: a guild and a market want somebody on duty, `pvp` is not in the plan, `arena_even`
- * and `ranked` open together (docs/mmorpg/vo-dai-hai-luong.md), and the first season waits for thirty real matches. */
-export const closed = ['guild', 'market', 'pvp', 'ranked', 'season', 'arena_even'];
+ * comes before the two kinds of `ranked`, which open together (docs/mmorpg/vo-dai-hai-luong.md), and the first season waits
+ * for thirty real matches. */
+export const closed = ['guild', 'market', 'pvp', 'ranked', 'season', 'arena_even', 'ranked_even'];
 
 const outside = process.env.HK_FEATURES;
 /** For the checks that play the rules without a server: the switches of HK_FEATURES, or every one there is. */

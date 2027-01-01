@@ -291,6 +291,7 @@ export default area({
   arena: 'Arena',
   evenArena: 'Arena · equal strength',
   rankedArena: 'Arena · ranked',
+  fairArena: 'Arena · equal strength, ranked',
   won: 'won',
   lost: 'lost',
   drawn: 'drawn',

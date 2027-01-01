@@ -79,12 +79,14 @@ it('judges the blades by fair duels only and names the pairs who meet unusually 
   expect(duels.touchAgainstDesktop).toMatchObject({ matches: 61, wins: 37 });
   expect(wars).toEqual({ matches: 7, forfeits: 0, draws: 0, medianSeconds: few });
   expect(often).toMatchObject([
-    { ids: ['00000300', '00000301'], war: false, matches: 20, week: 20, wins: [10, 10], turns: 19, forfeits: 0 },
+    { ids: ['00000300', '00000301'], war: false, matches: 20, week: 20, wins: [10, 10], turns: 19, forfeits: 0, ranked: { own: 0, even: 0 } },
     { ids: ['00000900', '00000901'], war: true, matches: 6, week: 6, wins: [6, 0], turns: 0 },
   ]);
   // Five evenings over a longer time are nothing unusual.
   const rare = Array.from({ length: 9 }, (_, i) => duel(1, { at: start + i * 42 * hour }));
   expect(judge(rare).often).toEqual([]);
+  const places = Array.from({ length: 6 }, (_, i) => duel(1, { at: start + i * hour, arena: true, ...(i && { ranked: true }), ...(i > 2 && { even: true }) }));
+  expect(judge(places).often).toMatchObject([{ matches: 6, ranked: { own: 2, even: 3 } }]);
 });
 it('counts the matches of each ladder apart, and how many are still missing for the first season', () => {
   const sword = { callings: ['sword', 'fist'] } as const;
