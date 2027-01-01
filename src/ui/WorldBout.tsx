@@ -3,7 +3,8 @@ import { languageOf, type Say } from '../i18n';
 import { written } from '../i18n/phrase';
 import { useT } from '../i18n/useT';
 import { hasArts, numbersOf } from '../world/bouts';
-import { current, presetCount, type Family, type Hero } from '../world/build';
+import { setsIn } from '../world/journey';
+import { current, type Family, type Hero } from '../world/build';
 import { wearing, type DuelView, type Pairing, type Rival, type Round, type Side } from '../world/versus';
 import { charmName, weaponName } from '../world/compare';
 import { thing } from '../world/say';
@@ -60,7 +61,7 @@ export const Figures = ({ of }: { of: [name: string, value: string][] }) => (
 
 /** What a set changes in a match, which is all that is said of it. With equal strength only the blade is left of it. */
 export function setsOf(hero: Hero, even?: boolean, chosen?: Family) {
-  const sets = hero.presets.slice(0, presetCount(hero)).map((_, i) => {
+  const sets = hero.presets.slice(0, setsIn(hero, even)).map((_, i) => {
     const worn = wearing(hero, i),
       // The set he came with goes by the blade he has chosen for the match, and any other by its own first one.
       blade = thing(i === hero.active && chosen ? chosen : current(worn).pair[0]),

@@ -15,17 +15,22 @@ export type Switches = {
   /** `ranked` as well as the arena and `account`: matches for a place. It is a feature of the fighter like the others, so
    * that it can be tried by some first, but it needs an account that nobody can lose. */
   ranks: boolean;
+  /** `arena_even` as well as the arena and `account`: an account is enough for the arena, and a match with equal numbers is
+   * fought by two who have just set out. A feature of the fighter like `ranked`, for the same reason. */
+  evens: boolean;
 };
 export function switchesOf(modes = ''): Switches {
   const names = modes.split(',').map((s) => s.trim()),
     accounts = names.includes('account'),
     wanted = requested(names.filter((s) => !['account', 'tower', 'season'].includes(s)).join(',')),
-    ranks = accounts && (['realm', 'arena', 'ranked'] as const).every((f) => wanted.includes(f));
+    has = (flag: Feature) => accounts && (['realm', 'arena', flag] as const).every((f) => wanted.includes(f)),
+    [ranks, evens] = [has('ranked'), has('arena_even')];
   return {
     accounts,
     ranks,
+    evens,
     tower: accounts && names.includes('tower'),
     season: accounts && names.includes('season'),
-    flags: ranks ? wanted : wanted.filter((f) => f !== 'ranked'),
+    flags: wanted.filter((f) => (f === 'ranked' ? ranks : f === 'arena_even' ? evens : true)),
   };
 }

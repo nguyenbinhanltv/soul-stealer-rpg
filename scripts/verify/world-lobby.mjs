@@ -69,8 +69,9 @@ try {
   const guest = await visit();
   await guest.page.getByText('Khách', { exact: true }).waitFor();
   assert.deepEqual(guest.files.filter((path) => /World|\/words-/.test(path)), [], 'The open world was loaded for nothing');
-  assert.match(await guest.mode('Võ Đài').innerText(), /Cần có nhân vật ở Thế Giới Mở/);
-  assert.equal(await guest.mode('Võ Đài').getAttribute('data-shut'), 'true', 'Open to somebody without a character');
+  // With every switch open an account is enough for the arena. What it says without `arena_even` is in tests/lobby.test.ts.
+  assert.match(await guest.mode('Võ Đài').innerText(), /Chỉ cần một tài khoản/);
+  assert.equal(await guest.mode('Võ Đài').getAttribute('data-shut'), null, 'Shut to somebody who needs no more than an account');
   assert.match(await guest.focused(), /button--primary/);
   await guest.mode('Thế Giới Mở').click();
   assert.deepEqual(guest.files.filter((path) => /World/.test(path)), []);

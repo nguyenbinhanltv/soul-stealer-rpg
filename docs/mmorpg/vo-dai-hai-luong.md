@@ -218,7 +218,7 @@ Luồng Thế Giới Mở giữ sáu tên về nước đã có. Luồng Cân b�
 | Chỗ | Hiện nay | Thêm (mới) |
 | --- | --- | --- |
 | Lệnh tìm trận | `vs:open:<kiểu>:even` hoặc `:ranked` | `vs:open:<kiểu>:fair` là cân bằng có hạng. Trận cân bằng kèm thêm mã lớp |
-| `GET /world/session` | `arena`, `ranked`, `season`, `invite` | `even`: luồng Cân bằng có mở không, và đứng ở đâu. `guest`: chỉ được ở Võ Đài |
+| `GET /world/session` | `arena`, `ranked`, `season`, `invite` | `even`: luồng Cân bằng có mở không. `arenaOnly`: chỉ được ở Võ Đài. Thứ hạng ở luồng này thêm ở chặng 4 |
 | `POST /world/session` | `name`, `invite`, `calling`, `body` | `arena: true` để tạo không cần mã. `action: 'invite'` để nhập mã sau |
 | `GET /world/ranks` | `board`, `page`, `term` | `of=even`. Không ghi thì là luồng Thế Giới Mở |
 | `POST /world/season` | `tower-1`, `arena-1` | `even-1` |
@@ -286,6 +286,7 @@ Mỗi chặng là một PR, phát hành được ngay cả khi chưa mở cờ. 
 - **Xong khi:** tài khoản mới đấu được mà không có mã. Người đó thử vào vùng bằng trang, bằng kết nối trực tiếp và bằng lệnh rời Võ Đài thì đều bị từ chối, *cả khi cờ tắt*. Bến đầy 4/4 vẫn vào đấu được.
 - **Kiểm tra:** bài thử mới cho cửa chặn, `tests/world/account.test.ts`, `tests/world/arenaRooms.test.ts`, `tests/world/arenaNumbers.test.ts`, `scripts/verify/world-account.mjs`, `scripts/verify/world-lobby.mjs`.
 - **Rủi ro:** người không có mã lọt vào Thế Giới Mở. **Tắt:** bỏ `arena_even`. Nhân vật đã tạo vẫn đấu thường được.
+- **Trạng thái, 1/1/2027:** xong, cờ đóng. Đi trọn đường trên Chromium bằng hai ngôn ngữ: `scripts/verify/world-even.mjs`. Sảnh mới có một lối vào Võ Đài, hai thẻ cạnh nhau làm ở chặng 5.
 
 ### Chặng 3. Chọn lớp trước mỗi trận
 

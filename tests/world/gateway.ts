@@ -99,7 +99,7 @@ export async function world({ limit = 4, rooms = 2, hold = false } = {}) {
   const people: { drive: () => void }[] = [];
   const join = (
     id: string,
-    { hero = fighter(id), place = {} as Partial<LocationState>, arena = false, resume = '', take = false } = {},
+    { hero = fighter(id), place = {} as Partial<LocationState>, arena = false, resume = '', take = false, arenaOnly = false } = {},
   ) => {
     if (!heroes.has(id)) heroes.set(id, hero);
     const replies: Reply[] = [],
@@ -164,7 +164,7 @@ export async function world({ limit = 4, rooms = 2, hold = false } = {}) {
       },
     });
     me.ws = ws as unknown as typeof me.ws;
-    const account = { id, hero: heroes.get(id)!, place: { ...initial(), ...place }, receipt: '' };
+    const account = { id, hero: heroes.get(id)!, place: { ...initial(), ...place }, receipt: '', ...(arenaOnly && { arenaOnly: true as const }) };
     game.join(ws as unknown as WebSocket, account, take, resume, arena);
     people.push(me);
     return me;

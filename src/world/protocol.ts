@@ -259,7 +259,7 @@ export type Frame = {
 export type Spoken = { message: string; said?: Saying[] };
 export type Reply =
   | Frame
-  | { op: 'welcome'; me: string; epoch: string; hero: Hero; receipt: string; said?: Saying[]; at?: number }
+  | { op: 'welcome'; me: string; epoch: string; hero: Hero; receipt: string; said?: Saying[]; at?: number; arenaOnly?: true }
   | { op: 'hall'; view: import('./community').HallView }
   | { op: 'arena'; view: import('./versus').ArenaView }
   | { op: 'friends'; view: import('./versus').FriendsView }

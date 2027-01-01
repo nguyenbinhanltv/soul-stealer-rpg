@@ -9,7 +9,7 @@ import type { LoadedAssets } from '../render/assets';
 import { serverNow } from '../net/world';
 import { crowded, huntPrompt } from '../world/hunts';
 import { readyPrompt } from '../world/runs';
-import { current, presetCount, type Area, type Hero } from '../world/build';
+import { current, type Area, type Hero } from '../world/build';
 import { apart as gapOf } from '../world/versus';
 import { HZ, type Frame, type Pose, type Signal } from '../world/protocol';
 import { Tally } from '../world/tally';
@@ -60,7 +60,7 @@ import { WorldGate } from './WorldGate';
 import { inRift, RiftStrip } from './WorldRift';
 import { forPin, Forge, gateText, localActions, MapPanel, Party, type Team } from './WorldPanels';
 import { callingOf } from '../world/callings';
-import { enabled } from '../world/journey';
+import { enabled, setsIn } from '../world/journey';
 import { hasStature, profile, reached } from '../world/progression';
 import { waitingSouls } from '../world/relics';
 import { joined, listed, readSaid, say, sign, thing, type Saying, type Word } from '../world/say';
@@ -354,6 +354,8 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
   const sending = pending.current.sending(performance.now()),
     busy = !!sending;
   const send = (s: string) => {
+    // There is nowhere else for them to go to.
+    if (s === 'arena:leave' && link?.arenaOnly) return exit();
     if (status || lost || stale || !pending.current.take(s, performance.now())) return;
     if (isSaved(s)) notes.current!.clear();
     link?.action(s);
@@ -484,7 +486,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
     if (!game || !frame || lost || blocked || status || stale) return;
     if (k.startsWith('set:')) {
       const set = Number(k.slice(4));
-      if (pausing && !menu && set < presetCount(hero!)) send('vs:set:' + set);
+      if (pausing && !menu && set < setsIn(hero!, fights?.match?.even)) send('vs:set:' + set);
       return;
     }
     if (choice) {
@@ -505,7 +507,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
     if (k === 'Escape' && result && !menu) return closeResult();
     if (pausing && !menu && (k === 'next' || k === 'previous')) {
       const own = fights?.match?.set ?? 0,
-        all = presetCount(hero!);
+        all = setsIn(hero!, fights?.match?.even);
       if (all > 1) send('vs:set:' + ((own + (k === 'next' ? 1 : all - 1)) % all));
       return;
     }
@@ -981,7 +983,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
             enter={() => {
               live.current = undefined;
               choose(undefined);
-              game.join();
+              game.join(false, !!newcomer!.arena);
             }}
           />
         ) : (
