@@ -83,6 +83,9 @@ const world = {
   'arena-south': lake(near(ringCenter, 0, 9), { arena: true }),
   // Both of them in the middle of their skills: what the floor has to carry at its fullest.
   'arena-fight': lake(near(ringCenter, -2.5, 1), { arena: true, blows: true }),
+  // And what is left of it: a second after the last of some more blows.
+  'arena-after': lake(near(ringCenter, -2.5, 1), { arena: true, blows: true, later: 190 }),
+  'arena-after-rim': lake(near(ringCenter, 4.5, 7.5), { arena: true, blows: true, later: 190 }),
   'arena-fight-rim': lake(near(ringCenter, 4.5, 7.5), { arena: true, blows: true }),
   // The same two places without a skill, so that one can tell what the skills change.
   'arena-quiet': lake(near(ringCenter, -2.5, 1), { arena: true }),
@@ -194,7 +197,7 @@ const inTower = async ({ season, from, omen = null, at, fight, blend, wave, titl
   }
 };
 
-const inWorld = async ({ area, at, arena = false, winter = false, foes = false, warn = false, blows = false, ended = false, calling }) => {
+const inWorld = async ({ area, at, arena = false, winter = false, foes = false, warn = false, blows = false, ended = false, later = 0, calling }) => {
   const view = window.__HON_KIEM__.world;
   if (!window.really) {
     const draw = view.draw.bind(view);
@@ -251,8 +254,14 @@ const inWorld = async ({ area, at, arena = false, winter = false, foes = false, 
     138: [{ type: 'swing', x: at.x, z: at.z, to: him, amount: 3 }],
     141: [{ type: 'cast', x: at.x, z: at.z, to: him, family: 'slash' }],
     144: [{ type: 'parry', x: at.x + 1.4, z: at.z }, { type: 'hit', x: him.x, z: him.z, amount: 12 }],
+    ...(later && {
+      166: [{ type: 'swing', x: at.x, z: at.z, to: { x: at.x + 1.5, z: at.z - 3 }, amount: 3 }],
+      184: [{ type: 'pulse', by: 'seal', x: at.x - 2.4, z: at.z + 1.2, remote: true, hostile: true, family: 'crush', radius: 3, chained: true }],
+      202: [{ type: 'swing', x: at.x, z: at.z, to: him, amount: 3, form: 'wide' }],
+      220: [{ type: 'swing', x: at.x, z: at.z, to: { x: at.x - 3, z: at.z - 1 }, amount: 3, form: 'narrow' }],
+    }),
   };
-  for (let i = 0; i < 150; i++) {
+  for (let i = 0; i < 150 + later; i++) {
     frame.events = says[i] ?? [];
     if (i === 90) seed = 99;
     if (says[i]) Object.getPrototypeOf(view).receive.call(view, frame, mine, [...actors.values()]);

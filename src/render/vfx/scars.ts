@@ -4,14 +4,14 @@
  * a moment, stays for a while and wears away. Water keeps none, and where the ice
  * breaks they are gone with it.
  */
-import { PlaneGeometry, type Color } from 'three';
+import { PlaneGeometry, type Color, type IUniform, type Object3D } from 'three';
 import { BLADES, ICE, RUSH } from '../../game/config';
 import type { EnemyState, GameEvent, SimState } from '../../game/types';
 import { cuts } from '../bladed';
 import type { SceneSystem } from '../contracts';
 import { FAMILY_COLORS, STORM_COLOR } from '../palette';
 import { RingBatch } from './batch';
-import { placeOf } from './brush';
+import { placeOf, type Brush } from './brush';
 import { DAIS } from './ground';
 import type { Kit } from './kit';
 import { CRACKS_GLSL } from './marks';
@@ -37,15 +37,24 @@ const KIND = { cut: 0, arc: 1, web: 2, scorch: 3, vein: 4, rake: 5 } as const;
 const LIFT = 0.032;
 /** The oldest goes first. */
 const MOST = 48;
-/** Seconds a scar stays, how long it then takes to wear away, and to be gone when the season changes or the pond rises. */
-const LASTS = 17;
-const WEARS = 5;
+/** The stone they are in: its middle, how far from there they may run, how many there are at most, the seconds a scar stays, and how long it then takes
+ * to wear away. */
+export interface Stone {
+  readonly x: number;
+  readonly z: number;
+  readonly edge: number;
+  readonly most: number;
+  readonly lasts: number;
+  readonly wears: number;
+}
+/** Seconds until all are gone when the season changes or the pond rises. */
 const RAKE = { lasts: 5, wears: 2.5 };
 const GONE = 0.9;
 /** The stone ends a little within the outer edge of its last blocks, which are not quite round. */
 const EDGE = DAIS - 0.16;
+const DAIS_STONE: Stone = { x: 0, z: 0, edge: EDGE, most: MOST, lasts: 17, wears: 5 };
 
-const VERTEX = /* glsl */ `
+const vertex = ({ lasts, wears }: Stone) => /* glsl */ `
 attribute vec4 aPlace;  // x, z, yaw, kind
 attribute vec4 aSize;   // half length or radius, half angle of an arc or bend of a cut, line width, seed
 attribute vec4 aGlow;   // rgb and strength of its light while it is fresh
@@ -62,7 +71,7 @@ uniform vec3 uKeyDir;
 void main() {
   float age = uNow - aTime.x;
   bool rake = aPlace.w > 4.5;
-  float left_ = 1.0 - (rake ? smoothstep(${RAKE.lasts.toFixed(1)}, ${(RAKE.lasts + RAKE.wears).toFixed(1)}, age) : smoothstep(${LASTS.toFixed(1)}, ${(LASTS + WEARS).toFixed(1)}, age));
+  float left_ = 1.0 - (rake ? smoothstep(${RAKE.lasts.toFixed(1)}, ${(RAKE.lasts + RAKE.wears).toFixed(1)}, age) : smoothstep(${lasts.toFixed(1)}, ${(lasts + wears).toFixed(1)}, age));
   if (aTime.x < uCleared) left_ *= 1.0 - smoothstep(0.0, ${GONE.toFixed(1)}, uNow - uCleared);
   bool straight = aPlace.w < 0.5;
   vec2 half_ = straight ? vec2(aSize.x * 0.16 + 0.1 + 0.25 * abs(aSize.y) * aSize.x * aSize.x, aSize.x) : rake ? vec2(aSize.x * 0.2 + aSize.z * 9.0, aSize.x) : vec2(aSize.x + 0.15);
@@ -81,7 +90,7 @@ void main() {
 }
 `;
 
-const fragment = (vein: string, tall: number) => /* glsl */ `
+const fragment = (vein: string, tall: number, { x, z, edge }: Stone) => /* glsl */ `
 uniform sampler2D uBrush;
 uniform vec3 uKey;
 uniform vec3 uKeyDir;
@@ -144,8 +153,8 @@ float carved(vec2 p) {
 }
 
 void main() {
-  float far = length(vWorld);
-  float stone = 1.0 - smoothstep(${(EDGE - 0.04).toFixed(3)}, ${EDGE.toFixed(3)}, far);
+  float far = length(vWorld${x || z ? ` - vec2(${x.toFixed(3)}, ${z.toFixed(3)})` : ''});
+  float stone = 1.0 - smoothstep(${(edge - 0.04).toFixed(3)}, ${edge.toFixed(3)}, far);
   float ground = max(stone, uIce);
   if (ground <= 0.0) discard;
   if (uIce > 0.0) {
@@ -186,44 +195,42 @@ const BORN = LAYOUT.aPlace + LAYOUT.aSize + LAYOUT.aGlow;
 /** A new scar shines so many times as brightly as its glow says: its heat and its flare. */
 const FLARES = 1.8;
 
-export function createScars(kit: Kit): SceneSystem {
-  const { blades, brush, clear, ctx, clock, uniforms } = kit;
-  const { env } = ctx;
-  const cleared = { value: -1 };
-  const ice = { value: 0 };
-  const batch = new RingBatch(ctx.scene, {
-    name: 'scars',
-    shape: new PlaneGeometry(1, 1),
-    material: effectMaterial('scars', { uNoise: uniforms.uNoise, uNow: uniforms.uNow, uKey: uniforms.uKey, uKeyDir: uniforms.uKeyDir, uHemi: uniforms.uHemi, uCleared: cleared, uIce: ice, uHoles: env.uniforms.uHoles, uBrush: brush.uniform }, VERTEX, fragment(placeOf(brush, 'vein'), brush.tall)),
-    layout: LAYOUT,
-    capacity: MOST,
-    order: ORDER.scar,
-  });
+export interface Scar {
+  kind: keyof typeof KIND;
+  x: number;
+  z: number;
+  yaw?: number;
+  /** Half the length of a cut, or the radius of the others. */
+  size: number;
+  /** Half the angle of an arc, or for a cut that bends one over the radius of its bend: to its left as it runs, or with a minus to its right. */
+  angle?: number;
+  wide: number;
+  delay?: number;
+  /** Seconds until all of it is there. */
+  drawn?: number;
+  tint: Color;
+  glow: number;
+}
 
-  interface Scar {
-    kind: keyof typeof KIND;
-    x: number;
-    z: number;
-    yaw?: number;
-    /** Half the length of a cut, or the radius of the others. */
-    size: number;
-    /** Half the angle of an arc, or for a cut that bends one over the radius of its bend: to its left as it runs, or with a minus to its right. */
-    angle?: number;
-    wide: number;
-    delay?: number;
-    /** Seconds until all of it is there. */
-    drawn?: number;
-    tint: Color;
-    glow: number;
+/** The scars of one floor of stone. `uniforms`: besides those of every effect whether it is ice, `uIce`, and since when all are gone, `uCleared`. */
+export class Scars {
+  readonly batch: RingBatch;
+  constructor(scene: Object3D, uniforms: Record<string, IUniform>, brush: Brush, private readonly stone: Stone) {
+    const { uNoise, uNow, uKey, uKeyDir, uHemi, uCleared, uIce, uHoles } = uniforms;
+    this.batch = new RingBatch(scene, {
+      name: 'scars',
+      shape: new PlaneGeometry(1, 1),
+      material: effectMaterial('scars', { uNoise, uNow, uKey, uKeyDir, uHemi, uCleared, uIce, uHoles, uBrush: brush.uniform }, vertex(stone), fragment(placeOf(brush, 'vein'), brush.tall, stone)),
+      layout: LAYOUT,
+      capacity: stone.most,
+      order: ORDER.scar,
+    });
   }
-
-  /** None on open water. */
-  const leave = ({ kind, x, z, yaw = 0, size, angle = 0, wide, delay = 0, drawn = 0, tint, glow }: Scar): void => {
-    if (ctx.dragon.present || (env.biome !== 'winter' && Math.hypot(x, z) - size > EDGE)) return;
-    if (env.uniforms.uHoles.value.some((hole) => hole.w > 0 && Math.hypot(x - hole.x, z - hole.y) < hole.z)) return;
-    const born = clock.now + delay;
-    const { data } = batch;
-    let i = batch.next(born + (kind === 'rake' ? RAKE.lasts + RAKE.wears : LASTS + WEARS));
+  add(now: number, { kind, x, z, yaw = 0, size, angle = 0, wide, delay = 0, drawn = 0, tint, glow }: Scar) {
+    const born = now + delay,
+      { lasts, wears } = kind === 'rake' ? RAKE : this.stone,
+      { data } = this.batch;
+    let i = this.batch.next(born + lasts + wears);
     data[i++] = x;
     data[i++] = z;
     data[i++] = yaw;
@@ -238,6 +245,23 @@ export function createScars(kit: Kit): SceneSystem {
     data[i++] = glow;
     data[i++] = born;
     data[i++] = drawn;
+  }
+}
+
+export function createScars(kit: Kit): SceneSystem {
+  const { blades, brush, clear, ctx, clock, uniforms } = kit;
+  const { env } = ctx;
+  const cleared = { value: -1 };
+  const ice = { value: 0 };
+  const scars = new Scars(ctx.scene, { ...uniforms, uCleared: cleared, uIce: ice, uHoles: env.uniforms.uHoles }, brush, DAIS_STONE);
+  const { batch } = scars;
+
+  /** None on open water. */
+  const leave = (scar: Scar): void => {
+    const { x, z, size } = scar;
+    if (ctx.dragon.present || (env.biome !== 'winter' && Math.hypot(x, z) - size > EDGE)) return;
+    if (env.uniforms.uHoles.value.some((hole) => hole.w > 0 && Math.hypot(x - hole.x, z - hole.y) < hole.z)) return;
+    scars.add(clock.now, scar);
   };
 
   /** The ice they were in is no more. */

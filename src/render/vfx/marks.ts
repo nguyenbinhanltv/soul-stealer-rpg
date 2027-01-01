@@ -247,7 +247,11 @@ export class Marks {
     });
   }
 
+  /** Told wherever the ground breaks: when, where, and how far the cracks run. */
+  breaks?: (now: number, x: number, z: number, radius: number) => void;
+
   add(kind: MarkKind, now: number, life: number, x: number, z: number, radius: number): Mark {
+    if (kind === 'crack') this.breaks?.(now, x, z, radius);
     const mark = this.pool.take(now, life);
     mark.kind = KIND[kind];
     mark.x = x;

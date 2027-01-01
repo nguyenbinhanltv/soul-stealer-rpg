@@ -80,7 +80,7 @@ Một sàn đá tròn bán kính 12 m trên mặt hồ đóng băng ban đêm. M
 | A2 | Vành ranh giới | 5 | 5,5 | 5 | 5 | 9 | 5,9 | **8,6** |
 | A3 | Ánh sáng cho hai đấu thủ | 5 | 6 | 4,5 | 6 | 9 | 6,1 | **8,6** |
 | A4 | Cảnh quanh sàn: cổng, chuông, cờ, đèn | 8 | 7,5 | 7 | 8 | 8,5 | 7,8 | **8,6** |
-| A5 | Vết chém, vết nứt còn lại trên sàn | | | | | | chưa chấm | chưa chấm |
+| A5 | Vết chém, vết nứt còn lại trên sàn | 4 | 4 | 5 | 6,5 | 9 | 5,7 | **8,6** |
 
 ### Lớp chung
 
@@ -106,7 +106,7 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 7. T3, T7: bờ hồ, chuyển mùa.
 8. ~~A4: cảnh quanh sàn.~~ Xong ở vòng 10. Còn A1: mặt sàn.
 9. W4, W8: chỗ giáp hai mùa, bến đò. ~~W10: cây cỏ.~~ Xong ở vòng 11. ~~W6: các mốc.~~ Xong ở vòng 12.
-10. ~~T5: điềm báo.~~ Xong ở vòng 9. ~~T8: mối nguy trên sàn.~~ Xong ở vòng 13. ~~T9: bốn xưởng.~~ Xong ở vòng 14. Còn chụp và chấm A5, C3.
+10. ~~T5: điềm báo.~~ Xong ở vòng 9. ~~T8: mối nguy trên sàn.~~ Xong ở vòng 13. ~~T9: bốn xưởng.~~ Xong ở vòng 14. ~~A5: vết còn lại trên sàn.~~ Xong ở vòng 15. Còn chụp và chấm C3.
 
 ## Giới hạn
 
@@ -133,7 +133,8 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 | 11 | Thế Giới Mở và Tháp: cây anh đào (W10, kéo theo T3) | W10 8,0 → 8,5 · T3 8,2 → 8,3 | `589eda01` |
 | 12 | Thế Giới Mở và Tháp: bệ đá của chuông lớn (W6) | W6 8,0 → 8,5 | `41e9b7f0` |
 | 13 | Tháp: nước dâng của Giao Long (T8) | T8 7,8 → 8,6 | `e2358b6b` |
-| 14 | Tháp: nền bốn xưởng Tứ Nghệ (T9) | T9a 8,1 → 8,5 · T9b 7,9 → 8,5 · T9c 7,9 → 8,5 · T9d 8,4 → 8,7 | cùng commit với mục này |
+| 14 | Tháp: nền bốn xưởng Tứ Nghệ (T9) | T9a 8,1 → 8,5 · T9b 7,9 → 8,5 · T9c 7,9 → 8,5 · T9d 8,4 → 8,7 | `R14` |
+| 15 | Lôi Đài: vết chém và vết nứt ở lại trên sàn (A5) | A5 5,7 → 8,6 | cùng commit với mục này |
 
 ### Vòng 0 · mốc gốc
 
@@ -338,8 +339,21 @@ Từ đây bộ kiểm của mỗi lần phát hành chạy thêm ba mục này.
 - **Vùng đỏ so với nền** (ΔE trong CIE Lab, mức cao, trước → sau): Giấy 55,9 → 56,0 · Lò Men 28,6 → 44,9 · Thủy Đình 26,8 → 44,1 · Trống Đồng 58,6 → 60,6.
 - **File:** `src/render/workshops/yard.ts` (`settle`), `src/render/workshops/kilnYard.ts`, `tests/workshop-render.test.ts`; công tắc `ashen` cho lớp tro. Việc ép nền là sửa lỗi nên không có công tắc. Kịch bản chụp có thêm `tower-work-paper`, `-kiln`, `-puppet`, `-drum`.
 - **Số** (lệnh vẽ / nghìn tam giác / MB): mức cao 110 đến 116 / 1117 đến 1341 / 184 đến 188, như trước. Mức vừa 100 đến 106 / 859 đến 1083 / 155 đến 159. Mức thấp 68 đến 71 / 494 đến 604 / 123 đến 125.
-- **Thời gian mỗi khung**, mức cao 1920×1080, đo xen kẽ lúc máy đang chạy bộ kiểm khác (nay / gốc, ms): Lò Men P50 14,7 / 13,5, P95 21,0 / 18,8, khung tốt nhất 11,2 / 9,7; Thủy Đình 15,9 / 15,3, 24,0 / 26,2, 12,1 / 11,5. Số này gồm cả 14 vòng, và vùng báo đòn nay được vẽ trọn. P95 vượt 16,7 ms ở cả hai bản vì máy bận: cần đo lại lúc máy rảnh.
+- **Thời gian mỗi khung**, mức cao 1920×1080, đo xen kẽ (nay / gốc, ms): Lò Men P50 10,4 / 10,4, P95 13,6 / 16,3, khung tốt nhất 9,4 / 9,2; Thủy Đình 10,7 / 10,3, 13,8 / 13,7, 9,6 / 9,2. Số này gồm cả 14 vòng. Lần đo đầu lúc máy chạy bộ kiểm khác cho P95 21 đến 24 ms ở bản mới và 19 đến 26 ms ở bản gốc nên bỏ.
 - **Chưa kiểm:** chưa đánh thật đủ năm tầng của từng xưởng sau khi ép nền.
+
+### Vòng 15 · vết chém và vết nứt ở lại trên Lôi Đài
+
+- **Yếu ở đâu:** chụp sàn đấu một giây sau mấy đòn nặng. Mặt đá sạch trơn, như chưa ai đánh. Ở Tháp thì vết chém nằm lại trên đá từ lâu.
+- **Tìm hiểu:** giữ một số vết cố định, vết cũ nhất mờ trước ([Deepwave](https://deepwavegame.github.io/news/advanced-decal-systems-bloody-footprints), [Opsive Decal Manager](https://opsive.com/support/documentation/ultimate-character-controller/surface-system/decal-manager/)). Giờ sinh nằm trong thuộc tính đỉnh, shader tự làm mờ, nên không cấp phát gì mỗi khung.
+- **Làm gì:** nhát chém thứ ba để lại một rãnh dọc đường kiếm, hoặc một cung nếu chém vòng. Chỗ nào chiêu làm vỡ đất thì đá nứt thật: dùng chung shader vết khắc của Tháp, có mép sáng phía trăng và lòng rãnh tối.
+- **Không gây rối:** vết gần như không tự phát sáng, không có màu đỏ, không chạm vành ranh giới, nằm dưới mọi vùng báo đòn. Nhiều nhất 12 vết, ở 8 giây rồi mờ trong 4 giây. Hai vết nứt gần nhau dưới 1,1 m trong 2,5 giây thì chỉ giữ một.
+- **Đã thử rồi bỏ:** rãnh rộng 4,5 cm và hơi xanh như ở Tháp. Ở góc máy của Lôi Đài nó mảnh như sợi chỉ, và cung xanh khép gần kín trông giống một vòng báo đòn.
+- **File:** `src/render/arena/gouges.ts` (mới), `src/render/vfx/scars.ts` (tách lớp `Scars` dùng chung), `src/render/vfx/marks.ts`, `src/render/worldKit.ts`, `src/render/worldEffects.ts`, `src/render/worldView.ts`, `tests/gouges.test.ts`; công tắc `gouges`. Kịch bản chụp có thêm `arena-after`, `arena-after-rim`.
+- **Điểm** A5 (khối, liệu, sáng, đọc, máy): 8,7 / 8,6 / 8,5 / 8,6 / 8,8.
+- **Số** (lệnh vẽ / nghìn tam giác / MB): thêm một lệnh vẽ. Mức cao 55 đến 73 / 349 đến 373 / 148, mức vừa 52 đến 70 / 342 đến 366 / 113, mức thấp 29 đến 37 / 146 đến 152 / 49.
+- **Thời gian mỗi khung**, mức cao 1920×1080, đo xen kẽ (nay / gốc, ms): sau trận đòn P50 9,3 / 8,4, P95 13,1 / 12,8, khung tốt nhất 7,4 / 6,8; lúc ra đòn 8,0 / 7,3, 11,7 / 13,0, 6,4 / 5,8; ở vành 6,0 / 5,6, 7,1 / 8,1, 5,4 / 4,8. Số này gồm cả 15 vòng.
+- **Chưa kiểm:** chưa đấu thật hai người với đủ ba phái; `world-arena` chạy ở lượt kiểm trước khi phát hành.
 
 ## Cách đo lại
 
