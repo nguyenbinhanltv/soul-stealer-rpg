@@ -4,6 +4,7 @@ import type { CutForm } from '../game/types';
 import type { Sign } from './vfx/telegraphs';
 import { SLASH } from '../game/config';
 import { array, moves, type Calling } from '../world/callings';
+import { flags } from '../flags';
 import { layered } from '../world/feel';
 import { combos } from '../world/moves';
 import { HZ, type Effect } from '../world/protocol';
@@ -18,6 +19,7 @@ import type { PondContext } from './world/water';
 import type { WorldBlades } from './worldBlades';
 import { WorldBlows } from './worldBlows';
 import { WorldDepths } from './worldDepths';
+import { Shine } from './worldShine';
 import { FistSkills } from './worldFistSkills';
 import { ascend, puffs, WorldFists, type Run, type Stance } from './worldFists';
 import { WorldFlights } from './worldFlights';
@@ -99,6 +101,8 @@ export class WorldEffects {
   field = nobody;
   /** Whether it is a match, in which a ward stands for as long as any other. */
   match = false;
+  /** Whether he fights another player. Then nothing shines: what it does to such a fight has not been tried. */
+  duels = false;
   /** Whether his own finishing cut leaves a stroke of ink. */
   pure = false;
   /** Whether his own blows are drawn in layers, as far as they have any. */
@@ -106,10 +110,17 @@ export class WorldEffects {
     this.kit.depth.on = on;
     // All of them share one second, so a blow and a skill together do not flash more often than one of them.
     const glare = new Glare();
+    this.lit?.dispose();
+    this.lit = on && flags.shine ? new Shine(this.kit, this.light, this.ctx, this, glare) : undefined;
     this.blows = this.fists.layers = this.seals.layers = on ? new WorldBlows(this.kit, this.light, this.ctx, this, glare) : undefined;
     const depths = (this.depths = on ? new WorldDepths(this.kit, this.light, this.ctx, this, glare) : undefined);
     this.seals.hand = depths?.hand;
     this.flights.arrives = depths && ((e, now) => depths.arrives(e, now));
+  }
+  /** With the flag `shine`, see worldShine.ts. Blows and skills ask for it anew each time. */
+  private lit?: Shine;
+  get shine() {
+    return this.duels ? undefined : this.lit;
   }
   private blows?: WorldBlows;
   private depths?: WorldDepths;
@@ -143,6 +154,7 @@ export class WorldEffects {
     this.traces.clear();
     this.blows?.clear();
     this.depths?.clear();
+    this.lit?.clear();
   }
   hoof(at: Point, facing: number, side: number, winter: boolean) {
     this.tracks.step(at, facing, side, winter, this.kit.now);
@@ -358,6 +370,7 @@ export class WorldEffects {
     this.ink.draw(kit.now, player, fields);
     this.tracks.draw(kit.now);
     this.stroke.draw(kit.now, this.ctx.camera.position, warned);
+    this.lit?.draw(kit.now);
     kit.flush();
   }
   dispose() {
@@ -366,5 +379,6 @@ export class WorldEffects {
     this.kit.dispose();
     this.tracks.dispose();
     this.stroke.dispose();
+    this.lit?.dispose();
   }
 }
