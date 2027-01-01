@@ -14,9 +14,11 @@ interface MeterProps {
   className?: string;
   /** Leaves recently lost value visible for a moment. */
   trail?: boolean;
+  /** A count of what has been won back. When it grows, what the bar gains with it lights up. */
+  won?: number;
 }
 
-export function Meter({ label, value, text, className = '', trail = false }: MeterProps) {
+export function Meter({ label, value, text, className = '', trail = false, won }: MeterProps) {
   return (
     <div
       className={`meter ${className}`}
@@ -29,6 +31,7 @@ export function Meter({ label, value, text, className = '', trail = false }: Met
     >
       {trail && <Trail value={value} />}
       <span className="meter__fill" style={{ transform: slide(value) }} />
+      {won !== undefined && <Gain value={value} won={won} />}
     </div>
   );
 }
@@ -70,4 +73,29 @@ function Trail({ value }: { value: number }) {
   }, [value]);
 
   return <span ref={bar} className="meter__trail" />;
+}
+
+/** Less than this share of a bar at one stroke is a trickle. */
+const STROKE = 0.03;
+interface Won {
+  value: number;
+  won: number;
+}
+/** Whether to light up what came between the two. A bar that is filled for a new run has gained as well, but nobody has won it back. */
+export const isGain = (before: Won, now: Won): boolean => now.won > before.won && clamp01(now.value) - before.value >= STROKE;
+
+/** The part just won. It is there at once, glows, and becomes like the rest. */
+function Gain({ value, won }: Won) {
+  const bar = useRef<HTMLSpanElement>(null);
+  const previous = useRef<Won>({ value, won });
+
+  useLayoutEffect(() => {
+    const before = previous.current, now = { value, won };
+    previous.current = now;
+    if (!bar.current || !isGain(before, now)) return;
+    const transform = `translateX(${clamp01(before.value) * 100}%) scaleX(${clamp01(value) - clamp01(before.value)})`;
+    bar.current.animate([{ transform, opacity: 1 }, { transform, opacity: 1, offset: 0.35 }, { transform, opacity: 0 }], { duration: 1100, easing: 'ease-out' });
+  }, [value, won]);
+
+  return <span ref={bar} className="meter__gain" />;
 }

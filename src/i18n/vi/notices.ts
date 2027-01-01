@@ -165,6 +165,8 @@ export default areaLike<typeof english>()({
   beyondName: 'Sát Khí',
   reelsName: 'Thế của trùm',
   reels: 'Đòn nặng lấp vạch dưới máu nó: đầy vạch là nó loạng choạng',
+  lampsName: 'Hoa Đăng',
+  lamps: 'Mỗi trùm ngã xuống để lại một ngọn đèn trên mặt hồ',
   chainName: 'Phản Kiếm Liên Hoàn',
   formationsName: 'Kiếm Trận',
   schoolName: 'Kiếm Đường',
