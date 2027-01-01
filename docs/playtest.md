@@ -4,6 +4,16 @@ Choose the sword icon at the top right of the title to open **Sandbox**. Pick a 
 
 Sandbox skips leaderboard tickets, submissions, personal records and book progress. Restart repeats the chosen setup. Return to the title and select **Infinite Tower** for normal play. The game does not send playtest results anywhere.
 
+## Four Crafts of the Soul
+
+For a regular ranked run, choose **Infinite Tower → Enter the Tower** without vows. The workshops alternate with the pond on floors 6–10, 16–20, 26–30 and 36–40 of each 45-floor cycle. The ticket determines their order. A verified score counts on the regular board and the calling board. Signed-in fighters earn 3 Ash per cleared floor within the shared daily limit of 210.
+
+For practice, choose **Practise Four Crafts** or open **Sandbox → Four Crafts of the Soul**. Pick the paper workshop, floor 2, Summer, seed `321`. Watch the demonstration, then choose **Practise a scene**. When the ink line locks, step on the leaf on the near left and walk through the white gap. Floor 5 starts the boss fight.
+
+The four story marks belong to this browser. Previous local Four Crafts saves can still be continued from practice. Practice, demonstrations and those legacy saves cannot submit a score or claim Ash. Existing pond recordings follow their original route. Daily and sworn runs keep the pond route.
+
+See the [Vietnamese field guide](tower/tu-nghe-tran-hon.md) and [test results and captures](tower/kiem-thu-tu-nghe.md). The checks `node scripts/verify/workshop-runs.mjs` and `node scripts/verify/workshops.mjs` cover the new encounters. Build first for the browser check. The existing `node scripts/verify/practice.mjs` covers the regular Sandbox.
+
 ## Second roadmap
 
 - **Settings → Fight** offers **Precision inputs** for taps up to 200 ms old and dash direction at press time. Enable **Frame the target** and move toward a HUD edge to check framing. Test keyboard, touch and gamepad separately.

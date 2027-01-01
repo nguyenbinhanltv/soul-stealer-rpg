@@ -16,6 +16,7 @@ import { isSitting } from '../src/game/maze';
 import { SKY } from '../src/game/parry';
 import { Rng } from '../src/game/rng';
 import { createSim } from '../src/game/sim';
+import { recorded } from '../src/game/tape';
 import type { ArmsId, BillowState, BiomeId, BladePhase, BlessingId, CallingId, DenState, EnemyState, FormationId, GameEvent, LotusState, OathId, PlayerInput, Sim, SimState, TelegraphState } from '../src/game/types';
 import type { Shockwave } from '../src/game/world';
 
@@ -128,7 +129,46 @@ export class Bot {
     this.call(state);
     this.mount(state);
     this.freeze(state);
+    if (state.workshop?.site) this.readWorkshop(state);
     return input;
+  }
+
+  /** React only to visible warnings. A bot can miss one just as it can miss a spear or bolt. */
+  private readWorkshop({workshop:s, player:p}:SimState):void {
+    if (!s) return;
+    const lead = Math.ceil(this.skill.reaction*60);
+    const cast = s.casts.find(c=>s.clock-c.born>=lead && (c.id*37%100)/100<this.skill.awareness);
+    if (cast) {
+      const left=cast.due-s.clock;
+      if (cast.move==='answer' && cast.locked) {
+        const dx=5.5*Math.sin(cast.angle)-p.x, dz=5.5*Math.cos(cast.angle)-p.z;
+        const d=Math.hypot(dx,dz);
+        if(d<1.1) {this.input.moveX=this.input.moveZ=0;this.input.dash=false;return;}
+        if(d<left*.10+4) {
+          this.steer(dx,dz);
+          this.input.dash=d>6 && left>15;
+          return;
+        }
+      }
+      if (cast.move==='rail' && !cast.locked && !cast.branch) {
+        const side = (s.blocked===2 || (!s.blocked && p.x<0)) ? -1:1;
+        this.steer(side*4-p.x,3-p.z);
+        return;
+      }
+      if (cast.move==='ink' && left>21 && Math.abs(p.z-4)<3) {
+        this.steer((p.x<0?-4:4)-p.x,4-p.z);
+        return;
+      }
+      if (left<10 && cast.move!=='salvo' && cast.move!=='peg') this.input.dash=true;
+    }
+    for(const b of s.shards) {
+      const dz=b.z-p.z,dx=b.x-p.x;
+      if(dx*b.vx+dz*b.vz<0 && Math.hypot(dx,dz)<1.9 && this.skill.awareness>.55) {
+        this.steer(-b.vz,b.vx);
+        this.input.dash=true;
+        break;
+      }
+    }
   }
 
   /** Out of a hole in the ice before it closes, by the nearest edge. */
@@ -894,6 +934,9 @@ export function findViolation(state: SimState): string | null {
 
 function findCrowdViolation(state: SimState): string | null {
   const { enemies, orbs, projectiles, returned, telegraphs, shockwaves, billows, crescents, cores, moons, ridges } = state;
+  if (state.phase === 'dead' && state.workshop && (state.workshop.casts.length || state.workshop.shards.length || state.workshop.seal)) {
+    return 'the workshop still has a live attack or a counter after the fall';
+  }
   let windups = 0;
   let shots = 0;
   if (enemies.filter(({ kind, anim }) => kind === 'mada' && (anim === 'windup' || anim === 'attack')).length > 1) return 'two ghosts reach for the ronin at once';
@@ -906,10 +949,19 @@ function findCrowdViolation(state: SimState): string | null {
     if (!between(enemy.belly, 0, kind === 'toad' ? TOAD.belly : kind === 'gate' ? GATE.holds : 0)) return `a ${kind} has ${enemy.belly} souls in its belly`;
     if (anim === 'death' && enemy.belly > 0) return `a ${kind} has kept ${enemy.belly} souls in death`;
     if (enemy.tongue && (attack !== 'tongue' || anim !== 'attack' || !within(enemy.tongue.x - enemy.x, enemy.tongue.z - enemy.z, TOAD.reach * ELITE.size + 1.5))) return `the tongue of a ${kind} is out in ${anim} ${attack}`;
-    if (anim === 'windup' && attack !== null && RANGED.has(attack)) shots++;
-    if (anim !== 'windup' || attack === null || !MELEE.has(attack)) continue;
-    windups++;
-    if (!telegraphs.some((warning) => warning.ownerId === enemy.id)) return `a ${kind} winds up ${attack} without a warning`;
+    if (anim !== 'windup' || attack === null) continue;
+    if (RANGED.has(attack)) shots++;
+    if (MELEE.has(attack)) windups++;
+    if (enemy.workshopRole) {
+      if (state.phase === 'dead') continue;
+      // The craft layer draws the actual attack shape. A generic pond warning cannot stand in for it.
+      const scene = state.workshop;
+      if (!scene?.site || !scene.casts.some((c) => c.owner === enemy.id && c.born <= scene.clock + 1 && c.due > scene.clock)) {
+        return `${enemy.workshopRole} winds up ${attack} without a workshop warning at ${state.tick}`;
+      }
+    } else if (MELEE.has(attack) && !telegraphs.some((warning) => warning.ownerId === enemy.id)) {
+      return `a ${kind} winds up ${attack} without a warning`;
+    }
   }
   const { fox } = state;
   if (fox && (!Number.isInteger(fox.tails) || !between(fox.tails, 0, FOX.tails) || !between(fox.still, 0, 1))) return `a fox has ${fox.tails} tails, and the pond is ${fox.still} still`;
@@ -984,6 +1036,10 @@ function findCrowdViolation(state: SimState): string | null {
 // --- Playing a run -------------------------------------------------------------------
 
 export interface RunOptions {
+  /** Only for comparisons with pre-expansion pond saves. Ordinary runs use the live route. */
+  pondOnly?: boolean;
+  /** Apply the same axis quantisation and recording as a real ranked client. */
+  recorded?: boolean;
   seed: number;
   biome?: BiomeId;
   arms?: ArmsId;
@@ -1036,9 +1092,9 @@ const STUCK_AFTER = 90;
 
 export function playRun(options: RunOptions): RunReport {
   const { seed, skill = SENSIBLE, zones = Infinity, waves = Infinity, maxSeconds = 1200, inspect = true, onTick } = options;
-  const sim = createSim();
+  const sim = options.recorded ? recorded(createSim()) : createSim();
   const { state } = sim;
-  sim.startRun({ seed, biome: options.biome, arms: options.arms, calling: options.calling, vows: options.vows });
+  sim.startRun({ seed, biome: options.biome, arms: options.arms, calling: options.calling, vows: options.vows, pondOnly: options.pondOnly });
   const bot = botFor(options.calling, seed, skill, options.formation);
   bot.favourite = options.favourite;
   const decide = options.decide ?? ((s: SimState) => bot.decide(s));

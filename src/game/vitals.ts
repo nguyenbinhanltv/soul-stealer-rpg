@@ -11,6 +11,7 @@ import { callingOf } from './callings';
 import { isUnderWay } from './passing';
 import { breakThrust, isDrawing } from './thrust';
 import type { Bane, PlayerAction } from './types';
+import type { CraftFoe, Move } from './workshops/types';
 import { burden } from './vows';
 import { emit, type Player, type World } from './world';
 
@@ -59,7 +60,7 @@ function lose(w: World, damage: number, spares = 0): number {
  * through it counts as a single dodge. `mercy`: it leaves him his last breath.
  * Returns whether he has felt it.
  */
-export function strikePlayer(w: World, by: Bane, damage: number, dirX: number, dirZ: number, mercy = false): boolean {
+export function strikePlayer(w: World, by: Bane, damage: number, dirX: number, dirZ: number, mercy = false, workshopMove?: Move, workshopFoe?: CraftFoe): boolean {
   const { player, phase } = w.state;
   if (phase !== 'playing') return false;
   if (player.dodgeLeft > 0) {
@@ -81,7 +82,7 @@ export function strikePlayer(w: World, by: Bane, damage: number, dirX: number, d
   const push = isUnderWay(player) ? 0 : held ? HURT_PUSH * .25 : HURT_PUSH;
   player.pushX = nx * push;
   player.pushZ = nz * push;
-  emit(w, { type: 'playerHit', by, damage: taken, dirX: nx, dirZ: nz });
+  emit(w, { type: 'playerHit', by, damage: taken, dirX: nx, dirZ: nz, ...(workshopMove && { workshopMove }), ...(workshopFoe && { workshopFoe }) });
   if (player.hp <= 0) fall(w);
   else if (!held) {
     if (w.state.school) {

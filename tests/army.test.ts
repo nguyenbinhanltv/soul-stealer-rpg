@@ -9,7 +9,8 @@ const LAST = Math.max(...column.map(({ behind }) => behind));
 
 /** The soldiers of the given wave, just out of the mist, with nobody else about and him well out of their way. */
 function marching(seed = 1, wave: number = ARMY.first): { field: Field; army: Army } {
-  const field = new Field({ seed });
+  // The isolated attack tests below use the original ARMY.first floor and damage scale.
+  const field = new Field({ seed, pondOnly: true });
   const { state } = field;
   state.blades.length = 0;
   state.player.autoSlash = false;
@@ -39,10 +40,18 @@ function between(at = 6): { field: Field; army: Army } {
 describe('the soldiers of the night', () => {
   it('come in the third wave of a zone, but not in the first zone', () => {
     const field = new Field({ waves: true });
-    for (const wave of [1, 3, 5, 6, 8, 9, 13, 18]) {
+    const visits = [13, 23, 33, 43, 48, 58];
+    const headings = [];
+    for (let wave = 1; wave <= 58; wave++) {
       field.sim.debug.gotoWave(wave);
-      expect(field.state.army !== null, `wave ${wave}`).toBe(wave >= ARMY.first && wave % 5 === 3);
+      const { army } = field.state;
+      expect(army !== null, `wave ${wave}`).toBe(visits.includes(wave));
+      if (army) {
+        expect(army.wave).toBe(wave);
+        headings.push(army.heading);
+      }
     }
+    for (let i = 1; i < headings.length; i++) expect(headings[i]).toBe(-headings[i - 1]);
   });
 
   it('come from the other side in the next zone, and always from behind the dais', () => {

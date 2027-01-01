@@ -276,6 +276,20 @@ export class LoadedAssets implements AssetLibrary {
     await this.resize();
   }
 
+  /** Keep decoded images, skin bindings and pools intact across a change of
+   * calling. Retire only the GPU textures of idle models. Three reuses
+   * the original images on the next draw. */
+  parkFigures(current: Figure, blades: boolean): void {
+    for (const [name, model] of this.gltfs) {
+      const blade = name === 'blades' || name === 'onesword';
+      if (blade ? blades : !isFigure(name) || name === current) continue;
+      for (const texture of texturesOf([model])) {
+        texture.dispose();
+        texture.needsUpdate = true;
+      }
+    }
+  }
+
   /** Lets go of a model that nobody draws any more. It has to be loaded again before somebody does. */
   drop(asset: AssetName): void {
     const model = this.gltfs.get(asset);

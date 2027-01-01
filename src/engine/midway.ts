@@ -1,4 +1,4 @@
-/** How near a lord is to the half of his health, where he roars and changes for good, for the mark on his bar. The rules for it are in src/game/enemies/boss.ts. */
+/** The mark on a boss's health bar. Pond lords roar at the transition. Workshop lords finish their telegraphed attack. */
 import type { BossState, EnemyState } from '../game/types';
 
 /** Where he changes, and how much health before that it begins to matter: the last few seconds of his first half. */
@@ -13,6 +13,8 @@ export function midwayOf({ hp, maxHp, phase }: Readonly<Pick<BossState, 'hp' | '
   if (phase === 2) return 'past';
   return hp / maxHp <= HALF + NEAR ? 'near' : 'ahead';
 }
+
+export const midwayHint = (enemy: Readonly<EnemyState> | null | undefined) => (enemy?.workshopRole ? 'workshopMidway' : 'midway');
 
 /** While he roars no blow touches him. */
 export const isRoaring = (enemy: Readonly<EnemyState> | null | undefined) => enemy?.attack === 'roar' && enemy.anim === 'attack';

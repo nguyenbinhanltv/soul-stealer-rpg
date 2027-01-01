@@ -8,6 +8,8 @@ import { DAILY_MARK, dailyTerms } from '../src/game/daily';
 import { fireBolt } from '../src/game/hazards';
 import { outcomeOf, replay } from '../src/game/replay';
 import { lordOf, omenOf } from '../src/game/signs';
+import { siteAt } from '../src/game/workshops/route';
+import { ROLES } from '../src/game/workshops/types';
 import { createSim } from '../src/game/sim';
 import { openTape, recorded } from '../src/game/tape';
 import type { BlessingId, PlayerInput } from '../src/game/types';
@@ -426,9 +428,9 @@ describe('the rules take from the description', () => {
 
 describe('the same seed for every calling', () => {
   /** Whoever rises on the first floors, by floor. How they are fought differs from one hand to the other. */
-  function floors(seed: number, input: (sim: ReturnType<typeof createSim>, bot: Bot) => PlayerInput, last = 11) {
+  function floors(seed: number, input: (sim: ReturnType<typeof createSim>, bot: Bot) => PlayerInput, pondOnly: boolean, last = 11) {
     const sim = createSim(), risen: Record<string, number>[] = [], omens: (string | null)[] = [], bot = new Bot(seed);
-    sim.startRun({ seed, biome: 'spring', calling: 'sword' });
+    sim.startRun({ seed, biome: 'spring', calling: 'sword', pondOnly });
     sim.debug.setInvulnerable(true);
     const { state } = sim;
     for (let i = 0; i < 60 * 1200 && state.wave.number < last; i++) {
@@ -439,7 +441,10 @@ describe('the same seed for every calling', () => {
       for (const event of sim.drainEvents()) {
         if (event.type === 'enemySpawn') {
           const here = (risen[floor] ??= {});
-          for (const name of event.trait ? [event.kind, event.trait] : [event.kind]) here[name] = (here[name] ?? 0) + 1;
+          const actor = state.enemies.find((e) => e.id === event.enemyId);
+          const foe = actor?.workshopRole ?? event.kind;
+          for (const name of event.trait ? [foe, event.trait] : [foe]) here[name] = (here[name] ?? 0) + 1;
+          if (actor?.workshopElite) here.elite = (here.elite ?? 0) + 1;
         }
         if (event.type === 'waveStart') omens[floor] = state.omen?.id ?? null;
       }
@@ -447,20 +452,27 @@ describe('the same seed for every calling', () => {
     return { risen, omens };
   }
 
-  it('brings the same floors, foes, lords and omens, whoever fights them and however', () => {
+  it.each([false, true])('brings the same floors, foes, lords and omens however they fight (pond only %s)', (pondOnly) => {
     const alike = (one: ReturnType<typeof floors>, other: ReturnType<typeof floors>) => {
       expect(one.omens).toEqual(other.omens);
       for (let floor = 1; floor < 11; floor++) {
         // What a gate, a spider or a lord calls up depends on how long it lives.
-        if (floor % 5 === 0) expect([one, other].map(({ risen }) => risen[floor][lordOf(4, floor)])).toEqual([1, 1]);
+        const site = !pondOnly && siteAt(4, floor);
+        if (site) {
+          const [first, second, boss] = ROLES[site];
+          for (const name of [first, second, 'elite', boss]) expect(one.risen[floor][name]).toBe(other.risen[floor][name]);
+          if (floor === 10) expect(one.risen[floor][boss]).toBe(1);
+        } else if (floor % 5 === 0) expect([one, other].map(({ risen }) => risen[floor][lordOf(4, floor)])).toEqual([1, 1]);
         else for (const kind of ['kasa', 'toad', 'brute', 'volatile', 'aegis', 'shade']) expect(one.risen[floor][kind], `${kind} of floor ${floor}`).toBe(other.risen[floor][kind]);
       }
     };
-    const swordsman = floors(4, (sim, bot) => bot.decide(sim.state));
+    const swordsman = floors(4, (sim, bot) => bot.decide(sim.state), pondOnly);
     become({ health: 200, speed: 5, strength: 30, drawn: undefined, forms: undefined, blows: [blow(0.36), blow(0.36), blow(0.5)], keys: { q: {}, e: {}, r: {}, f: {} } });
-    const other = floors(4, (sim, bot) => ({ ...bot.decide(sim.state), volley: false, wheel: false }));
+    const other = floors(4, (sim, bot) => ({ ...bot.decide(sim.state), volley: false, wheel: false }), pondOnly);
     alike(swordsman, other);
-    expect(Object.keys(swordsman.risen[9])).toEqual(expect.arrayContaining(['kasa', 'toad', 'brute']));
+    const site = !pondOnly && siteAt(4, 9);
+    const expected = site ? [...ROLES[site].slice(0, 2), 'elite'] : ['kasa', 'toad', 'brute'];
+    expect(Object.keys(swordsman.risen[9])).toEqual(expect.arrayContaining(expected));
     expect(omenOf(4, 1)).toBe(swordsman.omens[1]);
   });
   const blow = (lasts: number): Blow => ({ ...sword.blows[0], lasts });

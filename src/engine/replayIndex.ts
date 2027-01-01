@@ -1,4 +1,4 @@
-import {openTape} from '../game/tape';
+import { openTape, type LocalRoute } from '../game/tape';
 import type {createSim} from '../game/sim';
 import type {Ledger} from './ledger';
 import {isStopped} from './stopped';
@@ -39,8 +39,17 @@ export class ReplayIndex {
   }
   private keys=new Map<number,()=>void>();
   private cursor:ReturnType<typeof openTape>;
-  constructor(private sim:ReturnType<typeof createSim>,private bytes:Uint8Array,private seed:number,private ledger?:Ledger){
-    this.cursor=openTape(sim,bytes,seed,ledger?undefined:this.read);
+  constructor(
+    private sim: ReturnType<typeof createSim>,
+    private bytes: Uint8Array,
+    private seed: number,
+    private ledger?: Ledger,
+    private route?: LocalRoute,
+  ) {
+    this.cursor = this.open();
+  }
+  private open() {
+    return openTape(this.sim, this.bytes, this.seed, this.ledger ? undefined : this.read, this.route);
   }
   next=()=>this.cursor();
   remember(){
@@ -56,7 +65,7 @@ export class ReplayIndex {
     const now=this.sim.state.tick;
     if(!force && now<=target && best<=now)return false;
     if(best) this.keys.get(best)!();
-    else this.cursor=openTape(this.sim,this.bytes,this.seed,this.ledger?undefined:this.read);
+    else this.cursor = this.open();
     return true;
   }
 }
