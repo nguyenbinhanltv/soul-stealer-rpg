@@ -18,6 +18,7 @@ import type { SparkRecipe } from './vfx/sparks';
 import { AIR, DUST, MIST, puffs } from './worldFists';
 import type { WorldKit } from './worldKit';
 import { JADE } from './worldSeals';
+import type { Shine } from './worldShine';
 import type { Field } from './worldSword';
 
 export const WHITE = new Color('#f4fbff');
@@ -107,9 +108,13 @@ export class Layers {
     protected readonly kit: Kit,
     protected readonly light: { readonly flash: number },
     protected readonly ctx: { readonly camera: Pick<PerspectiveCamera, 'position'> },
-    protected readonly known: { readonly field: Field },
+    protected readonly known: { readonly field: Field; readonly shine?: Shine },
     protected readonly glare = new Glare(),
   ) {}
+  /** With the flag of that name, see worldShine.ts. Not while he fights another player. */
+  protected get shine() {
+    return this.known.shine;
+  }
 
   /** So many of them, or a third for eyes that bear no motion. A weak machine leaves some out by itself. */
   protected few(n: number) {

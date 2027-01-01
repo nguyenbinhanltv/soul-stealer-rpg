@@ -5,7 +5,7 @@
  *
  * Nothing here says where a skill reaches or when it strikes. It only follows what the region tells, stage by stage.
  */
-import { Color, type PerspectiveCamera } from 'three';
+import { Color } from 'three';
 import { WHEEL } from '../game/config';
 import { array } from '../world/callings';
 import { chain, isChain, notchesOf, out, quake, stages as fists } from '../world/crafts/fist';
@@ -20,10 +20,8 @@ import { AIR, CHEST, DUST, MIST } from './worldFists';
 import { CarvedHand } from './worldArrays';
 import { HeavyFists } from './worldHeavy';
 import { inkFor } from './worldInk';
-import { blots, boulders, chips, clouds, frames, FULL, GREY, HAZE, Layers, LOOKS, motes, plumes, slabs, slivers, STONE, stones, TAU, type Glare, type Kit } from './worldLayers';
+import { blots, boulders, chips, clouds, frames, FULL, GREY, HAZE, Layers, LOOKS, motes, plumes, slabs, slivers, STONE, stones, TAU } from './worldLayers';
 import { JADE } from './worldSeals';
-import type { Shine } from './worldShine';
-import type { Field } from './worldSword';
 
 /** What he does, and not what comes of it. */
 const DOES: readonly Effect['type'][] = ['act', 'rush', 'palm', 'cast'];
@@ -46,11 +44,6 @@ const MOSS = new Color('#6fc7a0');
 const STEEL = new Color('#8fb3bd');
 
 export class WorldDepths extends Layers {
-  /** `shine`: with the flag of that name, see worldShine.ts. */
-  constructor(kit: Kit, light: { readonly flash: number }, ctx: { readonly camera: Pick<PerspectiveCamera, 'position'> }, known: { readonly field: Field }, glare?: Glare, private readonly shine?: Shine) {
-    super(kit, light, ctx, known, glare);
-    this.hand.shine = shine;
-  }
   /** What was drawn last. A circle with two systems tells of everything twice in one frame. */
   private last = '';
   private readonly heavy = new HeavyFists(this.kit, this.light, this.ctx, this.known, this.glare);

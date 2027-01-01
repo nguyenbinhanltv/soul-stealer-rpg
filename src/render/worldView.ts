@@ -963,6 +963,8 @@ export class WorldView {
     this.fightsWith = link.hero ? current(link.hero).pair : [];
     this.effects.skilled = !!frame.craft;
     this.effects.match = !!frame.duel?.strokes;
+    this.effects.duels = !!frame.duel;
+    this.cast.holds = flags.shine && !frame.duel;
     const p = this.predicted;
     const env = this.cast.env;
     const hall = frame.run?.kind === 'hunt' ? undefined : frame.run;

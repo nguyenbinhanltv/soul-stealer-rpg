@@ -18,7 +18,6 @@ import type { Puff } from './vfx/smoke';
 import { GREEN, inkFor, lightOf } from './worldInk';
 import { frames, Layers, TAU } from './worldLayers';
 import { DRAWN, LEAD } from './worldSeals';
-import type { Shine } from './worldShine';
 
 /** Mist, wind, and the stone under the floor. */
 const MIST = new Color('#c3d0ce');
@@ -36,8 +35,6 @@ const way = (a: number, up = 0) => ({ x: Math.sin(a) * Math.cos(up), y: Math.sin
 const flip = () => Math.random() < 0.5;
 
 export class CarvedHand extends Layers {
-  /** With the flag of that name, see worldShine.ts. */
-  shine?: Shine;
   private readonly tone = new Color();
   private get carved(): Carved {
     return this.kit.carved!;

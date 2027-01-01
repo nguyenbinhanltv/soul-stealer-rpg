@@ -74,11 +74,18 @@ function run(told: Record<number, Effect[]>, setting: Setting = {}, frames = 420
 /** Bronze, which is close to what warns. Ivory is not, and dust is darker. */
 const bronze = ({ r, g, b }: Color) => r > 0.9 && r > g && g > b && (r - b) / r > 0.35;
 
-it('is a trial, which nobody has who has not asked for it', () => {
-  expect(DEFAULTS.shine).toBe(false);
+it('is open to everybody', () => {
+  expect(DEFAULTS.shine).toBe(true);
 });
 
 describe.each(all)('%s with light', (_, told) => {
+  it('is drawn against another player as it is without', () => {
+    const duel = run(told, { duels: true });
+    flag.on = false;
+    const plain = run(told);
+    expect(duel.shown).toEqual(plain.shown);
+    expect(duel.colours.map(({ name, tint }) => name + tint.getHexString())).toEqual(plain.colours.map(({ name, tint }) => name + tint.getHexString()));
+  });
   it('has more to it than without, and leaves nothing behind in the end', () => {
     const lit = run(told);
     flag.on = false;

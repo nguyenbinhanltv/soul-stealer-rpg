@@ -5,7 +5,6 @@
  *
  * Whatever somebody else does is drawn as it always was.
  */
-import type { PerspectiveCamera } from 'three';
 import { SLASH } from '../game/config';
 import type { Effect } from '../world/protocol';
 import { distance, offset, toward, type Point } from '../world/shore';
@@ -14,10 +13,8 @@ import { COLORS, INK } from './vfx/shading';
 import { CarvedHand } from './worldArrays';
 import { HeavyFists } from './worldHeavy';
 import { AIR, CHEST, DUST, MIST, puffs } from './worldFists';
-import { blots, boulders, chips, clouds, frames, FULL, gusts, HAZE, Layers, LOOKS, motes, plumes, slivers, STONE, stones, TAU, type Glare, type Kit } from './worldLayers';
+import { blots, boulders, chips, clouds, frames, FULL, gusts, HAZE, Layers, LOOKS, motes, plumes, slivers, STONE, stones, TAU } from './worldLayers';
 import { JADE } from './worldSeals';
-import type { Shine } from './worldShine';
-import type { Field } from './worldSword';
 
 /** How far to his left a cut from his right goes when it meets somebody straight ahead. */
 const ACROSS = 1.15;
@@ -32,10 +29,6 @@ type Wound = { at: Point; way: number; nth: number; when: number };
 export type Told = Effect & { rises?: true };
 
 export class WorldBlows extends Layers {
-  /** `shine`: with the flag of that name, see worldShine.ts. */
-  constructor(kit: Kit, light: { readonly flash: number }, ctx: { readonly camera: Pick<PerspectiveCamera, 'position'> }, known: { readonly field: Field }, glare?: Glare, private readonly shine?: Shine) {
-    super(kit, light, ctx, known, glare);
-  }
   private wounds: Wound[] = [];
   private readonly heavy = new HeavyFists(this.kit, this.light, this.ctx, this.known, this.glare);
   private readonly hand = new CarvedHand(this.kit, this.light, this.ctx, this.known, this.glare);
