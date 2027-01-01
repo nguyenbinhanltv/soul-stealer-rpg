@@ -24,7 +24,7 @@ export const setOf = (group) => {
 };
 export const checksOf = (group) => steps[group][1];
 /** Nobody opens these with the rest: a guild and a market want somebody on duty, `pvp` is not in the plan, `ranked` waits for
- * thirty real matches, and the first season for `ranked`. */
+ * the second ladder, and the first season for thirty real matches. */
 export const closed = ['guild', 'market', 'pvp', 'ranked', 'season'];
 
 const outside = process.env.HK_FEATURES;

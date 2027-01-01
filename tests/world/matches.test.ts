@@ -86,6 +86,37 @@ it('judges the blades by fair duels only and names the pairs who meet unusually 
   const rare = Array.from({ length: 9 }, (_, i) => duel(1, { at: start + i * 42 * hour }));
   expect(judge(rare).often).toEqual([]);
 });
+it('counts the matches of each ladder apart, and how many are still missing for the first season', () => {
+  const sword = { callings: ['sword', 'fist'] } as const;
+  const rows = [
+    // At the old ring: a duel, and nothing of the arena.
+    duel(0),
+    ...[1, 2, 3].map((n) => duel(n, { arena: true, callings: [...sword.callings] })),
+    duel(4, { arena: true, ranked: true, callings: ['fist', 'sword'] }),
+    duel(5, { arena: true, even: true, callings: [...sword.callings] }),
+    duel(6, { arena: true, even: true }),
+    duel(7, { arena: true, even: true, ranked: true }),
+    // Given up, and the same two a second time on one day.
+    duel(8, { arena: true, even: true, ranked: true, forfeited: person(16).id }),
+    duel(7, { arena: true, at: start + 7 * hour + 60000 }),
+  ];
+  const { duels, arena, ladders } = judge(rows);
+  expect(duels).toMatchObject({ matches: 10, judged: 8 });
+  expect(arena).toEqual({ matches: 9, judged: 7, enough: 30, missing: 23 });
+  expect(ladders).toMatchObject({
+    own: { plain: { matches: 4, judged: 3 }, ranked: { matches: 1, judged: 1 } },
+    even: { plain: { matches: 2, judged: 2 }, ranked: { matches: 2, judged: 1 } },
+  });
+  // Between two different callings only. Nobody is told a share out of five matches.
+  expect(ladders.own.callings).toEqual({
+    'Võ phu': { matches: 4, wins: 1, percent: few },
+    'Kiếm Sĩ': { matches: 4, wins: 3, percent: few },
+    'Trận sư': { matches: 0, wins: 0, percent: few },
+  });
+  expect(ladders.even.callings).toMatchObject({ 'Kiếm Sĩ': { matches: 1, wins: 1 } });
+  const full = judge(Array.from({ length: 31 }, (_, n) => duel(n, { arena: true }))).arena;
+  expect(full).toMatchObject({ judged: 31, missing: 0 });
+});
 it.skipIf(!process.env.WORLD_TEST_DB)('reads the matches the game has stored without a name and without a change', () =>
   isolated(async (_current, _reopen, admin) => {
     const rows = sample();
