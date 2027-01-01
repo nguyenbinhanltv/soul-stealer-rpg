@@ -302,6 +302,17 @@ export function createScars(kit: Kit): SceneSystem {
     leave({ kind: 'cut', x: foe.x + Math.sin(facing) * away, z: foe.z + Math.cos(facing) * away, yaw: facing + (way * Math.PI) / 2, size, angle: way / radius, wide: way ? 0.04 : 0.07, delay: 0.02, drawn: 0.08, tint: COLORS.hostile, glow: 0.6 });
   };
 
+  /** The drowned woman holds on to the rim with both hands, and is dragged back from where she reached him. */
+  const dragged = ({ x, z, enemyId }: Event<'grasp'>, sim: Readonly<SimState>) => {
+    const foe = sim.enemies.find(({ id }) => id === enemyId);
+    if (!foe) return;
+    for (const side of [1, -1]) {
+      const back = foe.facing + Math.PI + side * 0.3;
+      const [px, pz] = [Math.cos(foe.facing) * side * 0.42, -Math.sin(foe.facing) * side * 0.42];
+      leave({ kind: 'rake', x: x + px + Math.sin(foe.facing) * 0.15, z: z + pz + Math.cos(foe.facing) * 0.15, yaw: back, size: 0.62, wide: 0.036, delay: 0.1, drawn: 0.22, tint: COLORS.hostile, glow: 0.55 });
+    }
+  };
+
   /** What a claw takes out of the stone, on the side where the hand comes down. */
   const clawed = (e: Event<'enemyAttack'>, sim: Readonly<SimState>) => {
     const foe = sim.enemies.find(({ id }) => id === e.enemyId);
@@ -319,6 +330,8 @@ export function createScars(kit: Kit): SceneSystem {
       switch (event.type) {
         case 'enemyAttack':
           return flags.savage ? clawed(event, sim) : undefined;
+        case 'grasp':
+          return flags.savage ? dragged(event, sim) : undefined;
         case 'slash':
           return cuts(sim) ? slash(event) : undefined;
         case 'bladeImpact':

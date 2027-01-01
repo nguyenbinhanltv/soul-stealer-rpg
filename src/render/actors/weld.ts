@@ -13,6 +13,10 @@ const GLOW = 'M_Glow';
 /** Where lightning runs, see storm.ts. It is told apart by the same number as what glows. */
 const STORM = 'M_Storm';
 const STORMY = 0.5;
+/** Hair, which shares its material with cloth but is darker than any: `rims.hair` is its rim light. */
+const HAIRY = 0.2;
+const HAIR_OF = 'M_Cloth';
+const HAIR_TONE = 0.06;
 
 export type Part = Mesh<BufferGeometry, MeshStandardMaterial>;
 
@@ -80,6 +84,7 @@ export function weld(parts: readonly Part[], rims: Rims, skeleton?: Skeleton, me
       if (!glows) color.set(paint ? [paint.getX(i) * r, paint.getY(i) * g, paint.getZ(i) * b] : [r, g, b], to * 3);
       if (picture && spots) uv.set([spots.getX(i), spots.getY(i)], to * 2);
       surface.set(kind, to * 4);
+      if (rims.hair !== undefined && material.name === HAIR_OF && color[to * 3] + color[to * 3 + 1] + color[to * 3 + 2] < 3 * HAIR_TONE) surface.set([Math.round((rims.hair / RIM) * 255), Math.round(HAIRY * 255)], to * 4 + 2);
       if (pieces) piece[to] = pieces.getX(i);
       for (let k = 0; skeleton && k < JOINTS; k++) {
         skinIndex[to * JOINTS + k] = skinned ? joints.getComponent(i, k) : k === 0 ? carrier : 0;
@@ -129,6 +134,7 @@ const FACING = 'float stFacing = saturate(dot(normal, normalize(vViewPosition)))
  * does instead: in a thin line where he ends, torn by the grain, and in threads that climb his folds from the hem.
  */
 const INK_EDGE = /* glsl */ `float stEdge = pow(1.0 - stFacing, 2.5);
+if (abs(vSurface.w - ${HAIRY.toFixed(1)}) < 0.05) stEdge *= smoothstep(0.015, 0.06, fwidth(stFacing));
 if (uInk > 0.0) {
   // Cloth whose inside is seen looks away from the eye all over: that is no edge, and no light gets there.
   float inkOut = smoothstep(-0.05, 0.05, dot(normal, normalize(vViewPosition)));
@@ -155,7 +161,7 @@ export function weldedMaterial(env: Environment, { picture, thin }: Look = { pic
     addAfter(shader, 'vertexShader', '#include <begin_vertex>', 'vSurface = surface;\nvRest = position;');
     addAfter(shader, 'fragmentShader', '#include <common>', '// Roughness, metalness, share of the rim light, and 1 for what glows or half of it where lightning runs.\nvarying vec4 vSurface;\n// The place on the model at rest, which does not swim when he moves.\nvarying vec3 vRest;\nuniform float uInk;\nuniform float uTime;');
     addAfter(shader, 'fragmentShader', '#include <roughnessmap_fragment>', 'roughnessFactor *= vSurface.x;');
-    addAfter(shader, 'fragmentShader', '#include <metalnessmap_fragment>', 'metalnessFactor *= vSurface.y;');
+    addAfter(shader, 'fragmentShader', '#include <metalnessmap_fragment>', `metalnessFactor *= vSurface.y;\n${HAIR}`);
     addAfter(shader, 'fragmentShader', '#include <emissivemap_fragment>', EMBERS);
     // Soot has no gloss at flat angles; the steel in his hand keeps it.
     addAfter(shader, 'fragmentShader', '#include <lights_physical_fragment>', '{ float inkSoot = 1.0 - 0.9 * uInk * step(metalnessFactor, 0.5); material.specularF90 *= inkSoot; material.specularColor *= inkSoot; }');
@@ -164,6 +170,24 @@ export function weldedMaterial(env: Environment, { picture, thin }: Look = { pic
     rewrite(shader, 'fragmentShader', AURA, 'uStAura * stEdge');
   });
 }
+
+/**
+ * Wet hair, which a model has as flat ribbons only. Its strands run down from the crown and out over the water, so
+ * they are told apart by the way one looks from the axis of the body, and the ends fray into them.
+ */
+const HAIR = /* glsl */ `if (abs(vSurface.w - ${HAIRY.toFixed(1)}) < 0.05) {
+  float hairTurn = atan(vRest.x, vRest.z) * 0.1591549;
+  // The turn jumps behind her back; counted from there it jumps in front.
+  float hairBack = fract(hairTurn);
+  hairTurn = fwidth(hairTurn) < fwidth(hairBack) ? hairTurn : hairBack;
+  float hairOut = length(vRest.xz);
+  vec2 hairAt = vec2(hairTurn * 7.0, (vRest.y - hairOut) * 0.45);
+  float hairStrand = texture2D(uNoise, hairAt).r * 0.6 + texture2D(uNoise, hairAt * vec2(3.0, 1.3) + 0.4).r * 0.4;
+  if (hairStrand < 0.6 * smoothstep(0.35, 1.3, hairOut)) discard;
+  hairStrand = smoothstep(0.36, 0.64, hairStrand);
+  diffuseColor.rgb = diffuseColor.rgb * (0.3 + 1.2 * hairStrand) + vec3(0.016, 0.03, 0.04) * (hairStrand * hairStrand);
+  roughnessFactor = mix(0.62, 0.3, hairStrand);
+}`;
 
 /** Turns a welded body to ink, see INK_EDGE: 0 is cloth and skin, 1 is ink through and through. */
 export function inked(material: MeshStandardMaterial, share = 1): MeshStandardMaterial {

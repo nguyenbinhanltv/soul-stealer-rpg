@@ -1,6 +1,7 @@
 /** One enemy on screen. The simulation says what it does; this finds the clip, the glow and the way to die that go with it. */
 import { Color, MathUtils, Vector3, type AnimationClip, type MeshStandardMaterial, type Object3D } from 'three';
 import { ELITE, ENEMIES, LAST, TOSS } from '../../game/config';
+import { flags } from '../../flags';
 import type { AttackId, EnemyAnim, EnemyKind, EnemyState } from '../../game/types';
 import type { FrameInfo, RenderContext } from '../contracts';
 import { SOUL_COLOR, TRAIT_COLORS } from '../palette';
@@ -118,7 +119,7 @@ const KNEELS = 0.72;
 const TATTERED = 0.16;
 
 /** The body of a kind, which others may borrow. */
-export const shapeOf = (ctx: Pick<RenderContext, 'assets'>, kind: CrowdKind) => new Shape(ctx.assets, kind, familyOf(kind) === 'pierce' ? { ...RIMS, M_Cloth: PAPER } : RIMS);
+export const shapeOf = (ctx: Pick<RenderContext, 'assets'>, kind: CrowdKind) => new Shape(ctx.assets, kind, familyOf(kind) === 'pierce' ? { ...RIMS, M_Cloth: PAPER } : kind === 'mada' && flags.savage ? { ...RIMS, hair: 0.14 } : RIMS);
 
 /** What all enemies of one kind share. */
 export class Species {

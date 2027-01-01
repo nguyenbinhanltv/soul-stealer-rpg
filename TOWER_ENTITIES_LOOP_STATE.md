@@ -71,7 +71,7 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | brute | 8.5 | 8.5 | 8.5 | 7.5 | 8.5 | 8.3 | 8.3 | Ring and cracks like those of others |
 | toad | 6.5 | 8 | 7 | 7 | 8.5 | 7.4 | 7.4 | Skin plain, glow of the eyes has a jagged edge |
 | spider | 9 | 8.5 | 8 | 8.5 | 8 | 8.4 | 8.4 | Landing leaves little |
-| mada | 6 | 7.5 | 7 | 7.5 | 9 | 7.4 | 7.4 | Black hair turns pink at flat angles |
+| mada | 8.5 | 8.5 | 8.5 | 9 | 9 | 7.4 | **8.7** | Done; linen on her shoulders still takes much of the spring's pink |
 | gate | 9 | 8 | 6.5 | 8.5 | 8 | 8.0 | 8.0 | The wind can hardly be seen |
 | elites | – | – | – | – | – | – | – | Not judged yet |
 | warden | 8.5 | 9 | 8.5 | 8.5 | 8.5 | 7.8 | **8.6** | Cleave done; barrage, leap and summon not looked at in the second phase |
@@ -85,18 +85,17 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 
 Lords and frequent foes first, then the lowest score.
 
-1. mada: hair
-2. wisp: muzzle and hit of the ball
-3. fox: paws
-4. toad: eyes and skin
-5. dragon: bite
-6. kasa: trace of the rush
-7. gate: wind
-8. elites: judge, then the weakest
-9. workshop foes: judge, then the weakest
-10. warden: barrage, leap, summon in the second phase
-11. rival: swarm and art
-12. giant, brute, spider: the last tenths
+1. wisp: muzzle and hit of the ball
+2. fox: paws
+3. toad: eyes and skin
+4. dragon: bite
+5. kasa: trace of the rush
+6. gate: wind
+7. elites: judge, then the weakest
+8. workshop foes: judge, then the weakest
+9. warden: barrage, leap, summon in the second phase
+10. rival: swarm and art
+11. giant, brute, spider: the last tenths
 
 ## Notes for whoever goes on
 
@@ -171,3 +170,19 @@ Lords and frequent foes first, then the lowest score.
 **Numbers.** 156 programs as before, 96 (98) calls with nobody, 149 (152) with 20 mixed, 178.9 MB, the same over six climbs. One noise texture is read twice more for his pixels only.
 
 **Seen in** spring at high from six sides, winter at low in the second phase, summer at high from rising to falling. Not seen: the body of the Nữ Kiếm Sĩ as the demon, autumn, a real phone.
+
+### 5 · mada, hair (model, material) and the marks of her hands (effect)
+
+**Weakness.** Hair is flat ribbons that lie nearly edge on to the camera, so rim light and the heat of a blow covered them: black hair was pink. The grasp left nothing behind.
+
+**Research.** Hair cards get their strands from a noise stretched along the lock. Hers run down from the crown and out over the water, so the angle round her axis is the coordinate across all of them, which needs no new texture coordinates. The jump of that angle behind her back would draw a line; reading it from two sides and taking the one that changes less hides it. Blender 5.3 would give the same model, but the model did not have to change: the white stripes on her back are the ends of her band of mourning.
+
+**Change.** `HAIR` in `actors/weld.ts` for cloth darker than 0.06 where a kind asks for it (`rims.hair`): strands, a wet cold shine along them, ends that fray, a sixth of the rim light, heat at true edges only. `vfx/scars.ts`: two hands drag five furrows each from where they came up back to her.
+
+**Files.** `src/render/actors/{weld,enemyView}.ts`, `src/render/vfx/scars.ts`.
+
+**Scores of the layer.** S 6 → 8.5, A 7.5 → 8.5, V 7 → 8.5, I 7.5 → 9, P 9 → 9; average 7.4 → **8.7**.
+
+**Numbers.** 156 programs as before; 12 of her 126 (131) calls, 1,235,338 triangles; 20 mixed 149 (152); 179.0 MB, the same over six climbs.
+
+**Seen in** spring at high, winter at high from rising to burning away, autumn at low. Not seen: summer, holding on to somebody over several pulls, a real phone.
