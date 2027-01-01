@@ -254,6 +254,8 @@ export interface HudState {
   fight: FightSample | null;
   /** The fight waits for a model that is still being loaded. */
   awaits: boolean;
+  /** The fight waits for his hand, and where he stands on the screen meanwhile, in hundredths of it. */
+  regrip: { readonly x: number; readonly y: number } | null;
   rewindReady: boolean;
   drill: number;
   offline: boolean;
@@ -376,6 +378,7 @@ export const INITIAL_HUD: HudState = {
   perf: { fps: 0, frameMs: 0, scriptMs: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, gpuMemory: { textures: 0, targets: 0, geometry: 0, total: 0, pixels: 0 }, programs: 0, dpr: 1, passes: null },
   fight: null,
   awaits: false,
+  regrip: null,
   rewindReady: false, drill: 0,
   offline: false,
   checkpointNote: '',
