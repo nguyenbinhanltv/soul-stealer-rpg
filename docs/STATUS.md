@@ -57,6 +57,9 @@ The groups from `arena_skills` on opened one after the other from 31 December 20
 | page | `moonlit` | In the Tower the moon lights the stones around whoever plays, in a storm and in an eclipse | open | 1 January 2027 |
 | page | `overhead` | In the Tower lightning, spears, bursting cores and the figures of the lords are heard coming, and a leap is loudest as it lands | open | 1 January 2027 |
 | page | `regrip` | In the Tower a fight that was stopped goes on once there is a hand on the controls again, or after a second and a half | open | 1 January 2027 |
+| page | `pairs` | In the Tower a lotus says which pair of blessings it is a step towards, and how far he has come with it | open | 1 January 2027 |
+| page | `reels` | In the Tower a line under the health of a lord shows how near he is to reeling, and how long nothing shakes him after that | open | 1 January 2027 |
+| page | `foils` | In the Tower the sign on the ground springs apart where a blow has broken an attack off, and flares up where it has not; the cut sounds higher or duller to match | open | 1 January 2027 |
 | page | `pseudo` | Longer words with more accents, to see what does not fit. Does nothing in a build | closed | never: it is a tool |
 | server | `realm` | Ten realms and the three doors between them | open | 28 December 2026 |
 | server | `classes` | The three callings of the Open World | open | 28 December 2026 |

@@ -71,6 +71,34 @@
   font-size: 18px;
   line-height: 1.2;
 }
+/* A step towards a pair he has begun. */
+.offer__pair {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 4px;
+  gap: 7px;
+  font-size: var(--type-2);
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.offer__steps {
+  display: inline-flex;
+  gap: 4px;
+}
+.offer__steps i {
+  width: 6px;
+  height: 6px;
+  border: 1px solid rgb(var(--paper) / 0.85);
+  rotate: 45deg;
+}
+.offer__steps [data-step='made'] {
+  background: rgb(var(--paper) / 0.85);
+}
+.offer__steps [data-step='this'] {
+  border-color: rgb(var(--flame));
+  background: rgb(var(--flame));
+}
 /* The oath stands beside its lotus, on the outer side. */
 .offer__label--oath {
   --beside: 92px;
@@ -202,10 +230,52 @@
   .offer__twins {
     font-size: 16px;
   }
+  .offer__pair {
+    margin-top: 0;
+    gap: 5px;
+    font-size: var(--type-1);
+    line-height: 1.15;
+  }
+  .offer__steps {
+    gap: 3px;
+  }
+  .offer__steps i {
+    width: 5px;
+    height: 5px;
+  }
   /* No room for both: what the bond does matters more than one level of a gift he knows. */
   .offer__label[data-bond] :is(.offer__meaning, .offer__effect),
+  .offer__label[data-pair] .offer__meaning,
   .offer__song {
     display: none;
+  }
+  /* On a phone held sideways the lotuses stand 29 hundredths of the height apart, closer than the labels are wide. The outer two make way
+     by the rest. On the smallest (`--tight`) they also stand lower, clear of his health, and the middle one is wider and so less tall. */
+  .offer ol {
+    --tight: clamp(0px, 350px - 100vh, 10px);
+    --wide: calc(132px - 0.8 * var(--tight));
+    --way: max(0px, var(--wide) - 29vh);
+  }
+  .offer li .offer__label {
+    width: var(--wide);
+    margin-left: calc(var(--wide) / -2);
+  }
+  .offer li .offer__name {
+    line-height: calc(1.15em - 0.28 * var(--tight));
+  }
+  .offer li .offer__effect {
+    margin-top: calc(2px - 0.2 * var(--tight));
+    line-height: calc(1.25em - 0.115 * var(--tight));
+  }
+  .offer__pin:first-child:nth-last-child(3) .offer__label {
+    translate: calc(-1 * var(--way)) var(--tight);
+  }
+  .offer__pin:nth-child(3) .offer__label {
+    translate: var(--way) var(--tight);
+  }
+  .offer__pin:nth-child(2):nth-last-child(2) .offer__label {
+    width: calc(132px + 1.8 * var(--tight));
+    margin-left: calc(-66px - 0.9 * var(--tight));
   }
   .offer__label--oath {
     --beside: 56px;

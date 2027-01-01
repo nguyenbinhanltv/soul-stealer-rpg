@@ -71,6 +71,8 @@ export default area({
   frailTakes: 'A third of your health is gone',
   frailVowed: 'Half your health is gone, and it grows half as fast',
   hunted: 'Call of demons',
+  pair: 'Pair',
+  pairStep: 'Pair {bond}: step {step} of {steps}',
   huntedGives: 'Souls count twice for your blades',
   huntedGives_fist: 'Souls count twice for your Nội Lực',
   huntedGives_seal: 'Souls count twice for your Pháp Lực',

@@ -16,6 +16,8 @@ export interface Foe {
   phase?: number;
   /** How far the bar has cracked, like the stone it stands for. */
   cracks?: number;
+  /** What else there is to know of him, right under his health. */
+  below?: ReactNode;
 }
 
 /** Where the bar splits, one crack after another, in the units of `.boss__cracks`. The later ones branch off those before. */
@@ -61,7 +63,7 @@ interface LordBarProps {
 export function LordBar({ foes, label, short, leaving, stages, line, children }: LordBarProps) {
   return (
     <section className="boss" aria-label={label} data-short={short} data-leaving={leaving}>
-      {foes.map(({ id, name, label: health = name, hp, text, phase, cracks = 0 }) => (
+      {foes.map(({ id, name, label: health = name, hp, text, phase, cracks = 0, below }) => (
         <div key={id} className="hub-foe" data-id={id}>
           <h2 className="boss__name" data-phase={phase}>
             {phase ? (
@@ -76,6 +78,7 @@ export function LordBar({ foes, label, short, leaving, stages, line, children }:
           <Meter label={health} className="meter--boss" value={hp} text={text} trail />
           <Cracks count={cracks} />
           {stages && <i className="boss__stages" style={{ '--stages': stages.of } as CSSProperties} />}
+          {below}
         </div>
       ))}
       <p className="boss__line">
