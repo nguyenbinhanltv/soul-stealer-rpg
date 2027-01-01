@@ -13,6 +13,7 @@ import type { RunRecord } from '../engine/record';
 import { settingsOf, type Chosen, type Settings } from '../engine/settings';
 import type { Leg } from '../engine/course';
 import { BLANK, type SoulRecord } from '../engine/souls';
+import type { Midway } from '../engine/midway';
 import type { Balance } from '../engine/reels';
 import type { Step } from '../engine/pairs';
 import type { Worth } from '../engine/worth';
@@ -190,8 +191,8 @@ export interface HudState {
   rankNext: number;
   /** What rank and tempering have made of his strength; 1 at the start. */
   power: number;
-  /** `cracks`: how often breakers have split its stone; `open`: a dash would cut it now. */
-  boss: { kind: LordKind | null; name: string; epithet: string; hp: number; phase: 1 | 2; cracks: number; open: boolean; art: { name: string; meaning: string } | null; balance?: Balance | null } | null;
+  /** `cracks`: how often breakers have split its stone; `open`: a dash would cut it now; `roars`: nothing touches it now. */
+  boss: { kind: LordKind | null; name: string; epithet: string; hp: number; phase: 1 | 2; cracks: number; open: boolean; art: { name: string; meaning: string } | null; balance?: Balance | null; midway?: Midway; roars?: boolean } | null;
   biome: BiomeId;
   omen: OmenId | null;
   /** During an eclipse: he stands in the light of the one lantern that burns. */

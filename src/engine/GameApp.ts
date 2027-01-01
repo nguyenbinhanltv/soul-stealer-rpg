@@ -85,6 +85,7 @@ import { SeasonChoice } from './seasonChoice';
 import { readChosen, settingsOf, SHARE, writeChosen, type Chosen, type Settings } from './settings';
 import { Ledger, Recent, windupsOf } from './ledger';
 import { opensVows, readVows, writeVows } from './vows';
+import { isRoaring, midwayOf, WORTH } from './midway';
 import { readRecords, surpasses, writeRecord, type Records, type RunRecord } from './record';
 import { balanceOf } from './reels';
 import { swellOf } from './swells';
@@ -2191,6 +2192,8 @@ export class GameApp implements GameCommands {
     const last = (host?.kneels ?? 0) > 0;
     const balance = flags.reels ? alike(this.hud.get().boss?.balance ?? null, balanceOf(host)) : null;
     if (balance?.state === 'stands' && balance.share > 0.2) this.explain('reels');
+    const midway = flags.midway && boss ? midwayOf(boss) : undefined;
+    if (midway === 'near' && (balance?.state === 'stands' || balance?.state === 'close') && balance.share >= WORTH) this.explain('midway');
     // Not in the moment in which he takes it: there is enough to be read then.
     if (guard.lords.length > 0 && guard.restLeft === 0) this.explain('guard');
     if (issen && !last) this.explain('issen');
@@ -2254,7 +2257,7 @@ export class GameApp implements GameCommands {
       rankFloor: rank.floor,
       rankNext: rank.next,
       power: lastingPower(rank) * (this.sim.state.school ? this.sim.state.school.stats.power / 100 : 1),
-      boss: boss && keep(current.boss, { kind: host && isLord(host.kind) ? host.kind : null, name: boss.name, epithet: boss.epithet, hp: boss.hp / boss.maxHp, phase: boss.phase, cracks: host?.wounds ?? 0, open: issen && host?.anim === 'stagger', art: drawing ? boss.art : null, balance }),
+      boss: boss && keep(current.boss, { kind: host && isLord(host.kind) ? host.kind : null, name: boss.name, epithet: boss.epithet, hp: boss.hp / boss.maxHp, phase: boss.phase, cracks: host?.wounds ?? 0, open: issen && host?.anim === 'stagger', art: drawing ? boss.art : null, balance, midway, roars: flags.midway && isRoaring(host) }),
       biome: this.season.shown,
       omen: omen?.id ?? null,
       lit: omen?.lit ?? false,
