@@ -348,6 +348,13 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 | Lightning has a voice of its own, told apart from the other four by its colour | `tests/tells.test.ts` |
 | In the real page the hum of a bolt is loudest within a tenth of a second of the strike | `node scripts/verify/tower-overhead.mjs` |
 
+**`regrip`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| A fight that was stopped goes on as soon as he walks or presses something, and without that after 1.5 seconds | `tests/regrip.test.ts` |
+| In the real page, with a finger and with keys: it starts within 0.15 seconds of the touch, nothing waits while nobody is about, and the ring is gone once it goes on | `node scripts/verify/tower-regrip.mjs` |
+
 **`layers`**
 
 | What has to hold | What shows it |
