@@ -12,7 +12,7 @@ import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { Worker } from 'node:worker_threads';
 import { deflateRawSync } from 'node:zlib';
-import { chromium } from 'playwright';
+import { launchTowerBrowser } from './tower-browser.mjs';
 import { build, preview } from 'vite';
 import { graphics } from './memory.mjs';
 
@@ -58,7 +58,7 @@ const [{ output }] = [
         resolveId: (id) => (id.endsWith(entry) ? '\0' + entry : null),
         load: (id) =>
           id === '\0' + entry
-            ? `export { botFor } from '${resolve('tests/bot.ts').replaceAll('\\', '/')}'; export { outcomeOf } from '${resolve('src/game/replay.ts').replaceAll('\\', '/')}'; export { lordOf } from '${resolve('src/game/signs.ts').replaceAll('\\', '/')}';`
+            ? `export { botFor } from '${resolve('tests/bot.ts').replaceAll('\\', '/')}'; export { outcomeOf } from '${resolve('src/game/replay.ts').replaceAll('\\', '/')}'; export { pondLord } from '${resolve('src/game/workshops/route.ts').replaceAll('\\', '/')}';`
             : null,
       },
     ],
@@ -291,9 +291,9 @@ async function lords() {
     await page.evaluate(
       ({ biome, calling, kind, pictured }) => {
         const { app, sim } = window.__HON_KIEM__;
-        const floor = kind === 'warden' ? 5 : 10;
+        const floor = kind === 'warden' ? 5 : 15;
         let seed = 1;
-        while (window.Players.lordOf(seed, floor) !== kind) seed++;
+        while (window.Players.pondLord(seed, floor) !== kind) seed++;
         app.start();
         sim.startRun({ seed, biome, calling });
         sim.debug.gotoWave(floor);
@@ -518,7 +518,7 @@ async function long() {
 }
 
 try {
-  browser = await chromium.launch({ executablePath: process.env.CHROMIUM, args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
+  browser = await launchTowerBrowser();
   const all = { open: opens, lost, keys, lords, tapes, long };
   for (const part of parts) {
     const from = Date.now();

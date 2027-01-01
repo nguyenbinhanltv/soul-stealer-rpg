@@ -353,6 +353,9 @@ export interface SurgeState {
 }
 
 export interface EnemyState {
+  workshopRole?: import('./workshops/types').Role;
+  workshopElite?: boolean;
+  workshopCast?: number;
   id: number;
   kind: EnemyKind;
   x: number;
@@ -1150,6 +1153,7 @@ export interface SealState {
 }
 
 export interface SimState {
+  workshop?: import('./workshops/types').Workshop;
   school?: import('./schoolBuild').School;
   /** Last resolved sword volume in world units, for the inspector only. */
   contact: { tick:number; x:number; z:number; facing:number; range:number; halfWidth:number; halfAngle:number };
@@ -1271,7 +1275,7 @@ export type GameEvent =
   | { type: 'guardRise'; kind: LordKind; x: number; z: number; facing: number }
   | { type: 'guardPass'; fromX: number; fromZ: number; x: number; z: number; facing: number; count: number }
   | { type: 'guardStrike'; kind: LordKind; x: number; z: number; facing: number; count: number }
-  | { type: 'kill'; enemyId: number; kind: EnemyKind; x: number; y: number; z: number; trait: EliteTrait | null }
+  | { type: 'kill'; enemyId: number; kind: EnemyKind; workshopRole?: import('./workshops/types').Role; x: number; y: number; z: number; trait: EliteTrait | null }
   /** An aegis has fallen, and its shield with it. */
   | { type: 'wardBreak'; x: number; z: number; radius: number }
   | { type: 'core'; x: number; y: number; z: number; radius: number; duration: number }
@@ -1355,7 +1359,7 @@ export type GameEvent =
   | { type: 'dodge'; x: number; z: number }
   /** That dodge came at the last moment, and the pond goes still. */
   | { type: 'still'; x: number; z: number; duration: number }
-  | { type: 'playerHit'; by: Bane; damage: number; dirX: number; dirZ: number }
+  | { type: 'playerHit'; by: Bane; damage: number; dirX: number; dirZ: number; workshopMove?: import('./workshops/types').Move; workshopFoe?: import('./workshops/types').CraftFoe }
   | { type: 'playerHeal'; amount: number }
   /** The mail has taken this much of a blow, and has this much left. */
   | { type: 'mailStruck'; kept: number; left: number }
@@ -1505,6 +1509,10 @@ export type GameEvent =
   | { type: 'biome'; biome: BiomeId; omen: OmenId | null; x: number; z: number; passage: boolean };
 
 export interface RunOptions {
+  /** Read a pre-expansion save or train a pond encounter. Never comes from a board tape. */
+  pondOnly?: boolean;
+  /** Local climb from a previous release or a sandbox lesson. Never selected by leaderboard replay. */
+  workshop?: import('./workshops/types').WorkshopOptions;
   seed?: number;
   biome?: BiomeId;
   arms?: ArmsId;

@@ -51,6 +51,8 @@ void main() {
 
 const FRAGMENT = /* glsl */ `
 uniform sampler2D uBroken;
+uniform sampler2D uPress;
+uniform bool uCut;
 uniform vec3 uKey;
 uniform vec3 uKeyDir;
 uniform vec3 uHemi;
@@ -64,7 +66,11 @@ varying float vAge;
 varying float vLeft;
 void main() {
   vec2 at = clamp(vUv, 0.004, 0.996);
-  vec4 map = texture2D(uBroken, (vCell.xy + vec2(at.x, 1.0 - at.y)) * 0.5);
+  vec2 cell = vec2(at.x, 1.0 - at.y);
+  vec2 sheet = (vCell.xy + cell) * 0.5;
+  vec4 map;
+  if (uCut && vCell.y > 0.5) map = texture2D(uPress, cell);
+  else map = texture2D(uBroken, vec2(sheet.x, uCut ? cell.y : sheet.y));
   float worn = texture2D(uNoise, vWorld * 0.31).r;
   // It runs outwards faster than one can see, and in the end it closes piece by piece instead of fading.
   float here = 1.0 - smoothstep(-0.05, 0.0, length(vFar) - 0.8 * (0.25 + vAge / vCell.w));
@@ -94,21 +100,25 @@ export type Gives = { way: number; size: number; life: number; delay?: number; s
 export class Broken<K extends string = string> {
   private readonly batch: RingBatch;
   private readonly map: IUniform<Texture | null> = { value: null };
+  private readonly press: IUniform<Texture | null> = { value: null };
+  private readonly cut = { value: false };
   private now = 0;
 
   constructor(ctx: Pick<RenderContext, 'scene'>, { uNoise, uNow, uKey, uKeyDir, uHemi }: Record<string, IUniform>, private readonly breaks: Readonly<Record<K, Break>>, capacity = 24) {
     this.batch = new RingBatch(ctx.scene, {
       name: 'broken',
       shape: new PlaneGeometry(1, 1),
-      material: effectMaterial('broken', { uNoise, uNow, uKey, uKeyDir, uHemi, uBroken: this.map }, VERTEX, FRAGMENT),
+      material: effectMaterial('broken', { uNoise, uNow, uKey, uKeyDir, uHemi, uBroken: this.map, uPress: this.press, uCut: this.cut }, VERTEX, FRAGMENT),
       layout: LAYOUT,
       capacity,
       order: ORDER.scar,
     });
   }
 
-  wear(map: Texture) {
+  wear(map: Texture, press?: Texture) {
     this.map.value = map;
+    this.press.value = press ?? map;
+    this.cut.value = !!press;
   }
   setTime(now: number) {
     this.now = now;

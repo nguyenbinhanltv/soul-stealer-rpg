@@ -106,6 +106,63 @@ describe('the pictures', () => {
     h.dispose();
     expect(close).toHaveBeenCalledTimes(2);
   });
+  it.each([false, true])('keeps all three impact cells at native resolution and closes each bitmap once, crop failure %s', async (fail) => {
+    answers(true);
+    const h = heavy();
+    const wear = vi.spyOn(h.broken, 'wear');
+    const images: { width: number; height: number; close: ReturnType<typeof vi.fn> }[] = [];
+    vi.stubGlobal('createImageBitmap', async (_: unknown, _x: unknown, y?: number, width = 2048, height = 2048) => {
+      if (fail && y === 1024) throw new Error('crop unavailable');
+      const image = { width, height, close: vi.fn() };
+      images.push(image);
+      return image;
+    });
+    h.wear(true);
+    await later();
+    expect(h.ready).toBe(true);
+    const [a,b] = wear.mock.calls[0];
+    expect(a.image).toMatchObject({width:2048,height:fail ? 2048 : 1024});
+    if (fail) expect(b).toBeUndefined();
+    else expect(b!.image).toMatchObject({width:1024,height:1024});
+    expect(images.filter(i=>i.close.mock.calls.length)).toHaveLength(1);
+    h.dispose();
+    for (const image of images) expect(image.close).toHaveBeenCalledTimes(1);
+  });
+  it('releases the loaded half of a pair if its other sheet fails', async () => {
+    const { close, fetched } = answers(true), h = heavy();
+    fetched.mockRejectedValueOnce(new Error('offline'));
+    h.wear(true);
+    await later();
+    expect(h.ready).toBe(false);
+    expect(close).toHaveBeenCalledTimes(1);
+    h.dispose();
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+  it('parks only the GPU copies after the last burst, then dresses from the same sheets', async () => {
+    const { close, fetched } = answers(true), here = stage(), h = new Heavy(here.ctx, {});
+    const wear = vi.spyOn(h.smoke, 'wear');
+    h.wear(true);
+    await later();
+    const texture = wear.mock.calls[0][0];
+    const drop = vi.spyOn(texture, 'dispose');
+    const version = texture.version;
+    h.flush();
+    expect(shown(here.scene)).not.toHaveLength(0);
+    h.wear(false);
+    expect(drop).not.toHaveBeenCalled();
+    h.flush();
+    h.wear(false);
+    h.wear(false);
+    expect(drop).toHaveBeenCalledTimes(1);
+    expect(texture.version).toBe(version + 1);
+    expect(close).not.toHaveBeenCalled();
+    h.wear(true);
+    expect(h.ready).toBe(true);
+    expect(fetched).toHaveBeenCalledTimes(2);
+    expect(wear).toHaveBeenCalledTimes(1);
+    h.dispose();
+    expect(close).toHaveBeenCalledTimes(2);
+  });
   it('are asked for again where they did not come, but not on every frame', async () => {
     const { fetched } = answers(false),
       h = heavy(),

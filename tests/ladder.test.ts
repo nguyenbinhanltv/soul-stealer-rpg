@@ -1,4 +1,5 @@
 /** The player's side of the leaderboard, against a real board server that now and then cannot be reached. */
+import { getEventListeners } from 'node:events';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -95,6 +96,23 @@ function visit(receipts?: Receipts) {
   const ready = () => vi.waitFor(() => expect((ladder as unknown as { tickets: { usual: object | null } }).tickets.usual).not.toBeNull(), { timeout: 20_000, interval: 5 });
   return { hud, ladder, until, ready };
 }
+
+it('releases each replay poll after its timeout and cancels a pending one on disposal', async () => {
+  const ladder = new Ladder(new HudStore(), false);
+  const polling = ladder as unknown as { rest(ms: number): Promise<void>; abort: AbortController };
+  const listeners = () => getEventListeners(polling.abort.signal, 'abort').length;
+  for (let n = 0; n < 15; n++) {
+    await polling.rest(100);
+    expect(listeners()).toBe(0);
+  }
+  const last = polling.rest(30_000);
+  expect(listeners()).toBe(1);
+  ladder.dispose();
+  await last;
+  expect(listeners()).toBe(0);
+  await polling.rest(30_000);
+  expect(listeners()).toBe(0);
+});
 
 /** He stands still until he falls. */
 function play(ladder: Ladder, clock: { now: number }, seed?: number, calling: CallingId = 'sword', vows: readonly OathId[] = []) {
@@ -489,7 +507,7 @@ it('notices that the game has moved on, and asks for no name in vain', async () 
   expect(hud.get().entry).toEqual({ state: 'refused', reason: 'rules', again: false });
 });
 
-it('is told that there are newer rules, and that only the swordsman may go on by the old ones', async () => {
+it('finishes a ticket already issued before the new rules and rejects fresh requests for the old course', async () => {
   const { clock, shelf } = await openBoard();
   const { hud, ladder, ready, until } = visit();
   await ready();
@@ -502,6 +520,10 @@ it('is told that there are newer rules, and that only the swordsman may go on by
   await ready();
   play(ladder, clock);
   await until(({ entry, renewed }) => entry.state === 'placed' && renewed);
+  await ready();
+  play(ladder, clock);
+  await until(({ entry }) => entry.state === 'refused');
+  expect(hud.get().entry).toMatchObject({ state: 'refused', reason: 'rules' });
   await ready();
   play(ladder, clock, undefined, 'seal');
   await until(({ entry }) => entry.state === 'refused');

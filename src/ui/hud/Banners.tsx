@@ -7,9 +7,10 @@ import { useEffect, useReducer, type Dispatch } from 'react';
 import { useVoice } from '../voice';
 import { inWords } from '../notices';
 import { Brush } from '../parts/Brush';
-import { hud, type HudBanner } from '../store';
+import { hud, useHud, type HudBanner } from '../store';
 import { afterReading } from '../reading';
 import { needs } from './queue';
+import { useWorkshopBanner } from '../tower/WorkshopFight';
 
 type Kind = HudBanner['kind'];
 
@@ -88,6 +89,7 @@ interface BannerProps {
 function Banner({ banner, className, dispatch }: BannerProps) {
   const { id, kind, title, sub } = banner;
   const t = useVoice();
+  const workshop = useWorkshopBanner(t, kind);
   const hold = HOLD_MS[kind];
   useEffect(() => {
     const timer = setTimeout(() => dispatch({ type: 'expire', id }), hold);
@@ -101,17 +103,19 @@ function Banner({ banner, className, dispatch }: BannerProps) {
   return (
     <div className={className} data-kind={kind} style={{ animationDuration: `${hold}ms` }}>
       {BRUSHED.has(kind) && <Brush />}
-      <p className={`${className}__title display`} lang={VIETNAMESE.has(kind) ? 'vi' : undefined}>
-        {inWords(t, title)}
+      <p className={`${className}__title display`} lang={!workshop && VIETNAMESE.has(kind) ? 'vi' : undefined}>
+        {workshop?.title ?? inWords(t, title)}
       </p>
-      <p className={className === 'headline' ? 'headline__sub display-italic' : 'note__sub'}>{inWords(t, sub)}</p>
+      <p className={className === 'headline' ? 'headline__sub display-italic' : 'note__sub'}>{workshop?.sub ?? inWords(t, sub)}</p>
     </div>
   );
 }
 
 export function Headline({ banner, dispatch }: { banner: HudBanner | null; dispatch: Dispatch<Action> }) {
+  // Once control returns the health bar carries the name and hint. Leave the first attack visible.
+  const inCombat = useHud((s) => !!s.workshop?.site && !!s.boss && !s.entrance);
   return (
-    <div className="headlines" aria-hidden="true">
+    <div className="headlines" aria-hidden="true" style={inCombat && banner && BRUSHED.has(banner.kind) ? { visibility: 'hidden' } : undefined}>
       {banner && <Banner key={banner.id} banner={banner} className="headline" dispatch={dispatch} />}
     </div>
   );
@@ -130,11 +134,12 @@ export function Notes({ banners, dispatch }: { banners: readonly HudBanner[]; di
 /** The spoken version, for screen readers. */
 export function Announcer({ banner }: { banner: HudBanner | null }) {
   const t = useVoice();
+  const workshop = useWorkshopBanner(t, banner?.kind);
   return (
     <div className="sr-only" role="status">
       {banner && (
         <p key={banner.id}>
-          {inWords(t, banner.title)}. {inWords(t, banner.sub)}.
+          {workshop?.title ?? inWords(t, banner.title)}. {workshop?.sub ?? inWords(t, banner.sub)}.
         </p>
       )}
     </div>

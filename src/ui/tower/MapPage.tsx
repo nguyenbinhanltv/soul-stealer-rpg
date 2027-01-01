@@ -15,6 +15,8 @@ import { useHud, type GameCommands } from '../store';
 import { useVoice } from '../voice';
 import { gatesOf, wayOf, type Gate, type Stretch } from './course';
 import type { Place } from './place';
+import { ROLES } from '../../game/workshops/types';
+import { CraftMark } from './WorkshopScroll';
 
 /** A name with its meaning in brackets, for whoever does not read the name. */
 const withMeaning = (name: string, meaning: string) => (meaning ? `${name} (${meaning})` : name);
@@ -193,7 +195,51 @@ function Gates() {
   );
 }
 
+/** Read the actual itinerary. The pond's usual five-lord rotation cannot predict the expanded route. */
+function WorkshopMap() {
+  const t = useT('tower');
+  const course = useHud((s) => s.course);
+  const current = useHud((s) => s.workshop);
+  const wave = useHud((s) => s.wave);
+  const site = current?.site;
+  const phase = useHud((s) => s.boss?.phase);
+  const rehearsal = !!current?.start.site;
+  return (
+    <section className="settings__part">
+      <h3 className="menu__label">{t('workshops.atlas')}</h3>
+      {site && (
+        <div className="atelier__lesson">
+          <span className="display">{t(`workshops.${site}`)}</span>
+          <p>{current?.ready ? t('workshops.loan') : phase === 2 ? t(`workshops.${site}Second`) : t(`workshops.${site}Hint`)}</p>
+          <p className="page-soft">{rehearsal ? t('workshops.practiceOnly') : t(`workshops.${site}Goal`)}</p>
+        </div>
+      )}
+      <ol className="atelier__route" aria-label={t('workshops.trail')}>
+        {course.map(({ site, season, omen, lord }, index) => {
+          const first = index * WAVES_PER_ZONE + 1;
+          const last = first + WAVES_PER_ZONE - 1;
+          if (first > wave || (rehearsal && wave > last)) return null;
+          const from = first + (rehearsal ? (current?.start.step ?? 1) - 1 : 0);
+          const to = Math.min(wave, last);
+          return (
+            <li key={first} aria-current={to === wave ? 'step' : undefined}>
+              {site ? <CraftMark site={site} /> : <Icon name={season} />}
+              <div>
+                <p className="display">{t(`workshops.${site ?? 'pond'}`)} · {from === to ? t('workshops.step', { n: to }) : t('pages.floors', { from, to })}</p>
+                <p className="page-soft">{t(`glossary.${season}`)} · {omen ? withMeaning(OMENS[omen].name, omenIn(t, omen)) : t('pages.clear')}</p>
+                {lord && <p>{site ? t(`workshops.${ROLES[site][2]}`) : foeIn(t, lord)}</p>}
+              </div>
+            </li>
+          );
+        }).reverse()}
+      </ol>
+    </section>
+  );
+}
+
 export function MapPage({ game, place }: { game: GameCommands; place: Place }) {
   const duel = useHud((s) => s.duel);
+  const workshop = useHud((s) => !!s.workshop);
+  if (place !== 'title' && workshop) return <WorkshopMap />;
   return place !== 'title' && duel ? <Gates /> : <Climb game={game} place={place} />;
 }

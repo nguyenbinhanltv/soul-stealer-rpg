@@ -46,11 +46,11 @@ describe('the bamboo grove', () => {
     const events = field.run(SETTLED);
     expect(only(events, 'bambooRise')).toHaveLength(stalks.length);
     expect(stalks.every(({ age }) => age >= grows)).toBe(true);
-    for (const wave of [7, 9, 12]) {
+    for (const wave of [12, 14, 22]) {
       field.sim.debug.gotoWave(wave);
       expect(field.state.grove.stalks, `wave ${wave}`).toHaveLength(15);
     }
-    for (const wave of [3, 6, 8, 11]) {
+    for (const wave of [3, 6, 7, 8, 9, 11, 17, 19]) {
       field.sim.debug.gotoWave(wave);
       expect(field.state.grove.stalks, `wave ${wave}`).toHaveLength(0);
     }
@@ -58,7 +58,7 @@ describe('the bamboo grove', () => {
 
   it('stands clear of everything else in the pond, and never between him and the eye', () => {
     for (let seed = 0; seed < 60; seed++) {
-      for (const { x, z, height } of grown(seed, seed % 2 ? 2 : 7).state.grove.stalks) {
+      for (const { x, z, height } of grown(seed, seed % 2 ? 2 : 12).state.grove.stalks) {
         expect(Math.hypot(x, z)).toBeLessThan(ARENA.radius - 1);
         expect(z).toBeLessThan(0.2);
         expect(height).toBeGreaterThanOrEqual(GROVE.height[0]);
