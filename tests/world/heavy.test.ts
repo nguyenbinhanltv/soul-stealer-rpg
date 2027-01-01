@@ -153,13 +153,13 @@ it.each([['the fists', () => new Heavy(place.ctx, {}), 4], ['the array master', 
 });
 
 describe.each(names)('%s', (name) => {
-  // What the flag `shine` adds to it in the open world stands in shine.test.ts. A fight between players goes without.
-  it.each([false, true])('is dust and stone, and against another player (%s) no line and no light in the air', (duels) => {
-    const { broken, most, rocks, smoke } = run(all[name], { duels });
+  // What the flag `shine` adds to it stands in shine.test.ts.
+  it.each([true, false])('is dust and stone, and without `shine` (%s) no line and no light in the air', (shine) => {
+    const { broken, most, rocks, smoke } = run(all[name], { shine });
     expect(smoke.length).toBeGreaterThan(1);
     expect(broken.length).toBeGreaterThan(0);
     expect(rocks.length).toBeGreaterThan(0);
-    if (duels) expect([most('arcs'), most('glints'), most('inks')]).toEqual([0, 0, 0]);
+    if (!shine) expect([most('arcs'), most('glints'), most('inks')]).toEqual([0, 0, 0]);
     else expect(most('inks')).toBe(0);
   });
   it('has the colour of the ground', () => {

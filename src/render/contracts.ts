@@ -7,6 +7,7 @@ import type { Environment } from './environment';
 import type { PassMeter } from './meter';
 import type { Stage } from './stage';
 import type { TowerLens } from './towerLens';
+import type { Limb } from './vfx/phantomArm';
 
 /**
  * Objects are drawn by the main camera on layer 0. Those that should also show
@@ -173,8 +174,9 @@ export interface Stages {
 }
 
 export interface RenderContext {
-  /** What only the picture knows of him: whether he is a man or a woman. Not set is what everybody saw before there was a choice. */
-  readonly self?: { body?: BodyId };
+  /** What only the picture knows of him: whether he is a man or a woman, which is not set if there was no choice yet, and the body that is
+   * seen of him, for whatever takes its shape from it. */
+  readonly self?: { body?: BodyId; limb?: Limb };
   waitingFor?: (name: string) => boolean;
   selectReflection?: (view: import('three').Frustum | null) => void;
   readonly renderer: WebGLRenderer;
