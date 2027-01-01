@@ -21,7 +21,7 @@ export interface Practice {
 export function rehearse(sim: Sim, { seed=321, wave, biome, blade, safe, holdDash, pattern, bond, formation, arts }: Practice): void {
   // A fixed non-daily seed makes repeated trials comparable. Even a standard
   // loadout always goes through debug, invalidating the local tape.
-  sim.startRun({ seed, biome });
+  sim.startRun({ seed, biome, pondOnly: true });
   sim.debug.gotoWave(pattern ? 5 : wave);
   if (arts) sim.debug.arts();
   sim.debug.drill(pattern, formation);

@@ -63,6 +63,18 @@ const WIND: Record<BiomeId, readonly [level: number, pitch: number]> = {
 /** Level of the rain in a storm. */
 const RAIN = 0.05;
 
+// A sluice, fired clay, a wooden clapper and the bronze drum. All use the
+// existing effects bus so turning music down never silences these actions.
+type WorkshopEffect = NonNullable<NonNullable<SimState['workshop']>['effect']>;
+const WORKSHOP_CUES: Record<WorkshopEffect['type'], Cue> = {
+  wash: { sound: 'dash', rate: 0.67, gain: 0.82 },
+  break: { sound: 'frost', rate: 1.38, gain: 0.76 },
+  turn: { sound: 'rim', rate: 0.83, gain: 1.2 },
+  ring: { sound: 'taiko', rate: 1.12, gain: 1.1 },
+  hit: { sound: 'stomp', rate: 1.36, gain: 0.64 },
+  stamp: { sound: 'bell', rate: 1.41, gain: 1.2 },
+};
+
 /** Loudest point of the wind, and how long it blows, when a season passes at the end of a zone or is only switched. */
 const GUST = [0.34, 3.3] as const;
 const BREATH = [0.14, 2.2] as const;
@@ -129,6 +141,7 @@ export class Soundscape {
   private mark = 0;
   private readonly foils = new Foils();
   private tick = 0;
+  private workshopCue = 0;
 
   constructor(private volume: SoundLevel = 'full') {
     for (const type of GESTURES) window.addEventListener(type, this.wake, { signal: this.abort.signal, passive: true });
@@ -219,6 +232,17 @@ export class Soundscape {
 
   /** Once per frame: lays down the next notes and follows the season. */
   update(sim: Readonly<SimState>): void {
+    // The effect stays visible for several ticks. Consume its number even
+    // while sound is muted, so it can never repeat on the next frame.
+    const shop = sim.workshop;
+    const cue = shop?.cue ?? 0;
+    if (cue !== this.workshopCue) {
+      this.workshopCue = cue;
+      const impact = shop?.effect;
+      if (shop && impact && impact.until > shop.clock && !this.paused && !this.asleep && this.volume !== 'off') {
+        this.effect({ ...WORKSHOP_CUES[impact.type], x: impact.x }, sim.player.x, sim.biome);
+      }
+    }
     const { mixer } = this;
     if (!mixer || mixer.context.state !== 'running') return;
     if (flags.overhead) this.listen(sim);

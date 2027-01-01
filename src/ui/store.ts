@@ -29,6 +29,30 @@ import type { Reason, Seen } from '../world/crafts/craft';
 import type { Group, Stop } from './hub/way';
 import type { Told } from './notices';
 import type { TowerPage } from './towerPages';
+import type { Role, Site, Workshop } from '../game/workshops/types';
+
+/** A named site is a lesson. A null site in a saved start is a pre-integration local climb. */
+export interface WorkshopStart {
+  site: Site | null;
+  step: number;
+  seed: number;
+  biome: BiomeId;
+  calling: CallingId;
+  demo?: boolean;
+}
+
+export interface WorkshopHud {
+  /** A main Tower visit keeps the ordinary pause, death, archive and ladder flows. */
+  main?: boolean;
+  start: WorkshopStart;
+  site: Site | null;
+  role?: Role;
+  elite?: boolean;
+  ready?: boolean;
+  feedback?: Workshop['feedback'];
+  ticks?: number;
+  complete?: boolean;
+}
 
 /** `dead` is the end of a run, `verdict` that of a duel, `picture` a run that waits while he paints. */
 export type Screen = 'replay' | 'loading' | 'title' | 'record' | 'playing' | 'paused' | 'picture' | 'dead' | 'verdict' | 'error';
@@ -101,6 +125,9 @@ export interface FightSample {
 
 export interface HudState {
   screen: Screen;
+  workshop?: WorkshopHud | null;
+  workshopResume?: (WorkshopStart & { previousRules?: boolean }) | null;
+  workshopStamps?: readonly Site[];
   sandboxOpen: boolean;
   stance?: 'Edge'|'Guard';
   practice: Practice | null;
@@ -251,7 +278,7 @@ export interface HudState {
   swornMixed: boolean;
   /** The board has one for each season, and says when they are. */
   seasons: boolean;
-  /** The board plays by newer rules than this page, and counts only the swordsman's runs by the old ones. */
+  /** The board uses a different rules bundle. A fresh ranked run requires the current version. */
   renewed: boolean;
   banner: HudBanner | null;
   /** What brought him down in the last run. */
@@ -432,6 +459,8 @@ export function useHud<T>(select: (state: HudState) => T): T {
 
 /** What the interface can ask of the game. */
 export interface GameCommands {
+  startWorkshop?(options: WorkshopStart): void;
+  resumeWorkshop?(): void;
   /** For the screens that bring the Tower of this browser and that of the account together, and `soon` for any that has
    * changed something of it. Missing without the switch. */
   readonly tower?: Pick<TowerLink, 'unasked' | 'asked' | 'confirm' | 'decline' | 'guest' | 'confirmGuest' | 'undo' | 'choose' | 'sync' | 'soon'>;

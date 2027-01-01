@@ -118,10 +118,12 @@ describe('the choice', () => {
     await before.leave();
   });
 
-  it('says before a run that whoever is not the swordsman needs the new version for the board', async () => {
+  it('warns all three callings before starting on an outdated course', async () => {
     const page = await stage(() => h(Outdated, { className: 'x' }));
     const says = async (patch: Partial<HudState>) => (await show(patch), page.text());
-    expect([await says({ calling: 'seal' }), await says({ calling: 'sword', renewed: true })]).toEqual(['', '']);
+    expect(await says({ calling: 'seal' })).toBe('');
+    expect(await says({ calling: 'sword', renewed: true })).toContain('Runs as a Swordsman reach the leaderboard only with that one.');
+    expect(await says({ calling: 'seal' })).toContain('Runs as a Seal Master reach the leaderboard only with that one.');
     expect(await says({ calling: 'fist' })).toBe('The game has a new version. Runs as a Brawler reach the leaderboard only with that one. Load the new version');
     expect(await says({ outdated: true })).toContain('Runs no longer reach the leaderboard.');
     await page.leave();

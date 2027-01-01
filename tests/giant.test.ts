@@ -4,7 +4,7 @@ import { strikeEnemy } from '../src/game/combat';
 import { ARENA, ENEMIES, GIANT, GUARD, ISSEN, LAST, OBSTACLES, PLAYER, TICK } from '../src/game/config';
 import { isAtGap, pin, sweepsBy, type GiantMind } from '../src/game/enemies/giant';
 import { covers } from '../src/game/hazards';
-import { lordOf } from '../src/game/signs';
+import { pondLord } from '../src/game/workshops/route';
 import type { AttackId, CageState, GameEvent } from '../src/game/types';
 import type { Enemy, World } from '../src/game/world';
 import { Finale } from '../src/render/finale';
@@ -54,9 +54,9 @@ const cut = (meeting: Meeting) => {
 
 describe('Vạn Cốt', () => {
   it('rises in his own place, whatever the seed has thought of, and takes the head of the wave', () => {
-    const seed = [1, 2, 3, 4, 5, 6].find((candidate) => lordOf(candidate, 10) === 'giant')!;
+    const seed = [1, 2, 3, 4, 5, 6].find((candidate) => pondLord(candidate, 15) === 'giant')!;
     const field = new Field({ waves: true, seed });
-    field.sim.debug.gotoWave(10);
+    field.sim.debug.gotoWave(15);
     const [giant] = field.state.enemies;
     expect(giant).toMatchObject({ kind: 'giant', ...home });
     expect(field.state.boss?.name).toBe(GIANT.name);

@@ -256,7 +256,8 @@ describe('what the music hears', () => {
     const { sim, state } = field;
     expect(sceneOf(state)).toMatchObject({ mood: 'calm', faint: false, ending: null });
     state.seed = 0;
-    for (const [wave, lord] of [[5, 'warden'], [10, 'rival'], [15, 'dragon'], [20, 'giant'], [25, 'fox']] as const) {
+    // The five pond themes still play in the same order, interleaved with the four workshop bosses.
+    for (const [wave, lord] of [[5, 'warden'], [15, 'rival'], [25, 'dragon'], [35, 'giant'], [45, 'fox']] as const) {
       sim.debug.gotoWave(wave);
       field.until(() => state.boss !== null);
       expect(sceneOf(state)).toMatchObject({ mood: 'boss', lord, late: false });

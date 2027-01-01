@@ -45,7 +45,7 @@ function Page({ at, game, touch, place }: { at: Stop<TowerPage>; game: GameComma
     case 'settings':
       return <TowerSettings game={game} touch={touch} place={place} reset={() => game.resetSettings()} />;
     case 'practice':
-      return <PracticePage game={game} place={place} />;
+      return <PracticePage game={game} place={place} tab={at.tab} />;
     case 'saves':
       return <SavesPage game={game} place={place} />;
   }
@@ -68,7 +68,7 @@ export function TowerHub({ game, open, touch, linger }: MenuScreenProps<GameComm
     <Frame
       fight="stops"
       t={t}
-      title={t(titleOf(page))}
+      title={t(page === 'practice' && at?.tab === 'workshops' ? 'workshops.title' : titleOf(page))}
       touch={touch}
       open={open}
       at={at}
