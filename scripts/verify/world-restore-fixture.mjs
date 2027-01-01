@@ -45,7 +45,9 @@ function checkFixture(tables) {
   const towers = ['world_tower', 'world_tower_run', 'world_tower_import', 'world_settings'].map((name) => tables[name].map((row) => JSON.parse(row).account).sort());
   for (const owners of towers) assert.deepEqual(owners, accounts.map((a) => a.id).sort());
   assert.deepEqual(tables.world_tower_link.map((row) => JSON.parse(row).player).sort(), ['player of generated', 'player of tower']);
-  assert(tables.world_term_honour.length === 1 && accounts.some((a) => a.id === JSON.parse(tables.world_term_honour[0]).account));
+  const honours = tables.world_term_honour.map((row) => JSON.parse(row).account);
+  assert(honours.length === 2 && honours.every((id) => accounts.some((a) => a.id === id)));
+  assert.deepEqual(tables.world_browser.map((row) => JSON.parse(row).browser), ['disabled']);
   return person.id;
 }
 

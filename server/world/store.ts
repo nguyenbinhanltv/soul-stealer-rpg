@@ -9,7 +9,7 @@ import { Books, Reader, booksSchema, type Keep } from './books';
 import { askErase, clearJournals, erase, eraseSchema, forgetRest, keepHero, nextErasure } from './erase';
 import { hallSchema, transact, type HallRequest } from './hall';
 import { nearest, shadowOf } from './shadow';
-import { boardOf, judge, leave, rankSchema, standingOf, tidyRanks } from './ranked';
+import { boardOf, evenSchema, evenVersion, judge, leave, rankSchema, standingOf, tidyRanks } from './ranked';
 import { switchesOf, type Switches } from './switches';
 import { calendarOf, climb, seasonsOf, termsSchema, termsVersion, wear } from './terms';
 import { leftToday } from './rewards';
@@ -86,7 +86,7 @@ import {
 } from '../../src/world/build';
 import { origin, type Point } from '../../src/world/shore';
 import { FORMER, VERSION } from '../../src/world/protocol';
-import type { BoardId } from '../../src/world/ranks';
+import type { BoardId, Ladder } from '../../src/world/ranks';
 import { brings, detailOf, joined, readSaid, say, wordsOf, type Detail, type Saying, type Word } from '../../src/world/say';
 import type { Slot } from '../../src/slots';
 import type { GateState, Settlement, ZoneState } from '../../src/world/zone';
@@ -271,6 +271,7 @@ export class WorldStore implements Readonly<Switches> {
     if (this.towers) await this.db.query(towerSchema);
     await this.db.query(tasksSchema);
     await this.db.query(termsSchema);
+    await this.db.query(evenSchema);
     await this.db.query('SET statement_timeout=5000');
     await align(this.db);
     // Snapshot the whole cohort before opening the listener, including dormant heroes. Whoever came after the realm had
@@ -283,7 +284,7 @@ export class WorldStore implements Readonly<Switches> {
       CREATE TABLE IF NOT EXISTS world_opening(
         feature text PRIMARY KEY, at timestamptz NOT NULL DEFAULT now());
       INSERT INTO world_migration(version) SELECT v FROM generate_series(1,${schemaVersion}) v
-        WHERE ${this.towers} OR v<>${towerVersion} UNION VALUES (${boardsVersion}),(${tasksVersion}),(${termsVersion}) ON CONFLICT DO NOTHING`);
+        WHERE ${this.towers} OR v<>${towerVersion} UNION VALUES (${boardsVersion}),(${tasksVersion}),(${termsVersion}),(${evenVersion}) ON CONFLICT DO NOTHING`);
     if (this.flags.includes('realm')) {
       await this.db.query(
         `INSERT INTO world_realm_start(id,xp)
@@ -371,21 +372,21 @@ export class WorldStore implements Readonly<Switches> {
   ranked(id = '') {
     return this.ranks && this.arena(id);
   }
-  standing(id: string) {
-    return this.run(() => standingOf(this.db, id));
+  standing(id: string, of: Ladder = 'own') {
+    return this.run(() => standingOf(this.db, id, of));
   }
   /** Somebody has left a match for the place before it began. */
-  desert(match: string, id: string, opponent: string, calling: Calling) {
+  desert(match: string, id: string, opponent: string, calling: Calling, of: Ladder = 'own') {
     return this.run(async () => {
-      await leave(this.db, match, id, opponent, calling);
-      return standingOf(this.db, id);
+      await leave(this.db, of, match, id, opponent, calling);
+      return standingOf(this.db, id, of);
     });
   }
   /** `term`: of which season, for a page that has the seasons to choose from. */
-  ranking(board: BoardId, page: number | 'mine', me?: string, term?: number) {
+  ranking(board: BoardId, page: number | 'mine', me?: string, term?: number, of: Ladder = 'own') {
     return this.run(async () => {
       const calendar = this.season ? await calendarOf(this.db) : undefined;
-      return { ...(await boardOf(this.db, board, page, me, calendar && term)), ...(calendar?.terms.length && { calendar }) };
+      return { ...(await boardOf(this.db, of, board, page, me, calendar && term)), ...(calendar?.terms.length && { calendar }) };
     });
   }
   /** When the seasons are, for the board server and whoever else asks. Everybody may, so it is read once in a while. */
