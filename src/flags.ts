@@ -87,6 +87,8 @@ export const DEFAULTS = {
   swells: true,
   /** In the Tower a round sign at the edge of the picture shows the way to the great bell when it is time to strike it, and to the boat of the dead. */
   beckons: true,
+  /** In the Tower the middle of a lord's bar lights up before he roars and changes, and it is told that nothing touches him meanwhile. */
+  midway: true,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;

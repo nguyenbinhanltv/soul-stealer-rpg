@@ -51,6 +51,7 @@ const HINTS = {
   dredge: ['counter', BLADES.crush.name],
   beyond: ['beyond', line('notices.beyondName'), 'soon'],
   reels: ['guard', line('notices.reelsName')],
+  midway: ['guard', line('notices.midwayName'), 'soon'],
   lamps: ['ferry', line('notices.lampsName')],
   heat: ['wheel', line('glossary.fervor')],
   swells: ['counter', line('notices.swellsName'), 'soon'],
