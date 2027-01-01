@@ -7,11 +7,14 @@ import type { DuelRecord, Verdict } from '../engine/duels';
 import { TOWER, type Hand } from '../engine/commands';
 import type { PadBrand } from '../engine/gamepad';
 import type { HudSkill } from '../engine/fighters';
+import type { Blow } from '../engine/blow';
 import type { Downfall, Windup } from '../engine/ledger';
 import type { RunRecord } from '../engine/record';
 import { settingsOf, type Chosen, type Settings } from '../engine/settings';
 import type { Leg } from '../engine/course';
 import { BLANK, type SoulRecord } from '../engine/souls';
+import type { Balance } from '../engine/reels';
+import type { Step } from '../engine/pairs';
 import type { ArmsId, Bane, BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, BondId, CallingId, DamageSource, EnemyKind, Exhibit, FormationId, LordKind, OathId, OmenId, VolleyState, WavePhase } from '../game/types';
 import type { BoardView, DailyTrial, Entry, Own } from '../net/ladder';
 import type { TowerLink, TowerState } from '../net/tower';
@@ -44,6 +47,8 @@ export interface HudGift {
   level: number;
   /** The bond it is part of, once that is awake, or would wake. */
   bond: BondId | null;
+  /** Of one that is offered: the pair it is a step towards. */
+  pair?: Step | null;
 }
 
 export interface HudBanner {
@@ -181,7 +186,7 @@ export interface HudState {
   /** What rank and tempering have made of his strength; 1 at the start. */
   power: number;
   /** `cracks`: how often breakers have split its stone; `open`: a dash would cut it now. */
-  boss: { kind: LordKind | null; name: string; epithet: string; hp: number; phase: 1 | 2; cracks: number; open: boolean; art: { name: string; meaning: string } | null } | null;
+  boss: { kind: LordKind | null; name: string; epithet: string; hp: number; phase: 1 | 2; cracks: number; open: boolean; art: { name: string; meaning: string } | null; balance?: Balance | null } | null;
   biome: BiomeId;
   omen: OmenId | null;
   /** During an eclipse: he stands in the light of the one lantern that burns. */
@@ -245,12 +250,16 @@ export interface HudState {
   banner: HudBanner | null;
   /** What brought him down in the last run. */
   downfall: Downfall | null;
+  /** And with which blow, as far as it could be told. */
+  blow: Blow | null;
   /** The inspector is open. `fight` is null as long as it is not. */
   debug: boolean;
   perf: PerfSample;
   fight: FightSample | null;
   /** The fight waits for a model that is still being loaded. */
   awaits: boolean;
+  /** The fight waits for his hand, and where he stands on the screen meanwhile, in hundredths of it. */
+  regrip: { readonly x: number; readonly y: number } | null;
   rewindReady: boolean;
   drill: number;
   offline: boolean;
@@ -368,10 +377,12 @@ export const INITIAL_HUD: HudState = {
   renewed: false,
   banner: null,
   downfall: null,
+  blow: null,
   debug: false,
   perf: { fps: 0, frameMs: 0, scriptMs: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, gpuMemory: { textures: 0, targets: 0, geometry: 0, total: 0, pixels: 0 }, programs: 0, dpr: 1, passes: null },
   fight: null,
   awaits: false,
+  regrip: null,
   rewindReady: false, drill: 0,
   offline: false,
   checkpointNote: '',

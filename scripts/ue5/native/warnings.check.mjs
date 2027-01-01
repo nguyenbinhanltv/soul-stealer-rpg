@@ -28,7 +28,7 @@ it('keeps storm circles, interrupted claws and priority patterns in the web slot
     }
     player.threatId = tick < 55 ? 12 : tick < 92 ? -1 : 46;
     env.patterns = tick > 4;
-    view.update(frame, { telegraphs, player });
+    view.update(frame, { telegraphs, player, enemies: [] });
     const { array, stride } = geometry.attributes.aPlace.data;
     assert.equal(stride, 13);
     const expected = [];

@@ -125,6 +125,7 @@ function Skills({ look: { skills } }: { look: Look }) {
       <h3 className="menu__label">{t('fight.skills')}</h3>
       <ul className="page-gifts">
         {Object.entries(skills).map(([id, skill]) => {
+          if (skill!.trial) return;
           const [name, meaning] = halvesOf(t(skill!.name));
           return (
             <li key={id} className="page-gift">

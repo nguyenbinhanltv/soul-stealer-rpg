@@ -65,6 +65,7 @@ import {
   type Point,
 } from './shore';
 import type { LordKind } from './lords';
+import { say } from './say';
 import type { Slot } from '../slots';
 import { follow, guardAt, perfect } from './timing';
 import { threatened, windup } from './telegraph';
@@ -225,7 +226,7 @@ export function equip(p: Fighter, h: Hero) {
     clearArt(p);
   const craft = craftFor(h);
   // What he has gathered in a fight stays with him, but not with another calling.
-  if (!craft || !p.craft || callingOf(h) !== p.calling) p.craft = craft;
+  if (!craft || !p.craft || craft.still !== p.craft.still || callingOf(h) !== p.calling) p.craft = craft;
   p.hero = h;
   p.calling = callingOf(h);
   p.skilled = enabled(h, 'skills');
@@ -833,6 +834,7 @@ export class Zone {
           if (!alive(f) || !underBamboo(b, s.angle, f)) continue;
           f.combat = this.t + sec(5);
           this.hurt(f, 15);
+          if (!f.hp && !this.challenge) f.fallen = say('tidings.fellBamboo');
         }
     }
   }
@@ -842,7 +844,7 @@ export class Zone {
     return this.targets(p, moves[p.calling].cast).some(m => m.id === p.artState.target);
   }
   /** Whether others follow this one, so that nothing throws it down. */
-  private lord = (m: Mob) => m.kind === 'warden' || !!this.challenge?.chief(m);
+  lord = (m: Mob) => m.kind === 'warden' || !!this.challenge?.chief(m);
   /** Throws it down, if it is no lord. */
   topple(m: Mob) {
     this.stances.fell(m, this.lord(m), this.t);
@@ -1000,13 +1002,14 @@ export class Zone {
       }
       // One without any beats left only waits for the skill that holds it.
       if (r.next !== this.t || r.beat === r.beats) continue;
-      const inside = this.targets(p, r.radius, r);
+      const inside = this.targets(p, r.radius, r),
+        struck = [...inside, ...(ask('beats', this, p, r, inside) ?? [])];
       for (const { family, power } of r.systems) {
         // Whole points add up to the same sum, however many beats it is spread over.
         const upTo = (n: number) => this.whole(power * burnt(n, r.beats) * (r.grown ? grand.beats : 1)),
           amount = upTo(r.beat + 1) - upTo(r.beat);
         // Only the first beat breaks a spell or answers a dodge. A locked gate cracks about as often as under flying blades.
-        for (const m of inside) {
+        for (const m of struck) {
           const held = m.kind === 'gate' && r.beat % array.cracks,
             hit = this.land(m, p, { ...r, family: held ? undefined : family, power: amount, reply: r.beat ? '' : r.reply }, !r.beat);
           if (hit && r.grown) hit.own = 'grand';
@@ -1316,7 +1319,7 @@ export class Zone {
       this.spent(p);
       this.bufferedDash.delete(p);
       p.dead = this.t + sec(8);
-      if (this.areaPreview && cause && !this.challenge) p.fallen = fellTo(cause);
+      if (cause && !this.challenge) p.fallen = fellTo(cause);
       this.deaths++;
       p.souls = 0;
       this.halt(p);

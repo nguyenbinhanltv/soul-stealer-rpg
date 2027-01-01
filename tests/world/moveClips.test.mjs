@@ -30,7 +30,7 @@ it('is drawn with that clip', () => {
   );
   const cuts = ['slash_1 slash_1', 'slash_2 slash_2', 'slash_3 slash_3', 'slash_3n thrust', 'slash_3w whirl', 'dash dash'];
   const ofFists = ['ward ward', 'ward_hold ward_hold', 'ward_hit ward', 'ward_out ward_out', 'quake quake', 'chain_thrust chain_thrust', 'chain_push chain_push', 'chain_whirl chain_whirl'];
-  expect(own).toEqual({ sword: [...cuts, 'cast cast', 'thrust thrust', 'wheel cast', 'myriad myriad', 'issen issen'], fist: [...cuts, 'rush rush', ...ofFists], seal: [...cuts, 'inscribe inscribe', 'shift shift', 'grand grand', 'unseal unseal'] });
+  expect(own).toEqual({ sword: [...cuts, 'cast cast', 'thrust thrust', 'moon slash_2', 'moon_shut cast', 'wheel cast', 'myriad myriad', 'issen issen'], fist: [...cuts, 'rush rush', 'thunder thrust', ...ofFists], seal: [...cuts, 'inscribe inscribe', 'shift shift', 'star inscribe', 'grand grand', 'unseal unseal'] });
   // While his own model is on its way he looks like the ronin, who has none of what is theirs.
   const ronin = (calling, anim) => clipOf({ calling, anim }, has('ronin'));
   expect([ronin('fist', 'rush'), ronin('seal', 'inscribe')]).toEqual(['thrust', 'cast']);
@@ -69,9 +69,13 @@ it('plays a clip in its own time, but for these', () => {
   expect(stretched).toEqual([
     'sword dash: 14 in 12',
     'sword cast: 27 in 18',
+    // These have no clips of their own yet, see the parts below.
+    'sword moon: 24 in 28',
+    'sword moon_shut: 27 in 20',
     // A hand that opens the wheel and lets it go. In between it plays nothing.
     'sword wheel: 27 in 420',
     'fist dash: 14 in 12',
+    'fist thunder: 30 in 24',
     // This one goes round for as long as he stands behind it, and the other is only the end of raising it.
     'fist ward_hold: 96 in 240',
     'fist ward_hit: 24 in 14',
@@ -92,7 +96,16 @@ it('shows no more than a part of these', () => {
       return [`${name} ${which}: ${part.from} to ${part.to} in ${part.takes}`];
     }),
   );
-  expect(parts).toEqual(['sword cast part: 10 to 27 in 18', 'sword wheel part: 0 to 6 in 23', 'sword wheel close: 6 to 27 in 21', 'fist ward_hit part: 8 to 24 in 14']);
+  expect(parts).toEqual([
+    'sword cast part: 10 to 27 in 18',
+    'sword moon part: 0 to 14 in 28',
+    'sword moon_shut part: 6 to 27 in 20',
+    'sword wheel part: 0 to 6 in 23',
+    'sword wheel close: 6 to 27 in 21',
+    'fist thunder part: 0 to 20 in 24',
+    'fist ward_hit part: 8 to 24 in 14',
+    'seal star part: 4 to 30 in 23',
+  ]);
 });
 
 it('goes through a part from the moment the move begins, and to its hit in time where a match announces it', () => {

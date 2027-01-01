@@ -44,6 +44,29 @@ export const skills = {
     },
     feel: { holds: [4, 4] },
   },
+  /** Thốn Lôi: one short blow whose force goes straight through everybody on the way. It clings to the first of them,
+   * and a moment later it thunders where that one is by then, or at its end if it has met nobody. Both blows have the systems of Song Kình, and open Liên Hoàn as that does. */
+  thunder: {
+    button: 'q',
+    ...phases(12, 0, 12),
+    cancelFrom: always,
+    buffer: patient,
+    cooldown: 210,
+    echo: 30,
+    clip: 'thrust',
+    part: { from: 0, to: 20, takes: 24 },
+    rooted: true,
+    stays: true,
+    after: [{ at: 42, name: 'bolt', rate: 0.8, gain: 1.4 }],
+    marks: {
+      hits: [12],
+      trail: [6, 14],
+      sparks: [12],
+      sound: [{ at: 0, name: 'recall', rate: 2.4, gain: 0.35 }, { at: 12, name: 'stomp', rate: 1.15 }],
+      shake: { ...jolt, at: 12, push: 0.12 },
+    },
+    feel: { holds: [5] },
+  },
   /** Hộ Thể. He may walk behind it, let go at any time with a second press, and lets go by himself after three blows. Each of
    * them adds to the time it lasts alone. When he falls or staggers it is gone, with all it has taken. */
   ward: {
@@ -144,6 +167,8 @@ export const out = {
 /** How many he had taken, by how far the blow goes. */
 export const notchesOf = (metres: number) => Math.max(0, Math.min(ward.most, Math.round((metres - out.reach[0]) / (out.reach[1] - out.reach[0]))));
 
+/** Thốn Lôi: how far its blow goes, how far to either side, and how far the thunder reaches around the place it has marked. */
+export const thunder = { reach: 4, half: 0.65, radius: 1.35 } as const;
 /** Địa Chấn: what the first burst and the one after it reach, and how hard they are in first cuts. */
 export const quake = { reach: 2.7, power: 1.6, again: 3.7, after: 1.4 } as const;
 /** It needs 100 blows' worth, which stay with him until he uses them. */
@@ -178,6 +203,8 @@ export const spans: Record<Chain, number> = { chain_thrust: chain.thrust.reach, 
 
 /** How far each has come, as `act` tells it. `begins` is on the first frame. */
 export const stages = {
+  /** It strikes, it thunders, and whoever has struck it is dead before that. */
+  thunder: { begins: 0, strikes: 1, answers: 2, gone: 3 },
   /** It stands, has taken one, two or three blows, and is gone without a blow of its own. While it stands the region says so every
    * half a second, for those who come near only then: `still`, and one more for each blow it has taken. */
   ward: { begins: 0, stands: 1, first: 2, second: 3, third: 4, gone: 5, still: 6 },
@@ -199,6 +226,7 @@ const sounds: Record<keyof typeof stages, readonly (Heard | undefined)[]> = {
     ...[0.62, 0.78, 0.98].map((rate): Heard => ({ at: 0, name: 'catch', rate, gain: 2.6 })),
     { at: 0, name: 'dash', rate: 0.7, gain: 0.5 },
   ],
+  thunder: [...skills.thunder.marks.sound, ...skills.thunder.after],
   ward_out: [undefined, ...skills.ward_out.marks.sound],
   quake: [...skills.quake.marks.sound, ...skills.quake.after],
   chain_thrust: [undefined, ...skills.chain_thrust.marks.sound],
@@ -210,6 +238,7 @@ export const heard = (skill: string, stage = 0) => (skill in sounds ? sounds[ski
 
 const beats = [[1, 10], [2, 18], [3, 26]] as const;
 const sure: Partial<Record<string, readonly (readonly [stage: number, frame: number])[]>> = {
+  thunder: [[stages.thunder.begins, 0], [stages.thunder.strikes, skills.thunder.startup]],
   ward: [[stages.ward.begins, 0], [stages.ward.stands, skills.ward.startup]],
   ward_out: [[stages.ward_out.begins, 0], [stages.ward_out.opens, skills.ward_out.startup]],
   quake: [[stages.quake.begins, 0], [stages.quake.strikes, skills.quake.startup]],
@@ -222,6 +251,7 @@ export const led = (skill: string) => sure[skill];
 /** How the view of whoever does it answers to a stage. `metres`: how far a ward goes that he lets go of. */
 export function felt(skill: string, stage: number, metres = 0) {
   if (skill === 'ward_out' && stage === stages.ward_out.opens) return { ...skills.ward_out.marks.shake, push: out.push[notchesOf(metres)] };
+  if (skill === 'thunder') return stage === stages.thunder.strikes ? skills.thunder.marks.shake : stage === stages.thunder.answers ? { at: 0, seconds: secondsOf(8) } : undefined;
   if (skill === 'quake') return stage === stages.quake.strikes || stage === stages.quake.answers ? skills.quake.marks.shake : undefined;
   return isChain(skill) && stage === 3 ? skills[skill].marks.shake : undefined;
 }
@@ -236,6 +266,8 @@ export const fresh = () => ({
   ward: undefined as { began: number; notches: number; over: boolean } | undefined,
   /** `asked`: he has let go of it himself, and it has not gone off because it was full. */
   out: undefined as { began: number; notches: number; asked: boolean } | undefined,
+  /** Thốn Lôi, whom he aims at until it strikes, where it will thunder once that is known, and what both of its blows are worth. */
+  bolts: [] as { began: number; aims?: string; at?: Point; foe?: string; powers: readonly number[]; reply: string }[],
   /** Everywhere he has struck the ground and it has not answered yet. */
   quakes: [] as { began: number; at: Point }[],
   chain: undefined as { skill: Chain; began: number; family: Family } | undefined,
@@ -290,4 +322,4 @@ export function faced(from: Point, face: number, steers: boolean, foes: Iterable
   return best ? toward(from, best) : face;
 }
 /** How far off he looks for somebody to face when he uses it. Whoever strikes the ground looks at nobody. */
-export const looks = (id: string) => (id === 'ward' ? 6 : id === 'ward_out' ? out.reach[ward.most] : isChain(id) ? spans[id] : 0);
+export const looks = (id: string) => (id === 'thunder' ? thunder.reach + 0.35 : id === 'ward' ? 6 : id === 'ward_out' ? out.reach[ward.most] : isChain(id) ? spans[id] : 0);

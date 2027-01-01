@@ -54,6 +54,26 @@ export const DEFAULTS = {
   /** Tầng Kiếp: whoever has come far enough may swear one to three hard rules before he sets out in the Tower, and the board has boards of
    * its own for that. It hides the choice and those boards: the rules, the tapes and the server know it with it or without. */
   ordeal: true,
+  /** The end of a run in the Tower says how to get away from the blow that felled him, and the swordsman may cross swords with whoever dealt it. */
+  escapes: true,
+  /** In the Tower a heavy blow is heard by what is drawn on the ground for it, and is loudest as it lands. Without it they all share one sound. */
+  tells: true,
+  /** In the Tower whoever is out of breath after his blow, and takes a third more, has a mark around him that runs down with his opening. */
+  winded: true,
+  /** In the Tower whoever shields the others carries a banner of gold on his back, which stands over the crowd. */
+  banner: true,
+  /** In the Tower the moon lights the stones around whoever plays when a storm or an eclipse has made the ground as dark as he is. */
+  moonlit: true,
+  /** In the Tower lightning, spears, bursting cores and the figures of the lords are heard coming, and a leap is loudest as it lands and not as it starts. */
+  overhead: true,
+  /** In the Tower a fight that was stopped goes on once there is a hand on the controls again, or after a second and a half. */
+  regrip: true,
+  /** In the Tower a lotus says which pair of blessings it is a step towards, and how far he has come with it. Without it only the last step is told. */
+  pairs: true,
+  /** In the Tower a line under the health of a lord shows how near he is to reeling. */
+  reels: true,
+  /** In the Tower the sign on the ground tells whether a blow has broken an attack off, and so does the sound of it. */
+  foils: true,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;

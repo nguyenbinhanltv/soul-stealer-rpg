@@ -38,6 +38,7 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | `third.mjs` | Build codes, stances, variants of the rush, an expedition and the ghost of an earlier run | 42 s |
 | `tower-callings.mjs` | Võ phu in the Tower, and Trận sư with `--calling seal` (switch `tower_classes`): what each calling fetches, what happens while a file of theirs is missing, their keys, each of the five lords, and runs that set out from the title of an empty browser and of one that has everything, and that `server/trial.js` plays again. `--parts tapes --runs 200 --seconds 300` takes 3 min, `--parts long` is half an hour of fighting in which neither memory nor the time for a tick may grow, for her with a circle that always burns, and takes 3 min, `--size 844x390 --season winter --lang vi --quality low` is a phone, `--try hub,keys` the new layout | 108 s |
 | `tower-words.mjs` | The lobby and the Tower in both languages at fifteen sizes: every page, both ends of a run, a fight. No word of the other language, nothing cut, covered or too small, and how much of the picture the screen takes in a fight. `--sizes`, `--languages` and `--scenes` take a part. Needs `pnpm build:world:web` | 10 min |
+| `tower-escapes.mjs` | The end of a run says how to get away from the blow that felled him, for each foe of `--foes`; from there into a duel with that foe and back; and on a phone the name he is asked for and his place stay in sight (switch `escapes`). `--part blows`, `ways` and `room` run by themselves. Needs `pnpm build:world:web` | 3 min |
 | `tower-choice.mjs` | Each calling from the choice in the lobby to the board and the replay (switch `tower_classes`), with the keyboard, a gamepad and a finger, in both languages, as far as the boards from the title that stands there without the lobby, the trial of the day with all three, and how long it takes from the choice to the first floor on a poor line. `--parts room` measures on a desktop and four phones that nothing is cut or covered: the title under a notice and while a calling is fetched, a board of sixty with his own line far down, every foe in the book, the arms in the lobby. `--callings`, `--ways`, `--langs` and `--parts` name some of it. For the title of `title` and `room` it takes a build of its own, which has no lobby: `VITE_DESKTOP=1 pnpm exec vite build --outDir artifacts/title-web` | 16 min, 4 min for `--parts room` |
 | `profile.mjs visual` | Pictures of fixed moments against `signatures.json`, and memory after 6 rounds (`HK_REGRESSION=check HK_SOAK=6`) | 63 s |
 | `profile.mjs timing` | Loading and frame times, for `budgets.mjs` and `compare-profiles.mjs`. `HK_CALLING=fist HK_TRY=tower_classes` measures the fist fighter. See [web-perf-report](web-perf-report.md) | 39 s |
@@ -100,6 +101,7 @@ The rest of the open world opens in groups: `ground`, `story`, `people`, `runs`,
 | `world-fights.mjs` | All five guardians of the dungeons by keyboard, nothing skipped. `HK_FIGHT=kiln:1` takes one, and needs 2 to 4 min for it | 3 min |
 | `world-fist.mjs` | The fist fighter: figure, moves, what others see | 68 s |
 | `world-seal.mjs` | The array master, the same way | 35 s |
+| `world-still.mjs` | The Q of all three callings over the real server, with what the public one has open and without a database: nobody is carried away, and the moon, the thunder and the star strike | 40 s |
 | `world-arts.mjs` | The lessons of the three arts, with a real answer to a real blow | 3 min |
 | `world-depth.mjs` | One art through the realms, an own order, the second page on touch | 2 min |
 | `world-realms.mjs` | The trial of a realm, a second try, its page at six sizes | 45 s |
@@ -143,6 +145,7 @@ The rest of the open world opens in groups: `ground`, `story`, `people`, `runs`,
 | `world-feedback.mjs` | What answers a blow: words, sound and picture, also for four players | 57 s |
 | `world-feel.mjs` | The same blow with the page flag `feel` off and on, picture by picture, from the sources. Fails if the region or anybody's place differs. Prints where its trace is brightest, how long both keep their pose, what is heard and how far the view goes, and puts a sheet of each blow into `artifacts/world-feel`, to be looked at. `--calling sword,fist,seal`, `--moves cuts,narrow,wide,skills` or the name of a skill, `--who own,other`, `--foe husk`, `--size 844x390`, `--set shake=soft` for the settings, `--still` for less motion, `--whole` for the whole view, `--port 5900` | 60 s |
 | `world-felled.mjs` | A foe that is struck flinches, one that is felled falls and burns away, from the sources: for how long, how far, and what twelve at once cost. Puts a sheet of each into `artifacts/world-felled`, to be looked at. `--foes warden`, `--size 844x390`, `--quality low`, `--still` for less motion, `--try=-felled` for the page as it was, `--look` for pictures without a verdict | 15 s |
+| `world-fell.mjs` | Whoever is felled by a foe or by bamboo reads at once whose blow it was and the way out of it, in two lines at most. Needs `pnpm build:world:web`, and no database: gateway and region run beside the page (`world-alone.mjs`). `--size 568x320`, `--lang en`, `--by warden`, `--look` for pictures without a verdict | 25 s |
 | `world-motion.mjs` | Feet that slide, turning, stopping, with `footwork` off and on | 3 min |
 | `world-walk.mjs` | Letting go of the stick at any moment ends in the same place. A drag during which the page or the region was late is made again. On a busy machine about one run in ten still fails with both in time, mostly at 22 cm where 15 are allowed: that is one step of the server, 50 ms, by which his word came late | 34 s |
 | `world-trails.mjs` | Both trails through the bamboo: the leader, his covered pack, the way round, the blessing of the stone | 67 s |
@@ -299,6 +302,80 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 | Nothing in the region depends on a flinch, and it takes no foe out of a blow, a fall or a wind-up | `tests/world/reactions.test.ts` |
 | Everybody who sees it is told once who fell, in the field, in a dungeon and on a hunt | `tests/world/reactions.test.ts` |
 | Whoever fell is gone within a second, a guardian within two, and leaves nothing in memory | `world-felled.mjs` |
+
+**`escapes`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| Every blow that can fell him has a line in both languages, and one that is in doubt says no more than whose it was | `tests/blow.test.ts` |
+| Only the swordsman is offered a duel, and only with somebody who can be called out | `tests/tower-pages.test.ts`, `tower-escapes.mjs --part ways` |
+| The way on stays in sight, and so do the name and the place on 844x390, 667x375 and 390x844 | `tower-escapes.mjs --part room`, `tower-words.mjs --scenes fallen` |
+
+**`tells`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| A blow sounds like the mark that is drawn for it, whoever strikes | `tests/tells.test.ts`, in fights of all three callings |
+| It is loudest within a tenth of a second of the blow, however long that is wound up, and the four voices lie apart | `tests/tells.test.ts` |
+| They can be told apart by ear, on the speaker of a phone as well | nobody but a listener |
+
+**`winded`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| The mark stands around a foe exactly when the rules make a blow do more to him, and he can be struck | `tests/winded.test.ts`, for every kind but the gate, whose doors show it |
+| It reads beside the mark of the blades and over the warnings, on stone and on snow, and runs down with his opening | pictures of `node scripts/verify/tower-winded.mjs`, also with `--season winter` |
+
+**`banner`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| Whoever shields the others, and nobody else, carries it, and it goes down with him | `tests/banners.test.ts` |
+| It stands over the heads of a crowd and beside his bar, on every kind that can bear a shield | pictures of `node scripts/verify/tower-banner.mjs` |
+
+**`moonlit`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| Only in a storm and in an eclipse, only in a fight, and always around him | `tests/moonlit.test.ts` |
+| His outline is whole on dark stone, for all three callings, and warnings are as clear in that light as outside of it | pictures of `node scripts/verify/tower-moonlit.mjs`, with `--try=-moonlit` beside them |
+
+**`overhead`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| Whatever is drawn on the ground for a heavy blow is heard, and loudest as it strikes, whoever draws it. Light blows stay silent | `tests/overhead.test.ts`, which also plays a run of every calling |
+| Lightning has a voice of its own, told apart from the other four by its colour | `tests/tells.test.ts` |
+| In the real page the hum of a bolt is loudest within a tenth of a second of the strike | `node scripts/verify/tower-overhead.mjs` |
+
+**`regrip`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| A fight that was stopped goes on as soon as he walks or presses something, and without that after 1.5 seconds | `tests/regrip.test.ts` |
+| In the real page, with a finger and with keys: it starts within 0.15 seconds of the touch, nothing waits while nobody is about, and the ring is gone once it goes on | `node scripts/verify/tower-regrip.mjs` |
+
+**`pairs`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| A lotus names the pair it is a step towards once the pair is begun, and only if it brings him closer. The last step is left to the words of what it wakes | `tests/pairs.test.ts` |
+| In the real page, in both languages, at four sizes and with all eight blessings in turn: every label says the right step, no words of two labels meet, and none is cut off. The places of the labels on a phone held sideways do not hang on the switch | `node scripts/verify/tower-pairs.mjs` |
+
+**`reels`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| The line says what the rules say: the same limit, the same time in which nothing shakes him, full as he reels and empty once he kneels | `tests/reels.test.ts`, which also plays a run of every calling |
+| In the real page, at four sizes: it stands where he is shaken to, tells of his reeling within 0.12 seconds, and lies on no word | `node scripts/verify/tower-reels.mjs` |
+
+**`foils`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| A blow that meets a wind-up is told for what it has done, on the very tick, for every calling, and none goes by unsaid. Lords and gates are left out | `tests/foils.test.ts` |
+| The sign springs apart, flares up, or ends as quietly as ever; what runs out still lands | `tests/foils.test.ts` |
+| The same in the real page, with pictures | `node scripts/verify/tower-foils.mjs` |
 
 **`layers`**
 

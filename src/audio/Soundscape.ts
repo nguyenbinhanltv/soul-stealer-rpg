@@ -5,8 +5,10 @@
  * exists until then. Later calls are safe at any time, with or without sound.
  */
 import type { BiomeId, GameEvent, SimState } from '../game/types';
-import { cueFor, pitchOf, type Cue } from './cues';
+import { flags } from '../flags';
+import { cueFor, cueForMark, pitchOf, type Cue } from './cues';
 import { noiseSource, RATE } from './dsp';
+import { Foils, type Foil } from '../engine/foils';
 import type { Flute } from './flute';
 import { Composer, sceneOf, type Scene } from './music';
 import { voiceLimit, type VoicePriority } from './voices';
@@ -33,7 +35,7 @@ const ABOVE = 20000;
 const PAUSED = 0.4;
 const ASIDE = 0.55;
 /** For so many seconds the music steps aside for these. */
-const MATTERS: Partial<Record<SoundName, number>> = { warn: 0.6, chimes: 0.8, roar: 1.2, gong: 2.4, triumph: 3, death: 3, gain: 1.2, merge: 1.6, dodge: 0.5 };
+const MATTERS: Partial<Record<SoundName, number>> = { warn: 0.6, quake: 1, draft: 1, steel: 1, embers: 1, chimes: 0.8, roar: 1.2, gong: 2.4, triumph: 3, death: 3, gain: 1.2, merge: 1.6, dodge: 0.5 };
 /** Effects playing at once before the less important ones are dropped. */
 const CROWD = 24;
 /** Notes are handed to the audio clock this many seconds early, so a slow frame does not break the beat. */
@@ -41,6 +43,11 @@ const AHEAD = 0.25;
 /** Seconds without a soul before their scale starts again from the bottom. */
 const SOUL_CHAIN = 0.9;
 const SOUL_TOP = 12;
+
+/** A mark that has been there for longer than this many seconds was drawn before anybody listened. */
+const FRESH = 0.2;
+/** A blow that breaks an attack off cuts higher, and one that does not falls dull. Both are further off than chance takes a cut. */
+const MET: Record<Foil, number> = { foiled: 1.26, stands: 0.7 };
 
 /** Milliseconds of work before the page gets a turn. */
 const STINT = 12;
@@ -118,6 +125,10 @@ export class Soundscape {
   private asleep = false;
   private soulStep = 0;
   private lastSoul = 0;
+  /** The last mark on the ground that it has looked at, and the moment of the run it did. */
+  private mark = 0;
+  private readonly foils = new Foils();
+  private tick = 0;
 
   constructor(private volume: SoundLevel = 'full') {
     for (const type of GESTURES) window.addEventListener(type, this.wake, { signal: this.abort.signal, passive: true });
@@ -177,7 +188,10 @@ export class Soundscape {
     if (!mixer || mixer.context.state !== 'running') return;
     if (event.type === 'biome') this.gust(mixer, event.biome, event.passage, mixer.context.currentTime + delay);
     if (event.type === 'windRise' || event.type === 'windBlow') this.blow(mixer, sim.biome, event.type === 'windBlow', event.duration, mixer.context.currentTime + delay);
-    const cue = cueFor(event, unseen, sim.calling);
+    const lands = flags.overhead && event.type === 'enemyWindup' ? sim.telegraphs.findLast(({ ownerId, time }) => ownerId === event.enemyId && time < FRESH)?.duration : undefined;
+    const cue = cueFor(event, unseen, sim.calling, lands);
+    const foil = flags.foils ? this.foils.read(event, sim.enemies) : null;
+    if (cue && foil && event.type === 'hit' && !event.warded) cue.rate = (cue.rate ?? 1) * MET[foil];
     if (cue) this.effect(cue, sim.player.x, sim.biome, delay);
   }
 
@@ -207,9 +221,26 @@ export class Soundscape {
   update(sim: Readonly<SimState>): void {
     const { mixer } = this;
     if (!mixer || mixer.context.state !== 'running') return;
+    if (flags.overhead) this.listen(sim);
+    if (flags.foils) this.foils.look(sim.enemies);
     const scene = sceneOf(sim);
     if (this.paused) Object.assign(scene, { mood: 'calm', ending: null });
     this.playScene(mixer, scene, sim.omen?.id === 'storm', sim.still.left > 0);
+  }
+
+  /** Lightning, spears and the figures of a lord are announced by nothing but what is drawn on the ground. */
+  private listen(sim: Readonly<SimState>): void {
+    const { telegraphs, tick, phase } = sim;
+    // Another run counts from the start.
+    const seen = tick < this.tick ? 0 : this.mark;
+    this.tick = tick;
+    this.mark = seen;
+    for (const mark of telegraphs) {
+      if (mark.id <= seen) continue;
+      this.mark = Math.max(this.mark, mark.id);
+      const cue = phase === 'playing' && mark.time < FRESH ? cueForMark(mark, sim) : null;
+      if (cue) this.effect(cue, sim.player.x, sim.biome, cue.after);
+    }
   }
 
   /** The open world shares the existing composer, context and effects bus.

@@ -10,7 +10,7 @@ import { HZ, pack, type Compact, type Frame, type Effect, type Signal } from '..
 import { lookOf } from '../../src/world/looks';
 import { camps, distance } from '../../src/world/shore';
 import type { Fighter } from '../../src/world/hits';
-import { say, textOf } from '../../src/world/say';
+import { textOf } from '../../src/world/say';
 
 /** A region replaces a hero and never changes one, so each needs to be read only once, and once more when he is lent another calling. */
 const worn = new WeakMap<Hero, { calling: Fighter['calling']; look: number }>();
@@ -28,7 +28,7 @@ function skillsFor(zone: Zone, p: Fighter): Pick<Frame, 'rests' | 'refused' | 'r
     rests: restsOf(p, zone.t),
     ...(refused && refused.until > zone.t && { refused: [refused.slot, refused.why] }),
     ...(rings.length && { rings }),
-    ...(isAdept(p) && { craft: ask('seen', zone, p) ?? {} }),
+    ...(isAdept(p) && { craft: { ...ask('seen', zone, p), ...(p.craft.still && { still: true }) } }),
   };
 }
 
@@ -182,7 +182,7 @@ export class Interest {
           ? { x: p.artState.ward.x, z: p.artState.ward.z, left: p.artState.ward.until - t }
           : undefined,
       dead: p.dead ? Math.max(1, p.dead - t) : 0,
-      ...(zone.areaPreview && p.dead && p.fallen && { fallen: textOf(say(p.fallen)), fell: say(p.fallen) }),
+      ...(p.dead && p.fallen && { fallen: textOf(p.fallen), fell: p.fallen }),
       combat: p.combat > t,
       guard: p.focus,
       still: Math.max(0, p.still - t),

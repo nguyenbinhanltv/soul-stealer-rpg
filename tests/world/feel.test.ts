@@ -15,7 +15,7 @@ import { numbers, withArts } from '../../src/world/bouts';
 import { current, freshHero, type Hero } from '../../src/world/build';
 import { callings, type Calling } from '../../src/world/callings';
 import { aimOf, Blow, feltIn, formOf, heldBy, reaches, within } from '../../src/world/feel';
-import { features, unlock } from '../../src/world/journey';
+import { unlock } from '../../src/world/journey';
 import { combos, downs, frameData, moveOf, type Move } from '../../src/world/moves';
 import { LocalMotion } from '../../src/world/prediction';
 import { blowOf, HZ, key, slotKeys, type Effect, type Frame, type Pose } from '../../src/world/protocol';
@@ -24,6 +24,7 @@ import { Interest } from '../../server/world/interest';
 import { Spar } from '../../server/world/spar';
 import { WorldLink } from '../../src/net/world';
 import { assetsOf, FIGURES } from '../figures';
+import { former } from './former';
 
 const me = { id: 'me', kind: 'ronin', x: 0, z: 0, hp: 100, max: 100, face: 0, anim: 'idle', until: 0, name: '', style: '', warn: 0, radius: 0 } as Pose;
 const felt = callings.flatMap((calling) =>
@@ -100,7 +101,7 @@ describe('a blow', () => {
 describe('whom it meets', () => {
   const scene = (calling: Calling, [x, z]: readonly [number, number], form?: 'narrow' | 'wide') => {
     const hero = freshHero('An', calling);
-    unlock(hero, [...features], 0);
+    unlock(hero, former, 0);
     if (form) hero.owned.push('form'), (hero.presets[hero.active].sweep = form === 'wide');
     const zone = new Zone('shore', 'feel', true),
       p = zone.join('me', hero, { x: 0, z: 40 });
@@ -489,7 +490,7 @@ describe('over any line', () => {
         }
       },
     };
-    const stage = new Stage({ ...M, unlock: (hero: never) => unlock(hero, [...features], 0) } as never, page as never, {
+    const stage = new Stage({ ...M, unlock: (hero: never) => unlock(hero, former, 0) } as never, page as never, {
       ...{ callings: [calling, calling], home: { x: 0, z: 40 }, ...line },
       script: (t: number) => ({ x: 0, z: 0, keys: t > 0.5 && t < 11 && t % every < 0.05 ? key.slash : 0 }),
     } as never);
@@ -644,7 +645,7 @@ describe('a recorded fight', () => {
     };
     const places: string[] = [];
     const presses = [slotKeys.q, slotKeys.e, slotKeys.r, slotKeys.f];
-    const stage = new Stage({ ...M, unlock: (hero: never) => unlock(hero, [...features], 0) } as never, page as never, {
+    const stage = new Stage({ ...M, unlock: (hero: never) => unlock(hero, former, 0) } as never, page as never, {
       callings: [calling, callings[(callings.indexOf(calling) + 1) % 3]],
       home: { x: 0, z: 40 },
       script: (t: number, i: number) => ({ x: Math.sin(t * 1.3 + i) * 0.5, z: Math.cos(t + i) * 0.5, keys: (t % 2 > 0.4 ? key.slash : 0) | (t % 1.5 < 0.05 ? presses[Math.floor(t / 1.5 + i) % 4] : 0) | (t % 3.1 < 0.03 ? key.dash : 0) }),

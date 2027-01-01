@@ -1364,7 +1364,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                   busy={busy}
                   notice={
                     frame.dead
-                      ? { text: frame.fallen ?? t('field.downClose') }
+                      ? { text: t('field.downClose') }
                       : menu === 'map' && notice?.text === ping?.text
                         ? undefined
                         : notice

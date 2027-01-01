@@ -553,6 +553,66 @@ LAYERS = {
 }
 
 
+# A blow that has met a wind-up is told of by the sign itself, which only the web does. Undone, the reviewed file comes back.
+FOILS = {
+    'vfx/telegraphs': [
+        ("import { Foils } from '../../engine/foils';\n"
+         "import { flags } from '../../flags';\n", ''),
+        ('/** A blow has stopped him: the line springs apart. Or it has not: the sign flares up once more. */\n'
+         'const BREAK = 0.28;\n'
+         'const FLARE = 0.3;\n', ''),
+        ('attribute vec4 aState;  // fill, snap (below 0: broken off), presence (above 1: it flares), seconds alive\n', 'attribute vec4 aState;  // fill, snap, presence, seconds alive\n'),
+        ('uniform vec3 uOwn;\n', ''),
+        ('  float flare = max(0.0, vState.z - 1.0);\n'
+         '  light += (uTint + kindle(uTint) * 0.9) * (rim * 2.0 + inner * 0.45) * flare;\n'
+         '  cover = max(cover, (rim + inner * 0.5) * flare);\n'
+         '  if (snap < 0.0) {\n'
+         '    // His blow has broken it off: the line parts into splinters in his own colour, which grow short and thin as they fly out.\n'
+         '    float age = -snap;\n'
+         '    float along = (vShape > 1.5 && vShape < 2.5 ? vAt.y + vAt.x : atan(vAt.x, vAt.y) * r) * 1.45 + seed * 5.0;\n'
+         '    float middle = abs(fract(along) - 0.5) * 2.0;\n'
+         '    float uneven = fract(sin(floor(along) * 12.9898 + seed * 78.233) * 43758.5453);\n'
+         '    float taper = saturate(1.0 - middle / (1.0 - 0.55 * age));\n'
+         '    float out_ = d + 0.04 - age * (0.10 + 0.20 * uneven) - (fract(along) - 0.5) * 0.16 * age;\n'
+         '    float thin = (0.075 - 0.035 * age) * sqrt(taper);\n'
+         '    float shown = (1.0 - smoothstep(thin - px, thin + px, abs(out_))) * step(0.01, taper) * (1.0 - age * age);\n'
+         '    float hot = (1.0 - age) * (1.0 - age);\n'
+         '    light = (uOwn * 0.9 + vec3(0.55) * hot) * shown;\n'
+         '    cover = shown * 0.9;\n'
+         '  }\n'
+         '  if (vPattern > 0.5 && snap == 0.0) {\n', '  if (vPattern > 0.5 && snap <= 0.0) {\n'),
+        ('  owner: number;\n'
+         '  /** Whether a blow has just broken it off, and when one last failed to. */\n'
+         '  foiled: boolean;\n'
+         '  struck: number;\n', ''),
+        ('  const foils = new Foils();\n', ''),
+        ('    onEvent(event, sim) {\n', '    onEvent(event) {\n'),
+        ('      const foil = flags.foils ? foils.read(event, sim.enemies) : null;\n'
+         "      if (foil && event.type === 'hit') layer.struck(event.enemyId, foil === 'foiled', clock.now);\n", ''),
+        ('      if (flags.foils) foils.look(sim.enemies);\n', ''),
+        ("    material: effectMaterial('telegraphs', { uNoise: noise, uSnow: snow, uTint: { value: COLORS.hostile }, uOwn: { value: COLORS.soul } }, VERTEX, FRAGMENT),\n", "    material: effectMaterial('telegraphs', { uNoise: noise, uSnow: snow, uTint: { value: COLORS.hostile } }, VERTEX, FRAGMENT),\n"),
+        ('  const views: View[] = Array.from({ length: MAX_SHOWN }, () => ({ pattern: 0, id: 0, owner: 0, foiled: false, struck: -1, seen: false, left: 0, ended: -1, landed: false, time: 0, fill: 0, shape: 0, x: 0, z: 0, facing: 0, radius: 1, halfAngle: 1, width: 1 }));\n', '  const views: View[] = Array.from({ length: MAX_SHOWN }, () => ({ pattern: 0, id: 0, seen: false, left: 0, ended: -1, landed: false, time: 0, fill: 0, shape: 0, x: 0, z: 0, facing: 0, radius: 1, halfAngle: 1, width: 1 }));\n'),
+        ('      free.owner = t.ownerId;\n'
+         '      free.foiled = false;\n'
+         '      free.struck = -1;\n', ''),
+        ('    mesh: batch.mesh,\n', ''),
+        ('    },\n'
+         '    /** A blow has met whoever strikes here, and has broken his attack off, or has not. */\n'
+         '    struck(owner: number, foiled: boolean, now: number) {\n'
+         '      for (const view of views) {\n'
+         '        if (!view.id || view.owner !== owner) continue;\n'
+         '        view.foiled = foiled;\n'
+         '        view.struck = now;\n'
+         '      }\n', ''),
+        ('          const broken = view.foiled && !view.landed;\n'
+         '          if (since >= (view.landed ? SNAP : broken ? BREAK : CANCEL)) {\n', '          if (since >= (view.landed ? SNAP : CANCEL)) {\n'),
+        ('          } else if (broken) {\n'
+         '            presence = 1;\n'
+         '            snap = -Math.max(0.001, since / BREAK);\n', ''),
+        ('        } else if (view.struck >= 0 && !view.foiled && now - view.struck < FLARE) presence += (1 - (now - view.struck) / FLARE) ** 2;\n', '        }\n'),
+    ],
+}
+
 def digest(text):
     return hashlib.sha256(text.encode('utf-8')).hexdigest()
 
@@ -567,7 +627,7 @@ def undone(text, changes):
 
 def without_lords(name, text):
     """The file as the pond has it, without the layers of the open world and the arc of its lords."""
-    return undone(undone(text, DEPTH.get(name, [])), LORDS.get(name, []))
+    return undone(undone(undone(text, FOILS.get(name, [])), DEPTH.get(name, [])), LORDS.get(name, []))
 
 
 def matches(name, text, original):

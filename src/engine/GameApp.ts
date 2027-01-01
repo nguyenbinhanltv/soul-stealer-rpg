@@ -2,6 +2,7 @@
 import { Group, MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer } from 'three';
 import { enterLandscape, leaveLandscape } from './landscape';
 import { RULES } from 'virtual:rules';
+import { blowIn, type Blow } from './blow';
 import { cueDelay, stamp, type Presented } from './combatClock';
 import { compatible } from '../storage/compat';
 import { flushed } from '../storage/database';
@@ -84,6 +85,9 @@ import { readChosen, settingsOf, SHARE, writeChosen, type Chosen, type Settings 
 import { Ledger, Recent, windupsOf } from './ledger';
 import { opensVows, readVows, writeVows } from './vows';
 import { readRecords, surpasses, writeRecord, type Records, type RunRecord } from './record';
+import { balanceOf } from './reels';
+import { Regrip } from './regrip';
+import { pairStep } from './pairs';
 import { fell, forge, isKnown, meet, readSouls, writeSouls } from './souls';
 
 const MAX_STEPS = 5;
@@ -99,6 +103,8 @@ const VERDICT = { boss: 3, others: 1.5 };
 /** Metres above the water at which the label of a lotus ends, just over its sign. */
 const LABEL_HEIGHT = 2.55;
 const SIGN_HEIGHT = 1.5;
+/** And how high the middle of whoever plays is. */
+const WAIST = 0.9;
 /** Seconds for which it says why a skill did nothing. */
 const REFUSED = 1.2;
 /** From this shake of the camera on, a gamepad shakes as well. */
@@ -144,6 +150,8 @@ export class GameApp implements GameCommands {
   readonly meter: PassMeter;
   readonly memory: GpuMemory;
   private readonly ledger = new Ledger();
+  /** The one that has felled him last. */
+  private blow: Blow | null = null;
   /** The seconds that went to hit-stop. */
   private readonly halts = new Recent<'hitstop'>();
   private readonly governor: Governor;
@@ -209,6 +217,7 @@ export class GameApp implements GameCommands {
   private won: { unscathed: boolean } | null = null;
   private training: PracticeStats | null = null;
   private paused = false;
+  private readonly regrip = new Regrip();
   /** Through the pages that lie over the title or the pause, with the switch `hub`. */
   private readonly way = new Way(towerBook);
   /** Pixels for every one on the screen while a picture is taken. */
@@ -994,6 +1003,7 @@ export class GameApp implements GameCommands {
   private setOut(practice: Practice | null = null): void {
     void enterLandscape();
     this.paused = false;
+    this.goOn();
     this.hitstop = 0;
     this.feeling.clear();
     this.hints.clear(this.sim.state.calling);
@@ -1024,6 +1034,7 @@ export class GameApp implements GameCommands {
     if (this.playback) { this.speed(0); return false; }
     if (this.paused || this.lost || this.hud.get().screen !== 'playing' || this.sim.state.phase !== 'playing' || !this.ctx) return false;
     this.paused = true;
+    this.goOn();
     this.keepCheckpoint();
     // The tab may be closed from here.
     writeSouls(this.hud.get().souls);
@@ -1098,12 +1109,27 @@ export class GameApp implements GameCommands {
     this.paused = false;
     this.input.enabled = true;
     this.hud.set({ screen: 'playing' });
+    if (flags.regrip && !this.calm && !this.hud.get().practice?.benchmark) this.waitForHand();
+  }
+
+  /** The picture is clear again, and everything in it stands still. */
+  private waitForHand(): void {
+    const { player } = this.sim.state;
+    const { x, y } = this.spot.set(player.x, WAIST, player.z).project(this.camera);
+    this.regrip.begin();
+    this.hud.set({ regrip: { x: x * 50 + 50, y: 50 - y * 50 } });
+  }
+
+  private goOn(): void {
+    this.regrip.end();
+    this.hud.set({ regrip: null });
   }
 
   toTitle(): void {
     if (this.lost) return;
     leaveLandscape();
     this.closePicture();
+    this.goOn();
     this.endRun();
     this.playback = this.restoring = null;
     this.offline = false;
@@ -1485,7 +1511,7 @@ export class GameApp implements GameCommands {
     // A window dragged to another screen changes its pixel ratio without changing size.
     if (fresh || this.resized) this.applySize();
     if (this.training) {
-      if (!this.paused && !this.held && this.sim.state.phase === 'playing') this.training.frame(now);
+      if (!this.paused && !this.held && !this.regrip.waits && this.sim.state.phase === 'playing') this.training.frame(now);
       else this.training.interrupt();
     }
     const from = performance.now();
@@ -1515,6 +1541,7 @@ export class GameApp implements GameCommands {
     const tick = this.sim.state.tick;
     stamp(events, tick);
     if(this.playback)this.index?.events(events);
+    this.blow = blowIn(events, this.sim.state) ?? this.blow;
     // Score now so an input on the next catch-up step can answer this warning.
     if (this.training) for (const event of events) {
       if (event.type === 'enemyWindup' && event.attack === this.hud.get().practice?.pattern) this.training.beginWindup(tick);
@@ -1545,9 +1572,10 @@ export class GameApp implements GameCommands {
     if (held && this.encounters && !this.fetching) this.fetchLate(this.assets!);
     if (held !== this.hud.get().awaits) this.hud.set({ awaits: held });
     if (held) this.accumulator = 0;
+    else if (this.regrip.advance(dt, this.input.stirs)) this.goOn();
     if (this.restoring && !held) this.restoreSlice();
     else if (this.playback && !held) steps = this.advanceViewer(dt);
-    else if (!this.paused && !this.frozen && !held) {
+    else if (!this.paused && !this.frozen && !this.regrip.waits && !held) {
       this.halts.advance(dt);
       if (this.hitstop > 0) {
         this.halts.add('hitstop', Math.min(dt, this.hitstop));
@@ -1864,7 +1892,7 @@ export class GameApp implements GameCommands {
         this.input.enabled = false;
         this.endRun();
         if (this.sim.state.duel) this.settle(null);
-        else this.hud.set({ screen: 'dead', sample: this.training?.summary() ?? null, banner: null, downfall: this.ledger.downfall });
+        else this.hud.set({ screen: 'dead', sample: this.training?.summary() ?? null, banner: null, downfall: this.ledger.downfall, blow: this.blow });
         break;
       case 'duelWon':
         writeSouls(this.hud.get().souls);
@@ -2133,6 +2161,8 @@ export class GameApp implements GameCommands {
     // Once it stands, and the call of the wave has been read.
     if (grove.fades < 0 && grove.stalks.some(({ age, cut }) => cut < 0 && age > GROVE.grows + 1.5)) this.explain('grove');
     const last = (host?.kneels ?? 0) > 0;
+    const balance = flags.reels ? alike(this.hud.get().boss?.balance ?? null, balanceOf(host)) : null;
+    if (balance?.state === 'stands' && balance.share > 0.2) this.explain('reels');
     // Not in the moment in which he takes it: there is enough to be read then.
     if (guard.lords.length > 0 && guard.restLeft === 0) this.explain('guard');
     if (issen && !last) this.explain('issen');
@@ -2183,7 +2213,7 @@ export class GameApp implements GameCommands {
       remaining: wave.remaining,
       ways: ways.join() === current.ways.join() ? current.ways : ways,
       gate: enemies.some(({ kind, anim }) => kind === 'gate' && anim !== 'death'),
-      offer: sameOffer ? current.offer : (offer?.lotuses.map(({ blessing, level }) => ({ blessing, level, bond: wakenedBy(blessings, blessing) })) ?? null),
+      offer: sameOffer ? current.offer : (offer?.lotuses.map(({ blessing, level }) => ({ blessing, level, bond: wakenedBy(blessings, blessing), pair: flags.pairs ? pairStep(blessings, blessing) : null })) ?? null),
       near: offer ? this.lotuses.findIndex((place) => place && Math.hypot(place.x - player.x, place.z - player.z) < OFFER.radius * 1.6) : -1,
       pledge: offer?.oath?.id ?? null,
       oath: this.sim.state.oath,
@@ -2194,7 +2224,7 @@ export class GameApp implements GameCommands {
       rankFloor: rank.floor,
       rankNext: rank.next,
       power: lastingPower(rank) * (this.sim.state.school ? this.sim.state.school.stats.power / 100 : 1),
-      boss: boss && keep(current.boss, { kind: host && isLord(host.kind) ? host.kind : null, name: boss.name, epithet: boss.epithet, hp: boss.hp / boss.maxHp, phase: boss.phase, cracks: host?.wounds ?? 0, open: issen && host?.anim === 'stagger', art: drawing ? boss.art : null }),
+      boss: boss && keep(current.boss, { kind: host && isLord(host.kind) ? host.kind : null, name: boss.name, epithet: boss.epithet, hp: boss.hp / boss.maxHp, phase: boss.phase, cracks: host?.wounds ?? 0, open: issen && host?.anim === 'stagger', art: drawing ? boss.art : null, balance }),
       biome: this.season.shown,
       omen: omen?.id ?? null,
       lit: omen?.lit ?? false,

@@ -669,8 +669,8 @@
     },
     "fist-f": {
       "file": "fist-f.glb",
-      "bytes": 2088980,
-      "sha256": "acab627c7207ebc39e3b0f0372cbde3f069e4b65523bdf282842c78947f8efee",
+      "bytes": 2102580,
+      "sha256": "cc008c4bd7be376fd1bd5b33ed7a0717623e3721b6f99602a09b29704047b507",
       "triangles": 34838,
       "vertices": 25648,
       "drawCalls": 7,
@@ -826,8 +826,8 @@
     },
     "fist-m": {
       "file": "fist-m.glb",
-      "bytes": 2100184,
-      "sha256": "1c7a7265ebbeb5d85136b972481c1941e8d6b896f692eabcac185dcdbc1cc506",
+      "bytes": 2107896,
+      "sha256": "aa77aa016d152ad0cf02f37ae69b851e3232d6ddb1db42caa0ff022ef1c14798",
       "triangles": 34959,
       "vertices": 25008,
       "drawCalls": 7,
@@ -2302,10 +2302,10 @@
     },
     "sword-f": {
       "file": "sword-f.glb",
-      "bytes": 2317956,
-      "sha256": "cfc2c95f31494525b2dfdb75cdbfd19fbb0cff4032d9df8d33948003b7c5e358",
-      "triangles": 32971,
-      "vertices": 26029,
+      "bytes": 2345212,
+      "sha256": "75a75199c5cea3a0666254c6abf4b4266bc58d7f5345abaec92c60e681bfb0ec",
+      "triangles": 32972,
+      "vertices": 25969,
       "drawCalls": 13,
       "bounds": {
         "min": [
@@ -2520,10 +2520,10 @@
     },
     "sword-m": {
       "file": "sword-m.glb",
-      "bytes": 2389888,
-      "sha256": "04479026df41088bdd39305aaf6a25adee5488e679576ca20ce87dfae0ad4ec6",
-      "triangles": 33502,
-      "vertices": 27027,
+      "bytes": 2444012,
+      "sha256": "eb2b34b36d460d2641d10abef60787a38c85447cc8e60803fab5633bfe1259e4",
+      "triangles": 33379,
+      "vertices": 27077,
       "drawCalls": 13,
       "bounds": {
         "min": [

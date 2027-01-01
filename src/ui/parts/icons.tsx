@@ -1,7 +1,7 @@
 /** Every icon of the game: lines on a 24-unit grid, drawn in the current text colour. */
 import type { BiomeId } from '../../game/types';
 
-export type IconName = BiomeId | 'map' | 'party' | 'pause' | 'performance' | 'slash' | 'dash' | 'volley' | 'fist' | 'rush' | 'brush' | 'array' | 'wheel' | 'sound' | 'silence' | 'settings' | 'book' | 'guard' | 'pierce' | 'whirl' | 'rain' | 'flash' | 'ward' | 'release' | 'quake' | 'chain' | 'drive' | 'push' | 'spin' | 'swap' | 'widen' | 'burst' | Landmark;
+export type IconName = BiomeId | 'map' | 'party' | 'pause' | 'performance' | 'slash' | 'dash' | 'volley' | 'fist' | 'rush' | 'brush' | 'array' | 'wheel' | 'sound' | 'silence' | 'settings' | 'book' | 'guard' | 'pierce' | 'whirl' | 'rain' | 'flash' | 'ward' | 'release' | 'quake' | 'chain' | 'drive' | 'push' | 'spin' | 'swap' | 'widen' | 'burst' | 'moon' | 'thunder' | 'star' | Landmark;
 /** Places with a name on the map of the open world. */
 type Landmark = 'dock' | 'ferry' | 'shrine' | 'gate' | 'boss' | 'bridge' | 'grove' | 'crossing' | 'ice';
 
@@ -47,6 +47,10 @@ export const DRAWINGS: Record<IconName, Drawing> = {
   widen: { path: 'M12 2.500A9.500 9.500 0 1 0 12.010 2.500M12 9A3 3 0 1 0 12.010 9M9.800 7L12 5L14.200 7M17 9.800L19 12L17 14.200M9.800 17L12 19L14.200 17M7 9.800L5 12L7 14.200' },
   // And one that breaks, with everything in it on its way out.
   burst: { path: 'M14.220 5.890A6.500 6.500 0 0 1 18.110 9.780M12 8.500V2M10 4L12 2L14 4', turns: 4 },
+  // What stays out there after a Q: a moon with its two horns, a bolt over the ground, and a star with a line to it.
+  moon: { path: 'M16.500 3.500A9 9 0 1 0 20.500 16.500A8 8 0 0 1 16.500 3.500ZM18.500 7V11M16.500 9H20.500' },
+  thunder: { path: 'M13.500 2.500L7.500 11H12L10.500 17.500L16.500 9H12ZM4 20.500H20M7.500 17.500L6 20.500M16.500 17.500L18 20.500' },
+  star: { path: 'M15 2.500L16.600 7.400L21.500 9L16.600 10.600L15 15.500L13.400 10.600L8.500 9L13.400 7.400ZM12 12L6.500 17.500M5 16.500A2.500 2.500 0 1 0 5.010 16.500' },
   // A brush and the stroke that it leaves.
   brush: { path: 'M20.500 3.500L11.500 12.500M13 14L10 11C7.500 11.500 6.500 14 5.500 18.500C10 17.500 12.500 16.500 13 14M3.500 21C9 19.800 14 20 20.500 21', brushed: 'M3 19.2Q4.8 12.6 9 13.2L11.4 15Q10.8 19.2 3 19.2ZM8.4 12L16.8 2.4L20.4 3L19.8 5.4L12 14.4ZM1.8 21.6Q16.2 18 19.8 10.8Q19.8 17.4 1.8 21.6Z' },
   // A ring drawn on the ground, with a sign in it.

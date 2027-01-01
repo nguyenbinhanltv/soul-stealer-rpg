@@ -1,6 +1,8 @@
 /** Warnings on the ground: a crisp rim, ink drifting inside, and a fill that touches the rim when the blow lands. */
 import { PlaneGeometry, type IUniform, type Scene } from 'three';
 import { threats } from './threatPriority';
+import { Foils } from '../../engine/foils';
+import { flags } from '../../flags';
 import { TICK } from '../../game/config';
 import type { TelegraphState } from '../../game/types';
 import type { SceneSystem } from '../contracts';
@@ -17,6 +19,9 @@ const APPEAR = 0.14;
 /** Flash when the blow lands, and the quieter end when its owner was stopped first. */
 const SNAP = 0.17;
 const CANCEL = 0.16;
+/** A blow has stopped him: the line springs apart. Or it has not: the sign flares up once more. */
+const BREAK = 0.28;
+const FLARE = 0.3;
 /** Kept clear of the ground by this much; ground marks lie just above. */
 const LIFT = 0.03;
 /** Room around the shape for the outer glow, in metres. */
@@ -27,7 +32,7 @@ attribute float aPattern;
 varying float vPattern;
 attribute vec4 aPlace;  // x, z, facing, shape
 attribute vec4 aSize;   // radius or length, half angle, width, seed
-attribute vec4 aState;  // fill, snap, presence, seconds alive
+attribute vec4 aState;  // fill, snap (below 0: broken off), presence (above 1: it flares), seconds alive
 varying vec2 vAt;       // metres, y forward
 varying vec4 vSize;
 varying vec4 vState;
@@ -56,6 +61,7 @@ varying vec4 vState;
 varying float vShape;
 varying float vPattern;
 uniform vec3 uTint;
+uniform vec3 uOwn;
 uniform vec2 uSnow;
 
 /** Signed distance to a slice of a circle that opens forward. */
@@ -149,7 +155,24 @@ void main() {
     light *= 1.0 - snap * snap;
     cover *= 1.0 - snap * snap;
   }
-  if (vPattern > 0.5 && snap <= 0.0) {
+  float flare = max(0.0, vState.z - 1.0);
+  light += (uTint + kindle(uTint) * 0.9) * (rim * 2.0 + inner * 0.45) * flare;
+  cover = max(cover, (rim + inner * 0.5) * flare);
+  if (snap < 0.0) {
+    // His blow has broken it off: the line parts into splinters in his own colour, which grow short and thin as they fly out.
+    float age = -snap;
+    float along = (vShape > 1.5 && vShape < 2.5 ? vAt.y + vAt.x : atan(vAt.x, vAt.y) * r) * 1.45 + seed * 5.0;
+    float middle = abs(fract(along) - 0.5) * 2.0;
+    float uneven = fract(sin(floor(along) * 12.9898 + seed * 78.233) * 43758.5453);
+    float taper = saturate(1.0 - middle / (1.0 - 0.55 * age));
+    float out_ = d + 0.04 - age * (0.10 + 0.20 * uneven) - (fract(along) - 0.5) * 0.16 * age;
+    float thin = (0.075 - 0.035 * age) * sqrt(taper);
+    float shown = (1.0 - smoothstep(thin - px, thin + px, abs(out_))) * step(0.01, taper) * (1.0 - age * age);
+    float hot = (1.0 - age) * (1.0 - age);
+    light = (uOwn * 0.9 + vec3(0.55) * hot) * shown;
+    cover = shown * 0.9;
+  }
+  if (vPattern > 0.5 && snap == 0.0) {
     float mark = vPattern > 2.5 ? abs(fract(length(vAt) * 1.8) - 0.5)
       : vPattern > 1.5 ? length(fract(vAt * 1.7) - 0.5)
       : abs(fract((vAt.x + vAt.y) * 1.5) - 0.5);
@@ -164,6 +187,10 @@ void main() {
 interface View {
   pattern: number;
   id: number;
+  owner: number;
+  /** Whether a blow has just broken it off, and when one last failed to. */
+  foiled: boolean;
+  struck: number;
   seen: boolean;
   /** Seconds it still had to run when last seen. */
   left: number;
@@ -184,12 +211,16 @@ interface View {
 export function createTelegraphs(kit: Kit): SceneSystem {
   const { ctx, clock, uniforms } = kit;
   const layer = createTelegraphLayer(ctx.scene, uniforms.uNoise, ctx.env.uniforms.uSnow);
+  const foils = new Foils();
   return {
     name: 'vfx.telegraphs',
-    onEvent(event) {
+    onEvent(event, sim) {
       if (event.type === 'runStart') layer.clear();
+      const foil = flags.foils ? foils.read(event, sim.enemies) : null;
+      if (foil && event.type === 'hit') layer.struck(event.enemyId, foil === 'foiled', clock.now);
     },
     update(frame, sim) {
+      if (flags.foils) foils.look(sim.enemies);
       layer.draw(sim.telegraphs, sim.player, frame, clock.now, ctx.env.patterns);
     },
     dispose: layer.dispose,
@@ -201,12 +232,12 @@ export function createTelegraphLayer(scene: Scene, noise: IUniform, snow: IUnifo
   const batch = new LiveBatch(scene, {
     name: 'telegraphs',
     shape: new PlaneGeometry(1, 1),
-    material: effectMaterial('telegraphs', { uNoise: noise, uSnow: snow, uTint: { value: COLORS.hostile } }, VERTEX, FRAGMENT),
+    material: effectMaterial('telegraphs', { uNoise: noise, uSnow: snow, uTint: { value: COLORS.hostile }, uOwn: { value: COLORS.soul } }, VERTEX, FRAGMENT),
     layout: { aPlace: 4, aSize: 4, aState: 4, aPattern: 1 },
     capacity: MAX_SHOWN,
     order: ORDER.telegraph,
   });
-  const views: View[] = Array.from({ length: MAX_SHOWN }, () => ({ pattern: 0, id: 0, seen: false, left: 0, ended: -1, landed: false, time: 0, fill: 0, shape: 0, x: 0, z: 0, facing: 0, radius: 1, halfAngle: 1, width: 1 }));
+  const views: View[] = Array.from({ length: MAX_SHOWN }, () => ({ pattern: 0, id: 0, owner: 0, foiled: false, struck: -1, seen: false, left: 0, ended: -1, landed: false, time: 0, fill: 0, shape: 0, x: 0, z: 0, facing: 0, radius: 1, halfAngle: 1, width: 1 }));
 
   const viewOf = (t: Sign): View | null => {
     let free: View | null = null;
@@ -216,14 +247,26 @@ export function createTelegraphLayer(scene: Scene, noise: IUniform, snow: IUnifo
     }
     if (free) {
       free.id = t.id;
+      free.owner = t.ownerId;
+      free.foiled = false;
+      free.struck = -1;
       free.ended = -1;
     }
     return free;
   };
 
   return {
+    mesh: batch.mesh,
     clear() {
       for (const view of views) view.id = 0;
+    },
+    /** A blow has met whoever strikes here, and has broken his attack off, or has not. */
+    struck(owner: number, foiled: boolean, now: number) {
+      for (const view of views) {
+        if (!view.id || view.owner !== owner) continue;
+        view.foiled = foiled;
+        view.struck = now;
+      }
     },
     draw(
       list: readonly Sign[],
@@ -269,15 +312,19 @@ export function createTelegraphLayer(scene: Scene, noise: IUniform, snow: IUnifo
             view.landed = view.left <= frame.simDt + TICK * 0.5;
           }
           const since = now - view.ended;
-          if (since >= (view.landed ? SNAP : CANCEL)) {
+          const broken = view.foiled && !view.landed;
+          if (since >= (view.landed ? SNAP : broken ? BREAK : CANCEL)) {
             view.id = 0;
             continue;
           }
           if (view.landed) {
             view.fill = 1;
             snap = Math.max(0.001, since / SNAP);
+          } else if (broken) {
+            presence = 1;
+            snap = -Math.max(0.001, since / BREAK);
           } else presence *= 1 - since / CANCEL;
-        }
+        } else if (view.struck >= 0 && !view.foiled && now - view.struck < FLARE) presence += (1 - (now - view.struck) / FLARE) ** 2;
         let i = batch.next();
         data[i++] = view.x;
         data[i++] = view.z;
