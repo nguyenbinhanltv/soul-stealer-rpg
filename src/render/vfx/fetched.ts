@@ -5,10 +5,28 @@ import type { RenderContext } from '../contracts';
 
 /** Milliseconds until pictures that did not come are asked for again. */
 const PATIENT = 10_000;
-/** `round`: its left edge goes on where its right one ends. */
-export type Wanted = { readonly url: string; readonly round?: boolean };
+/** `round` wraps horizontally. `emptyCorner` leaves the unused lower right quarter off the GPU. */
+export type Wanted = { readonly url: string; readonly round?: boolean; readonly emptyCorner?: boolean };
 const AS_IS = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' } as const;
-async function picture({ url, round }: Wanted, small: boolean, signal: AbortSignal): Promise<Texture> {
+/** Both cuts stay in their original resolution. Keeping the two top cells
+ * together also preserves their shared border down the mip chain. */
+async function cutCorner(image: ImageBitmap): Promise<ImageBitmap[]> {
+  const { width, height } = image;
+  // A tiny texture costs less than the additional sampler and crop.
+  if (width < 512 || height < 512 || width % 2 || height % 2) return [image];
+  let row: ImageBitmap | undefined;
+  try {
+    row = await createImageBitmap(image, 0, 0, width, height / 2, AS_IS);
+    const foot = await createImageBitmap(image, 0, height / 2, width / 2, height / 2, AS_IS);
+    image.close();
+    return [row, foot];
+  } catch {
+    row?.close();
+    return [image];
+  }
+}
+
+async function picture({ url, round, emptyCorner }: Wanted, small: boolean, signal: AbortSignal): Promise<Texture[]> {
   const response = await fetch(url, { signal });
   if (!response.ok) throw new Error(`${url} failed to load (HTTP ${response.status})`);
   const packed = await response.blob();
@@ -18,9 +36,8 @@ async function picture({ url, round }: Wanted, small: boolean, signal: AbortSign
     image = await createImageBitmap(whole, { ...AS_IS, resizeWidth: whole.width >> 1, resizeHeight: whole.height >> 1, resizeQuality: 'medium' }).catch(() => whole);
     if (image !== whole) whole.close();
   }
-  const texture = new Texture(image);
-  Object.assign(texture, { flipY: false, premultiplyAlpha: false, colorSpace: NoColorSpace, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, needsUpdate: true, ...(round && { wrapS: RepeatWrapping, anisotropy: 4 }) });
-  return texture;
+  const parts = emptyCorner ? await cutCorner(image) : [image];
+  return parts.map((part) => Object.assign(new Texture(part), { flipY: false, premultiplyAlpha: false, colorSpace: NoColorSpace, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, needsUpdate: true, ...(round && { wrapS: RepeatWrapping, anisotropy: 4 }) }));
 }
 
 export abstract class Fetched<C extends Pick<RenderContext, 'scene' | 'quality'>> {
@@ -34,6 +51,8 @@ export abstract class Fetched<C extends Pick<RenderContext, 'scene' | 'quality'>
   /** Where all that it draws with waits. It goes into the scene for whom it is for, and for nobody else: whatever stands there has its
    * programs made, seen or not. */
   private readonly aside = new Group();
+  private readonly batches: Group['children'] = [];
+  private parked = true;
   /** What its pieces are made with. Everything but the scene stays the one that all others look at, whatever is replaced in it later. */
   protected readonly inside: C;
 
@@ -54,22 +73,34 @@ export abstract class Fetched<C extends Pick<RenderContext, 'scene' | 'quality'>
    * is lost but the look. */
   wear(on: boolean, may = true) {
     this.worn = on;
-    if (on && this.waits) this.ctx.scene.add(...this.aside.children);
+    if (on && this.waits) {
+      this.batches.push(...this.aside.children);
+      this.ctx.scene.add(...this.aside.children);
+    }
+    if (on) this.parked = false;
+    // A change of calling can leave a last burst on screen. Keep the batch
+    // and its decoded pictures, retire GPU copies after that burst is gone.
+    else if (!this.parked && !this.batches.some((batch) => batch.visible)) {
+      this.parked = true;
+      for (const texture of this.pictures) {
+        texture.dispose();
+        texture.needsUpdate = true;
+      }
+    }
     if (!on || !may || performance.now() < this.due) return;
     this.due = Infinity;
     const { signal } = this.stop;
     const small = this.ctx.quality.level === 'low';
-    void Promise.all(this.wanted.map((one) => picture(one, small, signal))).then(
-      (pictures) => {
-        this.pictures.push(...pictures);
-        if (signal.aborted) return this.release();
-        this.dress(pictures);
-        this.loaded = true;
-      },
-      () => {
+    void Promise.allSettled(this.wanted.map((one) => picture(one, small, signal))).then((results) => {
+      for (const result of results) if (result.status === 'fulfilled') this.pictures.push(...result.value);
+      if (signal.aborted || results.some((result) => result.status === 'rejected')) {
+        this.release();
         if (!signal.aborted) this.due = performance.now() + PATIENT;
-      },
-    );
+        return;
+      }
+      this.dress(this.pictures);
+      this.loaded = true;
+    });
   }
   private release() {
     for (const texture of this.pictures.splice(0)) {
@@ -79,6 +110,7 @@ export abstract class Fetched<C extends Pick<RenderContext, 'scene' | 'quality'>
   }
   dispose() {
     this.stop.abort();
+    this.batches.length = 0;
     this.loaded = false;
     this.release();
   }

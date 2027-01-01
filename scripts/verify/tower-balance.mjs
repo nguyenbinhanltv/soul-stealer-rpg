@@ -6,7 +6,10 @@
  * there. Of all these runs together the better half may not be out of reach of those who go for one of them, or theirs alone.
  *
  *   node scripts/verify/tower-balance.mjs --runs=96 [--from=700] [--grades=0,1,2] [--callings=sword,fist,seal] [--jobs=4]
- *     [--gifts] [--more] [--vows] [--set=fist.strength=24,seal.force.gains=0.12]
+ *     [--gifts] [--more] [--vows] [--pond] [--recorded] [--record=climbs.jsonl] [--set=fist.strength=24,seal.force.gains=0.12]
+ *
+ * The default follows the normal Tower entry. `--workshops` still means this same course.
+ * `--pond` runs the old course as a control. `--vows` compares against the pond because the sworn route has not changed.
  *
  * With `--vows` it asks what Tầng Kiếp costs: as many runs under each of its rules alone, under each two of them and under all three,
  * beside those without any. The middle floor has to fall with every rule more, and may not fall under the fifth.
@@ -15,7 +18,7 @@
  * written down. 128 runs of each calling at each grade take five to ten minutes in four processes, and with them a middle is good to
  * about one floor in twenty.
  */
-import { mkdtempSync, rmSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -36,26 +39,65 @@ const LOWEST_SWORN = 5;
 
 /** One run after the other, as they are handed out. */
 async function play() {
-  const { file, changes } = workerData;
+  const { file, changes, pondOnly, recorded, record } = workerData;
   globalThis.__TUNED__ = changes;
   const { playRun, BIOME_ORDER } = await import(pathToFileURL(file).href);
   parentPort.on('message', ({ calling, grade, seed, favourite, vows }) => {
-    const seen = { damage: {}, hurt: {}, acts: {}, fell: {}, forces: {} };
+    const seen = { damage: {}, hurt: {}, acts: {}, fell: {}, forces: {}, visited: {}, used: {}, offered: {}, borrowed: {} };
+    const stages = [];
+    let lastSite = 'pond';
+    let floor = 0, used = false, offered = false, borrowed = false;
     let last = '';
     const count = (table, key, more = 1) => (table[key] = (table[key] ?? 0) + more);
     const { wave, seconds, died, bossTimes, zoneTimes } = playRun({
+      pondOnly, recorded,
       seed, calling, favourite, vows, skill: GRADES[grade][1], biome: BIOME_ORDER[seed % BIOME_ORDER.length], maxSeconds: 5400, inspect: false,
       onTick({ state }, events) {
+        const scene = state.workshop;
+        if (record) {
+          const first = state.wave.number - (state.wave.number - 1) % 5;
+          let stage = stages.at(-1);
+          if (!stage || first !== stage.first) {
+            stage = { first, site: scene?.site ?? 'pond', at: state.time, hurt: {}, clear: null };
+            stages.push(stage);
+          }
+          for (const e of events) {
+            if (e.type === 'bossDefeated') stage.clear = state.time - stage.at;
+            if (e.type === 'playerHit') {
+              lastSite = stage.site;
+              count(stage.hurt, e.workshopMove ?? e.by, e.damage);
+            }
+          }
+        }
+        if (scene?.site && (state.wave.phase === 'fighting' || state.wave.phase === 'boss')) {
+          if (floor !== state.wave.number) {
+            floor = state.wave.number;
+            used = offered = borrowed = false;
+            count(seen.visited, scene.site);
+          }
+          if (!used && scene.successes) {
+            count(seen.used, scene.site);
+            used = true;
+          }
+          if (!offered && scene.seal) {
+            count(seen.offered, scene.site);
+            offered = true;
+          }
+          if (!borrowed && scene.effect?.type === 'stamp' && scene.borrow === 'spent' && offered && scene.effect.z === 0 && Math.abs(scene.effect.x) === 2) {
+            count(seen.borrowed, scene.site);
+            borrowed = true;
+          }
+        }
         if (state.wave.number % 10 === 0) seen.forces[state.wave.number] ??= (state.fist ?? state.seal)?.force ?? 0;
         for (const event of events) {
           if (event.type === 'hit') count(seen.damage, event.source, event.damage);
-          else if (event.type === 'playerHit') count(seen.hurt, (last = event.by), event.damage);
+          else if (event.type === 'playerHit') count(seen.hurt, (last = event.workshopMove ?? event.by), event.damage);
           else if (event.type === 'act' && event.stage === 0) count(seen.acts, event.skill);
         }
       },
     });
     if (died) count(seen.fell, last);
-    parentPort.postMessage({ calling, grade, seed, favourite, vows, wave, seconds, died, bossTimes, zoneTimes, ...seen });
+    parentPort.postMessage({ calling, grade, seed, favourite, vows, wave, seconds, died, bossTimes, zoneTimes, ...seen, ...(record && { stages, fellAt: died ? lastSite : null }) });
   });
 }
 
@@ -119,11 +161,19 @@ async function main() {
       gifts: { type: 'boolean' },
       more: { type: 'boolean' },
       vows: { type: 'boolean' },
+      workshops: { type: 'boolean' },
+      pond: { type: 'boolean' },
+      recorded: { type: 'boolean' },
+      record: { type: 'string' },
       set: { type: 'string', default: '' },
     },
   });
+  if (values.workshops && (values.pond || values.vows)) throw Error('The workshop route is available in the regular Tower only.');
+  const pondOnly = !!(values.pond || values.vows);
   const grades = values.grades.split(',').map(Number), callings = values.callings.split(',');
   const changes = values.set.split(',').filter(Boolean).map((change) => [change.split('=')[0], Number(change.split('=')[1])]);
+  // New files only. A long run keeps its completed seeds even if interrupted.
+  if (values.record) writeFileSync(values.record, '', { flag: 'wx' });
   const folder = mkdtempSync(join(tmpdir(), 'tower-balance-'));
   const began = performance.now();
   const runs = [];
@@ -136,13 +186,17 @@ async function main() {
         for (const calling of callings) for (const favourite of values.gifts ? CALLINGS[calling].gifts : [undefined]) for (const vows of values.vows ? VOWS : [[]]) waiting.push({ calling, grade, favourite, vows, seed: Number(values.from) + i });
     await Promise.all(
       Array.from({ length: Number(values.jobs) }, () => new Promise((done, fail) => {
-        const worker = new Worker(fileURLToPath(import.meta.url), { workerData: { file, changes } });
+        const worker = new Worker(fileURLToPath(import.meta.url), { workerData: { file, changes, pondOnly, recorded: !!values.recorded, record: !!values.record } });
         const next = () => {
           const run = waiting.shift();
           if (run) worker.postMessage(run);
           else void worker.terminate().then(done);
         };
-        worker.on('message', (run) => (runs.push(run), next()));
+        worker.on('message', (run) => {
+          if (values.record) appendFileSync(values.record, JSON.stringify(run) + '\n');
+          runs.push(run);
+          next();
+        });
         worker.on('error', fail);
         next();
       })),
@@ -195,6 +249,14 @@ async function main() {
       middles.push(at);
       console.log(`${GRADES[grade][0]}, ${calling}: floor ${at} in the middle, ${mean(waves).toFixed(1)} on average, half of them between ${all[all.length >> 2]} and ${all[(3 * all.length) >> 2]}, ${(mean(own.map(({ seconds }) => seconds)) / 60).toFixed(0)} min`);
       if (values.more) {
+        if (!pondOnly) {
+          const arrived = added(own, 'visited'), counters = added(own, 'used');
+          console.log('  floors with a counter / visited', Object.entries(arrived).map(([site, n]) =>
+            `${site} ${counters[site] ?? 0}/${n}`).join(', '));
+          const marks = added(own, 'offered'), activated = added(own, 'borrowed');
+          console.log('  visible seals used / offered', Object.entries(marks).map(([site, n]) =>
+            `${site} ${activated[site] ?? 0}/${n}`).join(', '));
+        }
         const times = (key) => [0, 1, 2, 3, 4].map((i) => own.flatMap((run) => run[key][i] ?? [])).filter((list) => list.length).map((list) => middle(list).toFixed(0)).join(' ');
         console.log(`  lords after ${times('zoneTimes')} s, in ${times('bossTimes')} s; damage ${shares(added(own, 'damage'))}; hurt by ${shares(added(own, 'hurt'), 6)}`);
         const floors = waves.reduce((all, wave) => ({ ...all, [wave]: (all[wave] ?? 0) + 1 }), {});

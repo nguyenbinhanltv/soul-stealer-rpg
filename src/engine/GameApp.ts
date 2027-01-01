@@ -4,7 +4,7 @@ import { enterLandscape, leaveLandscape } from './landscape';
 import { RULES } from 'virtual:rules';
 import { blowIn, type Blow } from './blow';
 import { cueDelay, stamp, type Presented } from './combatClock';
-import { compatible } from '../storage/compat';
+import { BEFORE_SEAL_COVER, compatible, pondRoute } from '../storage/compat';
 import { flushed } from '../storage/database';
 import { trained } from './loadouts';
 import { schoolEnabled, readSchool, schoolResult, finishSchool } from '../storage/school';
@@ -15,7 +15,13 @@ import { FrameProfiler } from './profiler';
 import { recordBench, route } from './benchmark';
 import { weekly } from './weekly';
 import { checkpoint, clearCheckpoint, saveCheckpoint } from './checkpoint';
-import { walked } from './course';
+import { keepWorkshop, lastWorkshop, validStart, workshopStamps } from './workshopSave';
+import type { WorkshopStart } from '../ui/store';
+import { createScenery } from '../render/workshops/scenery';
+import { WorkshopArt } from '../render/workshops/art';
+import { createWorkshopSigns } from '../render/workshops/signs';
+import { walked, type Leg } from './course';
+import type { Role } from '../game/workshops/types';
 import { ReplayIndex } from './replayIndex';
 import { archive, blankMastery, journal, train, type Entry } from './history';
 import { rehearse, PracticeStats, type Practice } from './practice';
@@ -141,8 +147,9 @@ export class GameApp implements GameCommands {
   readonly sim = recorded(this.core);
   private readonly season = new SeasonChoice(this.sim);
   private offline = false;
+  private checkpointRules = RULES;
   private defeat: { bytes: Uint8Array; seed: number; tick: number } | null = null;
-  private restoring: { next: () => boolean; ticks: number } | null = null;
+  private restoring: { next: () => boolean; ticks: number; course?: readonly Leg[] } | null = null;
   private gains = blankMastery();
   private index?: ReplayIndex;
   private playback: { run: Entry; next: () => boolean; rate: number; goal: number | null } | null = null;
@@ -220,11 +227,19 @@ export class GameApp implements GameCommands {
   private slowLeft = 0;
   private inkLeft = 0;
   /** The bosses whose entrance he has seen in this run. */
-  private readonly presented = new Set<EnemyKind>();
+  private readonly presented = new Set<EnemyKind | Role>();
   /** Seconds until the end of a duel is announced, and how it was won. */
   private verdictLeft = 0;
   private won: { unscathed: boolean } | null = null;
   private training: PracticeStats | null = null;
+  private workshopStart?: WorkshopStart;
+  private workshopFigure?: Figure;
+  private readonly workshopArt = new WorkshopArt(error => {
+    if (!this.disposed) this.hud.set({
+      screen: 'error',
+      error: line(error instanceof DOMException && error.name === 'TimeoutError' ? 'workshops.loadTimeout' : 'workshops.loadError'),
+    });
+  });
   private paused = false;
   private readonly regrip = new Regrip();
   /** Through the pages that lie over the title or the pause, with the switch `hub`. */
@@ -254,6 +269,9 @@ export class GameApp implements GameCommands {
   private bannerId = 0;
   private audible: Exclude<SoundLevel, 'off'> = 'full';
   private readonly motion = matchMedia('(prefers-reduced-motion: reduce)');
+  // Use one value for the camera, weather and flashes. Reading matches from the render
+  // loop can consume a change before the browser dispatches its media-query event.
+  private reducedMotion = this.motion.matches;
   /** What the player has set, and what that comes to on this device. */
   private chosen = readChosen();
   private settings: Settings;
@@ -278,7 +296,7 @@ export class GameApp implements GameCommands {
     private readonly fitting: QualityLevel = defaultQuality(),
     private readonly prepareRuns = true,
   ) {
-    this.settings = settingsOf(this.chosen, { quality: fitting, calm: this.motion.matches });
+    this.settings = settingsOf(this.chosen, { quality: fitting, calm: this.reducedMotion });
     const { quality } = this.settings;
     this.governor = new Governor(stepsOf(quality), freeStepsOf(quality));
     // MSAA happens on the HDR target, so the canvas itself needs neither samples nor depth.
@@ -365,6 +383,11 @@ export class GameApp implements GameCommands {
     this.motion.addEventListener('change', () => this.applySettings(), options);
     // The open world takes over what comes with the title, and there he is the swordsman.
     this.opened = prepareRuns ? readCalling() : 'sword';
+    const climb = lastWorkshop(RULES);
+    this.hud.set({
+      workshopStamps: workshopStamps(),
+      workshopResume: climb ? { ...climb.start, previousRules: climb.rules === BEFORE_SEAL_COVER } : null,
+    });
     if (prepareRuns) this.self.body = readBody();
     this.hud.set({ screen: 'loading', progress: 0, error: null, calling: this.opened, body: bodyOf(this.opened, this.self.body), vows: readVows() });
     this.readSaves();
@@ -464,9 +487,9 @@ export class GameApp implements GameCommands {
       };
       this.ctx = ctx;
       const world = createWorldSystems(ctx);
-      const actors = createActorSystems(ctx);
+      const actors = createActorSystems(ctx, this.workshopArt);
       const vfx = createVfxSystems(ctx);
-      this.systems = [...world, ...actors.systems, ...vfx.systems];
+      this.systems = [...world, createScenery(ctx, this.workshopArt), ...actors.systems, ...vfx.systems, createWorkshopSigns(ctx)];
       this.applySize();
       // Compile every shader now rather than on the first swing.
       this.mark('systems');
@@ -606,7 +629,7 @@ export class GameApp implements GameCommands {
 
   /** The fight asks for somebody whose model is not there yet. */
   private get held(): boolean {
-    return !!this.scheduler.needed(this.sim.state) || (!this.complete && !!this.sim.state.guard.guardian);
+    return this.workshopArt.waiting(this.sim.state.workshop?.site) || !!this.scheduler.needed(this.sim.state) || (!this.complete && !!this.sim.state.guard.guardian);
   }
 
   /** Goes on where the loss of the graphics context broke off. three uploads everything again by itself. */
@@ -682,13 +705,14 @@ export class GameApp implements GameCommands {
     this.clearUp();
     this.slot=slot;
     this.offline = true;
+    this.checkpointRules = saved?.rules ?? RULES;
     this.toBeat = null;
     this.accumulator = 0;
     this.hud.set({ offline: true, checkpointNote: '' });
     if (saved) {
       try {
         const bytes = Uint8Array.from(atob(saved.tape), c => c.charCodeAt(0));
-        this.restoring = { next: this.sim.resumeTape(bytes, saved.seed), ticks: saved.ticks };
+        this.restoring = { next: this.sim.resumeTape(bytes, saved.seed, pondRoute(saved.rules)), ticks: saved.ticks };
         this.hud.set({ screen: 'replay', checkpointNote: (say) => say('run.restoring', { floor: saved.wave }) });
       } catch { this.failedRestore(); }
     } else {
@@ -722,6 +746,8 @@ export class GameApp implements GameCommands {
   }
 
   private failedRestore(){
+    // Do not save the partial reconstruction over the recording that failed.
+    if (this.workshopStart) this.workshopStart = undefined;
     this.restoring=null;
     if (this.offline && this.retrySave && checkpoint(RULES,true,this.slot)) {
       // Do not finalize a partially reconstructed world or delete either generation.
@@ -741,8 +767,14 @@ export class GameApp implements GameCommands {
         this.ledger.advance(TICK);
         for (const event of this.sim.drainEvents()) {
           this.ledger.onEvent(event);
-          if (event.type === 'biome') this.react(event);
-          if (event.type === 'runStart') for (const system of this.systems) system.onEvent?.(event, this.core.state);
+          if (event.type === 'waveStart' || (event.type === 'biome' && !event.passage)) {
+            const { seed, biome, wave, workshop, enemies, boss } = this.sim.state;
+            const lord = boss && enemies.find((e) => e.id === boss.enemyId);
+            restore.course = walked(restore.course ?? [], {
+              seed, wave: wave.number, season: biome, cleared: wave.phase === 'cleared',
+              lord: lord && isLord(lord.kind) ? lord.kind : null, workshop: workshop?.options,
+            });
+          }
         }
         if(this.training)this.index?.remember();
       }
@@ -750,6 +782,10 @@ export class GameApp implements GameCommands {
         if (this.core.state.phase !== 'playing' || (!this.training && restore.next())) throw Error('Invalid snapshot length');
         this.restoring = null;
         this.setOut();
+        if (restore.course) this.hud.set({ course: restore.course });
+        this.refreshSeek();
+        this.foeNow = this.sim.state.still.clock;
+        this.hudTimer = 0;
         if (this.training) this.hud.set({ checkpointNote:line('run.sameMoment') });
         this.pause();
       }
@@ -760,7 +796,7 @@ export class GameApp implements GameCommands {
 
   private keepCheckpoint(): void {
     if (!this.offline || this.restoring) return;
-    const saved = saveCheckpoint(RULES, this.sim.state, this.sim.snapshotTape(),this.slot);
+    const saved = saveCheckpoint(this.checkpointRules, this.sim.state, this.sim.snapshotTape(), this.slot);
     this.hud.set({ checkpointNote: line(saved ? 'run.saving' : 'run.unsaved') });
     if (saved) void flushed().then(ok => {
       if (this.offline && !this.disposed) this.hud.set({ checkpointNote: line(ok ? 'run.saved' : 'run.unsaved') });
@@ -772,14 +808,15 @@ export class GameApp implements GameCommands {
     if(!this.ctx || this.lost || !run.tape || !compatible(run.rules,RULES,run.details.calling,run.details.vows))return;
     const sim=createSim();
     try {
-      const next=openTape(sim,Uint8Array.from(atob(run.tape),c=>c.charCodeAt(0)),run.seed);
+      const route = pondRoute(run.rules);
+      const next = openTape(sim, Uint8Array.from(atob(run.tape), c => c.charCodeAt(0)), run.seed, undefined, route);
       this.putPagesAway();
       this.clearUp();
       this.presented.clear();
       this.toBeat=null;
       this.training=new PracticeStats();
       const {biome,arms,calling,vows,player}=sim.state;
-      this.sim.startRun({biome,arms,calling,vows,seed:run.seed});
+      this.sim.startRun({ biome, arms, calling, vows, seed: run.seed, pondOnly: !!route });
       this.sim.debug.setInvulnerable(false);
       this.ghost={sim,run,next,finished:false};
       this.env.ghost=player;
@@ -815,7 +852,7 @@ export class GameApp implements GameCommands {
   }
 
   private cursor(run: Entry) {
-    this.index=new ReplayIndex(this.core,Uint8Array.from(atob(run.tape!),c=>c.charCodeAt(0)),run.seed);
+    this.index = new ReplayIndex(this.core, Uint8Array.from(atob(run.tape!), c => c.charCodeAt(0)), run.seed, undefined, pondRoute(run.rules));
     return this.index.next;
   }
 
@@ -888,6 +925,41 @@ export class GameApp implements GameCommands {
     else this.closeSettings();
   }
 
+  startWorkshop(start: WorkshopStart): void {
+    if(!this.ctx || this.lost || !validStart(start)) return;
+    this.clearUp();
+    this.toBeat=null;
+    this.presented.clear();
+    this.training=new PracticeStats();
+    this.workshopStart={...start, demo:!!start.site && !!start.demo};
+    this.sim.startRun({seed:start.seed,biome:start.biome,calling:start.calling,workshop:this.workshopStart});
+    this.accumulator=0;
+    this.hudTimer=0;
+    this.setOut();
+    this.hud.set({workshop:{start:this.workshopStart,site:start.site}});
+  }
+
+  resumeWorkshop():void {
+    const saved=lastWorkshop(RULES);
+    if(!saved || !this.ctx || this.lost) return;
+    this.startWorkshop(saved.start);
+    this.checkpointRules = saved.rules;
+    try {
+      const bytes=Uint8Array.from(atob(saved.tape),c=>c.charCodeAt(0));
+      const route = saved.rules === BEFORE_SEAL_COVER ? { ...saved.start, legacySeal: true } : saved.start;
+      this.restoring = { next: this.sim.resumeTape(bytes, saved.start.seed, route), ticks: saved.ticks };
+      this.hud.set({screen:'replay',checkpointNote:(say)=>say('run.restoring',{floor:saved.wave})});
+    } catch { this.failedRestore(); }
+  }
+
+  private saveWorkshop():void {
+    const start=this.workshopStart;
+    if (!start || start.site || this.restoring || this.hud.get().screen==='replay') return;
+    if (keepWorkshop(this.sim, start, this.checkpointRules)) {
+      this.hud.set({ workshopResume: { ...start, previousRules: !!this.sim.state.workshop?.options.legacySeal } });
+    } else if (this.sim.state.phase === 'dead') this.hud.set({ workshopResume: null });
+  }
+
   practice(options: Practice): void {
     if (!this.ctx || this.lost) return;
     const profile = options.school && schoolEnabled() ? readSchool() : null;
@@ -900,7 +972,7 @@ export class GameApp implements GameCommands {
     this.meter.restart();
     this.meter.timing = !!options.diagnostics || this.hud.get().debug;
     if (profile) {
-      this.sim.startRun({seed: options.seed ?? 321, biome: options.biome, arms: this.hud.get().arms});
+      this.sim.startRun({ seed: options.seed ?? 321, biome: options.biome, arms: this.hud.get().arms, pondOnly: true });
       this.sim.debug.school(profile.presets[profile.active], profile.effects);
       // Show the new equipment on the first drawn frame, even after a throttled title.
       this.hudTimer = 0;
@@ -915,6 +987,11 @@ export class GameApp implements GameCommands {
   }
 
   again(): void {
+    if (this.workshopStart) {
+      if (this.workshopStart.site) this.startWorkshop(this.workshopStart);
+      else this.start();
+      return;
+    }
     if(this.ghost){this.raceGhost(this.ghost.run);return;}
     if (this.hud.get().drill) { this.rewind(this.hud.get().drill); return; }
     if (this.offline) { this.localRun(false,false,this.slot); return; }
@@ -990,6 +1067,9 @@ export class GameApp implements GameCommands {
   /** Before the next run or duel. The tape begins with how he strikes, so that has to be settled first. */
   private clearUp(): void {
     this.endRun();
+    this.workshopStart = undefined;
+    this.checkpointRules = RULES;
+    this.hud.set({ workshop: null });
     this.season.settle();
     this.offline = false;
     this.index=undefined;
@@ -1041,10 +1121,11 @@ export class GameApp implements GameCommands {
   /** Whether the fight stands still now and did not before. */
   private stop(): boolean {
     if (this.playback) { this.speed(0); return false; }
-    if (this.paused || this.lost || this.hud.get().screen !== 'playing' || this.sim.state.phase !== 'playing' || !this.ctx) return false;
+    if (this.paused || this.lost || this.hud.get().screen !== 'playing' || this.sim.state.phase !== 'playing' || this.sim.state.workshop?.complete || !this.ctx) return false;
     this.paused = true;
     this.goOn();
     this.keepCheckpoint();
+    this.saveWorkshop();
     // The tab may be closed from here.
     writeSouls(this.hud.get().souls);
     this.saveBest();
@@ -1140,6 +1221,8 @@ export class GameApp implements GameCommands {
     this.closePicture();
     this.goOn();
     this.endRun();
+    this.workshopStart=undefined;
+    this.hud.set({workshop:null});
     this.playback = this.restoring = null;
     this.offline = false;
     this.index=undefined;
@@ -1241,10 +1324,12 @@ export class GameApp implements GameCommands {
   /** Hands on what the settings come to, to all who go by them. */
   private applySettings(): void {
     const before = this.settings;
-    const settings = settingsOf(this.chosen, { quality: this.fitting, calm: this.motion.matches });
+    this.reducedMotion = this.motion.matches;
+    const settings = settingsOf(this.chosen, { quality: this.fitting, calm: this.reducedMotion });
     this.settings = settings;
     this.rig.shakeScale = SHARE[settings.shake];
     this.rig.looks = settings.looks;
+    if (before.looks && !settings.looks) this.rig.dismiss();
     this.env.glareScale = SHARE[settings.flashes];
     setWarning(settings.warning);
     // Without its dictionary the game stays in the language it has.
@@ -1259,12 +1344,12 @@ export class GameApp implements GameCommands {
     this.env.distantLod = settings.distantLod;
     this.env.inkFlow = settings.inkFlow;
     this.env.weather = settings.weather;
-    if (this.env.air) this.env.air.still = this.motion.matches;
+    if (this.env.air) this.env.air.still = this.reducedMotion;
     this.env.iceLut = settings.iceLut;
     this.env.staticShadows = settings.staticShadows;
     this.env.adaptiveMirror = settings.adaptive;
     this.env.silkHits = settings.masterySilks ? journal().mastery : null;
-    this.env.finisher = settings.finisher && !this.motion.matches && settings.flashes !== 'off';
+    this.env.finisher = settings.finisher && !this.reducedMotion && settings.flashes !== 'off';
     this.env.patterns = settings.patterns;
     this.env.accents = settings.accents;
     this.sound.setVolumes(settings.music / 100, settings.effects / 100);
@@ -1575,16 +1660,33 @@ export class GameApp implements GameCommands {
     this.time += dt;
     this.hitstopRest = Math.max(0, this.hitstopRest - dt);
 
+    // Rebuild the ledger and route from every tick, but mount only the saved floor.
+    // Drawing slices leaves warnings from earlier fights frozen in the paused scene.
+    if (this.restoring) {
+      this.restoreSlice();
+      if (this.restoring || !this.paused) return;
+    }
+
     let steps = 0;
     this.takeHand();
+    // A lesson switch can change class without replacing the renderer.
+    const { workshop, calling, rival } = this.sim.state;
+    const shown = workshop ? figureOf(calling, this.self.body) : undefined;
+    if (this.assets && this.workshopFigure !== shown) {
+      this.workshopFigure = shown;
+      this.assets.parkFigures(shown ?? figureOf(calling, this.self.body), !!CALLINGS[calling].blades || !!rival);
+      if (shown && !rival) {
+        for (const system of this.systems) if (system instanceof Latecomer) system.parkSkins(this.sim.state);
+      }
+    }
+    this.workshopArt.select(workshop?.site);
     const { held } = this;
-    if (held && this.encounters && !this.fetching) this.fetchLate(this.assets!);
+    if (held && this.encounters && !this.fetching && !this.workshopArt.waiting(this.sim.state.workshop?.site)) this.fetchLate(this.assets!);
     if (held !== this.hud.get().awaits) this.hud.set({ awaits: held });
     if (held) this.accumulator = 0;
     else if (this.regrip.advance(dt, this.input.stirs)) this.goOn();
-    if (this.restoring && !held) this.restoreSlice();
-    else if (this.playback && !held) steps = this.advanceViewer(dt);
-    else if (!this.paused && !this.frozen && !this.regrip.waits && !held) {
+    if (this.playback && !held) steps = this.advanceViewer(dt);
+    else if (!this.paused && !this.frozen && !this.regrip.waits && !held && !this.sim.state.workshop?.complete) {
       this.halts.advance(dt);
       if (this.hitstop > 0) {
         this.halts.add('hitstop', Math.min(dt, this.hitstop));
@@ -1606,6 +1708,13 @@ export class GameApp implements GameCommands {
         this.captureStep();
         this.accumulator -= TICK;
         steps++;
+        if (this.sim.state.workshop?.complete) {
+          this.input.release();
+          this.input.enabled=false;
+          this.accumulator=0;
+          this.hudTimer=0;
+          break;
+        }
         if(this.sim.state.tick===1800 && this.hud.get().practice?.benchmark){
           this.accumulator=0;
           break;
@@ -1646,6 +1755,7 @@ export class GameApp implements GameCommands {
       const delay = cueDelay(batch++, this.batches.length);
       for (const event of events) {
         if (event.type === 'waveStart' && this.offline) this.keepCheckpoint();
+        if (event.type === 'waveStart' && this.workshopStart) this.saveWorkshop();
         if (event.type === 'lastStroke' && this.env.finisher) this.inkLeft = 0.5;
         if (event.type === 'runStart' || event.type === 'biome') this.inkLeft = 0;
         if (this.playback) {
@@ -1687,12 +1797,12 @@ export class GameApp implements GameCommands {
     const lens = this.ctx?.lens;
     const moves = this.rig.looks && !this.rig.presenting ? this.rig.shakeScale : 0;
     this.rig.apart = lens?.far(moves) ?? 0;
-    this.rig.update(frame, state, this.anchors);
+    this.rig.update(frame, state, this.anchors, this.ctx.curtain);
     if (this.hud.get().entrance && !this.rig.presenting) this.hud.set({ entrance: false });
     if (state.offer) this.lotuses = this.placesOf(state.offer);
     for (let i = 0; i < this.labels.length; i++) this.placeLabel(i);
     this.stillness.show(this.post.feedback, this.camera, this.settings.looks ? 1 : 0.15);
-    lens?.show(dt, this.post, this.camera, moves, state.telegraphs.length > 0, this.motion.matches);
+    lens?.show(dt, this.post, this.camera, moves, state.telegraphs.length > 0, this.reducedMotion);
 
     const { feedback } = this.post;
     if (this.inkLeft > 0 && this.env.finisher && state.phase === 'playing') {
@@ -1711,7 +1821,7 @@ export class GameApp implements GameCommands {
     if (this.painting) this.hide(NOT_PAINTED);
     // While the camera is elsewhere its edge says nothing about him.
     else if (this.rig.presenting) this.hide(AT_THE_EDGE);
-    const weather=this.env.weather && !this.motion.matches && this.settings.flashes!=='off' && state.phase==='playing';
+    const weather=this.env.weather && !this.reducedMotion && this.settings.flashes!=='off' && state.phase==='playing';
     const lord=weather && state.boss ? state.enemies.find(e=>e.id===state.boss!.enemyId) : undefined;
     this.post.weather(lord?.kind,state.boss?.phase??0,dt,weather);
     this.post.render(this.scene, this.camera, this.env.palette, this.time, this.painting ? this.hud.get().paint : 'plain', this.rig.reach);
@@ -1761,7 +1871,7 @@ export class GameApp implements GameCommands {
         break;
       case 'autoSlash':
         // The key and the button in the corner of the fight set it as well.
-        if (event.enabled !== this.settings.autoSlash) this.set({ autoSlash: event.enabled });
+        if (!this.workshopStart?.demo && event.enabled !== this.settings.autoSlash) this.set({ autoSlash: event.enabled });
         break;
       case 'toll':
         if (!event.full) break;
@@ -2018,8 +2128,10 @@ export class GameApp implements GameCommands {
   /** Shows how a boss rises, the first time in a run that this one does. */
   private present(id: number): void {
     const boss = this.sim.state.enemies.find((enemy) => enemy.id === id);
-    if (!boss || this.presented.has(boss.kind) || !this.rig.present(id, boss.kind)) return;
-    this.presented.add(boss.kind);
+    if (!boss) return;
+    const identity = boss.workshopRole ?? boss.kind;
+    if (this.presented.has(identity) || !this.rig.present(id, boss.kind)) return;
+    this.presented.add(identity);
     this.hud.set({ entrance: true });
   }
 
@@ -2099,8 +2211,12 @@ export class GameApp implements GameCommands {
     if (!this.sim.state.duel) train(this.gains, event);
     const { souls } = this.hud.get();
     let next = souls;
-    if (event.type === 'enemySpawn') next = meet(souls, event.kind);
-    else if (event.type === 'kill') next = fell(souls, event.kind);
+    if (event.type === 'enemySpawn') {
+      // Workshops share combat rigs with the pond. They have their own atlas and never unlock a pond entry.
+      const { workshop, enemies } = this.sim.state;
+      if (workshop?.site && enemies.some((e) => e.id === event.enemyId && e.workshopRole)) return;
+      next = meet(souls, event.kind);
+    } else if (event.type === 'kill' && !event.workshopRole) next = fell(souls, event.kind);
     else if (event.type === 'bladeGained' || event.type === 'bladeMerged') next = forge(souls, event.archetype, event.tier);
     if (next === souls) return;
     this.hud.set({ souls: next });
@@ -2124,6 +2240,7 @@ export class GameApp implements GameCommands {
   private mended = 0;
   private lastTraining?: PracticeStats;
   private endRun(): void {
+    if(this.workshopStart) {this.saveWorkshop();return;}
     this.tower?.soon();
     if (this.hud.get().rush) return;
     const setup = this.hud.get().practice;
@@ -2288,7 +2405,19 @@ export class GameApp implements GameCommands {
       if (craft && current.refused && (this.refusedLeft <= 0 || !patch.skills.some(({ slot, ready }) => slot === current.refused![0] && ready < 1))) patch.refused = null;
     }
     if (!craft && current.refused && (this.refusedLeft <= 0 || !refusalOf(this.sim.state, current.refused[0]))) patch.refused = null;
-    if (flags.hub && !duel && this.sim.state.phase === 'playing') patch.course = walked(current.course, { seed: this.sim.state.seed, wave: wave.number, season: this.season.shown, cleared: wave.phase === 'cleared', lord: patch.boss?.kind ?? null });
+    const craftRun = this.sim.state.workshop;
+    if (craftRun) {
+      const { site, role, elite, feedback, ticks, complete, stamps } = craftRun;
+      const { seed, calling, biome } = this.sim.state;
+      const start = this.workshopStart ?? { seed, calling, biome, site: null, step: 1 };
+      patch.workshop = { main: !this.workshopStart, start, site, role, elite, feedback, ticks, complete, ready: !!craftRun.seal };
+      // A replay, a rewind or a ghost must never earn a missing seal from the tape being studied.
+      const collect = this.workshopStart ? !this.workshopStart.site : !this.training;
+      if (collect && !this.playback && !this.restoring && stamps.some((id) => !current.workshopStamps?.includes(id))) {
+        patch.workshopStamps = workshopStamps([...(current.workshopStamps ?? []), ...stamps]);
+      }
+    } else if (current.workshop) patch.workshop = null;
+    if (flags.hub && !duel && this.sim.state.phase === 'playing' && !this.restoring) patch.course = walked(current.course, { seed: this.sim.state.seed, wave: wave.number, season: this.season.shown, cleared: wave.phase === 'cleared', lord: patch.boss?.kind ?? null, workshop: craftRun?.options });
     if(this.settings.radar && !this.rig.presenting){
       patch.radar=threatsOf(this.sim.state,1,(x,y,z)=>this.sight.isBeyond(x,y,z))
         .filter(blow=>!blow.faint).slice(0,3).map((blow,i)=>{
@@ -2394,6 +2523,7 @@ export class GameApp implements GameCommands {
     this.tower?.dispose();
     this.sound.dispose();
     for (const system of this.systems.reverse()) system.dispose();
+    this.workshopArt.dispose();
     this.systems = [];
     this.post.dispose();
     this.profiler.enable(false);

@@ -313,6 +313,8 @@
   }
   .lobby__calling ~ .lobby__arms .choice__option {
     flex: none;
+    font-size: var(--type-4);
+    padding-inline: var(--space-2);
   }
   .lobby__calling ~ .lobby__seasons .button {
     line-height: 1.1;
@@ -344,10 +346,47 @@
     font-size: var(--type-4);
   }
 }
-/* There all five kinds of arms have to stand in one row, or the way in is pushed off the page. */
+/* Five 44px rows fit above the menu even at 320px. Share one row between the body choice
+   and the calling description. The two secondary actions may wrap their text within a row. */
 @media (--side-tight) {
-  .lobby__calling ~ .lobby__arms .choice__option {
-    padding: 0 var(--space-3);
+  .lobby__side:has(> .lobby__box--tower) {
+    grid-template-columns: clamp(146px, 28vw, 194px) minmax(0, 1fr);
+    padding-block: 2px;
+  }
+  .lobby__box--tower:has(> .lobby__calling) {
+    row-gap: 0;
+  }
+  .lobby__box--tower .lobby__calling:has(.choice--bodies) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-5);
+  }
+  .lobby__calling .choice--callings {
+    grid-column: 1 / -1;
+  }
+  .lobby__box--tower .calling__says {
+    font-size: var(--type-1);
+    line-height: 1.18;
+    margin: 0;
+  }
+  .lobby__box--tower .lobby__acts {
+    flex-wrap: nowrap;
+    gap: 0 var(--space-4);
+  }
+  .lobby__box--tower .lobby__acts .button:not(.button--primary) {
+    min-width: 0;
+    white-space: normal;
+    font-family: var(--body);
+    font-size: var(--type-2);
+    line-height: 1.18;
+    text-align: center;
+    justify-content: center;
+  }
+  .lobby__box--tower .lobby__acts .button--primary {
+    flex: none;
+    font-size: var(--type-4);
+    padding-inline: var(--space-4);
   }
   .lobby__calling ~ .lobby__arms .choice {
     max-width: calc(100% + var(--space-3) + var(--space-6));

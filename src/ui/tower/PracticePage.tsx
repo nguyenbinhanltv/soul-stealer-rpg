@@ -4,10 +4,12 @@ import { Button } from '../parts/Button';
 import { SandboxParts, useSetup } from '../screens/Sandbox';
 import type { GameCommands } from '../store';
 import type { Place } from './place';
+import { WorkshopChoices } from './WorkshopChoices';
 
-export function PracticePage({ game, place }: { game: GameCommands; place: Place }) {
+export function PracticePage({ game, place, tab }: { game: GameCommands; place: Place; tab?: string }) {
   const t = useT('tower');
   const [setup, set] = useSetup();
+  if (tab === 'workshops') return <WorkshopChoices game={game} />;
   return (
     <div className="sandbox page-sandbox">
       {place === 'run' && <p className="settings__hint">{t('pages.ends')}</p>}

@@ -79,8 +79,20 @@
 
 .tower .fallen__brought:not(:empty) {
   margin-top: var(--space-4);
-  color: var(--text-soft);
-  font-size: var(--type-2);
+  color: rgb(var(--soul));
+  font-size: var(--type-3);
+  line-height: 1.4;
+  text-wrap: balance;
+}
+/* Keep the receipt beside the standings where both fit. Leave room for the name field when renaming. */
+.tower .fallen__entry:has(.fallen__brought:not(:empty)):not(:has(input)) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 304px), 1fr));
+  gap: var(--space-4) var(--space-8);
+  align-items: start;
+}
+.tower .fallen__entry:not(:has(input)) .fallen__brought:not(:empty) {
+  margin: 0;
 }
 
 /* What it has come to, one figure beside the other, and under it what becomes of it. */

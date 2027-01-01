@@ -11,6 +11,8 @@
 /* The souls to the next blade have a word before them, so this is a little wider than on the lake. */
 .ui.tower[data-touch='false'] {
   --read: clamp(138px, 100vw - 682px, clamp(164px, 21vh, 198px));
+  /* Keep the upper right clear of the fighting on short displays. */
+  --map: clamp(96px, 100vw - 724px, clamp(110px, 16vh, 178px));
 }
 /* The caps of a pad have words on them. */
 .tower[data-pad][data-touch='false'] .hub-tools {
@@ -505,6 +507,16 @@
 }
 
 @media (--upright-tight) {
+  /* A third skill column can reach under the tools beside the stick. Lift the row and its blades together. */
+  .tower[data-touch='true'] {
+    --tool-base: max(calc(var(--stick) + 9px), calc(2 * var(--thumb) + var(--thumb-gap) + 8px));
+  }
+  .tower[data-touch='true'] .hub-tools {
+    bottom: calc(var(--south) + var(--tool-base));
+  }
+  .tower[data-touch='true'] .tower-fan {
+    bottom: calc(var(--south) + var(--tool-base) + 53px);
+  }
   .tower[data-touch='true'] .hud:has(.offer__label) .tower-news {
     display: none;
   }

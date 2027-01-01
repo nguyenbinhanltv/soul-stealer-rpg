@@ -2,7 +2,7 @@
  * Parts of the world whose models come once the title stands. Until they are there, nothing of them is drawn. A fight
  * that asks for one of them earlier has to wait: the simulation knows nothing of downloads.
  */
-import { Group, type Scene } from 'three';
+import { Group, SkinnedMesh, type BufferGeometry, type Scene } from 'three';
 import type { CallingId, EnemyKind, GameEvent, SimState } from '../game/types';
 import { ALL_FIGURES, callingIn, type Figure } from './figures';
 import type { AssetName, FrameInfo, QualitySettings, RenderContext, SceneSystem } from './contracts';
@@ -82,6 +82,18 @@ export class Latecomer implements SceneSystem {
     if (!this.ready) return;
     this.stage.visible = this.belongs(sim);
     if (this.stage.visible) this.inner?.update(frame, sim);
+  }
+
+  /** Body, cloth and afterimages are welded after loading. A calling that is
+   * out of play can release those uploads without losing its skeleton, clips
+   * or pooled instances. Several afterimages can share a single buffer. */
+  parkSkins(sim: Readonly<SimState>): void {
+    if (!this.ready || this.belongs(sim)) return;
+    const buffers = new Set<BufferGeometry>();
+    this.stage.traverse((obj) => {
+      if (obj instanceof SkinnedMesh) buffers.add(obj.geometry);
+    });
+    for (const geometry of buffers) geometry.dispose();
   }
 
   beforeRender(frame: FrameInfo): void {

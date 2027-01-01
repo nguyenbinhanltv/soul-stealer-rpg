@@ -32,13 +32,13 @@ const LORD = column.find(({ who }) => who === 'lord')!.behind;
 const LENGTH = Math.max(...column.map(({ behind }) => behind));
 
 /** A wave begins: in some of them they are on their way. From which side follows from the seed alone. */
-export function callArmy(w: World): void {
+export function callArmy(w: World, visit = zoneOf(w.state.wave.number)): void {
   const { seed, wave } = w.state;
   if (wave.number < ARMY.first || stepOf(wave.number) !== ARMY.step) return;
   const at = -ARENA.radius - ARMY.beyond;
   w.state.army = {
     id: nextId(w),
-    heading: (seed + zoneOf(wave.number)) % 2 === 0 ? ARMY.heading : -ARMY.heading,
+    heading: (seed + visit) % 2 === 0 ? ARMY.heading : -ARMY.heading,
     wave: wave.number,
     waits: ARMY.waits,
     at,

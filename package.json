@@ -48,7 +48,7 @@
     "preview": "vite preview --strictPort",
     "start": "bash scripts/deploy.sh local",
     "assets:build": "node scripts/assets/build.mjs",
-    "assets:check": "node scripts/assets/check.mjs",
+    "assets:check": "node scripts/assets/check.mjs && node scripts/assets/workshops.mjs --check",
     "verify:web": "node scripts/verify/web.mjs",
     "verify": "bash scripts/deploy.sh verify"
   },

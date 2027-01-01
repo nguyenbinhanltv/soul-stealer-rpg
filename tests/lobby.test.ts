@@ -141,7 +141,7 @@ describe('the tower', () => {
 
   it.each(['off', 503, session({ closed: true })] as Reply[])('says and does the same whatever the server does (%s)', async (reply) => {
     const page = await lobby(reply);
-    expect(page.mode('Infinite Tower')!.textContent).toBe('Infinite TowerAlone against floor after floor');
+    expect(page.mode('Infinite Tower')!.textContent).toBe('Infinite TowerFour Crafts workshops start on floor 6');
     expect(page.mode('Infinite Tower')!.attributes['data-shut']).toBeUndefined();
     expect(page.text(page.find('lobby__box')!)).not.toMatch(/server|connection|account|sign/i);
     await page.press('Enter the TowerEnter');
@@ -152,7 +152,7 @@ describe('the tower', () => {
     const kept = { time: 1, unscathed: true };
     const duels = { husk: kept, wisp: kept, kasa: kept } as never;
     const page = await lobby('off', { best: { wave: 17, points: 1, time: 1 }, duels, biome: 'autumn' as never });
-    expect(page.mode('Infinite Tower')!.textContent).toBe('Infinite TowerAlone against floor after floor. Best: floor 17');
+    expect(page.mode('Infinite Tower')!.textContent).toBe('Infinite TowerFour Crafts workshops start on floor 6. Best: floor 17');
     await page.press('Cô Sơn');
     await page.press('Trial of the day new every day');
     expect(page.asked).toEqual(['setArms stone', 'openLadder day']);

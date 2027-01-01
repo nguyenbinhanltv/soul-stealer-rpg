@@ -14,9 +14,11 @@ import { createIce } from './ice';
 import { createPlayer, RONIN_RIMS } from './player';
 import { createRival } from './rival';
 import { createWhirls } from './whirls';
+import type { WorkshopArt } from '../workshops/art';
+import { createWorkshopActors } from '../workshops/actors';
 
 /** Whoever the player is comes first: the systems after him read his anchors. Those who are met later in a run come after the title. */
-export function createActorSystems(ctx: RenderContext) {
+export function createActorSystems(ctx: RenderContext, workshopArt: WorkshopArt) {
   let bosses: typeof import('./bosses');
   const loadBosses = async () => { bosses = await import('./bosses'); };
   const swordsmen = figuresIn('sword').map((figure) => ({
@@ -35,6 +37,7 @@ export function createActorSystems(ctx: RenderContext) {
     ...figuresOf(ctx),
     createDecoy(ctx),
     createEnemies(ctx, ['husk', 'wisp']),
+    createWorkshopActors(ctx, workshopArt),
     late('late enemies', (its) => createEnemies(its, ['kasa', 'brute', 'toad', 'spider', 'mada', 'warden'], warden())),
     ...swordsmen.map(({ figure, shape, mirrored }) => ofFigure(ctx, figure, 'rival', (its) => createRival(its, shape(), figure), mirrored)),
     late('dragon', (its) => bosses.createDragon(its, dragon())),

@@ -10,6 +10,7 @@ import { useHud } from '../store';
 import { useVoice } from '../voice';
 import { FAREWELL_MS } from './BossBar';
 import { useLook } from './Skills';
+import { useWorkshopLord } from '../tower/WorkshopFight';
 
 /** The art he is calling on, or else that he stands open, or that nothing touches him, or else what they call him. */
 function Line({ epithet }: { epithet: string }) {
@@ -19,7 +20,8 @@ function Line({ epithet }: { epithet: string }) {
   const open = useHud((s) => s.boss?.open ?? false);
   const last = useHud((s) => s.last);
   const roars = useHud((s) => s.boss?.roars ?? false);
-  if (art) {
+  const workshop = useWorkshopLord(t);
+  if (art && !workshop) {
     return (
       <span key={art.name} className="boss__art">
         <b lang="vi">{art.name}</b>
@@ -34,7 +36,7 @@ function Line({ epithet }: { epithet: string }) {
       </span>
     );
   }
-  return <span>{roars ? t('fight.roars') : ofLord(t, epithet)}</span>;
+  return <span>{roars ? t('fight.roars') : workshop?.hint ?? ofLord(t, epithet)}</span>;
 }
 
 /** How near he is to reeling: it grows from the middle, and once it has reached both ends he reels. */
@@ -61,7 +63,8 @@ function Balance({ name }: { name: string }) {
 
 export function Lord({ children }: { children?: ReactNode }) {
   const t = useT('tower');
-  const { shown: name, leaving } = useLinger(useHud((s) => s.boss?.name ?? null), FAREWELL_MS);
+  const workshop = useWorkshopLord(t);
+  const { shown: name, leaving } = useLinger(useHud((s) => s.boss ? workshop?.name ?? s.boss.name : null), FAREWELL_MS);
   const { shown: epithet } = useLinger(useHud((s) => s.boss?.epithet ?? null), FAREWELL_MS);
   const { shown: phase } = useLinger(useHud((s) => s.boss?.phase ?? null), FAREWELL_MS);
   const hp = useHud((s) => s.boss?.hp ?? 0);
