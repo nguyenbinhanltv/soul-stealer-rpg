@@ -6,13 +6,14 @@ import { Glints } from '../../src/render/vfx/glints';
 import { BUNDLES } from '../../src/render/vfx/hands';
 import { Heavy } from '../../src/render/vfx/heavy';
 import { whose } from '../../src/render/vfx/pool';
+import { Marks } from '../../src/render/vfx/marks';
 import { Walls } from '../../src/render/vfx/walls';
 import { Layers } from '../../src/render/worldLayers';
 import { DEFAULTS } from '../../src/flags';
 import type { Family } from '../../src/world/build';
 import { moves } from '../../src/world/callings';
 import { chain, out, stages as fists, type Chain } from '../../src/world/crafts/fist';
-import { stages as seals } from '../../src/world/crafts/seal';
+import { led, stages as seals } from '../../src/world/crafts/seal';
 import type { Effect } from '../../src/world/protocol';
 import { offset, pt, type Point } from '../../src/world/shore';
 import { layered, type Setting } from './layered';
@@ -42,6 +43,14 @@ const blow = (by: By, amount: number, foes: number, more: Partial<Effect> = {}):
 const skill = (by: By, name: string, amounts: readonly number[], more: Partial<Effect> = {}): Record<number, Effect[]> =>
   Object.fromEntries(amounts.map((amount, i) => [i * 10, [{ type: 'act', skill: name, amount, began: 100, actor: 'me', by, ...HOME, to: HOME, ...more }]]));
 const unseal = (family: Family) => skill('seal', 'unseal', Object.values(seals.unseal), { ring: 7, radius: 3, family });
+/** Her circle closes, and then she strikes the drum over it, in the frames of the skill. */
+const great = (family: Family, foes: readonly Point[] = [], more: Partial<Effect> = {}): Record<number, Effect[]> => ({
+  0: [{ type: 'pulse', by: 'seal', ...HOME, ring: 7, radius: 3, family, amount: 7, chained: true, ...more }],
+  ...Object.fromEntries(led('grand')!.map(([stage, frame]) => {
+    const cut: Effect = { type: 'act', skill: 'grand', amount: stage, began: 100, actor: 'me', by: 'seal', ring: 7, radius: 3, family, ...HOME, to: pt(0, -4), ...more };
+    return [40 + frame, [cut, ...(stage === seals.grand.strikes ? foes.map((p) => hit(p, { cut, ...(more.remote && { remote: true }) })) : [])]];
+  })),
+});
 /** Told of by the region, in those frames. */
 const acts = (name: string, at: Readonly<Record<number, number>>, foes: readonly Point[], more: Partial<Effect> = {}): Record<number, Effect[]> =>
   Object.fromEntries(Object.entries(at).map(([frame, amount]) => {
@@ -64,7 +73,7 @@ const all: [string, Record<number, Effect[]>][] = [
   ...[0, 1, 2, 3].map((n): [string, Record<number, Effect[]>] => [`Phát Kình after ${n} blows`, lets(n)]),
   ...chains.map((name): [string, Record<number, Effect[]>] => [name, links(name)]),
   ['Địa Chấn', skill('fist', 'quake', Object.values(fists.quake), { family: 'crush' })],
-  ...(['slash', 'pierce', 'crush'] as const).map((family): [string, Record<number, Effect[]>] => [`Khai Trận of ${family}`, unseal(family)]),
+  ...(['slash', 'pierce', 'crush'] as const).flatMap((family): [string, Record<number, Effect[]>][] => [[`Khai Trận of ${family}`, unseal(family)], [`Đại Trận of ${family}`, great(family, two)]]),
 ];
 /** As somebody sees it who has the pictures already. */
 function run(told: Record<number, Effect[]>, setting: Setting = {}, frames = 420) {
@@ -79,13 +88,6 @@ it('is open to everybody', () => {
 });
 
 describe.each(all)('%s with light', (_, told) => {
-  it('is drawn against another player as it is without', () => {
-    const duel = run(told, { duels: true });
-    flag.on = false;
-    const plain = run(told);
-    expect(duel.shown).toEqual(plain.shown);
-    expect(duel.colours.map(({ name, tint }) => name + tint.getHexString())).toEqual(plain.colours.map(({ name, tint }) => name + tint.getHexString()));
-  });
   it('has more to it than without, and leaves nothing behind in the end', () => {
     const lit = run(told);
     flag.on = false;
@@ -192,6 +194,16 @@ describe('Hộ Thể and Liên Hoàn with light', () => {
     expect(before([])).toBe(2);
     expect(before(two)).toBeGreaterThan(2);
   });
+  it('goes out of the ground when he has fallen', () => {
+    const strikes = Object.fromEntries([[0, fists.quake.begins], [24, fists.quake.strikes], [48, fists.quake.first]].map(([at, stage]) => [at, skill('fist', 'quake', [stage], { family: 'crush' })[0]])),
+      cracks = (told: Record<number, Effect[]>) => {
+        const seen = vi.spyOn(Marks.prototype, 'cracks');
+        seen.mockClear();
+        run(told, {}, 130);
+        return seen.mock.calls.length;
+      };
+    expect(cracks({ ...strikes, 60: skill('fist', 'quake', [fists.quake.gone], { family: 'crush' })[0] })).toBeLessThan(cracks(strikes) - 30);
+  });
   it('is drawn as before if a rival does it', () => {
     const rival: Partial<Effect> = { remote: true, hostile: true, actor: 'you' };
     for (const told of [guard(2, rival), lets(3, two, rival), ...chains.map((name) => links(name, two, rival))]) {
@@ -200,5 +212,34 @@ describe('Hộ Thể and Liên Hoàn with light', () => {
       flag.on = false;
       expect(lit.shown).toEqual(run(told).shown);
     }
+  });
+});
+
+describe('Đại Trận with light', () => {
+  const strikes = 40 + led('grand')!.find(([stage]) => stage === seals.grand.strikes)![1];
+  it('grows with the drum, and throws its light on the ground only with the blow', () => {
+    const told = great('slash', two),
+      drum = Object.fromEntries(Object.entries(told).filter(([at]) => Number(at) < strikes)),
+      { lit, shown } = run(told),
+      most = (from: number, to: number) => Math.max(...shown.slice(from, to).map((s) => s.glints));
+    expect(most(strikes - 12, strikes - 6)).toBeGreaterThan(most(41, strikes - 22));
+    expect(lit).toHaveBeenCalled();
+    expect(run(drum).lit).not.toHaveBeenCalled();
+  });
+  it('leaves room in the pools with nine foes around', () => {
+    for (const family of ['slash', 'pierce', 'crush'] as const) expect(run(great(family, around(9)), { seen: true }).most('glints')).toBeLessThan(140);
+  });
+  it('does not come down when it is broken off', () => {
+    const told = great('pierce'),
+      early = Object.fromEntries(Object.entries(told).filter(([at]) => Number(at) < strikes - 10)),
+      { shown } = run({ ...early, [strikes - 9]: [{ type: 'broken', ...HOME, by: 'seal', actor: 'me', skill: 'grand' }] }, {}, strikes + 40);
+    expect(shown[strikes - 11].glints).toBeGreaterThan(0);
+    expect(shown[strikes + 20].glints).toBe(0);
+  });
+  it('is drawn as before if a rival does it', () => {
+    const told = great('slash', two, { remote: true, hostile: true, actor: 'you' }),
+      lit = run(told);
+    flag.on = false;
+    expect(lit.shown).toEqual(run(told).shown);
   });
 });

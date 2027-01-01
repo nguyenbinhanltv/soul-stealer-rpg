@@ -67,8 +67,8 @@ export class WorldCast {
   private readonly kits = new Map<Figure, Kit>();
   /** Everybody moves as one does oneself. */
   footwork = flags.footwork;
-  /** With the flag `shine`: poses are held before a blow and after it, see heldPoses.ts. Not in a fight between players. */
-  holds = flags.shine;
+  /** With the flag `shine`: poses are held before a blow and after it, see heldPoses.ts. */
+  readonly holds = flags.shine;
   /** Whoever is not a swordsman moves like none. */
   ownClips = flags.clips;
   /** Weapons, and in `lit` the same ones in the light of a jade. */
