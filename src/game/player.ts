@@ -39,7 +39,7 @@ import { emit, findEnemy, type Enemy, type Player, type World } from './world';
 /** The combo goes on if the next slash starts within this pause. */
 const COMBO_PAUSE = 0.55;
 /** Share of the running speed left during each action. */
-const PACE = { idle: 1, run: 1, sheathe: 1, dash: 1, ride: 1, issen: 0.6, thrust: 0, myriad: 0, slash: 0.5, guard: 0.3, parry: 0.3, bear: 0.15, cast: 0.5, point: 0.6, recall: 1, hurt: 0.5, dead: 0, rush: 0.65, ward: 0.6, ward_out: 0, quake: 0, chain_thrust: 0, chain_push: 0, chain_whirl: 0, shift: 0, inscribe: 0.65, grand: 0, unseal: 0 } as const;
+const PACE = { idle: 1, run: 1, sheathe: 1, dash: 1, ride: 1, issen: 0.6, moon: 0, myriad: 0, slash: 0.5, guard: 0.3, parry: 0.3, bear: 0.15, cast: 0.5, point: 0.6, recall: 1, hurt: 0.5, dead: 0, thunder: 0, ward: 0.6, ward_out: 0, quake: 0, chain_thrust: 0, chain_push: 0, chain_whirl: 0, star: 0, inscribe: 0.65, grand: 0, unseal: 0 } as const;
 const TURN = { run: share(17), slash: share(32), maxRun: 0.3, maxSlash: 0.6 };
 /** Standing still, he steps into a slash until this close. */
 const STEP_IN = { gap: 1, speed: 1.8 };
@@ -105,7 +105,7 @@ function coolDown(player: Player): void {
   player.volleyBuffer = countDown(player.volleyBuffer);
   player.wheelBuffer = countDown(player.wheelBuffer);
   player.thrustBuffer = countDown(player.thrustBuffer);
-  player.thrustLeft = countDown(player.thrustLeft);
+  player.moonLeft = countDown(player.moonLeft);
   player.comboLeft = countDown(player.comboLeft);
 }
 
@@ -366,13 +366,13 @@ function turn(w: World, input: PlayerInput): void {
     }
     case 'guard':
     case 'parry':
-    case 'rush':
+    case 'thunder':
     case 'ward_out':
     case 'quake':
     case 'chain_thrust':
     case 'chain_push':
     case 'chain_whirl':
-    case 'shift':
+    case 'star':
     case 'inscribe':
     case 'grand':
     case 'unseal':
@@ -382,8 +382,8 @@ function turn(w: World, input: PlayerInput): void {
     case 'issen':
       face(player, player.dashX, player.dashZ);
       return;
-    case 'thrust':
-      face(player, player.thrust.dirX, player.thrust.dirZ);
+    case 'moon':
+      if (player.hung) player.facing = turnTowards(player.facing, player.hung.facing, TURN.slash, TURN.maxSlash);
       return;
     case 'cast': {
       const target = findEnemy(w, w.state.lockId);

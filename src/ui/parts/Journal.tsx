@@ -2,13 +2,13 @@
 import { Fragment, useState } from 'react';
 import { RULES } from 'virtual:rules';
 import { carriesBlades } from '../../engine/calling';
-import { checkpoint } from '../../engine/checkpoint';
+import { checkpoint, isOutgrown } from '../../engine/checkpoint';
 import { journal, titleFor, type Entry } from '../../engine/history';
 import { flags } from '../../flags';
 import { pages, paths } from '../../engine/manual';
 import { favourite, weekly } from '../../engine/weekly';
 import { useT } from '../../i18n/useT';
-import { compatible } from '../../storage/compat';
+import { playsOn } from '../../storage/compat';
 import { countIn, dayIn, roman } from '../format';
 import type { BlessingId } from '../../game/types';
 import { useHud, type GameCommands } from '../store';
@@ -30,6 +30,7 @@ export function Offline({ game }: Commands) {
   const t = useT('tower');
   const [slot, select] = useState(0);
   const [saves] = useState(() => SLOTS.map((i) => [checkpoint(RULES, false, i), checkpoint(RULES, true, i)]));
+  const [outgrown] = useState(() => SLOTS.map((i) => isOutgrown(RULES, i)));
   const [saved, older] = saves[slot];
   return (
     <>
@@ -54,6 +55,7 @@ export function Offline({ game }: Commands) {
           {t('journal.previous', { floor: older.wave, seconds: Math.floor(older.ticks / 60) })}
         </Button>
       )}
+      {outgrown[slot] && <p className="settings__hint">{t('journal.outgrown')}</p>}
       <p className="settings__hint">{t('journal.offlineText')}</p>
       <div className="settings__line">
         <Button
@@ -178,7 +180,7 @@ export function Mastery() {
   );
 }
 
-const playable = (run: Entry) => compatible(run.rules, RULES, run.details.calling, run.details.vows);
+const playable = (run: Entry) => playsOn(run, RULES, run.details.calling, run.details.vows);
 
 /** The last ten runs, to be read, watched and raced. That begins from the title, so `free` says whether he is there. */
 export function Runs({ game, free = true }: Commands & { free?: boolean }) {

@@ -91,9 +91,12 @@ function gather(z: Zone, p: Adept, skill: Skill) {
   p.craft.bolts.push({ began: z.t, aims, powers, reply });
   z.act(p, 'thunder', z.t, stages.thunder.begins, p, offset(p, p.face, thunder.reach), systemOf(p, 'thunder'));
 }
+/** Ticks from the blow to the thunder. In a match everybody has to see that one coming as well. */
+const rolls = (z: Zone) => Math.max(skills.thunder.echo, z.notice);
 function roll(z: Zone, p: Adept) {
   const { craft } = p,
-    { startup, echo } = skills.thunder,
+    { startup } = skills.thunder,
+    echo = rolls(z),
     { pair } = current(p.hero);
   if (!craft.bolts.length) return;
   const hits = (foes: Mob[], nth: number, { began, powers, reply }: (typeof craft.bolts)[number]) => {
@@ -104,13 +107,13 @@ function roll(z: Zone, p: Adept) {
   };
   for (const b of craft.bolts) {
     const at = z.t - b.began,
-      marked = z.mobs.get(b.foe ?? '');
+      marked = z.notice && at > startup + echo - thunder.match.lies ? undefined : z.marked(p, b.foe);
     // Whoever comes nearer brings it along, and where he falls it stays.
-    if (marked && z.plain(marked)) b.at = here(marked);
-    if (at <= startup) {
-      const foe = z.mobs.get(b.aims ?? '');
+    if (marked) b.at = here(marked);
+    if (at <= startup - (z.notice && thunder.match.turns)) {
+      const foe = z.marked(p, b.aims);
       // He keeps turning to whom he has chosen until it strikes.
-      if (foe && z.plain(foe) && distance(p, foe) > 0.3 && distance(p, foe) < looks('thunder') + 1) p.face = toward(p, foe);
+      if (foe && distance(p, foe) > 0.3 && distance(p, foe) < looks('thunder') + 1) p.face = toward(p, foe);
     }
     if (at === startup) {
       const end = offset(p, p.face, thunder.reach),
@@ -198,6 +201,7 @@ function told(z: Zone, p: Adept, id: string, began: number, notches = 0): Stroke
     fan = (reach: number, half: number) => ({ shape: 'fan' as const, ...from, reach, half });
   if (id === 'ward_out') return sign(z, 0, fan(out.reach[notches], out.half[notches]), began + skills.ward_out.startup);
   if (id === 'quake') return sign(z, 1, fan(quake.reach, Math.PI), began + falls);
+  if (id === 'thunder') return sign(z, 5, strip(p, p.face, thunder.reach, thunder.half), began + skills.thunder.startup);
   if (!isChain(id)) return [];
   const [first, second, last] = hits.map((at) => began + at),
     pressed = first - z.notice,
@@ -300,10 +304,13 @@ export const fist: Rules = {
     craft.dealt = z.t;
   },
   signs(z, p, held) {
-    const { ward: raised, out: going, chain: linked, quakes } = p.craft,
+    const { ward: raised, out: going, chain: linked, quakes, bolts } = p.craft,
       doing = going ? { skill: 'ward_out', ...going } : (linked ?? held);
     return [
       ...(doing ? told(z, p, doing.skill, doing.began, going?.notches ?? raised?.notches) : []),
+      ...bolts.flatMap(({ began, at }) =>
+        at ? sign(z, 5, { shape: 'fan', ...at, face: 0, reach: thunder.radius }, began + skills.thunder.startup + rolls(z)) : told(z, p, 'thunder', began),
+      ),
       ...quakes.flatMap(({ began, at }) => {
         const circle = (reach: number) => ({ shape: 'fan' as const, ...at, face: 0, reach });
         return z.t <= began + falls ? sign(z, 1, circle(quake.reach), began + falls) : sign(z, 4, circle(quake.again), began + falls + echo, { from: began + falls + echo - shown.ground });

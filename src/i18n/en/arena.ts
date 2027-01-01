@@ -130,7 +130,7 @@ export default area({
   blow: 'Blow',
   // The second button, which every class has another skill on.
   swordSecond: names.blade,
-  fistSecond: 'Song Kình',
+  fistSecond: 'Thốn Lôi',
   sealSecond: 'Bày Trận',
   allSkills: 'Skills',
   recovery: 'Recovery',

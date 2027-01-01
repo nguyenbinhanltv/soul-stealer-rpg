@@ -1,12 +1,9 @@
 /** Trận sư in the Tower: her three strokes and her four skills, what her circle meets, pays for and refuses, her gifts, and a tape of all that. */
 import { describe, expect, it } from 'vitest';
-import { constrain } from '../src/game/arena';
 import { CALLINGS } from '../src/game/callings';
-import { ARENA, BIOME_ORDER, BLESSING_ORDER, BONDS, CALLING_ORDER, GIANT, LAST, MAX_BLESSING, OATH_ORDER, PLAYER, TICK } from '../src/game/config';
-import { isHittable } from '../src/game/enemies/common';
-import { SPINE } from '../src/game/enemies/giant';
+import { ARENA, BIOME_ORDER, BLESSING_ORDER, BONDS, CALLING_ORDER, LAST, MAX_BLESSING, OATH_ORDER, TICK } from '../src/game/config';
 import { outcomeOf, replay } from '../src/game/replay';
-import { landing, standFast } from '../src/game/seal';
+import { standFast } from '../src/game/seal';
 import { SEAL, STAGES } from '../src/game/sealTable';
 import { createSim } from '../src/game/sim';
 import { recorded } from '../src/game/tape';
@@ -15,7 +12,7 @@ import { strikePlayer } from '../src/game/vitals';
 import type { Enemy, World } from '../src/game/world';
 import { array, moves, stroke } from '../src/world/callings';
 import { frameData } from '../src/world/moves';
-import { full, gain, glide, grand, more, reach, skills, stages, unseal } from '../src/world/crafts/seal';
+import { full, gain, grand, more, reach, shines, skills, stages, star, unseal } from '../src/world/crafts/seal';
 import { findViolation, IDLE, SealBot } from './bot';
 import { Field, only } from './field';
 
@@ -52,13 +49,10 @@ const worldOf = (field: Field, events: GameEvent[] = []) => ({ state: field.stat
 const refusals = (events: readonly GameEvent[]) => only(events, 'refused').map(({ slot, reason }) => `${slot} ${reason}`);
 const struck = (field: Field) => strikePlayer(worldOf(field), 'husk', 12, 0, -1);
 const lost = ({ hp, maxHp }: Enemy) => maxHp - hp;
-/** Nobody she could stand in. They jostle each other by a hair after she has come out. */
-const isClear = ({ state }: Field, { x, z }: { x: number; z: number }) =>
-  Math.hypot(x, z) <= ARENA.radius && state.enemies.every((enemy) => enemy.anim === 'death' || Math.hypot(enemy.x - x, enemy.z - z) >= enemy.radius + PLAYER.radius - 0.02);
 
 describe('the master of seals', () => {
   it('has the lengths, the frames and the reaches of the open world', () => {
-    const { blow, circle, shift, grand: wide, unseal: burst } = SEAL;
+    const { blow, circle, star: fallen, grand: wide, unseal: burst } = SEAL;
     const lasts = ({ startup, active, recovery }: { startup: number; active: number; recovery: number }) => startup + active + recovery;
     const { slash_1, slash_2, slash_3 } = frameData.seal;
     const cuts = [slash_1, slash_2, slash_3];
@@ -70,13 +64,14 @@ describe('the master of seals', () => {
     expect([circle.rests, skills.inscribe.cooldown]).toEqual([480, 420]);
     expect(array).toMatchObject({ radius: circle.radius, before: circle.before, ahead: circle.ahead, beats: circle.beats, cracks: circle.cracks });
     expect(circle.looks).toBe(moves.seal.cast);
-    expect([shift.lasts, shift.leaves, shift.arrives, shift.frees, shift.rests]).toEqual([lasts(skills.shift), glide.from, glide.to, skills.shift.cancelFrom, skills.shift.cooldown]);
+    expect([fallen.lasts, fallen.falls, fallen.rests]).toEqual([lasts(skills.star), skills.star.startup, skills.star.cooldown]);
+    expect(star).toMatchObject({ far: fallen.far, ahead: fallen.ahead, radius: fallen.radius, lasts: fallen.stays, joins: fallen.joins, half: fallen.half });
     expect([wide.lasts, wide.strikes, wide.frees, wide.radius, wide.least, wide.beats]).toEqual([lasts(skills.grand), skills.grand.startup, skills.grand.cancelFrom, grand.radius, grand.least, grand.beats]);
     expect([0, ...wide.drums, wide.strikes]).toEqual(skills.grand.marks.sound.map(({ at }) => at));
     expect([burst.lasts, burst.gathers, burst.bursts, burst.frees, burst.power, burst.strokes]).toEqual([lasts(skills.unseal), skills.unseal.marks.sound[0].at, skills.unseal.startup, skills.unseal.cancelFrom, unseal.power, unseal.strokes]);
     expect([SEAL.reach, SEAL.full, SEAL.gains.beat, SEAL.gains.more]).toEqual([reach, full, gain, more]);
     const { inscribe: _, ...rest } = STAGES;
-    expect(rest).toEqual(stages);
+    expect(rest).toMatchObject({ grand: stages.grand, unseal: stages.unseal, star: shines });
   });
 
   it('has nothing of a blade, and nobody else has any of hers', () => {
@@ -241,120 +236,108 @@ describe('Bày Trận', () => {
   });
 });
 
-describe('Di Trận', () => {
-  it('changes places with the circle in the 8th frame, and stands there in the 16th', () => {
-    const field = drawn();
-    const { x, z } = has(field).circle!;
-    const { beat, next, id } = has(field).circle!;
-    expect(told(field, { thrust: true }, 'shift', 17)).toEqual([[0, 0], [1, SEAL.shift.leaves], [2, SEAL.shift.arrives]]);
-    expect([field.state.player.x, field.state.player.z]).toEqual([expect.closeTo(x, 5), expect.closeTo(z, 5)]);
-    // It keeps what is left of it.
-    expect(has(field).circle).toMatchObject({ id, x: 0, z: 0, beat });
-    expect(has(field).circle!.next).toBe(next - 17);
-    expect(has(field).shiftLeft).toBeCloseTo((SEAL.shift.rests - 16) * TICK, 5);
-  });
+describe('Điểm Tinh', () => {
+  const marked = (field: Field, input: Partial<PlayerInput> = {}) => only(field.tap({ thrust: true, ...input }), 'act').find(({ skill }) => skill === 'star')!;
 
-  it('arrives, and strikes there, however little time the circle still has', () => {
-    for (let next = 1; next <= 20; next++) {
-      const field = drawn('gather', 'gather', 'eye', 'eye');
-      const circle = has(field).circle!;
-      const { x, z } = circle;
-      const there = field.dummy('gate', x + 2, z);
-      Object.assign(circle, { beat: SEAL.circle.beats, next });
-      expect(told(field, { thrust: true }, 'shift', SEAL.shift.arrives + 1), `${next} ticks`).toEqual([[0, 0], [1, SEAL.shift.leaves], [2, SEAL.shift.arrives]]);
-      expect([field.state.player.x, field.state.player.z]).toEqual([expect.closeTo(x, 5), expect.closeTo(z, 5)]);
-      expect(lost(there), `${next} ticks`).toBeGreaterThan(0);
-      // And then it goes out.
-      frames(field, 4);
-      expect(has(field).circle, `${next} ticks`).toBeNull();
-    }
-  });
-
-  it('is where nothing reaches her from the 8th frame on', () => {
-    const felt = (frame: number) => {
-      const field = drawn();
-      field.tap({ thrust: true });
-      frames(field, frame);
-      return struck(field);
-    };
-    expect([felt(4), felt(SEAL.shift.leaves), felt(SEAL.shift.arrives)]).toEqual([true, false, false]);
-  });
-
-  it('says why it does not come, and costs nothing then', () => {
-    const none = ring();
-    expect(refusals(none.tap({ thrust: true }))).toEqual(['q circle']);
-    const far = drawn();
-    far.state.player.z = -SEAL.reach + has(far).circle!.z - 0.5;
-    expect(refusals(far.tap({ thrust: true }))).toEqual(['q away']);
-    const shut = drawn();
-    const { x, z } = has(shut).circle!;
-    Object.assign(shut.dummy('brute', x, z), { radius: 5 });
-    shut.state.player.z = -4;
-    expect(refusals(shut.tap({ thrust: true }))).toEqual(['q shut']);
-    for (const field of [none, far, shut]) expect([has(field).shiftLeft, field.state.player.action]).toEqual([0, 'idle']);
-  });
-
-  it('never leaves the pond and never ends in anybody, wherever they stand', () => {
-    for (let round = 0; round < 60; round++) {
-      const field = drawn();
-      const turn = round * 2.4;
-      const off = (round % 10) * 1.9;
-      Object.assign(field.state.player, { x: Math.sin(turn) * off, z: Math.cos(turn) * off });
-      constrain(field.state.player, PLAYER.radius);
-      const circle = has(field).circle!;
-      const away = 3 + (round % 4) * 2.5;
-      Object.assign(circle, { x: field.state.player.x + Math.sin(turn * 1.7) * away, z: field.state.player.z + Math.cos(turn * 1.7) * away });
-      const spot = { x: circle.x, z: circle.z, vx: 0, vz: 0 };
-      constrain(spot, PLAYER.radius);
-      Object.assign(circle, { x: spot.x, z: spot.z });
-      for (let i = 0; i < 6; i++) field.dummy(i % 2 ? 'brute' : 'husk', circle.x + Math.sin(i + round) * (i * 0.45), circle.z + Math.cos(i + round) * (i * 0.45));
-      const events = field.tap({ thrust: true });
-      const at = { x: circle.x, z: circle.z };
-      if (refusals(events).length > 0) expect(landing(field, at, circle.radius)).toBeNull();
-      else {
-        frames(field, SEAL.shift.arrives);
-        const { player } = field.state;
-        expect(isClear(field, player), `round ${round}`).toBe(true);
-        expect(Math.hypot(player.x - at.x, player.z - at.z)).toBeLessThanOrEqual(circle.radius + 0.6);
-      }
-    }
-  });
-
-  it.each(['giant', 'dragon'] as const)('works beside a %s, and says so where there is no room', (kind) => {
+  it('falls in the 18th frame on whoever it is for, wherever he is by then, burns for eight seconds and goes out', () => {
     const field = ring();
-    field.sim.debug.gotoWave(10);
-    field.state.enemies.length = 0;
-    field.sim.debug.spawn(kind, 0, -8);
-    field.until(() => field.state.enemies.some(isHittable), 12);
-    let came = 0;
-    let shut = 0;
-    for (let i = 0; i < 48; i++) {
-      const angle = (i / 48) * Math.PI * 2;
-      const out = 2 + (i % 5) * 3;
-      const spot = { x: Math.sin(angle) * out, z: Math.cos(angle) * out };
-      const at = landing(field, spot, SEAL.circle.radius);
-      if (!at) {
-        shut++;
-        continue;
-      }
-      came++;
-      expect(isClear(field, at)).toBe(true);
-      if (kind === 'giant') expect(Math.hypot(at.x - GIANT.home.x, at.z - GIANT.home.z)).toBeGreaterThanOrEqual(SPINE + PLAYER.radius);
-    }
-    expect(came).toBeGreaterThan(30);
-    expect(came + shut).toBe(48);
+    const foe = field.dummy('brute', 0, 6), beside = field.dummy('husk', 3, 6), beyond = field.dummy('husk', -4, 6);
+    expect(marked(field)).toMatchObject({ stage: 0, toX: expect.closeTo(0), toZ: expect.closeTo(6) });
+    frames(field, 10);
+    Object.assign(foe, { x: 1.5, px: 1.5 });
+    expect(told(field, {}, 'star', 8)).toEqual([[1, 7]]);
+    expect([lost(foe) > 0, lost(beside) > 0, lost(beyond) > 0]).toEqual([true, true, false]);
+    expect(has(field)).toMatchObject({ dab: null, star: { x: expect.closeTo(1.5, 1), age: 0 } });
+    expect([field.state.player.x, field.state.player.z]).toEqual([0, 0]);
+    // From then on it lies where it is.
+    const { x, z } = has(field).star!;
+    Object.assign(foe, { x: -6, px: -6 });
+    expect(told(field, {}, 'star', SEAL.star.stays - 1)).toEqual([]);
+    expect(has(field).star).toMatchObject({ x, z });
+    expect(told(field, {}, 'star', 1)).toEqual([[3, 0]]);
+    expect(has(field).star).toBeNull();
   });
 
-  it('is broken off when somebody big gets there before her, and rests half as long', () => {
-    const field = drawn();
-    const { x, z } = has(field).circle!;
-    field.tap({ thrust: true });
-    frames(field, 4);
-    Object.assign(field.dummy('brute', x, z), { radius: 4.5 });
-    field.state.player.z = -4;
-    expect(refusals(frames(field, 6))).toEqual(['q shut']);
-    expect(has(field)).toMatchObject({ way: null, circle: { x, z } });
-    expect(has(field).shiftLeft).toBeLessThanOrEqual((SEAL.shift.rests / 2) * TICK);
+  it('falls five metres ahead where nobody is, and within the pond', () => {
+    const open = ring();
+    expect(marked(open, { moveX: 1 })).toMatchObject({ toX: expect.closeTo(SEAL.star.ahead), toZ: expect.closeTo(0) });
+    const shore = ring();
+    Object.assign(shore.state.player, { x: 0, z: ARENA.radius - 1 });
+    const { toX, toZ } = marked(shore, { moveZ: 1 });
+    expect(Math.hypot(toX, toZ)).toBeLessThanOrEqual(ARENA.radius);
+  });
+
+  it('goes to somebody outside her circle first, and every beat strikes along the line between the two', () => {
+    const beaten = (star: boolean) => {
+      const field = drawn();
+      const { x, z, radius } = has(field).circle!;
+      field.dummy('brute', x, z);
+      const between = field.dummy('husk', x + radius + 1.2, z);
+      const far = field.dummy('brute', x + 7, z);
+      // She stands behind him, so the line between the two goes through the other one.
+      Object.assign(field.state.player, { x: x + 10, z });
+      if (star) {
+        field.tap({ thrust: true });
+        expect(has(field).dab!.foe).toBe(far.id);
+      }
+      frames(field, SEAL.star.falls);
+      const before = [lost(far), lost(between)];
+      const beats = told(field, {}, 'star', SEAL.circle.every + 1).filter(([stage]) => stage === 2).length;
+      return [beats > 0, before[0] > 0, before[1] > 0, lost(between) > before[1], lost(far) > before[0]];
+    };
+    expect(beaten(false)).toEqual([false, false, false, false, false]);
+    expect(beaten(true)).toEqual([true, true, false, true, true]);
+  });
+
+  it('is joined with her circle up to twelve metres away', () => {
+    for (const [away, joined] of [[SEAL.star.joins - 0.2, true], [SEAL.star.joins + 0.4, false]] as const) {
+      const field = drawn();
+      const circle = has(field).circle!;
+      Object.assign(circle, { x: -away / 2, z: 0, next: 10 });
+      has(field).star = { x: away / 2, z: 0, family: 'pierce', age: 0 };
+      field.dummy('husk', 0, 0);
+      field.state.player.z = -5;
+      expect(told(field, {}, 'star', 12).some(([stage]) => stage === 2), `${away} m`).toBe(joined);
+    }
+  });
+
+  it('at her feet it throws them back, and whoever holds her lets go', () => {
+    const field = ring();
+    const captor = field.enemy('mada', 0, 4);
+    Object.assign(captor, { hp: 1e5, maxHp: 1e5 });
+    field.until(() => field.state.player.heldBy !== 0);
+    const other = field.dummy('husk', field.state.player.x - 1, field.state.player.z - 0.6);
+    marked(field);
+    frames(field, SEAL.star.falls - 1);
+    expect(field.state.player.heldBy).toBe(captor.id);
+    frames(field, 1);
+    expect(field.state.player.heldBy).toBe(0);
+    frames(field, 20);
+    expect(Math.hypot(other.x - field.state.player.x, other.z - field.state.player.z)).toBeGreaterThan(2);
+  });
+
+  it('rests for six seconds, and the next one puts out the one before', () => {
+    const field = ring();
+    marked(field);
+    expect(has(field).starLeft).toBeCloseTo(SEAL.star.rests * TICK, 6);
+    frames(field, 60);
+    expect(told(field, { thrust: true }, 'star', 1)).toEqual([]);
+    frames(field, SEAL.star.rests - 62);
+    expect(has(field).star).not.toBeNull();
+    frames(field, 2);
+    expect(told(field, { thrust: true }, 'star', 19)).toEqual([[0, 0], [3, 18], [1, 18]]);
+    expect(has(field).star!.age).toBe(0);
+  });
+
+  it('is broken off by a blow before it falls, and rests half as long', () => {
+    const field = ring();
+    marked(field);
+    frames(field, 6);
+    expect(struck(field)).toBe(true);
+    frames(field, 1);
+    expect(has(field)).toMatchObject({ dab: null, star: null });
+    expect(has(field).starLeft).toBeLessThanOrEqual((SEAL.star.rests / 2) * TICK);
+    expect(told(field, {}, 'star', 20)).toEqual([]);
   });
 });
 
@@ -484,7 +467,7 @@ describe('a circle and what comes together with it', () => {
     field.state.player.hp = 1;
     strikePlayer(worldOf(field), 'husk', 1e4, 0, -1);
     frames(field, 5);
-    expect(has(field)).toMatchObject({ circle: null, drawing: null, way: null, charge: 0 });
+    expect(has(field)).toMatchObject({ circle: null, drawing: null, dab: null, star: null, charge: 0 });
   });
 
   it('goes on where it was when a run is taken up again, down to the tick', () => {
@@ -558,13 +541,17 @@ describe('her own gifts', () => {
     expect(hurt(false, 'eye')).toBe(hurt(false));
   });
 
-  it('let Di Trận strike at both ends when she has both in full bloom, at no cost', () => {
+  it('let a star that joins her circle strike at both ends when she has both in full bloom, at no cost', () => {
     const crossed = (...gifts: BlessingId[]) => {
       const field = drawn(...gifts);
       const { x, z, beat } = has(field).circle!;
-      const here = field.dummy('gate', 2, 0), there = field.dummy('gate', x + 2, z);
+      const here = field.dummy('gate', x + 2, z);
+      const there = field.dummy('gate', x - 7, z);
+      has(field).circle!.next = 60;
       field.tap({ thrust: true });
-      frames(field, SEAL.shift.arrives);
+      // The star itself does not get as far as him.
+      Object.assign(has(field).dab!, { x: x - 7 + there.radius + SEAL.star.radius + 0.3, z, foe: 0 });
+      frames(field, SEAL.star.falls);
       return [lost(here) > 0, lost(there) > 0, has(field).circle!.beat - beat, has(field).charge];
     };
     expect(crossed('gather', 'gather', 'eye')).toEqual([false, false, 0, 0]);

@@ -6,6 +6,7 @@ import { STAGES } from '../game/sealTable';
 import type { AttackId, BiomeId, BladeArchetype, CallingId, CutForm, DamageSource, GameEvent, LordKind, SimState, TelegraphState } from '../game/types';
 import * as fist from '../world/crafts/fist';
 import * as seal from '../world/crafts/seal';
+import * as sword from '../world/crafts/sword';
 import type { Heard } from '../world/frames';
 import { STRUCK, type SoundName } from './sounds';
 
@@ -122,8 +123,8 @@ const RISES: Record<LordKind, Cue> = {
 };
 
 /** What bare hands strike with, and what a circle does. */
-const FISTS: ReadonlySet<DamageSource> = new Set<DamageSource>(['katana', 'rush', 'burst', 'quake', 'chain']);
-const CIRCLES: ReadonlySet<DamageSource> = new Set<DamageSource>(['circle', 'grand', 'unseal']);
+const FISTS: ReadonlySet<DamageSource> = new Set<DamageSource>(['katana', 'rumble', 'burst', 'quake', 'chain']);
+const CIRCLES: ReadonlySet<DamageSource> = new Set<DamageSource>(['star', 'circle', 'grand', 'unseal']);
 /** How high the three blows of whoever has no blade sound. A brush is lighter than a fist. */
 const RATES: Partial<Record<CallingId, readonly [number, number, number]>> = { fist: [1, 1.12, 0.86], seal: [1.45, 1.6, 1.25] };
 
@@ -146,7 +147,7 @@ function beaten(stage: number, family: BladeArchetype): Heard | undefined {
 }
 /** What a skill is heard by in the open world, at the same moments. */
 function moved({ skill, stage, family, x }: Extract<GameEvent, { type: 'act' }>): Cue | null {
-  const sound = skill === 'rush' ? fist.skills.rush.marks.sound[stage] : skill === 'inscribe' ? beaten(stage, family) : seal.isWork(skill) ? seal.heard(skill, stage, family) : fist.heard(skill, stage);
+  const sound = skill === 'moon' ? sword.heard(skill, stage) : skill === 'inscribe' ? beaten(stage, family) : skill === 'star' || seal.isWork(skill) ? seal.heard(skill, stage, family) : fist.heard(skill, stage);
   if (!sound) return null;
   const { gain, name, rate }: Heard = sound;
   return { sound: name, rate, gain, x };
@@ -187,7 +188,7 @@ export function cueFor(event: GameEvent, unseen = false, calling: CallingId = 's
       if (event.crit) return { sound: 'crit', x: event.x };
       if (calling === 'fist' && FISTS.has(event.source)) return { sound: 'fist', x: event.x };
       if (CIRCLES.has(event.source)) return { sound: 'cut', gain: 0.5, x: event.x };
-      return event.source === 'pierce' ? { sound: 'pierce', x: event.x } : { sound: 'cut', gain: event.source === 'katana' || event.source === 'thrust' ? 1 : event.source === 'wheel' || event.source === 'myriad' ? 0.5 : 0.75, x: event.x };
+      return event.source === 'pierce' ? { sound: 'pierce', x: event.x } : { sound: 'cut', gain: event.source === 'katana' || event.source === 'halfmoon' ? 1 : event.source === 'wheel' || event.source === 'myriad' ? 0.5 : 0.75, x: event.x };
     case 'counter':
       return { ...COUNTER_CUES[event.family][event.climax ? 1 : 0], x: event.x };
     case 'kill': {
@@ -362,11 +363,6 @@ export function cueFor(event: GameEvent, unseen = false, calling: CallingId = 's
       return { sound: 'catch', rate: event.guards ? 1.35 : 1.1, gain: event.guards ? 0.9 : 0.5, x: event.x };
     case 'issen':
       return { sound: 'heavySlash', rate: 1.6, gain: 1.1, x: event.x };
-    // A breath drawn in, and the point of the sword.
-    case 'thrust':
-      return { sound: 'recall', rate: 2.6, gain: 0.35, x: event.x };
-    case 'thrustLeave':
-      return { sound: 'pierce', rate: 0.72, x: event.x };
     // The lords who serve him are heard before they strike: stone wakes, a breath of ink, the call of the dragon, a field of bones that gets up, and nine fires that are lit.
     case 'guardRise':
       return { ...RISES[event.kind], x: event.x };

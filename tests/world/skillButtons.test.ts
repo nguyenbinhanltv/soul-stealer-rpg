@@ -304,9 +304,9 @@ describe('the hand of a player', () => {
 
   it('calls each slot by the names of what stands there', () => {
     const names = (['q', 'e', 'r', 'f'] as const).map((slot) => speakers.vi(nameOf(slot, handOf('sword', {})) as 'keys.thrust'));
-    expect(names).toEqual(['Xuyên Vân', 'Phi kiếm', 'Kiếm Luân · Vạn Kiếm Quy Tông', 'Nhất Thiểm']);
-    expect((['q', 'e', 'r', 'f'] as const).map((slot) => speakers.vi(nameOf(slot, handOf('fist', {})) as 'keys.thrust'))).toEqual(['Song Kình', 'Hộ Thể', 'Địa Chấn', 'Liên Hoàn']);
-    expect((['q', 'e', 'r', 'f'] as const).map((slot) => speakers.vi(nameOf(slot, handOf('seal', {})) as 'keys.thrust'))).toEqual(['Di Trận', 'Bày Trận', 'Đại Trận', 'Khai Trận']);
+    expect(names).toEqual(['Huyền Nguyệt', 'Phi kiếm', 'Kiếm Luân · Vạn Kiếm Quy Tông', 'Nhất Thiểm']);
+    expect((['q', 'e', 'r', 'f'] as const).map((slot) => speakers.vi(nameOf(slot, handOf('fist', {})) as 'keys.thrust'))).toEqual(['Thốn Lôi', 'Hộ Thể', 'Địa Chấn', 'Liên Hoàn']);
+    expect((['q', 'e', 'r', 'f'] as const).map((slot) => speakers.vi(nameOf(slot, handOf('seal', {})) as 'keys.thrust'))).toEqual(['Điểm Tinh', 'Bày Trận', 'Đại Trận', 'Khai Trận']);
     expect(speakers.vi(nameOf('e', handOf('sword')) as 'keys.thrust')).toBe('Phi kiếm');
   });
 });

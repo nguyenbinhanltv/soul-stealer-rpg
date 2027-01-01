@@ -75,6 +75,10 @@ export class Ring extends Zone {
   override gathers(p: Fighter) {
     return this.match.own(p).gathers!;
   }
+  override marked(p: Fighter, id = '') {
+    const b = this.match.foes(p).find((b) => b.id === id);
+    return b && asFoe(b);
+  }
   override openFor({ id }: Pick<Mob, 'id'>) {
     return Math.max(0, (this.openUntil.get(id) ?? 0) - this.t);
   }

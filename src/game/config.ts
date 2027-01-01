@@ -180,9 +180,40 @@ export const FORMS: Record<CutForm, FormSpec> = {
 };
 
 /**
- * Xuyên Vân as a skill of its own: the same thrust at its full length, with him behind it. It is played in whole ticks, and the open
- * world has it from here as well.
+ * Huyền Nguyệt, the skill on Q. Frames and lengths are those that it has in the open world (src/world/crafts/sword.ts), and
+ * tests/moon.test.ts compares the two. What it takes, shakes and throws is the Tower's own. A frame is a tick, counted from the press.
  */
+export const HUYEN_NGUYET = {
+  name: 'Huyền Nguyệt',
+  meaning: 'Dark moon',
+  lasts: 28,
+  opens: 16,
+  /** From when on a dash ends it. */
+  frees: 18,
+  rests: 330,
+  /** Metres to somebody it is for, and how far off it opens with nobody there. Beyond `cone`, in radians, nobody draws it off the way he steers. */
+  far: 6,
+  ahead: 4,
+  cone: 0.7,
+  /** The one he has picked himself is worth so many metres. */
+  picked: 3,
+  /** Metres from its middle to either horn, and half the width of the cut between them. */
+  wide: 2.1,
+  deep: 0.5,
+  /** Frames for which it hangs, and the metres from him at which it does not hold any more. */
+  hangs: 240,
+  holds: 12,
+  /** Shutting it: frames until its horns meet and those that his hand takes, and how far round its middle. */
+  shut: { closes: 12, lasts: 20, radius: 1.65 },
+  /** Times the damage of a first slash. */
+  cut: { damage: 1, push: 1.6, stagger: 0.25, poise: 3 },
+  close: { damage: 1.5, push: 0, stagger: 0.55, poise: 6 },
+  /** How far it has come, as an `act` tells it. The numbers are those of the open world. */
+  stages: { begins: 0, opens: 1, called: 2, shuts: 3, fades: 4 },
+} as const;
+
+/** Xuyên Vân as a skill of its own, the same thrust at its full length with him behind it. The open world still has it, for a server
+ * without the skills that keep his feet where they are. */
 export const THRUST = {
   name: 'Xuyên Vân',
   meaning: 'Through the clouds',
@@ -743,7 +774,7 @@ export const BLESSINGS: Record<BlessingId, BlessingSpec> = {
   swords: { name: 'Ngự Kiếm', meaning: 'Sword command', first: 'Flying blades cut deeper and are ready sooner', again: 'Flying blades cut deeper and are ready sooner' },
   bones: { name: 'Thiết Cốt', meaning: 'Iron bones', first: 'More health, and every blow hurts less', again: 'More health, and every blow hurts less' },
   aftershock: { name: 'Dư Chấn', meaning: 'Aftershock', first: 'The ground answers Địa Chấn once more', again: 'The ground answers yet another time' },
-  twinforce: { name: 'Hồi Kình', meaning: 'Returning force', first: 'Song Kình is ready again at once when it fells a foe', again: 'Song Kình comes sooner as well' },
+  twinforce: { name: 'Hồi Kình', meaning: 'Returning force', first: 'Thốn Lôi is ready again at once when it fells a foe', again: 'Thốn Lôi comes sooner as well' },
   gather: { name: 'Tụ Linh', meaning: 'Drawn to the middle', first: 'Every beat of your circle draws enemies to its middle', again: 'Your circle draws them in harder' },
   eye: { name: 'Trận Nhãn', meaning: 'Eye of the circle', first: 'Inside your circle you are faster, and blows hurt less', again: 'Inside your circle you are faster still, and harder to hurt' },
 };
@@ -838,8 +869,8 @@ export const BONDS: Record<BondId, BondSpec> = {
   moonlit: { name: 'Nguyệt Kiếm', meaning: 'Moonlit blades', pair: ['moons', 'swords'], effect: 'Your blades fly out with the crescent, at no cost' },
   tide: { name: 'Thủy Hỏa', meaning: 'Water and fire', pair: ['mirror', 'ember'], effect: 'Still water stirs your fervor and keeps it alight' },
   mail: { name: 'Liên Giáp', meaning: 'Lotus mail', pair: ['lotus', 'bones'], effect: 'Healing beyond full health becomes armour' },
-  upheaval: { name: 'Chấn Kình', meaning: 'Quaking force', pair: ['aftershock', 'twinforce'], effect: 'The second palm breaks the ground as well, at no cost' },
-  crossing: { name: 'Song Trận', meaning: 'Twin circles', pair: ['gather', 'eye'], effect: 'Di Trận makes your circle strike at both ends, at no cost' },
+  upheaval: { name: 'Chấn Kình', meaning: 'Quaking force', pair: ['aftershock', 'twinforce'], effect: 'The thunder of Thốn Lôi breaks the ground as well, at no cost' },
+  crossing: { name: 'Song Trận', meaning: 'Twin circles', pair: ['gather', 'eye'], effect: 'A star that joins your circle makes both ends strike, at no cost' },
 };
 
 /** What the bonds do, in numbers. */
@@ -870,7 +901,7 @@ export const GIFTS = {
   bones: { hp: 20, armour: 0.05 },
   /** Answers more, the ticks from one to the next, and the share of the first one that each of them has. */
   aftershock: { more: 1, every: 45, share: 0.8 },
-  /** The share that the cooldown of Song Kình loses with each level after the first. */
+  /** The share that the cooldown of Thốn Lôi loses with each level after the first. */
   twinforce: { haste: 0.16 },
   /** How hard a beat draws something as light as a husk, in metres per second. */
   gather: { pull: 4 },

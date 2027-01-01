@@ -167,8 +167,10 @@ export const out = {
 /** How many he had taken, by how far the blow goes. */
 export const notchesOf = (metres: number) => Math.max(0, Math.min(ward.most, Math.round((metres - out.reach[0]) / (out.reach[1] - out.reach[0]))));
 
-/** Thốn Lôi: how far its blow goes, how far to either side, and how far the thunder reaches around the place it has marked. */
-export const thunder = { reach: 4, half: 0.65, radius: 1.35 } as const;
+/** Thốn Lôi: how far its blow goes, how far to either side, and how far the thunder reaches around the place it has marked. In a match he
+ * turns to nobody any more for the last ticks before he strikes, too few to walk out of it, and the thunder lies still for so many that one
+ * can. */
+export const thunder = { reach: 4, half: 0.65, radius: 1.35, match: { turns: 8, lies: 24 } } as const;
 /** Địa Chấn: what the first burst and the one after it reach, and how hard they are in first cuts. */
 export const quake = { reach: 2.7, power: 1.6, again: 3.7, after: 1.4 } as const;
 /** It needs 100 blows' worth, which stay with him until he uses them. */

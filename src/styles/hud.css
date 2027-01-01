@@ -594,7 +594,7 @@
 .ability--dash .ability__name {
   justify-content: flex-end;
 }
-:is(.ability--cuts, .ability--thrust) .ability__name {
+:is(.ability--cuts, .ability--moon) .ability__name {
   white-space: nowrap;
 }
 .ability[data-ready='false'] .ability__name {

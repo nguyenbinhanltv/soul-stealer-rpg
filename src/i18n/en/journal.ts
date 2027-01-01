@@ -7,6 +7,7 @@ export default area({
   slot: 'Slot {slot} · {state}',
   slotFloor: 'Floor {floor}',
   empty: 'Empty',
+  outgrown: 'This slot has an unfinished run from before Q became another skill, which cannot go on. A new run takes its place.',
   previous: 'Previous · floor {floor} · {seconds} s',
   restoreAsk: 'Restore the previous save in this slot?',
   offlineText: 'Unranked. Saves on entering a floor or on pause for this rules version, up to an hour.',

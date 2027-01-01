@@ -6,7 +6,6 @@ import { advanceFormation } from './formation';
 import { isFlashing } from './issen';
 import { lerp, share, smoothstep, turnBetween } from './math';
 import { between, placeIn, type Bearer, type SlotPose } from './places';
-import { isPiercing } from './thrust';
 import { findBlade, type Blade, type World } from './world';
 
 /** The fan and the wings turn after the ronin like something heavy on a string. */
@@ -55,7 +54,7 @@ export function updateFan(w: World): void {
   const { player } = w.state;
   fan.yawSpeed += (YAW_STIFFNESS * turnBetween(fan.yaw, player.facing) - YAW_DAMPING * fan.yawSpeed) * TICK;
   fan.yaw += fan.yawSpeed * TICK;
-  fan.fold += ((player.action === 'dash' || player.action === 'ride' || isFlashing(player) || isPiercing(player) ? 1 : 0) - fan.fold) * FOLD_RATE;
+  fan.fold += ((player.action === 'dash' || player.action === 'ride' || isFlashing(player) ? 1 : 0) - fan.fold) * FOLD_RATE;
   advanceFormation(w);
 }
 

@@ -49,10 +49,11 @@ export default area({
   ferry: 'ferry',
   army: 'army',
 
-  rush: 'Song Kình',
+  rumble: 'Thốn Lôi',
   burst: 'Hộ Thể',
   quake: 'Địa Chấn',
   chain: 'Liên Hoàn',
+  star: 'Điểm Tinh',
   circle: 'Bày Trận',
   grand: 'Đại Trận',
   unseal: 'Khai Trận',

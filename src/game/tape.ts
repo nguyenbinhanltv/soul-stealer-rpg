@@ -252,6 +252,21 @@ class Reader {
   }
 }
 
+/** Whether this key has been down anywhere on a tape. */
+export function isPressed(bytes: Uint8Array, key: (typeof LATER)[number]): boolean {
+  const reader = new Reader(bytes);
+  const bit = 1 << (2 + KEYS.length + LATER.indexOf(key));
+  reader.self();
+  for (let i = 0; i < 3; i++) reader.byte(255);
+  while (!reader.done) {
+    const head = reader.number();
+    if (head & bit) return true;
+    for (let i = (head & STICK ? 2 : 0) + (head & SEASON ? 1 : 0); i > 0; i--) reader.byte(255);
+    reader.number();
+  }
+  return false;
+}
+
 /** Plays a tape on a simulation that has just been made, and calls `each` after every tick. */
 export function playTape(sim: Sim, bytes: Uint8Array, seed: number, each: () => void): void {
   const next = openTape(sim, bytes, seed);

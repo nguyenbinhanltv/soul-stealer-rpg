@@ -1,9 +1,7 @@
-/** Xuyên Vân: a breath drawn in, a needle that goes out ahead of him, one line across everybody he meets, and a thin one where he has been. */
+/** Xuyên Vân: a breath drawn in, a needle that goes out ahead of him, one line across everybody he meets, and a thin one where he has been.
+ * Only the open world still has it, see worldSword.ts. */
 import type { Color } from 'three';
-import type { GameEvent } from '../../game/types';
 import { THRUST, TICK } from '../../game/config';
-import type { SceneSystem } from '../contracts';
-import type { Kit } from './kit';
 import type { Strip } from './cuts';
 import { PIERCED, thrustNeedle } from './needles';
 import { COLORS, INK } from './shading';
@@ -88,22 +86,4 @@ export function arrive({ clock, glints, marks }: Strip, { x, z, dirX, dirZ, powe
   scar.tint.copy(hue.soul);
   scar.power = 0.4 * power;
   scar.cover = 0.5 * share;
-}
-
-/** The same in the Tower. */
-export function createLunge(kit: Kit): SceneSystem {
-  const { deep } = kit;
-  const strip: Strip = deep ?? kit;
-  const whole = (e: Pick<Extract<GameEvent, { type: 'thrust' | 'hit' }>, 'x' | 'z' | 'dirX' | 'dirZ'>): Lunge => ({ x: e.x, z: e.z, dirX: e.dirX, dirZ: e.dirZ, power: 1, share: 1, sparkles: true, threads: !!deep });
-  return {
-    name: 'vfx.lunge',
-    onEvent(event) {
-      if (event.type === 'thrust') drawBack(strip, whole(event));
-      else if (event.type === 'thrustLeave') leave(strip, whole(event));
-      else if (event.type === 'hit' && event.source === 'thrust') meet(strip, whole(event));
-      else if (event.type === 'thrustArrive') arrive(strip, { ...whole(event), x: event.fromX, z: event.fromZ }, Math.hypot(event.x - event.fromX, event.z - event.fromZ));
-    },
-    update() {},
-    dispose() {},
-  };
 }

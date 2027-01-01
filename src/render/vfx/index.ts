@@ -28,7 +28,6 @@ import { createImpacts } from './impacts';
 import { createClosing, createKit, createOpening } from './kit';
 import { createIssen } from './issen';
 import { createSwordLayers } from './layered';
-import { createLunge } from './lunge';
 import { createLightning } from './lightning';
 import { createLockOn } from './lockon';
 import { createMoonlit } from './moonlit';
@@ -102,7 +101,7 @@ export function createVfxSystems(ctx: RenderContext) {
     createSevered(kit),
     createLastStroke(kit),
     createIssen(kit),
-    createLunge(kit),
+    late('createMoon'),
     ofCalling(ctx, 'sword', 'myriad', (stage) => createMyriad({ ...kit, ctx: stage })),
     createCounters(kit),
     createRelics(kit),

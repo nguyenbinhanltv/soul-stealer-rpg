@@ -6,7 +6,7 @@ import { frames } from '../frames';
 import { isDown } from '../moves';
 import { blowOf, HZ } from '../protocol';
 import { drawIn } from '../reactions';
-import { distance, move, offset, toward } from '../shore';
+import { distance, move, offset, toward, type Point } from '../shore';
 import type { Skill } from '../skills';
 import type { Mob, Zone } from '../zone';
 import { along, begin, here, sign, strike, strip } from './common';
@@ -165,13 +165,16 @@ function drawMoon(z: Zone, p: Adept, skill: Skill, wish: number, steers: boolean
   p.craft.moon = { began: z.t, at, face, foe: foe?.id ?? '', over: false };
   z.act(p, 'moon', z.t, stages.moon.begins, p, at);
 }
-/** It takes a moment to shut, and nothing takes that back. */
+/** It takes a moment to shut, in a match as long as everybody has to see that, and nothing takes it back. */
 function callMoon(z: Zone, p: Adept) {
-  const hung = p.craft.moon!;
-  hung.shuts = z.t + skills.moon_shut.startup;
-  p.craft.shut = z.t + skills.moon_shut.total;
+  const hung = p.craft.moon!,
+    { startup, total } = skills.moon_shut;
+  hung.shuts = z.t + Math.max(startup, z.notice);
+  p.craft.shut = hung.shuts + total - startup;
   tellMoon(z, p, stages.moon.called);
 }
+/** From where to where it cuts, across the way he looks. */
+const horns = (at: Point, face: number) => [-1, 1].map((side) => offset(at, face + (side * Math.PI) / 2, moon.wide));
 function hangMoon(z: Zone, p: Adept) {
   const { craft } = p,
     hung = craft.moon;
@@ -180,20 +183,21 @@ function hangMoon(z: Zone, p: Adept) {
     { startup } = skills.moon;
   if (at < startup) {
     // Whoever it is for may still come nearer, and then it opens where he is.
-    const foe = z.mobs.get(hung.foe);
-    if (!foe || !z.plain(foe) || distance(p, foe) > moon.far + 1) return;
+    const foe = z.notice && at > startup - moon.settles ? undefined : z.marked(p, hung.foe);
+    if (!foe || distance(p, foe) > moon.far + 1) return;
     hung.at = here(foe);
     if (distance(p, foe) > 0.3) p.face = hung.face = toward(p, foe);
   } else if (at === startup) {
-    const [left, right] = [-1, 1].map((side) => offset(hung.at, hung.face + (side * Math.PI) / 2, moon.wide));
-    for (const m of along(z, p, left, right, moon.deep)) strike(z, p, 'moon', hung.began, m, moon.power);
+    const [left, right] = horns(hung.at, hung.face);
+    for (const m of along(z, p, left, right, moon.deep)) strike(z, p, 'moon', hung.began, m, moon.power, { from: p });
     z.spent(p);
     tellMoon(z, p, stages.moon.opens);
     if (hung.over) callMoon(z, p);
   } else if (z.t === hung.shuts) {
     for (const m of z.targets(p, moon.shut, hung.at)) {
       strike(z, p, 'moon', hung.began, m, moon.close);
-      z.stances.wear(m, moon.wears, z.lord(m), z.t);
+      // Nobody in a match has a stance, only his posture.
+      if (!z.notice) z.stances.wear(m, moon.wears, z.lord(m), z.t);
     }
     tellMoon(z, p, stages.moon.shuts);
     craft.moon = undefined;
@@ -207,7 +211,8 @@ function hangMoon(z: Zone, p: Adept) {
 const hand = (z: Zone, { craft: { wheel: turning, closed, shut } }: Adept) => ({
   ...(turning && { wheel: z.t - turning.began + 1 }),
   ...(!turning && closed > z.t && { closing: closed - z.t }),
-  ...(!turning && shut > z.t && { shutting: shut - z.t }),
+  // While it only waits to be seen his hand stays as it is on the first frame.
+  ...(!turning && shut > z.t && { shutting: Math.min(shut - z.t, skills.moon_shut.total) }),
 });
 
 /** Where one of his skills will strike that begins, or has begun, on that tick. */
@@ -217,6 +222,11 @@ function told(z: Zone, p: Adept, id: string, began: number) {
     face = way?.face ?? p.face,
     lane = (metres: number, half: number) => strip(from, face, metres, half);
   if (id === 'wheel') return sign(z, 0, { shape: 'fan', ...here(from), face, reach: wheel.reach }, began + wheel.beat);
+  if (id === 'moon') {
+    const { at, face: across } = p.craft.moon ?? spot(p, p.face, false, z.targets(p, moon.far), moon),
+      [left, right] = horns(at, across);
+    return sign(z, 4, strip(left, toward(left, right), 2 * moon.wide, moon.deep), began + skills.moon.startup);
+  }
   if (id === 'thrust') return sign(z, 2, lane(pass.length, pass.half), began + skills.thrust.startup, { ends: began + pass.to, run: 'on' });
   // While he winds up, whoever is open may step back out of reach and in again. The lane stays: he strikes if the other one is there
   // when he sets off.
@@ -324,9 +334,10 @@ export const sword: Rules = {
   },
   felled: (z, p, lord) => resolve(z, p, lord ? intent.gains.lord : intent.gains.kill),
   signs(z, p, held) {
-    const { way, wheel: turning } = p.craft,
+    const { way, wheel: turning, moon: hung } = p.craft,
       id = way?.skill ?? held?.skill,
-      began = way?.began ?? held?.began ?? 0;
+      began = way?.began ?? held?.began ?? 0,
+      moons = !hung ? [] : hung.shuts ? sign(z, 5, { shape: 'fan', ...hung.at, face: hung.face, reach: moon.shut }, hung.shuts) : told(z, p, 'moon', hung.began);
     if (turning) {
       const { began: opened, flies } = turning,
         first = opened + wheel.beat;
@@ -334,9 +345,10 @@ export const sword: Rules = {
         ...(z.t < first ? sign(z, 0, { shape: 'fan', ...here(p), face: p.face, reach: wheel.reach }, first) : []),
         ...(flies ? sign(z, 1, { shape: 'fan', ...here(p), face: p.face, reach: wheel.out }, flies) : []),
         ...(id && id !== 'wheel' ? told(z, p, id, began) : []),
+        ...moons,
       ];
     }
-    return id ? told(z, p, id, began) : [];
+    return [...(id ? told(z, p, id, began) : []), ...moons];
   },
   seen(z, p) {
     const { craft } = p,

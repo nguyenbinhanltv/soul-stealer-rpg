@@ -47,7 +47,7 @@ test('nobody else is told to swing a sword', () => {
   expect(wrong).toEqual([]);
   expect(changed).toBeGreaterThan(200);
   expect(linesFor(speakers.vi, 'fist')('craft.cut' satisfies Key)).toBe('Đấm');
-  expect(voice('fist')('Lướt đúng nhịp rồi phóng kiếm')).toBe('Lướt đúng nhịp rồi tung Song Kình');
+  expect(voice('fist')('Lướt đúng nhịp rồi phóng kiếm')).toBe('Lướt đúng nhịp rồi tung Thốn Lôi');
   // A line of the book can hold points itself, or stand between two of a longer one.
   expect(voice('fist')('Đủ nguyên liệu · Biến thể nhát ba · quét hoặc đâm')).toBe('Đủ nguyên liệu · Biến thể cú ba · quét hoặc đâm');
 });

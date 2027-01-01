@@ -170,8 +170,10 @@ function Volley() {
 }
 
 /** Behind the switch that gives it a key. */
-function Thrust() {
-  return <Ability label={useT('tower')('fight.thrust')} action="q" ready={useHud((s) => s.thrust)} className="ability--thrust" />;
+function Moon() {
+  const t = useT('tower');
+  const hangs = useHud((s) => s.moonHangs);
+  return <Ability label={t(hangs ? 'fight.moonShut' : 'fight.moon')} action="q" ready={useHud((s) => (s.moonHangs ? 1 : s.moon))} className="ability--moon" />;
 }
 
 /** Shows up over the fan for as long as fervor could turn the wheel. */
@@ -222,7 +224,7 @@ export function Arsenal({ game, touch }: ArsenalProps) {
       {!touch && <Lords />}
       <Fan game={game} touch={touch} />
       {!touch && <Volley />}
-      {!touch && flags.keys && <Thrust />}
+      {!touch && flags.keys && <Moon />}
       {!touch && <WheelPrompt />}
       <CallPrompt game={game} touch={touch} />
     </section>

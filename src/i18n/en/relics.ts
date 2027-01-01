@@ -98,7 +98,7 @@ export default area({
   'sweep-true': 'Sweep',
   'sweep-false': 'Thrust',
   spread: 'Flying swords',
-  spread_fist: 'Song Kình (Twin Force)',
+  spread_fist: 'Thốn Lôi (Inch Thunder)',
   spread_seal: 'Bày Trận (Formation)',
   'spread-true': 'Split between two targets',
   'spread-false': 'All on one target',

@@ -11,6 +11,7 @@ import { felt as fistFelt, skills as fists, stages as fistStages, thunder } from
 import { joined, shines, skills as seals, star } from '../world/crafts/seal';
 import { felt as swordFelt, moon, skills as swords, stages as swordStages } from '../world/crafts/sword';
 import { secondsOf } from '../world/frames';
+import { notice } from '../world/moves';
 import type { Effect } from '../world/protocol';
 import { distance, offset, toward, type Point } from '../world/shore';
 import type { Arc } from './vfx/arcs';
@@ -53,6 +54,8 @@ interface Left {
   at: Point;
   /** Whom it clings to. */
   foe?: string;
+  /** From then on it stays where it is, even so. */
+  still?: number;
   /** It is not there yet. */
   comes?: true;
   born: number;
@@ -76,12 +79,13 @@ export class WorldStills {
   private readonly to = new Vector3();
 
   constructor(
-    private readonly kit: WorldKit,
+    private readonly kit: Pick<WorldKit, 'arcs' | 'faces' | 'lights' | 'marks' | 'now' | 'plain' | 'sparks'>,
     private readonly light: { readonly flash: number },
     private readonly ctx: { readonly env: { flash(x: number, y: number, z: number, tint: Color, strength: number, seconds: number, reach: number): void } },
-    private readonly known: { readonly field: Field; readonly shine?: Shine },
-    private readonly fists: WorldFists,
-    private readonly seals: WorldSeals,
+    /** `threads`: a moon is made of them even where nothing else is drawn with that flag. `match`: every blow is told there for so long. */
+    private readonly known: { readonly field: Pick<Field, 'foes' | 'where' | 'shaken'>; readonly shine?: Shine; readonly threads?: boolean; readonly match?: boolean },
+    private readonly fists?: WorldFists,
+    private readonly seals?: WorldSeals,
   ) {}
 
   clear() {
@@ -103,10 +107,10 @@ export class WorldStills {
     return ring;
   }
   /** `comes`: it is only on its way, and what he has left there before stays until then. */
-  private keep(e: Effect, skill: Id, at: Point, seconds: number, now: number, share: number, tint: Color, pieces: Piece[], { comes, foe }: Pick<Left, 'comes' | 'foe'> = {}) {
+  private keep(e: Effect, skill: Id, at: Point, seconds: number, now: number, share: number, tint: Color, pieces: Piece[], { comes, foe, still }: Pick<Left, 'comes' | 'foe' | 'still'> = {}) {
     const id = this.who(e);
     if (!comes) this.drop(id, skill, now);
-    this.left.push({ id, skill, comes, began: e.began, at: { x: at.x, z: at.z }, foe, born: now, ends: now + seconds, share, own: !e.remote, tint: tint.clone(), pieces: pieces.map((piece) => ({ piece, seed: piece.seed })), sparks: 0 });
+    this.left.push({ id, skill, comes, began: e.began, at: { x: at.x, z: at.z }, foe, still, born: now, ends: now + seconds, share, own: !e.remote, tint: tint.clone(), pieces: pieces.map((piece) => ({ piece, seed: piece.seed })), sparks: 0 });
   }
   /** Whatever of this he had there goes out within a moment. */
   private drop(id: string, skill: Id, now: number, within = 0.12, coming = false) {
@@ -138,6 +142,8 @@ export class WorldStills {
   broken(e: Effect, now: number) {
     if (isStill(e.skill)) this.drop(this.who(e), e.skill, now, 0.12, e.skill !== 'thunder');
   }
+  /** Seconds from here to what it does. In a match nobody is struck before he could see it coming. */
+  private told = (ticks: number) => secondsOf(this.known.match ? Math.max(ticks, notice) : ticks);
   /** His own page is ahead of the region by about so many seconds. */
   private waits = (e: Effect) => (e.told === 'ahead' ? 0.12 : 0);
   /** What is on its way to the place reaches it as it opens there. */
@@ -165,7 +171,7 @@ export class WorldStills {
       tint = e.hostile ? COLORS.hostile : COLORS.soul,
       power = this.power(share),
       // As with every cut: a line, and what it pulls after it are threads. Only a rival's is a sheet.
-      threads = !!this.known.shine && !e.hostile,
+      threads = (!!this.known.shine || !!this.known.threads) && !e.hostile,
       face = toward(e, e.to ?? e),
       crescent = (reach: number, half: number, sweep: number, fade: number, roll: number, width: number, bright: number, side = 1): Arc => {
         const arc = arcs.add(now, sweep, fade),
@@ -210,7 +216,7 @@ export class WorldStills {
       this.keep(e, 'moon', e, lasts, now, share, tint, [...bodies, ground]);
       this.flare(e, 1.2, tint, 1.1, 0.3, 6);
     } else if (stage === s.called) {
-      const close = secondsOf(swords.moon_shut.startup);
+      const close = this.told(swords.moon_shut.startup);
       this.joins(e, 'moon', this.ring(e, moon.shut * 1.15, 0.25, close * 1.4 + this.waits(e), 0.09, tint, 0.9 * power, 0.35 * share, now, 0.05));
     } else if (stage === s.shuts) {
       this.drop(this.who(e), 'moon', now, 0);
@@ -258,7 +264,7 @@ export class WorldStills {
         dz = Math.cos(face);
       // His own page has shown the blow, but whom it has met first only the region knows.
       if (e.told !== 'ahead') {
-        const waits = secondsOf(fists.thunder.echo),
+        const waits = this.told(fists.thunder.echo),
           lies = waits + PATIENT,
           closes = this.ring(to, thunder.radius * 1.1, thunder.radius, lies, 0.07, tint, 0.9 * power, 0.35 * share, now, 0.05),
           glows = marks.add('glow', now, lies, to.x, to.z, thunder.radius);
@@ -270,14 +276,14 @@ export class WorldStills {
         }
         glows.tint.copy(tint);
         Object.assign(glows, { power: 0.5 * power, cover: 0.12 * share });
-        this.keep(e, 'thunder', to, lies, now, share, tint, [closes, glows], { foe });
+        this.keep(e, 'thunder', to, lies, now, share, tint, [closes, glows], { foe, still: this.known.match ? now + waits - secondsOf(thunder.match.lies) : undefined });
       }
       if (seen) return;
       if (shine) return shine.sends(e, face, now);
       const from = beside(e, face, 0.35);
-      this.fists.streak('cut', now, 0.3, from, end, 0.12, AIR, 1.8 * power);
-      this.fists.streak('comet', now, 0.24, from, end, 0.14, tint, 1.2 * power);
-      for (let i = 0; i < 3; i++) this.fists.ring(now + i * 0.03, 0.26, beside(e, face, thunder.reach * (0.3 + 0.3 * i)), CHEST, 0.42 + 0.12 * i, i ? tint : AIR, 1.1 * power);
+      this.fists?.streak('cut', now, 0.3, from, end, 0.12, AIR, 1.8 * power);
+      this.fists?.streak('comet', now, 0.24, from, end, 0.14, tint, 1.2 * power);
+      for (let i = 0; i < 3; i++) this.fists?.ring(now + i * 0.03, 0.26, beside(e, face, thunder.reach * (0.3 + 0.3 * i)), CHEST, 0.42 + 0.12 * i, i ? tint : AIR, 1.1 * power);
       const middle = offset(e, face, thunder.reach / 2 + 0.2),
         furrow = marks.add('wake', now, 0.75, middle.x, middle.z, thunder.half);
       furrow.tint.copy(tint);
@@ -385,9 +391,13 @@ export class WorldStills {
     for (let i = this.left.length - 1; i >= 0; i--) if (now > this.left[i].ends) this.end(i, now, 0.12);
     for (const l of this.left) {
       if (l.comes) continue;
+      if (l.still && now >= l.still) l.foe = undefined;
       const foe = l.foe ? this.known.field.where(l.foe) : undefined,
         shine = l.own ? this.known.shine : undefined;
-      if (foe) for (const { piece, seed } of l.pieces) if (piece.seed === seed) Object.assign(piece, { x: foe.x, z: foe.z });
+      if (foe) {
+        for (const { piece, seed } of l.pieces) if (piece.seed === seed) Object.assign(piece, { x: foe.x, z: foe.z });
+        Object.assign(l.at, { x: foe.x, z: foe.z });
+      }
       if (shine && l.skill === 'thunder') l.sparks = shine.clings(foe ?? l.at, now - l.born, l.sparks, now);
       if (l.skill !== 'star') continue;
       whose.own = l.own;
@@ -401,7 +411,7 @@ export class WorldStills {
       // It burns without a flicker for whoever wants no flashes.
       this.kit.lights.draw('star', this.from, 0.5 + (this.light.flash ? 0.06 * beat : 0.03), 0, l.tint, 0.8 * power, 0.2 * l.share * here, 0.5);
       // The line lies there all the time, so that it is seen who will walk into it.
-      const circle = l.own && joined(l.at, this.seals.circles.filter((c) => !c.hostile && c.share === l.share && !c.inner));
+      const circle = l.own && joined(l.at, (this.seals?.circles ?? []).filter((c) => !c.hostile && c.share === l.share && !c.inner));
       if (!circle) continue;
       this.from.set(circle.x, 0.07, circle.z);
       this.to.set(l.at.x, 0.07, l.at.z);

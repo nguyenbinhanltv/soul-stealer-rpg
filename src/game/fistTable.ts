@@ -15,16 +15,18 @@ export const FIST = {
   bears: 0.5,
   /** The three blows: frames, metres to an edge at which he begins by himself, and how far they go. `narrow` and `wide` are for the third one. */
   blow: { lasts: [22, 22, 30], lands: [7, 7, 10], starts: 2.2, reach: 2.4, narrow: 3.2, wide: 2.6 },
-  /** Song Kình: he leaps up to `length` metres to somebody whose edge is `looks` metres off at most, and stops `gap` metres from it. Then a palm each. */
-  rush: {
-    lasts: 30,
-    hits: [12, 22],
+  /** Thốn Lôi: a blow that goes through everybody in a line of `reach` metres, `half` to either side. So many frames after it, thunder comes
+   * down on the first of them, wherever that one is by then, or where the line ends. */
+  thunder: {
+    lasts: 24,
+    strikes: 12,
+    echo: 30,
     rests: 210,
-    length: 5,
-    looks: 5.85,
-    gap: 0.85,
-    reach: 2.8,
-    palms: [force('rush', 3.4, 2.4, 0.3, 8, { family: 'pierce' }), force('rush', 5.4, 9, 0.7, 14, { family: 'crush' })],
+    reach: 4,
+    half: 0.65,
+    radius: 1.35,
+    blow: force('rumble', 6, 2.4, 0.3, 8, { family: 'pierce' }),
+    after: force('rumble', 9.5, 9, 0.7, 14, { family: 'crush' }),
   },
   /** Hộ Thể: it stands from `stands` on, for `keeps` frames and `more` with every blow it takes, up to `longest`. Of what the third blow leaves he lets go by himself. */
   ward: { stands: 8, rests: 600, keeps: 120, more: 42, longest: 240, most: 3, looks: 6, cover: 14, gains: 34 },
@@ -55,6 +57,8 @@ export const FIST = {
     hits: [10, 18, 26],
     frees: 30,
     window: 240,
+    /** So many metres from the edge of a lord on his knees he comes to a stand. */
+    gap: 0.85,
     low: { arc: { range: 2.6, halfAngle: 0.9, halfWidth: 0 }, blow: force('chain', 2.4, 1.6, 0.25, 3) },
     ends: {
       chain_thrust: { arc: { range: 4, halfAngle: 0, halfWidth: 0.6 }, blow: force('chain', 8, 6, 0.5, 12, { family: 'pierce', last: true }) },
@@ -68,7 +72,7 @@ export const FIST = {
   gains: { cut: 5, last: 8, skill: 10, more: 0.35, bow: 40 },
   /** Nội Lực: by this share every full gauge of souls makes his blows and his skills stronger than they were, and so much health it adds.
    * He grows by health more than by strength: whoever stands among them all the way up is hit more often than the two others. */
-  force: { gains: 0.145, health: 37, towerHealth: 40 },
+  force: { gains: 0.162, health: 37, towerHealth: 40 },
   /** Beyond this, in radians, nobody draws him off the way he steers. The one he has picked himself is worth so many metres. */
   cone: 0.7,
   picked: 3,
@@ -76,9 +80,10 @@ export const FIST = {
 
 /** The third blow of Liên Hoàn. */
 export const LAST_BLOW = 3;
-/** How far a skill has come, as an `act` tells it. The numbers are those of the open world, except that it tells of Song Kình in another way. */
+/** How far a skill has come, as an `act` tells it. The numbers are those of the open world. */
 export const STAGES = {
-  rush: { begins: 0, first: 1, second: 2 },
+  /** He winds up, strikes, and it thunders. `gone`: whoever struck it has fallen before. */
+  thunder: { begins: 0, strikes: 1, answers: 2, gone: 3 },
   /** It stands, has taken one, two or three blows, and is gone without a blow of its own. */
   ward: { begins: 0, stands: 1, first: 2, second: 3, third: 4, gone: 5 },
   ward_out: { begins: 0, opens: 1 },

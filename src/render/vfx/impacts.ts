@@ -113,16 +113,17 @@ export function createImpacts(kit: Kit): SceneSystem {
         strike(e, SPARKS, 9, COLORS.slash);
         spill(e, 1);
         break;
-      case 'rush':
+      case 'rumble':
       case 'burst':
       case 'quake':
       case 'chain':
-        // The shape of the blow is drawn by worldFists.ts and worldFistSkills.ts.
+        // The shape of the blow is drawn by worldFists.ts, worldFistSkills.ts and worldStills.ts.
         blunt(e, 1);
         break;
+      case 'star':
       case 'grand':
       case 'unseal':
-        // Their shape is drawn by worldSealSkills.ts, and a beat of a circle by worldSeals.ts.
+        // Their shape is drawn by worldStills.ts and worldSealSkills.ts, and a beat of a circle by worldSeals.ts.
         blunt(e, 0.8);
         break;
       case 'circle':
@@ -151,7 +152,7 @@ export function createImpacts(kit: Kit): SceneSystem {
         break;
       case 'hurl':
       case 'issen':
-      case 'thrust':
+      case 'halfmoon':
       case 'parry':
       case 'heaven':
       case 'myriad':

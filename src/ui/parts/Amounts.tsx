@@ -20,7 +20,7 @@ const LINES = {
   health: 'gifts.worthHealth',
   bears: 'gifts.worthBears',
   answers: 'gifts.worthAnswers',
-  rush: 'gifts.worthRests',
+  rumbles: 'gifts.worthRests',
   pull: 'gifts.worthPull',
   inside: 'gifts.worthInside',
 } as const satisfies Record<What, string>;

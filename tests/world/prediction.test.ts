@@ -2,10 +2,11 @@ import { expect, it } from 'vitest';
 import { Interest } from '../../server/world/interest';
 import { freshHero } from '../../src/world/build';
 import { chain, skills } from '../../src/world/crafts/fist';
+import { moves } from '../../src/world/callings';
 import { actor } from '../../src/world/hits';
 import { features, unlock } from '../../src/world/journey';
 import { LocalMotion } from '../../src/world/prediction';
-import { HZ, key, neutral, unpack, type Frame, type Input, type Pose } from '../../src/world/protocol';
+import { HZ, key, neutral, slotKeys, unpack, type Frame, type Input, type Pose } from '../../src/world/protocol';
 import { distance, lakePlaces, offset, origin, pt, type Point } from '../../src/world/shore';
 import { ringCenter, ringRadius } from '../../src/world/versus';
 import { Zone } from '../../src/world/zone';
@@ -120,6 +121,32 @@ it('previews a guard out of a chain as soon as the server lets him, and not in a
     motion.receive(f, p, 1000);
     motion.press(1, { ...neutral(), keys: key.slash }, 1000, f, p, [foe]);
     expect(see(1016).anim, at + ' ' + duel).toBe(seen);
+  }
+});
+
+it('winds up in a match for a Q that keeps his feet where they are however far off the other one is, and shows nothing as he shuts a moon', () => {
+  for (const [calling, still, seen, why] of [['fist', true, 'thunder'], ['fist', false, 'cast'], ['fist', false, 'idle', 'far'], ['sword', true, 'moon'], ['seal', true, 'star']] as const) {
+    const z = new Zone('lake', 'test'),
+      h = freshHero('Lam', calling);
+    unlock(h, features.filter((f) => still || f !== 'skills_still'), 0);
+    const p = z.join('me', h);
+    z.step();
+    const f = new Interest().frame(z, p, 0),
+      rival = actor('p1', 'ronin', offset(p, 0, moves[calling].cast + (why ? 0.1 : -0.1)), 200),
+      motion = new LocalMotion();
+    f.duel = { strokes: [], opponents: ['p1'] } as unknown as Frame['duel'];
+    motion.receive(f, p, 1000);
+    motion.press(1, { ...neutral(), keys: slotKeys.q }, 1001, f, p, [rival]);
+    const now = motion.advance(1 / 60, 1010, pt(0, 0), f, p);
+    expect([now.anim, motion.refusal(f, 1010)]).toEqual([seen, why && ['q', why]]);
+    if (seen === 'idle') continue;
+    expect(now.warn - f.tick).toBeGreaterThanOrEqual(40);
+    if (calling !== 'sword') continue;
+    f.craft!.moon = 30;
+    motion.reset();
+    motion.receive(f, p, 1100);
+    motion.press(2, { ...neutral(), keys: slotKeys.q }, 1101, f, p, [rival]);
+    expect(motion.advance(1 / 60, 1110, pt(0, 0), f, p).anim).toBe('idle');
   }
 });
 
