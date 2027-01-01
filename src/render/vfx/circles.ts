@@ -3,6 +3,7 @@
  * worldSealSkills.ts, with the pieces of the Tower. All that is done here is to tell them of it in the words of the open world.
  */
 import type { Vector3 } from 'three';
+import { flags } from '../../flags';
 import { SEAL, STAGES } from '../../game/sealTable';
 import type { Blow } from '../../game/callings/calling';
 import { isHittable } from '../../game/enemies/common';
@@ -17,6 +18,7 @@ import { ascend } from '../worldFists';
 import { inkFor } from '../worldInk';
 import { JADE, WorldSeals } from '../worldSeals';
 import { SealSkills } from '../worldSealSkills';
+import { Shine } from '../worldShine';
 import { Arcs } from './arcs';
 import type { Kit } from './kit';
 import { bendsOf, Layered, piecesOf } from './layered';
@@ -88,7 +90,7 @@ export function createCircles(kit: Kit): SceneSystem {
     ...bendsOf(ctx),
   };
   const seals = new WorldSeals(pieces, light);
-  const layered = layers && new Layered(kit, layers, light, field, meets);
+  const layered = layers && new Layered(kit, layers, light, field, meets, flags.shine ? Shine : undefined);
   seals.layers = layered?.blows;
   seals.hand = layered?.depths.hand;
   const skills = new SealSkills(pieces, light, seals, { field });

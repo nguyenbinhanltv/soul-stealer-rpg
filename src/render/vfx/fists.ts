@@ -3,6 +3,7 @@
  * with the pieces of the Tower. All that is done here is to tell them of it in the words of the open world.
  */
 import { Vector3 } from 'three';
+import { flags } from '../../flags';
 import { STAGES } from '../../game/fistTable';
 import type { CutForm, DamageSource, GameEvent, SimState } from '../../game/types';
 import { stages } from '../../world/crafts/fist';
@@ -10,6 +11,7 @@ import type { Effect } from '../../world/protocol';
 import type { SceneSystem } from '../contracts';
 import { ascend, MIST, Run, WorldFists } from '../worldFists';
 import { FistSkills } from '../worldFistSkills';
+import { Shine } from '../worldShine';
 import { Arcs } from './arcs';
 import type { Glint } from './glints';
 import type { Kit } from './kit';
@@ -70,13 +72,16 @@ export function createFists(kit: Kit): SceneSystem {
     systems: () => ['pierce', 'crush'] as const,
     // How it feels is the business of engine/feel.ts.
     shaken: () => {},
+    limb: () => ctx.self?.limb,
     ...bendsOf(ctx),
   };
   const fists = new WorldFists(pieces, light);
   fists.dusty = true;
-  const layered = layers && new Layered(kit, layers, light, field);
+  const layered = layers && new Layered(kit, layers, light, field, undefined, flags.shine ? Shine : undefined);
+  const shine = layered?.shine;
+  shine?.ready();
   fists.layers = layered?.blows;
-  const skills = new FistSkills(pieces, light, fists, { field });
+  const skills = new FistSkills(pieces, light, fists, { field, shine });
   const run = new Run();
   let landed = -1;
   let dashed = -Infinity;
@@ -160,6 +165,7 @@ export function createFists(kit: Kit): SceneSystem {
       for (const pool of pools) pool.flush(clock.now);
     },
     dispose() {
+      shine?.dispose();
       for (const pool of pools) pool.dispose();
     },
   };
