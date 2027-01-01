@@ -176,6 +176,8 @@ export default area({
 
   // Names of skills and of dangers, which stay Vietnamese
   beyondName: 'Sát Khí',
+  reelsName: 'A lord’s balance',
+  reels: 'Heavy blows fill the line below its health, until it reels',
   chainName: 'Phản Kiếm Liên Hoàn',
   formationsName: 'Kiếm Trận',
   schoolName: 'Kiếm Đường',

@@ -13,6 +13,8 @@ import type { RunRecord } from '../engine/record';
 import { settingsOf, type Chosen, type Settings } from '../engine/settings';
 import type { Leg } from '../engine/course';
 import { BLANK, type SoulRecord } from '../engine/souls';
+import type { Balance } from '../engine/reels';
+import type { Step } from '../engine/pairs';
 import type { ArmsId, Bane, BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, BondId, CallingId, DamageSource, EnemyKind, Exhibit, FormationId, LordKind, OathId, OmenId, VolleyState, WavePhase } from '../game/types';
 import type { BoardView, DailyTrial, Entry, Own } from '../net/ladder';
 import type { TowerLink, TowerState } from '../net/tower';
@@ -45,6 +47,8 @@ export interface HudGift {
   level: number;
   /** The bond it is part of, once that is awake, or would wake. */
   bond: BondId | null;
+  /** Of one that is offered: the pair it is a step towards. */
+  pair?: Step | null;
 }
 
 export interface HudBanner {
@@ -182,7 +186,7 @@ export interface HudState {
   /** What rank and tempering have made of his strength; 1 at the start. */
   power: number;
   /** `cracks`: how often breakers have split its stone; `open`: a dash would cut it now. */
-  boss: { kind: LordKind | null; name: string; epithet: string; hp: number; phase: 1 | 2; cracks: number; open: boolean; art: { name: string; meaning: string } | null } | null;
+  boss: { kind: LordKind | null; name: string; epithet: string; hp: number; phase: 1 | 2; cracks: number; open: boolean; art: { name: string; meaning: string } | null; balance?: Balance | null } | null;
   biome: BiomeId;
   omen: OmenId | null;
   /** During an eclipse: he stands in the light of the one lantern that burns. */

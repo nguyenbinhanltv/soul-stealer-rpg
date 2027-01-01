@@ -163,6 +163,8 @@ export default areaLike<typeof english>()({
   force_seal: 'Nét vẽ và trận đều nặng hơn, bạn cũng trụ được lâu hơn',
 
   beyondName: 'Sát Khí',
+  reelsName: 'Thế của trùm',
+  reels: 'Đòn nặng lấp vạch dưới máu nó: đầy vạch là nó loạng choạng',
   chainName: 'Phản Kiếm Liên Hoàn',
   formationsName: 'Kiếm Trận',
   schoolName: 'Kiếm Đường',

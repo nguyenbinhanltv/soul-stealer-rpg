@@ -283,6 +283,40 @@
     rgb(var(--ink)) calc(100% / var(--stages) - 1px) calc(100% / var(--stages))
   );
 }
+/* How near he is to reeling: a line under his health, out to where that one begins to narrow. */
+.boss__balance {
+  height: 3px;
+  margin: 2px 7% 0;
+  background: linear-gradient(90deg, transparent, rgb(var(--ink) / 0.72) 8% 92%, transparent);
+}
+.boss__balance i {
+  display: block;
+  height: 100%;
+  background: rgb(var(--paper) / 0.78);
+  transition: transform 140ms var(--ease-out);
+}
+.boss__balance[data-state='close'] i {
+  background: rgb(var(--divine));
+  box-shadow: 0 0 6px rgb(var(--divine) / 0.9);
+}
+.boss__balance[data-state='reels'] i {
+  background: rgb(var(--divine));
+  box-shadow: 0 0 9px rgb(var(--divine));
+  animation: reel 200ms 3 alternate;
+}
+/* Nothing shakes him until it has run out. */
+.boss__balance[data-state='steady'] i {
+  background: rgb(var(--paper) / 0.3);
+}
+@keyframes reel {
+  to {
+    opacity: 0.35;
+  }
+}
+/* What is drawn over his health stays on it. */
+.hub-foe:has(.boss__balance) > :is(.boss__stages, .boss__cracks) {
+  bottom: 5px;
+}
 .tower .boss__phase {
   gap: 7px;
   margin-right: 8px;
