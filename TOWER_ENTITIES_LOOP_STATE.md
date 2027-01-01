@@ -79,22 +79,21 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | dragon | 8.5 | 8.5 | 8.5 | 9 | 8 | 7.9 | **8.5** | The coil closes with little more than a ring; mane from behind is a few slabs |
 | giant | 9 | 8.5 | 8 | 8.5 | 7.5 | 8.3 | 8.3 | Dust of the sweep thin |
 | fox | 8.5 | 8 | 8.6 | 8.7 | 8 | 7.8 | 8.4 | Rump bare under the tails; the leap itself is stiff |
-| paper mill: marten, brush, painter | 9 | 7.5 | 8.7 | 9 | 9 | 7.9 | **8.6** | The brush lifts where it should strike; the marten lands like a statue |
-| kiln: fan, beetle, potter | 9 | 7.5 | 8.8 | 9 | 9 | 7.9 | **8.7** | The plates in flight are small and plain; the potter moves his arms and little else |
-| theatre: buffalo, jester, master | 9 | 7 | 8.6 | 9 | 9 | 7.8 | **8.5** | The buffalo itself still jumps from end to end; the master lifts one arm |
-| drums: stork, strongman, keeper | 9 | 7.5 | 8.7 | 9 | 9 | 8.0 | **8.6** | The red waves are quieter than the blue ones; the strongman swings his mallet little |
+| paper mill: marten, brush, painter | 9 | 8.6 | 8.7 | 9 | 9 | 7.9 | **8.9** | The brush of the painter still passes through the sleeve at the lowest point |
+| kiln: fan, beetle, potter | 9 | 8.5 | 8.8 | 9 | 9 | 7.9 | **8.9** | The fan bearer is small beside the flames |
+| theatre: buffalo, jester, master | 9 | 8.5 | 8.6 | 9 | 9 | 7.8 | **8.8** | The puppets on the master's poles do not swing |
+| drums: stork, strongman, keeper | 9 | 8.7 | 8.7 | 9 | 9 | 8.0 | **8.9** | The red waves are quieter than the blue ones |
 
 ## Queue
 
 Lords and frequent foes first, then the lowest score.
 
-1. workshop foes: bodies that wind up, strike and run
-2. fox: the leap, and the rump under the tails
-3. brute: ring and cracks of its own
-4. warden: barrage, leap, summon in the second phase
-5. rival: swarm and art
-6. dragon: the coil
-7. giant: dust of the sweep, and what it costs
+1. fox: the leap, and the rump under the tails
+2. brute: ring and cracks of its own
+3. warden: barrage, leap, summon in the second phase
+4. rival: swarm and art
+5. dragon: the coil
+6. giant: dust of the sweep, and what it costs
 
 ## Notes for whoever goes on
 
@@ -380,3 +379,19 @@ Lords and frequent foes first, then the lowest score.
 **Numbers.** Autumn, high: 101 calls at the most, of 147; winter, low: 58 of 105. 162 and 159 programs, as without.
 
 **Not seen.** The feint of the strong ones, an answer that was missed, a real phone.
+
+### 18 · the twelve foes of the workshops: bodies that wind up, strike and run (animation, sockets)
+
+**Weakness.** All twelve stood upright through their blows. A painter lifted an arm by half a hand's breadth, the strongman held his mallet over his head while the blow landed, and buffalo and marten were at the end of their lane one tick after they had been at its start. The tools were skinned to the arm, so no pose could have brought a mallet down.
+
+**Research.** What makes a blow read from above is the line of the whole body: weight back and the far shoulder turned away while it is drawn, then hips low, one foot forward, the back foot planted. The head stays on its target. A tool has to trail the arm at the draw and overtake it at the strike, which takes a joint in the hand. The rules fix the tick of the blow, so the draw is fitted to the cast (full at 84 % of it) and the strike to the 0.06 s after it.
+
+**What changed.** *Animation:* `strikes.ts` gives every move a drawn and a struck shape (bend, turn, lift, reach, step, lean of the tool) and lays them over the old motion: brushes sweep low, mallet and pegs come down on the floor, the master throws both arms out, the potter's six arms open as a wheel, the beetle rears and stamps, the stork stabs. Buffalo and marten now cross the floor in 0.13 s and 0.1 s. Where they stand for the rules did not change. *Sockets:* brush, painter, jester, strongman and keeper have a wrist behind each arm (`pivots.json`), and hand and tool hang on it. Proof first: with Blender 5.3 the unchanged drums came out byte for byte as in git.
+
+**Files.** `src/render/workshops/strikes.ts` (new), `actors.ts`, `motion.ts`, `pivots.json`, `models/paper.glb`, `puppet.glb`, `drum.glb`, `scripts/blender/workshops/paper.py`, `puppet.py`, `drum.py`, `src/render/vfx/crafts/theatre.ts` (the ruts run with the buffalo), `tests/workshop-render.test.ts`, `docs/tower/atelier.md`.
+
+**Seen.** All twelve roles from the camera of the fight and from close by, 45 and 4 ticks before the blow and 2 to 30 after it, in spring high; five of them in winter low or in autumn in the second phase; the elites of brush, stork, beetle and buffalo. Before and after with the same seed, floor and window.
+
+**Numbers.** At most 102 draw calls and 163 programs on high (as before), 59 and 160 on low; 194 and 130 MB on the card. Triangles of the models the same, two more joints in each of five roles. Packs +0.8 kB, +0.4 kB and +0.5 kB. No object is made per frame.
+
+**Not seen.** Jester, fan, potter and the marten have no elite of their own. Frame time was not measured in this round; it is due before the release after round 20.

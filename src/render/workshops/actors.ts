@@ -9,6 +9,9 @@ import { lacquerFinish } from './lacquer';
 import { HOSTILE_COLOR } from '../palette';
 import type { WorkshopArt, WorkshopPack } from './art';
 import { articulate,tau,type Pose } from './motion';
+import { Strike } from './strikes';
+import { flags } from '../../flags';
+import type { Workshop } from '../../game/workshops/types';
 
 type Pattern = ReturnType<typeof articulate>;
 
@@ -21,6 +24,7 @@ class Figure {
   private depth = 0;
   private wasCasting = false;
   seen = 0;
+  private readonly strike = flags.savage ? new Strike() : undefined;
 
   private readonly power=new Vector2();
   constructor(readonly pattern: Pattern, private readonly ctx:RenderContext,site:WorkshopPack) {
@@ -43,15 +47,25 @@ class Figure {
     this.phase = this.pose.age = (e.id * 0.618 % 1) * tau;
     this.pose.moving = this.pose.ready = this.pose.hit = this.pose.weary = this.pose.down = this.depth = 0;
     this.wasCasting = false;
+    this.strike?.reset();
   }
 
-  draw(e: EnemyState, frame: FrameInfo, wading: boolean, second: boolean) {
+  draw(e: EnemyState, frame: FrameInfo, wading: boolean, second: boolean, shop: Workshop) {
     const { foeAlpha: a, foeDt: dt } = frame;
     const { pose: p, mesh, pattern } = this;
     const { position, rotation, material } = mesh;
-    const x = MathUtils.lerp(e.px, e.x, a);
-    const y = MathUtils.lerp(e.py, e.y, a);
-    const z = MathUtils.lerp(e.pz, e.z, a);
+    let x = MathUtils.lerp(e.px, e.x, a);
+    let y = MathUtils.lerp(e.py, e.y, a);
+    let z = MathUtils.lerp(e.pz, e.z, a);
+    let heading = e.facing;
+    const { strike } = this;
+    if (strike) {
+      strike.place(e, x, z, dt);
+      x = strike.at.x;
+      y += strike.at.y;
+      z = strike.at.z;
+      heading = strike.at.facing;
+    }
     const travelled = Math.hypot(x - position.x, z - position.z);
     const time = drawnAge(e.animTime, a);
     const progress = e.animDuration > 0 ? Math.min(1, time / e.animDuration) : 0;
@@ -70,15 +84,23 @@ class Figure {
     p.furious = second ? 1 : 0;
     p.down = MathUtils.damp(p.down, e.kneels > 0 || e.anim === 'death' ? 1 : 0, 10, dt);
     this.wasCasting = casting;
-    pattern.animate(mesh.skeleton.bones, p);
+    if (strike) {
+      // The blow itself is the matter of strikes.ts.
+      const { hit, ready } = p, people = e.workshopRole !== 'beetle' && e.workshopRole !== 'stork';
+      if (people) p.hit = p.ready = 0;
+      pattern.animate(mesh.skeleton.bones, p);
+      p.hit = hit;
+      p.ready = ready;
+      strike.pose(mesh.skeleton.bones, e, shop, dt, progress);
+    } else pattern.animate(mesh.skeleton.bones, p);
     if (!e.iced) this.depth = MathUtils.damp(this.depth, wading ? e.height * 0.31 : 0, 8, dt);
     const size = e.height / pattern.height;
     mesh.scale.setScalar(size * (1 - 0.97 * MathUtils.smoothstep(falling, 0.4, 1)));
     const tumble = -tau * Math.min(1, e.thrown / TOSS.lasts);
     const tilt = e.flash * 0.14;
     const offset = Math.sin(tumble) * e.height * 0.5;
-    const angle = e.facing - rotation.y;
-    rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-21 * dt));
+    const angle = heading - rotation.y;
+    rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-(strike?.at.dashing ? 60 : 21) * dt));
     rotation.x = tumble - tilt + falling * 1.14;
     rotation.z = 0.48 * falling;
     const lower = (rising * 0.89 + p.down * 0.19) * e.height;
@@ -148,7 +170,7 @@ export function createWorkshopActors(ctx: RenderContext,art:WorkshopArt): SceneS
           figure.spawn(e);
         }
         figure.seen = stamp;
-        figure.draw(e, frame, isWading(sim, e), e.kind === 'warden' && sim.boss?.phase === 2);
+        figure.draw(e, frame, isWading(sim, e), e.kind === 'warden' && sim.boss?.phase === 2, sim.workshop);
       }
       for (const [id, figure] of active) if (figure.seen !== stamp) release(id, figure);
     },

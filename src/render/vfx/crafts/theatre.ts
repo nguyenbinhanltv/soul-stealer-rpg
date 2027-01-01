@@ -21,7 +21,7 @@ const SPLINTERS: ShardRecipe = { life: [0.7, 1.3], size: [0.025, 0.06], stretch:
 /** Metres from string to string in the hand of the master, and half the width of one. */
 const STRING = 0.085;
 /** Seconds for the whole way over the rails, for a pull at the strings, and for the turn of a hand. */
-const RUNS = { rail: 0.16, peg: 0.08, sweep: 0.13 };
+const RUNS = { rail: 0.13, peg: 0.08, sweep: 0.13 };
 
 export function createTheatre({ clock, marks, shards, sparks, walls }: Kit, { lay, write }: Hand) {
   const chips = (x: number, z: number, dx: number, dz: number, many: number, scale: number, delay = 0) => {

@@ -1220,7 +1220,7 @@ def striker(g, j, p, s, large):
 def arms(g, wide):
     skin = 0xB77453 if wide else BRONZE
     for i, s in enumerate(SIDES):
-        j = 7 + i if wide else 8 + i
+        j = (7 if wide else 8) + 2 * i
         a = Vector((0.282 * s, 1.227, 0))
         b = Vector(((0.443 if wide else 0.412) * s, 1.011, 0.061))
         p = Vector(
@@ -1282,14 +1282,16 @@ def arms(g, wide):
             for t in (0.436, 0.739):
                 g.band(j, GOLD, a.lerp(b, t), a.lerp(b, t + 0.047), 0.153, 16)
         cuff(g, j, b.lerp(p, 0.273), b.lerp(p, 0.808), STORY, 0.077 * size)
-        hand(g, j, p, s, skin=skin, bands=False)
+        # Whoever strikes turns the mallet over in the hand. Behind every arm comes its wrist.
+        grip = j if wide and s < 0 else j + 1
+        hand(g, grip, p, s, skin=skin, bands=False)
         if wide and s < 0:
             q = p + Vector((-0.043, -0.258, 0.031))
             for t in SIDES:
                 g.band(j, LEATHER, p, q + X * t * 0.092 + Y * 0.119, 0.016, 6)
             mirror(g, j, q, 0.162)
         else:
-            striker(g, j, p, s, wide)
+            striker(g, grip, p, s, wide)
 
 
 def strongman(g):
@@ -1467,7 +1469,7 @@ def keeper(g):
     arms(g, False)
     halo(g)
     for i, s in enumerate(SIDES):
-        j = 8 + i
+        j = 8 + 2 * i
         for layer, mat in enumerate([BLUE, SKY, BONE]):
             for k in range(6):
                 v = k / 5
