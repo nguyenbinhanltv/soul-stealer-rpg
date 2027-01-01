@@ -15,8 +15,8 @@ export const CHANNEL = { from: -21, to: -9 };
 /** Half the width of the way over that water. */
 const WAY = 5;
 
-const LAND = { spring: '#3d3b41', summer: '#323e37', autumn: '#433a34', winter: '#323c46' };
-const WATER = '#10242e';
+const LAND = { spring: 'rgb(var(--land-spring))', summer: 'rgb(var(--land-summer))', autumn: 'rgb(var(--land-autumn))', winter: 'rgb(var(--land-winter))' };
+const WATER = 'rgb(var(--water))';
 const BANK = { stroke: 'rgb(var(--soul) / .5)', strokeWidth: '.7' } as const;
 
 function Shore({ id }: { id: string }) {

@@ -31,6 +31,12 @@
   --iron-7: 105 102 97;
   --iron-8: 163 157 150;
   --iron-9: 181 178 171;
+  /* The ground of the compass: land in the tone of its season, as dark as foes need it to show, and water. */
+  --land-spring: 61 59 65;
+  --land-summer: 50 62 55;
+  --land-autumn: 67 58 52;
+  --land-winter: 50 60 70;
+  --water: 16 36 46;
 
   --text: rgb(var(--paper));
   --text-soft: rgb(var(--paper) / 0.82);
