@@ -37,6 +37,8 @@ export interface Line {
   /** Metres that it swings to either side on its way, as fire does. */
   sways: number;
   runs: number;
+  /** Share of its way that is written, if that follows something else than the time it runs for. */
+  gone: number | null;
   /** Bits of the channels that have washed it out. */
   gaps: number;
   strength: number;
@@ -54,16 +56,16 @@ export type Hand = ReturnType<typeof createHand>;
 
 export function createHand(kit: Kit) {
   const { clock, stamps, strokes } = kit;
-  const lines = new Pool<Line>(LINES, () => ({ born: 0, life: 1, style: 0, x: 0, z: 0, tx: 0, tz: 0, radius: 0, from: 0, to: 0, half: 1, opens: 1, sways: 0, runs: 0.1, gaps: 0, strength: 1, cools: COOLS, tint: COLORS.hostile, back: false, seed: 0 }));
+  const lines = new Pool<Line>(LINES, () => ({ born: 0, life: 1, style: 0, x: 0, z: 0, tx: 0, tz: 0, radius: 0, from: 0, to: 0, half: 1, opens: 1, sways: 0, runs: 0.1, gone: null, gaps: 0, strength: 1, cools: COOLS, tint: COLORS.hostile, back: false, seed: 0 }));
   const rung = new Float64Array(RUNG.floats);
   const look = { style: 0, tint: COLORS.hostile, strength: 1, seed: 0 };
   const way = new Vector3();
 
   const draw = (line: Line) => {
     const age = clock.now - line.born;
-    const { back, gaps, half, opens, radius, runs, seed, style, sways } = line;
+    const { back, gaps, gone, half, opens, radius, runs, seed, style, sways } = line;
     if (age < 0 || age >= line.life || !strokes.fits(RUNGS + 6)) return;
-    const reached = Math.min(1, age / runs);
+    const reached = gone ?? Math.min(1, age / runs);
     look.style = style;
     look.seed = seed;
     look.tint = line.tint;
@@ -107,7 +109,7 @@ export function createHand(kit: Kit) {
     /** A stroke from here on. Without an end or a radius it is a dot, so whoever writes says where it goes. */
     write(style: number, x: number, z: number, half: number, runs: number, life: number, rest: Partial<Line>): Line {
       const line = lines.take(clock.now, life);
-      return Object.assign(line, { style, x, z, half, runs, radius: 0, opens: 1, sways: 0, gaps: 0, strength: 0.5, cools: COOLS, tint: COLORS.hostile, back: false, seed: Math.random() }, rest);
+      return Object.assign(line, { style, x, z, half, runs, radius: 0, opens: 1, sways: 0, gone: null, gaps: 0, strength: 0.5, cools: COOLS, tint: COLORS.hostile, back: false, seed: Math.random() }, rest);
     },
 
     /** One picture that lies on the ground and points away from the middle. */

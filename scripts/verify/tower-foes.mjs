@@ -1,9 +1,10 @@
 /** What the foes and lords of the Tower look like, for the loop in TOWER_ENTITIES_LOOP_STATE.md. Every foe is called out alone with a fixed seed and steps on by the clock
  * of the rules alone, so two builds show the very same moments: each of its attacks from the warning to the recovery, close by and as the game shows it, its body from four
  * sides, how it is struck, reels and dies, and a dense wave with what that costs. Needs a build of the page.
- *   node scripts/verify/tower-foes.mjs --kinds husk,brute [--what attacks,body,falls,elites,crafts,wave,leaks] [--web dist] [--name before-] [--try=-flag] [--season winter] [--quality high] [--attacks slam]
+ *   node scripts/verify/tower-foes.mjs --kinds husk,brute [--what attacks,body,falls,elites,crafts,duel,wave,leaks] [--web dist] [--name before-] [--try=-flag] [--season winter] [--quality high] [--attacks slam]
  * `crafts` takes the foes of the four workshops by their role, as in --kinds marten,painter,jester-elite --what crafts.
  * There --stand 0,6 says where the ronin is, and --then 0,-5.5 where they go as soon as the blow has fallen.
+ * --halt 18 stops the first blow so many ticks after it was let go, as a sword does.
  * With --after 2,5,9 an attack is shown that many ticks after it was let go, and larger; --yaw turns the near view.
  * Contact sheets and numbers are left in artifacts/tower-foes. */
 import assert from 'node:assert/strict';
@@ -16,7 +17,7 @@ const text = (value) => ({ type: 'string', default: value });
 const { values } = parseArgs({
   options: {
     ...{ kinds: text('husk'), what: text('attacks'), web: text('dist'), name: text(''), try: text(''), season: text('spring') },
-    ...{ quality: text('high'), attacks: text(''), seconds: text('40'), out: text('artifacts/tower-foes'), pages: text('1'), size: text('1280x720'), trait: text(''), phase: text('1'), after: text(''), stand: text(''), then: text(''), yaw: text('1.05') },
+    ...{ quality: text('high'), attacks: text(''), seconds: text('40'), out: text('artifacts/tower-foes'), pages: text('1'), size: text('1280x720'), trait: text(''), phase: text('1'), after: text(''), halt: text(''), stand: text(''), then: text(''), yaw: text('1.05') },
   },
 });
 const [width, height] = values.size.split('x').map(Number);
@@ -206,6 +207,7 @@ const SCENES = {
         const { tick } = sim.state;
         if (tick === before) continue;
         before = tick;
+        if (o.halt && tick === shown[0].hit.tick + +o.halt) Object.assign(t.foe(o.kind), { anim: 'recover', animTime: 0, animDuration: 1.8 });
         for (const { row, words, anim } of moments.filter((m) => m.tick === tick)) {
           const foe = t.foe(o.kind), { player } = sim.state;
           if (!foe) continue;
@@ -422,6 +424,27 @@ const SCENES = {
         await show('dies:', [2, 8, 16, 26, 38, 54], foe);
       }
       return { sheet: t.sheet(rows, [290, 240], `${o.kind} · ${o.season} · ${o.quality} ${o.try}`) };
+    }, options),
+
+  /** A fight against one of them, a lord for instance: what a frame costs over ten seconds of it. */
+  duel: (page, options) =>
+    page.evaluate(async (o) => {
+      const t = window.tools, { app, sim } = window.__HON_KIEM__, { renderer } = app, gl = renderer.getContext(), pixel = new Uint8Array(4);
+      await t.begin(o);
+      const ms = [], calls = [], triangles = [];
+      for (let i = 0; i < 600 && t.foe(o.kind); i++) {
+        renderer.info.reset();
+        const from = performance.now();
+        app.frame(1 / 60, true);
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+        ms.push(performance.now() - from);
+        calls.push(renderer.info.render.calls);
+        triangles.push(renderer.info.render.triangles);
+        if (i % 20 === 0) await new Promise((done) => setTimeout(done));
+      }
+      const at = (list, share) => list.toSorted((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * share))];
+      const foe = t.foe(o.kind);
+      return { costs: { frames: ms.length, p50: +at(ms, 0.5).toFixed(2), p95: +at(ms, 0.95).toFixed(2), calls: at(calls, 0.5), callsP95: at(calls, 0.95), most: Math.max(...calls), triangles: at(triangles, 0.5), trianglesMost: Math.max(...triangles), programs: renderer.info.programs.length, mb: +(app.memory.report().total / 1e6).toFixed(1) }, sheet: t.sheet([{ tiles: [{ picture: t.look(), words: foe ? `${foe.anim} ${foe.attack}` : 'gone' }] }], [1280, 720], `${o.kind} · ${o.season} · ${o.quality} ${o.try}`) };
     }, options),
 
   /** A full field of one kind and a mixed one: what a frame costs. */

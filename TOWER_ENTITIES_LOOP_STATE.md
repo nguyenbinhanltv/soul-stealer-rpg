@@ -77,7 +77,7 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | warden | 8.5 | 9 | 8.5 | 8.5 | 8.5 | 7.8 | **8.6** | Cleave done; barrage, leap and summon not looked at in the second phase |
 | rival | 9 | 8.5 | 8.5 | 9 | 8.5 | 7.3 | **8.7** | Lining of the coat still a little pale from one side; swarm and art not judged yet |
 | dragon | 8.5 | 8.5 | 8.5 | 9 | 8 | 7.9 | **8.5** | The coil closes with little more than a ring; mane from behind is a few slabs |
-| giant | 9 | 8.5 | 8 | 8.5 | 7.5 | 8.3 | 8.3 | Dust of the sweep thin |
+| giant | 9 | 8.5 | 8.7 | 8.7 | 8 | 8.3 | **8.6** | Ink thinner on snow at low quality; palm, clap and cage keep the effects they had |
 | fox | 8.7 | 8.7 | 8.6 | 8.8 | 8 | 7.8 | **8.6** | Nine simulated tails cost more than any other foe; lash and fires keep their old clips |
 | paper mill: marten, brush, painter | 9 | 8.6 | 8.7 | 9 | 9 | 7.9 | **8.9** | The brush of the painter still passes through the sleeve at the lowest point |
 | kiln: fan, beetle, potter | 9 | 8.5 | 8.8 | 9 | 9 | 7.9 | **8.9** | The fan bearer is small beside the flames |
@@ -88,10 +88,8 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 
 Lords and frequent foes first, then the lowest score.
 
-1. warden: barrage, leap, summon in the second phase
-2. rival: swarm and art
-3. dragon: the coil
-4. giant: dust of the sweep, and what it costs
+1. Blows that no round has looked at yet: warden barrage, leap, summon and art; rival swarm, reap and art; dragon coil, jets and bite; giant palm, clap, gnaw and cage; fox fires and maze; toad tongue and croak. Judge them, mend what is below 8.5
+2. dragon: the coil closes with little more than a ring
 
 ## Notes for whoever goes on
 
@@ -427,3 +425,19 @@ Lords and frequent foes first, then the lowest score.
 **Mended after the full tests.** The clefts held a copy of the colour of warnings and would have stayed red for a player who has chosen yellow; they follow it now. The record of the desktop build knows of the new argument in `growths.ts`.
 
 **Not seen.** A brute that strikes on open water in the rain season.
+
+### 21 · giant: his arm is a brush (effect)
+
+**Weakness.** The widest blow of the game went over the whole floor and left it clean. A few pale clouds looked like cotton on the red field.
+
+**Research.** A sweep is read from what it pushes: matter piles up before the front, flies on when the front stops, and lies combed behind it. Effects that follow a time of their own part from the limb as soon as it is stopped, so stroke and furrows take their length from the bearing that the rules give, not from a clock.
+
+**What changed.** `rakes.ts`: his forearm writes one broad stroke of ink with a dry one beside it, both exactly as far as the arm has come. Drops of ink, sheaves of it and chips of stone fly before the hand; the clouds are fewer, larger and thinner. Where the arm ends, four last sheaves fly on. Four fingers comb the stone (`scars.ts`, the nails that were there, now able to run either way). If a sword stops the arm, stroke and furrows end under the hand and splinters of bone fly.
+
+**Files.** `src/render/vfx/rakes.ts` (new), `scars.ts`, `crafts/lines.ts` (a line may follow something else than its time), `index.ts`, `scripts/verify/tower-foes.mjs` (`duel` measures a fight, `--halt` stops a blow). Behind `savage`.
+
+**Seen.** The sweep from 10 ticks before it to 60 after, from the camera of the fight and from close by, spring high and winter low, and stopped after 20 ticks.
+
+**Numbers.** Ten seconds of a fight, high: giant 93 draw calls (P95 101, most 110), 1,216,594 triangles, P50 11.0 and P95 19.8 ms; warden 94, 1,192,892, 9.9; dragon 96, 1,156,590, 9.6; fox 96, 1,191,516, 9.4. Low: giant 58 calls, 488,600 triangles, 7.0 ms, 115 MB. 156 programs. Measured with other programs at work. He is one call and one shadow call like the other lords, which is an 8 by the scale above; the 7.5 had been given for his 76 bones without a measurement.
+
+**Not seen.** The sweep in a rage, where a second one follows at once; on a real parry of the rules, only on a blow stopped by hand.
