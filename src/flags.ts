@@ -92,6 +92,8 @@ export const DEFAULTS = {
   midway: true,
   /** In the Tower the swordsman too is told why E and R do nothing yet, and for every calling a skill that is not ready answers with a dull knock. */
   refusals: true,
+  /** In the Tower the blows of foes and lords leave their own stroke in the air and their own mark on the ground. */
+  savage: true,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;

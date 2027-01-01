@@ -1,13 +1,17 @@
 /** The ronin's three cuts, what his step makes of the third, the one he draws, and the swings of those who fight him. */
+import { Color } from 'three';
+import { flags } from '../../flags';
 import { SOUL_COLOR } from '../palette';
-import type { CutForm, GameEvent, SimState } from '../../game/types';
+import type { CutForm, EnemyState, GameEvent, SimState } from '../../game/types';
 import { cuts } from '../bladed';
 import type { SceneSystem } from '../contracts';
 import type { Arc } from './arcs';
+import { groundAt } from './ground';
 import { HAND } from './hands';
 import type { Kit } from './kit';
 import { PIERCED, thrustNeedle } from './needles';
 import { COLORS, INK } from './shading';
+import type { ShardRecipe } from './shards';
 import type { SparkRecipe } from './sparks';
 import { SWINGS, shapeSwing, swingOf } from './swings';
 import { bundle } from './threads';
@@ -29,6 +33,21 @@ const WAKE: SparkRecipe = {
 const SCOOPED: SparkRecipe = {
   kind: 'drop', life: [0.4, 0.75], size: [0.03, 0.065], speed: [0.6, 2.6], spread: 0.5, lift: [4, 7.5], scatter: 0.25, drag: 0.7, gravity: 13, glow: 0.8, cover: 0.45,
 };
+
+/** Thrown off where nails go through stone, and the stone itself. */
+const RAKED: SparkRecipe = {
+  kind: 'spark', life: [0.16, 0.34], size: [0.03, 0.06], speed: [3, 8], spread: 0.35, lift: [0.3, 2.2], scatter: 0.3, drag: 4, gravity: 9, glow: 2, cover: 0.5,
+};
+const GRIT: ShardRecipe = { life: [0.4, 0.8], size: [0.02, 0.05], stretch: [0.8, 1.6], speed: [1.5, 4], spread: 0.6, lift: [1.2, 3.2], scatter: 0.3, gravity: 15, tumble: true, glow: 0 };
+const SPATTERED: SparkRecipe = {
+  kind: 'blot', life: [0.32, 0.62], size: [0.035, 0.085], speed: [3, 8], spread: 0.3, lift: [0.4, 2.2], scatter: 0.35, drag: 1.2, gravity: 12, glow: 1, cover: 0.92,
+};
+/** Dust that a heavy blade drags along the ground. */
+const STIRRED: SparkRecipe = {
+  kind: 'puff', life: [0.5, 1], size: [0.22, 0.5], speed: [1.8, 4.6], spread: 0.3, lift: [0.15, 0.9], scatter: 0.45, drag: 3, gravity: -0.15, glow: 0.8, cover: 0.34,
+};
+const DUST = new Color('#8f877c');
+const GROUND = { stone: new Color('#6b7076'), ice: new Color('#a9c4d6') };
 
 /** Seconds from the click of the guard to the first gleam, and from one to the next. */
 const BREATH = { first: 1.1, every: 1.5 };
@@ -258,10 +277,87 @@ export function createSlashes(kit: Kit): SceneSystem {
     debris.burst(3, x, z, 0.4, 3, delay);
   };
 
+  /** From high on its right down to its left, as the hand goes, and just as far as it hits. */
+  const rake = (foe: EnemyState, reach: number) => {
+    const arc = kit.arcs.add(clock.now, 0.11, 0.38);
+    arc.born += 0.02;
+    arc.hand = HAND.nails;
+    arc.at.set(foe.x, foe.y + foe.height * 0.58, foe.z);
+    arc.facing = foe.facing;
+    arc.from = -1.05;
+    arc.to = 1;
+    arc.roll = -0.5;
+    arc.reach = reach;
+    arc.width = reach * 0.44;
+    arc.thick = 0;
+    arc.power = 1;
+    arc.tint.copy(COLORS.hostile);
+    // Where it comes down it tears something loose.
+    const way = foe.facing + 0.45;
+    const [dx, dz] = [Math.sin(way), Math.cos(way)];
+    const [x, z] = [foe.x + dx * reach * 0.72, foe.z + dz * reach * 0.72];
+    const ground = groundAt(x, z, ctx.env.biome, ctx.env.uniforms.uWaterLevel.value > 0);
+    sparks.burst(RAKED, 7, x, 0.12, z, dz, 0.35, -dx, COLORS.hostile, 1, 0.07);
+    if (ground === 'water') sparks.burst(SPRAY, 9, x, 0.06, z, dz, 0.5, -dx, COLORS.slash, 1, 0.07);
+    else kit.shards.burst(GRIT, 5, x, 0.06, z, dz, 0.5, -dx, GROUND[ground], 1, 0.07);
+  };
+
+  /** The warden's blade is as long as a man, and what it drives before it goes as far as it hits: one stroke of a wide brush, and the stone that comes up behind it. */
+  const sever = (foe: EnemyState, facing: number, reach: number, half: number) => {
+    // His right hand leads the first cut, and the one that comes back goes the other way.
+    const way = foe.encore ? -1 : 1;
+    const begins = 0.03, sweep = 0.2;
+    for (let i = 0; i < 2; i++) {
+      const arc = kit.arcs.add(clock.now, sweep, i ? 0.26 : 0.52);
+      arc.born += begins + i * 0.025;
+      arc.hand = i ? HAND.sheet : HAND.brush;
+      arc.at.set(foe.x, i ? 0.5 : 1.0, foe.z);
+      arc.facing = facing;
+      arc.from = -way * (half + 0.12);
+      arc.to = way * (half + 0.05);
+      arc.roll = -0.1 * way;
+      arc.reach = reach * (i ? 0.9 : 1);
+      arc.width = reach * (i ? 0.1 : 0.34);
+      arc.gather = i ? 0 : 0.12;
+      arc.thick = i ? 0.05 : 0.24;
+      arc.power = i ? 0.7 : 1.1;
+      arc.tint.copy(COLORS.hostile);
+    }
+    const { biome, uniforms } = ctx.env;
+    for (let i = 0; i < 6; i++) {
+      const share = (i + 0.5) / 6, angle = facing + way * half * (2 * share - 1);
+      const [dx, dz] = [Math.sin(angle), Math.cos(angle)];
+      const [x, z] = [foe.x + dx * 4.2, foe.z + dz * 4.2], when = begins + sweep * (1 - Math.sqrt(1 - share));
+      const ground = groundAt(x, z, biome, uniforms.uWaterLevel.value > 0);
+      // Along with the blade, and a little outwards.
+      const [ax, az] = [dz * way + dx * 0.5, -dx * way + dz * 0.5];
+      if (ground === 'water') sparks.burst(SCOOPED, 5, x, 0.08, z, ax, 0.5, az, COLORS.slash, 1, when);
+      else {
+        sparks.burst(STIRRED, 4, x, 0.16, z, ax, 0.12, az, DUST, 1, when);
+        kit.shards.burst(GRIT, 3, x, 0.06, z, ax, 0.5, az, GROUND[ground], 1.5, when);
+      }
+      sparks.burst(RAKED, 3, x, 0.1, z, ax, 0.3, az, COLORS.hostile, 1.2, when);
+    }
+    ctx.env.flash(foe.x + Math.sin(facing) * 3, 0.9, foe.z + Math.cos(facing) * 3, COLORS.hostile, 1.1, 0.3, 5.5);
+  };
+
+  /** Ink that flies on when the sword of the reflection has stopped: to the side it swung to, or up from the stone it came down on. */
+  const spatter = (foe: EnemyState, facing: number, reach: number, combo: 0 | 1 | 2, end: number) => {
+    const angle = facing + (combo === 2 ? 0 : end * 0.8);
+    const [dx, dz] = [Math.sin(angle), Math.cos(angle)], turn = combo === 2 ? 0 : Math.sign(end);
+    const [x, z] = [foe.x + dx * reach * 0.8, foe.z + dz * reach * 0.8];
+    const [ax, az] = [dz * turn + dx * 0.6, -dx * turn + dz * 0.6];
+    sparks.burst(SPATTERED, combo === 2 ? 14 : 9, x, combo === 2 ? 0.2 : 1, z, ax, combo === 2 ? 0.9 : 0.15, az, INK, 1, 0.07);
+    sparks.burst(RAKED, 5, x, combo === 2 ? 0.15 : 0.9, z, ax, 0.3, az, COLORS.hostile, 1, 0.07);
+    if (combo === 2 && groundAt(x, z, ctx.env.biome, ctx.env.uniforms.uWaterLevel.value > 0) === 'water') sparks.burst(SCOOPED, 9, x, 0.08, z, dx * 0.3, 0.8, dz * 0.3, COLORS.slash, 1, 0.06);
+  };
+
   const strike = (e: Extract<GameEvent, { type: 'enemyAttack' }>, sim: Readonly<SimState>) => {
     const foe = sim.enemies.find((enemy) => enemy.id === e.enemyId);
     if (!foe) return;
-    if (e.attack === 'claw') {
+    if (e.attack === 'claw' && flags.savage) {
+      rake(foe, sim.telegraphs.find((t) => t.ownerId === e.enemyId)?.radius ?? foe.radius + 1.4);
+    } else if (e.attack === 'claw') {
       for (let i = 0; i < 3; i++) {
         const arc = kit.arcs.add(clock.now, 0.09, 0.15);
         arc.born += i * 0.012;
@@ -276,6 +372,9 @@ export function createSlashes(kit: Kit): SceneSystem {
         arc.power = 0.85;
         arc.tint.copy(COLORS.hostile);
       }
+    } else if (e.attack === 'cleave' && flags.savage) {
+      const warning = sim.telegraphs.find((t) => t.ownerId === e.enemyId && t.shape === 'sector');
+      sever(foe, warning?.facing ?? foe.facing, warning?.radius ?? foe.radius + 3.6, warning?.halfAngle ?? 1.05);
     } else if (e.attack === 'cleave') {
       const warning = sim.telegraphs.find((t) => t.ownerId === e.enemyId && t.shape === 'sector');
       const half = warning?.halfAngle ?? 1.1;
@@ -294,10 +393,14 @@ export function createSlashes(kit: Kit): SceneSystem {
     } else if (e.attack === 'cut' && sim.rival) {
       // The same three as the ronin's, seen from the other side.
       const { combo } = sim.rival;
-      const arc = kit.arcs.add(clock.now, 0.1, combo === 2 ? 0.28 : 0.24);
+      const arc = kit.arcs.add(clock.now, 0.1, (combo === 2 ? 0.28 : 0.24) + (flags.savage ? 0.2 : 0));
       const warning = sim.telegraphs.find((t) => t.ownerId === e.enemyId);
       const way = combo === 0 ? 1 : -1;
       const half = warning?.halfAngle ?? 1.2;
+      if (flags.savage) {
+        // He was made of ink, and so is what his sword leaves: black where the ronin's is light.
+        arc.hand = HAND.brush;
+      }
       arc.at.set(foe.x, 1.08, foe.z);
       arc.facing = warning?.facing ?? foe.facing;
       arc.roll = SWINGS[combo].roll;
@@ -307,8 +410,9 @@ export function createSlashes(kit: Kit): SceneSystem {
       arc.reach = warning?.radius ?? 3.1;
       arc.width = arc.reach * 0.42;
       arc.thick = 0.2;
-      arc.power = 1.2;
+      arc.power = flags.savage ? 0.85 : 1.2;
       arc.tint.copy(COLORS.hostile);
+      if (flags.savage) spatter(foe, arc.facing, arc.reach, combo, way * half);
     }
   };
 

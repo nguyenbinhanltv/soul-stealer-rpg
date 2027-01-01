@@ -51,6 +51,7 @@ import { createSevered } from './severed';
 import { createLastStroke } from './last';
 import { createShockwaves } from './shockwaves';
 import { createSlashes } from './slashes';
+import { createSpits } from './spits';
 import { createSouls } from './souls';
 import { createSpirits } from './spirits';
 import { createSweeps } from './sweeps';
@@ -130,6 +131,7 @@ export function createVfxSystems(ctx: RenderContext) {
     createBeacon(kit),
     createSouls(kit),
     createBolts(kit),
+    ...(flags.savage ? [createSpits(kit)] : []),
     createDipper(kit),
     createParry(kit),
     createFlourishes(kit),

@@ -429,24 +429,26 @@ DEPTH = {
     ],
     'vfx/arcs': [
         ("import type { Depth } from './depth';\n"
-         "import { HAND, STROKES_GLSL, type Hand } from './hands';\n",
+         "import { FOES_GLSL, HAND, STROKES_GLSL, type Hand } from './hands';\n",
          ''),
         ('  /** What it is made of, see hands.ts. Without depth all of them are sheets. */\n'
          '  hand: Hand;\n',
          ''),
-        ('#ifdef DEEP\n'
-         'attribute float aHand;\n'
-         'varying float vHand;\n'
-         '#endif\n',
+        ('attribute float aHand;\n'
+         'varying float vHand;\n',
          ''),
-        ('#ifdef DEEP\n'
-         '  vHand = aHand;\n'
-         '#endif\n',
+        ('  vHand = aHand;\n',
          ''),
-        ('#ifdef DEEP\n'
-         'varying float vHand;\n'
+        ('varying float vHand;\n'
+         '#ifdef DEEP\n'
          '${STROKES_GLSL}\n'
-         '#endif\n',
+         '#endif\n'
+         '${FOES_GLSL}\n',
+         ''),
+        ('  if (vHand > 2.5) {\n'
+         '    byFoes(vLook.w, vStroke.x, across, age, vLook.z, seed, vStroke.w, vLook.y, vTint);\n'
+         '    return;\n'
+         '  }\n',
          ''),
         ('#ifdef DEEP\n'
          '  if (vHand > 0.5) {\n'
@@ -613,6 +615,22 @@ FOILS = {
     ],
 }
 
+# With the flag `savage` the foes of the Tower wear hair, hide, scales and ink, see src/render/actors/hides.ts, and their
+# strokes have looks of their own, see FOES_GLSL in hands.ts. The desktop has none of it yet and is given these files without.
+SAVAGE = {
+    'actors/weld': [
+        ("import { hides, mark } from './hides';\n", ''),
+        ('      mark(surface, color, to, material.name, rims, RIM, glows ? paint : undefined, i);\n', ''),
+        ('    hides(shader, material);\n', ''),
+    ],
+    'actors/enemyView': [
+        ("import { dressed } from './hides';\n", ''),
+        ("dressed(kind, familyOf(kind) === 'pierce' ? { ...RIMS, M_Cloth: PAPER } : RIMS));",
+         "familyOf(kind) === 'pierce' ? { ...RIMS, M_Cloth: PAPER } : RIMS);"),
+    ],
+}
+
+
 def digest(text):
     return hashlib.sha256(text.encode('utf-8')).hexdigest()
 
@@ -626,8 +644,10 @@ def undone(text, changes):
 
 
 def without_lords(name, text):
-    """The file as the pond has it, without the layers of the open world and the arc of its lords."""
-    return undone(undone(undone(text, FOILS.get(name, [])), DEPTH.get(name, [])), LORDS.get(name, []))
+    """The file as the pond has it, without the layers of the open world, the arc of its lords and what the foes of the Tower wear."""
+    for layer in (SAVAGE, FOILS, DEPTH, LORDS):
+        text = undone(text, layer.get(name, []))
+    return text
 
 
 def matches(name, text, original):

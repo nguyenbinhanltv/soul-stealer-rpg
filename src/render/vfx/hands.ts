@@ -18,9 +18,58 @@ float slack(float x, float seed) {
 }
 `;
 
-/** How a stroke through the air is drawn, see \`Arc.hand\`. */
-export const HAND = { sheet: 0, threads: 1, dry: 2 } as const;
+/** How a stroke through the air is drawn, see \`Arc.hand\`. The nails and the brush are those of the foes and need no depth, see arcs.ts. */
+export const HAND = { sheet: 0, threads: 1, dry: 2, nails: 3, brush: 4 } as const;
 export type Hand = (typeof HAND)[keyof typeof HAND];
+
+/** What foes draw through the air, for vfx/arcs.ts as well. Their strokes need no depth, so they are in every mode. */
+export const FOES_GLSL = /* glsl */ `/** Four nails side by side. Each is a furrow of ink with a rim that burns, so it reads as black on snow and as light at night. */
+void nails(float s, float along, float across, float age, float fade, float seed, float power, vec3 tint) {
+  float lane = across * 4.0;
+  float n = min(floor(lane), 3.0);
+  float off = abs(lane - n - 0.5);
+  float px = fwidth(along) * 2.0 + fwidth(off);
+  // The long finger leads; the others set in later and lift off sooner.
+  float from = 0.02 + 0.055 * abs(n - 1.0);
+  float t = (s - from) / (0.99 - 0.06 * abs(n - 1.4) - from);
+  float rag = spread(texture2D(uNoise, vec2(along * 0.34 + seed, n * 0.29 + seed * 5.0), -0.6).r);
+  float wide = 0.47 * smoothstep(0.0, 0.3, t) * pow(saturate(1.0 - t), 0.45) * (0.78 + 0.42 * rag);
+  float body = (1.0 - smoothstep(wide - px, wide + px, off)) * step(0.02, wide);
+  float rim = body * smoothstep(0.45, 0.95, off / max(wide, 1e-3));
+  float gone = age / fade;
+  // It tears from where it began, and its heat goes long before its ink.
+  float left_ = smoothstep(gone * 1.35 - 0.35, gone * 1.35, rag * 0.5 + s * 0.5);
+  float lead = exp(-age * 22.0);
+  float warm = exp(-age * 9.0);
+  vec3 light = kindle(tint) * (rim * (0.35 * warm + 2.2 * lead) + body * lead * 0.9)
+    + tint * (rim * 1.2 + body * 0.06 + 0.5 * exp(-max(off - wide, 0.0) * 11.0) * step(0.02, wide)) * warm;
+  paint(light * left_ * power, body * (0.94 - 0.35 * lead) * left_);
+}
+/** A wide brush full of ink, swung with all its weight: an edge of fire, black behind it, and hairs that part where it runs dry. It stands out from the red of a warning, where light alone is lost. */
+void brushed(float s, float along, float across, float age, float fade, float seed, float side, float power, vec3 tint) {
+  float broad = spread(texture2D(uNoise, vec2(along * 0.028 + seed, across * 0.9 + seed * 7.0), -0.6).r);
+  float fine = spread(texture2D(uNoise, vec2(along * 0.05 - seed, across * 3.6 + seed * 3.0 + side * 0.11), -0.6).r);
+  float hair = broad * 0.45 + fine * 0.55;
+  float gone = age / fade;
+  // It is wet where it sets down, and the further it has gone the more its hairs part.
+  float dry = 0.06 + 0.30 * s * s + 0.62 * across * across + gone * 1.15;
+  float body = smoothstep(dry - 0.22, dry + 0.10, hair + 0.42 * (1.0 - across)) * smoothstep(0.0, 0.05, s);
+  float lead = exp(-age * 20.0);
+  float warm = exp(-age * 6.5);
+  float edge = exp(-pow(across / 0.045, 2.0)) * (1.0 - smoothstep(0.7, 1.0, gone)) * smoothstep(0.0, 0.05, s);
+  // Only a strong one carries embers in its hairs; the others are ink and nothing else.
+  float ember = pow(fine, 4.0) * (1.0 - across) * smoothstep(0.85, 1.1, power);
+  vec3 light = kindle(tint) * (edge * (0.5 * warm + 3.0 * lead) + body * ember * (0.25 + 1.6 * lead))
+    + tint * (edge * 1.1 + body * exp(-across * 9.0) * 0.55) * warm;
+  paint(light * power, max(body * (0.9 - 0.25 * across), edge * 0.5));
+}
+void byFoes(float s, float along, float across, float age, float fade, float seed, float side, float power, vec3 tint) {
+  if (vHand > 3.5) brushed(s, along, across, age, fade, seed, side, power, tint);
+  // The strip is folded along its edge, and one side is enough.
+  else if (side < 0.0) discard;
+  else nails(s, along, across, age, fade, seed, power, tint);
+}
+`;
 
 /** For vfx/arcs.ts. \`s\`: share of the way, \`along\` in metres, \`across\` from the edge inwards. */
 export const STROKES_GLSL = /* glsl */ `

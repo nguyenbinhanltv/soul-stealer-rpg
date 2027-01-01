@@ -69,6 +69,7 @@ The groups from `arena_skills` on opened one after the other from 31 December 20
 | page | `beckons` | In the Tower a round sign at the edge of the picture shows the way to the great bell when it is time to strike it, and to the boat of the dead while one of its lanterns hangs. Both are out of the picture more than half of that time. It steps back while a blow is coming from beyond the edge | open | 1 January 2027 |
 | page | `midway` | In the Tower the mark in the middle of a lord's bar lights up in the last stretch before he roars and changes, a note says once that the roar empties the line below, and the line under his bar says that nothing touches him while he roars | open | 1 January 2027 |
 | page | `refusals` | In the Tower the swordsman too reads why E and R do nothing yet: how long the blades still rest, or that fervor is short. For every calling a skill that is not ready answers with a dull knock | open | 1 January 2027 |
+| page | `savage` | In the Tower the blows of foes and lords leave a stroke of their own in the air and a mark of their own on the ground, such as four nails where a drowned husk claws | open | 1 January 2027 |
 | page | `pseudo` | Longer words with more accents, to see what does not fit. Does nothing in a build | closed | never: it is a tool |
 | server | `realm` | Ten realms and the three doors between them | open | 28 December 2026 |
 | server | `classes` | The three callings of the Open World | open | 28 December 2026 |
