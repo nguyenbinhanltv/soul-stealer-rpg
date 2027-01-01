@@ -16,7 +16,8 @@ const order =
  * looks for one of them takes the other as well with `both`, and a class is only that of the matches with equal numbers. */
 export function parseOrder(arg: string) {
   const m = order.exec(arg);
-  requireRule(m, 'refusals.chooseArms');
+  // For a place at one's own strength alone there is no other class.
+  requireRule(m && !(m[4] === 'ranked' && m[5] && !m[6]), 'refusals.chooseArms');
   const arms: Arms = { blade: m[2] as Family, touch: m[7] ? m[7] === 'touch' : undefined, ...(m[5] && { calling: m[5] as Calling }) };
   return {
     what: m[1] as 'open' | 'war' | 'sub' | 'invite' | 'accept',
