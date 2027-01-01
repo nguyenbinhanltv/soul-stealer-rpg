@@ -52,6 +52,8 @@ const HINTS = {
   beyond: ['beyond', line('notices.beyondName'), 'soon'],
   reels: ['guard', line('notices.reelsName')],
   lamps: ['ferry', line('notices.lampsName')],
+  heat: ['wheel', line('glossary.fervor')],
+  swells: ['counter', line('notices.swellsName'), 'soon'],
   toll: ['toll', TOLL.name, 'soon'],
   tolled: ['toll', TOLL.name],
   grove: ['grove', GROVE.name],

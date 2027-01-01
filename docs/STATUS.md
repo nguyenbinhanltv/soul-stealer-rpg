@@ -64,6 +64,9 @@ The groups from `arena_skills` on opened one after the other from 31 December 20
 | page | `lamps` | In the Tower every lord felled in the run leaves a paper lotus with a flame on the pond, twenty at most. Only to be seen | open | 1 January 2027 |
 | page | `mends` | In the Tower health that comes back, 5 or more at once, is seen on him and on his bar, and heard. Only to be seen and heard | open | 1 January 2027 |
 | page | `amounts` | In the Tower the words over a lotus say how much its blessing gives, from what to what, and his page how much those he has do. The numbers are taken from the rules, which stay as they are | open | 1 January 2027 |
+| page | `heat` | In the Tower a ring round his face says how high his fervor is, for all three callings, he is told once what it does, and his page says how much harder and faster his blows are just now. The rules stay as they are | open | 1 January 2027 |
+| page | `swells` | In the Tower the sign of a blow that sends out a ring has a broken line around it where that ring will end, with arrows running out to it, and the first of them is explained | open | 1 January 2027 |
+| page | `beckons` | In the Tower a round sign at the edge of the picture shows the way to the great bell when it is time to strike it, and to the boat of the dead while one of its lanterns hangs. Both are out of the picture more than half of that time. It steps back while a blow is coming from beyond the edge | open | 1 January 2027 |
 | page | `pseudo` | Longer words with more accents, to see what does not fit. Does nothing in a build | closed | never: it is a tool |
 | server | `realm` | Ten realms and the three doors between them | open | 28 December 2026 |
 | server | `classes` | The three callings of the Open World | open | 28 December 2026 |

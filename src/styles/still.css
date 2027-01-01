@@ -9,6 +9,7 @@
   .headline__sub::before,
   .boss__cracks path,
   .slot__star,
+  .hub-heat .hub-heat__ring,
   .world .hub-soul :is(circle, path) {
     animation: none;
   }

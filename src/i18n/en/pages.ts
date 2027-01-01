@@ -63,6 +63,7 @@ export default area({
   ofSword: 'For the swordsman alone.',
   readOnly: 'From here you can only read. What starts something new waits in the lobby.',
   readOwn: 'Back to the board',
+  heat: 'Fervor {heat}: your blows are {damage} stronger and {speed} faster. Souls raise it, and it cools by itself.',
 
   // Practice
   ends: 'Whatever you start here ends the run that waits.',
