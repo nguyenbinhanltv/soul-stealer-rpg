@@ -124,7 +124,7 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 | 5 | Thế Giới Mở: mép nước (W3) | 7,1 → 8,5 | `716ebbb8` |
 | 6 | Thế Giới Mở và Tháp: ánh sáng mùa thu (W9), kéo theo T7 | W9 6,5 → 8,6 · T7 7,9 → 8,1 | `9fa1133b` |
 | 7 | Thế Giới Mở, cảnh quanh Lôi Đài: đá tảng (W7) | 7,4 → 8,5 | `696b01a0` |
-| 8 | Lôi Đài và Tháp: bóng tối quanh trận đấu (A3, T6), kéo theo A1 | A3 8,0 → 8,6 · T6 7,9 → 8,5 · A1 8,0 → 8,3 | `feat(map-gfx): it grows dark…` |
+| 8 | Lôi Đài và Tháp: bóng tối quanh trận đấu (A3, T6), kéo theo A1 | A3 8,0 → 8,6 · T6 7,9 → 8,5 · A1 8,0 → 8,3 | `718de009` |
 
 ### Vòng 0 · mốc gốc
 

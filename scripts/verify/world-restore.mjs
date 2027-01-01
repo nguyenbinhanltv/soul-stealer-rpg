@@ -62,6 +62,8 @@ const towers = ['world_tower', 'world_tower_link', 'world_tower_run', 'world_tow
 const ranks = ['world_rank', 'world_rank_match', 'world_rank_term', 'world_rank_even', 'world_rank_even_match', 'world_arena_guest', 'world_browser'];
 /** What the seasons have left with somebody. */
 const terms = ['world_term_climb', 'world_term_honour'];
+/** Every visit from a browser that has no number yet gets one, and this check brings none along: what was there before. */
+const numbered = (now, before) => now.world_browser.filter((row) => before.world_browser.includes(row));
 const since = (start) => Math.round(performance.now() - start);
 const summary = {};
 let source, copy, server;
@@ -363,6 +365,9 @@ try {
   // Exercise the public subset as well as both extremes. Read the effective flags from the old server.
   for (const features of baseline ? ['', 'realm,classes', 'all'] : []) {
     server = await serve(copy, { path: baseline.main, provider: { WORLD_FEATURES: features } });
+    // They came with an account alone. A release that knows of that keeps them to the arena, until they hand in an invitation.
+    const { arenaOnly } = (await server.session(undefined, player.cookie)).body;
+    if (arenaOnly) assert.equal((await server.session({ action: 'invite' }, player.cookie)).status, 200);
     const guest = await server.connect(player);
     assert.equal(guest.hero.xp, 72500);
     assert.equal(guest.hero.journey.book.passed, 2);
@@ -378,6 +383,14 @@ try {
     guest.ws.close();
     await stop();
     const opened = await snapshot(copy.connection);
+    if (arenaOnly) {
+      assert.deepEqual(opened.world_arena_guest, []);
+      opened.world_arena_guest = before.world_arena_guest;
+      // The next one finds the copy as it was.
+      for (const row of before.world_arena_guest)
+        await copy.connection.query('insert into world_arena_guest select * from json_populate_record(null::world_arena_guest, $1)', [row]);
+    }
+    opened.world_browser = numbered(opened, before);
     for (const k of ['world_receipt', 'world_hall_log', ...accounts, ...towers, ...ranks, ...terms])
       assert.deepEqual(opened[k], before[k], 'Changed rows in ' + k + ' with ' + features);
     assert.deepEqual(await checkWallets(copy.connection), audit);
@@ -390,10 +403,8 @@ try {
   assert.equal((await server.session({ action: 'invite' }, player.cookie)).status, 200);
   const next = await server.connect(player);
   const after = await snapshot(copy.connection);
-  // Every visit from a browser that has no number yet gets one, and this check brings none along.
-  const old = after.world_browser.filter((row) => before.world_browser.includes(row));
   for (const k of [...accounts, ...towers, ...ranks, ...terms])
-    assert.deepEqual(k === 'world_browser' ? old : after[k], k === 'world_arena_guest' ? [] : before[k], 'Changed rows in ' + k);
+    assert.deepEqual(k === 'world_browser' ? numbered(after, before) : after[k], k === 'world_arena_guest' ? [] : before[k], 'Changed rows in ' + k);
   // Where they stand is read from what came back, and both limits still know of the matches.
   const place = await (await fetch(server.api + '/world/ranks?board=all&page=mine', { headers: { Cookie: player.cookie } })).json();
   assert.deepEqual([place.term, place.total, place.you.place, place.you.rating], [2, 1, 1, 1032]);

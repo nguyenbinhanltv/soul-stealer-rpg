@@ -555,7 +555,7 @@
     "dragon": {
       "file": "dragon.glb",
       "bytes": 538868,
-      "sha256": "b8cfa484eadca7210e6042110e549f88389604e4bedea5a991d71385c105dabb",
+      "sha256": "58e9753a078468760c865d22fc5eb265fb445407adeec76bb94175ad36d5a647",
       "triangles": 13236,
       "vertices": 13899,
       "drawCalls": 3,
@@ -974,15 +974,15 @@
     },
     "fox": {
       "file": "fox.glb",
-      "bytes": 1222752,
-      "sha256": "18e93d2acda85a6cc6298a442bbd601fe22c46cb6d63a7d335979c16212acf2c",
-      "triangles": 21990,
-      "vertices": 15835,
+      "bytes": 1280872,
+      "sha256": "fd310b2eabec3dabfcdb2ba3d67353d9dcdb79bc2f3cc55c2f74cb814087de1a",
+      "triangles": 22756,
+      "vertices": 17501,
       "drawCalls": 3,
       "bounds": {
         "min": [
           -1.719,
-          0,
+          0.001,
           -2.053
         ],
         "max": [
@@ -1380,8 +1380,8 @@
     },
     "kasa": {
       "file": "kasa.glb",
-      "bytes": 399364,
-      "sha256": "7c569f2a6e31dac31bd0cfae9f2101fe3a6a73cbf3de331adae9ae2ef10711f4",
+      "bytes": 399252,
+      "sha256": "9d761bb8d4b0d8f0aa28d0d7cbf7fc29751e28622f29e88cf698760293502ed7",
       "triangles": 4499,
       "vertices": 4310,
       "drawCalls": 6,
@@ -2725,10 +2725,10 @@
     },
     "toad": {
       "file": "toad.glb",
-      "bytes": 456684,
-      "sha256": "30ddd72f5a6a88a1047bdb415076844896bac8fbd74c9df79b1d3e59eb0ada69",
-      "triangles": 9403,
-      "vertices": 6037,
+      "bytes": 468720,
+      "sha256": "13b033c9693079a11b021c18499122e8eb251916425fc9ff816140fd9e813421",
+      "triangles": 9268,
+      "vertices": 6462,
       "drawCalls": 3,
       "bounds": {
         "min": [
@@ -2738,7 +2738,7 @@
         ],
         "max": [
           0.964,
-          1.071,
+          1.132,
           0.92
         ]
       },

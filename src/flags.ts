@@ -111,6 +111,8 @@ export const DEFAULTS = {
   dusk: true,
   /** Rocks of the open world and around the arena are split blocks that lean on each other. It needs `scenery`. */
   crags: true,
+  /** In the Tower the blows of foes and lords leave their own stroke in the air and their own mark on the ground. */
+  savage: true,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;

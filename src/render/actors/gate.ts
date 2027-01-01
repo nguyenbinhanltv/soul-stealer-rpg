@@ -4,6 +4,7 @@
  * along the ridge burns a flame for every soul it has taken back.
  */
 import { Color, Float32BufferAttribute, InstancedMesh, LatheGeometry, MathUtils, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, ShaderMaterial, Vector2, Vector3 } from 'three';
+import { flags } from '../../flags';
 import { GATE } from '../../game/config';
 import { isBroken } from '../../game/enemies/gate';
 import type { EnemyState } from '../../game/types';
@@ -23,6 +24,10 @@ const FABRIC = { height: 3.4, rim: 0.8 };
 const WIDE = 1.92;
 /** How they hang once they are smashed in: turned, tilted and off their hinges, one worse than the other. */
 const HANGS = { left: [1.45, 0.05, -0.02], right: [2.2, -0.17, -0.13] } as const;
+/** The spring of the doors: how hard it pulls and how soon it rests. With the flag `savage` the breath blows them open. */
+const SPRING = flags.savage ? { pull: 430, rest: 21 } : { pull: 190, rest: 15 };
+/** All of it bends forward as it draws breath, and is thrown back by what it breathes out: radians, and seconds. */
+const BENDS = flags.savage ? { in: 0.035, out: 0.085, lasts: 0.55 } : { in: 0, out: 0, lasts: 1 };
 /** It comes up from this far below the water. */
 const BELOW = 5.4;
 const FLASH = 0.1;
@@ -141,11 +146,12 @@ export function createGate(ctx: RenderContext): SceneSystem {
   /** The doors fly open and swing back a little, creep shut and fall into the lock. */
   const swingDoors = ({ anim }: EnemyState, t: number, dt: number, time: number) => {
     if (anim === 'attack' || anim === 'stagger') {
-      swing += ((1 - open) * 190 - swing * 15) * Math.min(dt, 1 / 30);
+      swing += ((1 - open) * SPRING.pull - swing * SPRING.rest) * Math.min(dt, 1 / 30);
       open += swing * Math.min(dt, 1 / 30);
     } else {
       swing = 0;
-      const wanted = anim === 'recover' ? 1 - t * t : anim === 'windup' ? 0.055 * smooth(t, 0.1, 1) * Math.abs(Math.sin(time * 31) + 0.4 * Math.sin(time * 47)) : 0;
+      // They rattle until it holds its breath.
+      const wanted = anim === 'recover' ? 1 - t * t : anim === 'windup' ? 0.055 * smooth(t, 0.1, 1) * (flags.savage ? 1.6 * (1 - smooth(t, 0.84, 0.92)) : 1) * Math.abs(Math.sin(time * 31) + 0.4 * Math.sin(time * 47)) : 0;
       open += (wanted - open) * (1 - Math.exp(-40 * dt));
     }
   };
@@ -185,7 +191,10 @@ export function createGate(ctx: RenderContext): SceneSystem {
     root.bone.position.copy(root.home);
     root.bone.position.x += shaking * Math.sin(time * 53);
     root.bone.position.y -= anim === 'spawn' ? BELOW * (1 - smooth(t, 0, 0.86)) : 0.9 * smooth(falling, 0.4, 1);
-    root.bone.rotation.set(-0.5 * shaking * Math.sin(time * 41), 0, shaking * Math.sin(time * 37));
+    const out = anim === 'attack' ? (t * gate.animDuration) / BENDS.lasts : 1;
+    const bend = anim === 'windup' ? BENDS.in * smooth(t, 0.15, 0.85) : out < 1 ? MathUtils.lerp(BENDS.in, 0, smooth(out, 0, 0.1)) - BENDS.out * smooth(out, 0, 0.16) * (1 - smooth(out, 0.16, 1)) : 0;
+    root.bone.rotation.set(-0.5 * shaking * Math.sin(time * 41) + bend, 0, shaking * Math.sin(time * 37));
+    portal.rotation.x = bend;
     portal.position.y = DARK.floor + DARK.height / 2 + root.bone.position.y - root.home.y;
     portal.scale.set(1, Math.max(0.01, 1 - drop * 0.7), 1);
   };

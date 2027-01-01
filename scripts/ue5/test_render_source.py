@@ -99,6 +99,18 @@ class SharedRendererTests(unittest.TestCase):
             self.assertNotIn('band', text)
             self.assertNotIn('foil', text)
 
+    def test_what_the_foes_of_the_tower_wear_does_not_reach_the_pond(self):
+        for name, before, after in [
+                ('actors/weld', 'hides(shader, material);', 'hides(shader, plain);'),
+                ('actors/weld', "vSurface.y;'", "vSurface.x;'"),
+                ('actors/enemyView', 'dressed(kind, familyOf', 'dressed(other, familyOf')]:
+            with self.subTest(name=name, change=before):
+                source = (stage.ROOT / 'src/render' / (name + '.ts')).read_text(encoding='utf-8')
+                changed = source.replace(before, after)
+                self.assertNotEqual(source, changed)
+                self.assertTrue(render_source.matches(name, source, light.PINS[name]))
+                self.assertFalse(render_source.matches(name, changed, light.PINS[name]))
+
     def test_the_layers_of_the_open_world_do_not_reach_the_pond(self):
         pins = {'post': grade.POST, 'vfx/arcs': ink.HASHES['arcs'], 'vfx/glints': ink.HASHES['glints'], 'vfx/shading': ink.HASHES['shading']}
         for name, before, after in [
@@ -106,6 +118,7 @@ class SharedRendererTests(unittest.TestCase):
                 ('post', 'edge) * 0.62 * uFrame', 'edge) * 0.63 * uFrame'),
                 ('post', '#ifdef SLIPS\nuniform', 'uniform'),
                 ('vfx/arcs', '#ifdef DEEP\n  if (vHand', '#ifndef DEEP\n  if (vHand'),
+                ('vfx/arcs', 'if (vHand > 2.5)', 'if (vHand > 1.5)'),
                 ('vfx/arcs', 'hand: HAND.sheet,', 'hand: HAND.threads,'),
                 ('vfx/glints', '...BUNDLES }', '...BUNDLES, star: 1 }'),
                 ('vfx/shading', "new Color('#10191a')", "new Color('#10191b')")]:

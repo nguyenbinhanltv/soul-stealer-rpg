@@ -6,6 +6,7 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, FrontSide, Matrix3, Matrix4, MeshStandardMaterial, SkinnedMesh, Vector3, type Mesh, type Object3D, type Skeleton, type Texture } from 'three';
 import type { Environment } from '../environment';
 import { stylize } from '../stylized';
+import { hides, mark } from './hides';
 import { addAfter, extendShader, rewrite } from './patch';
 
 /** The one material that shines by itself, in a colour the game decides. */
@@ -80,6 +81,7 @@ export function weld(parts: readonly Part[], rims: Rims, skeleton?: Skeleton, me
       if (!glows) color.set(paint ? [paint.getX(i) * r, paint.getY(i) * g, paint.getZ(i) * b] : [r, g, b], to * 3);
       if (picture && spots) uv.set([spots.getX(i), spots.getY(i)], to * 2);
       surface.set(kind, to * 4);
+      mark(surface, color, to, material.name, rims, RIM, glows ? paint : undefined, i);
       if (pieces) piece[to] = pieces.getX(i);
       for (let k = 0; skeleton && k < JOINTS; k++) {
         skinIndex[to * JOINTS + k] = skinned ? joints.getComponent(i, k) : k === 0 ? carrier : 0;
@@ -133,6 +135,7 @@ export function weldedMaterial(env: Environment, { picture, thin }: Look = { pic
     addAfter(shader, 'fragmentShader', '#include <metalnessmap_fragment>', 'metalnessFactor *= vSurface.y;');
     addAfter(shader, 'fragmentShader', '#include <emissivemap_fragment>', EMBERS);
     rewrite(shader, 'fragmentShader', RIM_LINE, RIM_AND_VEIL);
+    hides(shader, material);
   });
 }
 

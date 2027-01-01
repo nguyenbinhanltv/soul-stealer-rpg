@@ -14,6 +14,7 @@ import { Halves } from './halves';
 import { Motion } from './motion';
 import { strideOf } from './stride';
 import { dampAngle } from './turns';
+import { dressed } from './hides';
 import { RIM, type Rims } from './weld';
 import { familyOf, woundable, Wounds, type Fabric } from './wounds';
 
@@ -118,7 +119,7 @@ const KNEELS = 0.72;
 const TATTERED = 0.16;
 
 /** The body of a kind, which others may borrow. */
-export const shapeOf = (ctx: Pick<RenderContext, 'assets'>, kind: CrowdKind) => new Shape(ctx.assets, kind, familyOf(kind) === 'pierce' ? { ...RIMS, M_Cloth: PAPER } : RIMS);
+export const shapeOf = (ctx: Pick<RenderContext, 'assets'>, kind: CrowdKind) => new Shape(ctx.assets, kind, dressed(kind, familyOf(kind) === 'pierce' ? { ...RIMS, M_Cloth: PAPER } : RIMS));
 
 /** What all enemies of one kind share. */
 export class Species {

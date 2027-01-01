@@ -1,4 +1,5 @@
 /** Everything with a body: whoever the player is, those who rise against him, and the blades that fight for him. */
+import { flags } from '../../flags';
 import type { SimState } from '../../game/types';
 import type { RenderContext, SceneSystem } from '../contracts';
 import { figuresOf, ofFigure } from '../callings';
@@ -28,7 +29,7 @@ export function createActorSystems(ctx: RenderContext, workshopArt: WorkshopArt)
     mirrored: (sim: Readonly<SimState>) => reflectionOf(sim.calling, ctx.self?.body) === figure,
   }));
   const warden = lazily(() => shapeOf(ctx, 'warden'));
-  const dragon = lazily(() => new Shape(ctx.assets, 'dragon', bosses.DRAGON_RIMS));
+  const dragon = lazily(() => new Shape(ctx.assets, 'dragon', flags.savage ? { ...bosses.DRAGON_RIMS, scales: bosses.DRAGON_RIMS.default, eyes: 1 } : bosses.DRAGON_RIMS));
   const giant = lazily(() => new Shape(ctx.assets, 'giant', bosses.GIANT_RIMS));
   const fox = lazily(() => new Shape(ctx.assets, 'fox', bosses.FOX_RIMS));
   const late = (name: string, build: (ctx: RenderContext) => SceneSystem) => new Latecomer(ctx, name, build);

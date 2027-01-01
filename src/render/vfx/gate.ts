@@ -1,13 +1,17 @@
 /** Quỷ Môn: the cold wind out of its doors, the souls it takes back, and how it comes down. */
-import { Color } from 'three';
+import { Color, Vector3 } from 'three';
+import { flags } from '../../flags';
 import { ENEMIES, GATE } from '../../game/config';
 import type { EnemyState, GameEvent, SimState } from '../../game/types';
 import type { SceneSystem } from '../contracts';
 import type { Kit } from './kit';
-import { lerp, rand } from './math';
+import { lerp, rand, smooth } from './math';
+import { RUNG } from './ribbons';
 import { COLORS, INK } from './shading';
 import type { ShardRecipe } from './shards';
 import type { SparkRecipe } from './sparks';
+import { STROKE } from './strokes';
+import { Trail, type TrailLook } from './trail';
 
 type Event<T extends GameEvent['type']> = Extract<GameEvent, { type: T }>;
 
@@ -34,6 +38,37 @@ const RIDGE = 4.6;
 /** Where the lowest edge of the falling roof meets the water, as a share of its death. */
 const FALLS_AT = 0.36;
 const SEEPS = 16;
+/**
+ * The wind as a brush writes it, as on a painted screen: long strokes leave the doors, and each rolls up where it ends, left,
+ * right and far out in the middle. `side` is where it rolls to, `turn` how far it sways on its way there, in radians, and
+ * `reach` how wide it rolls up at first and at last. Metres and seconds.
+ */
+const SCROLLS = [
+  { side: -1, aside: 0.15, from: 0.6, long: 2.9, sway: 0.34, reach: [0.95, 0.24], wide: 0.56, high: 0.5, takes: 0.3, waits: 0 },
+  { side: 1, aside: -0.1, from: 0.7, long: 4.7, sway: 0.26, reach: [1, 0.26], wide: 0.62, high: 0.85, takes: 0.34, waits: 0.02 },
+  { side: -1, aside: 0.35, from: 0.9, long: 6.3, sway: 0.18, reach: [0.9, 0.24], wide: 0.62, high: 0.6, takes: 0.38, waits: 0.03 },
+] as const;
+const ROLLS = 7.2;
+/** Points of a stroke. They may not lie closer than a hundredth of a second, see trail.ts. */
+const DOTS = 22;
+const DRIES = 0.7;
+
+/** Where the brush is at each point, ahead of the doors and aside, two numbers each. */
+function rolled({ side, aside, from, long, sway, reach }: (typeof SCROLLS)[number]): { dots: Float32Array; long: number } {
+  const dots = new Float32Array(DOTS * 2), turns = ROLLS * lerp(reach[0], reach[1], 0.45), whole = long + turns, fine = 24;
+  let [ahead, off, way] = [from, aside, 0];
+  for (let i = 0; i < DOTS; i++) {
+    dots.set([ahead, off], i * 2);
+    for (let k = 0; k < fine; k++) {
+      const gone = ((i + k / fine) / (DOTS - 1)) * whole, step = whole / (DOTS - 1) / fine, curl = (gone - long) / turns;
+      // It sways a little to the other side first, so that it swings into its curl.
+      way += curl > 0 ? (side * step) / lerp(reach[0], reach[1], Math.min(1, curl)) : ((-side * sway * step) / long) * Math.sin((gone / long) * Math.PI) * 1.57;
+      ahead += Math.cos(way) * step;
+      off += Math.sin(way) * step;
+    }
+  }
+  return { dots, long: whole };
+}
 
 export function createGateEffects(kit: Kit): SceneSystem {
   const { ctx, clock, walls, marks, glints, sparks, rubble, debris } = kit;
@@ -83,6 +118,51 @@ export function createGateEffects(kit: Kit): SceneSystem {
     star.pull = 0.9;
   };
 
+  /** One brush for each stroke. What they write stays where it was written, thinner over the ronin. A pen of pens.ts would spare the gate itself and leave nothing of them. */
+  const ronin = { x: 0, z: 0 };
+  const scrolls = SCROLLS.map((scroll, i) => {
+    const way = rolled(scroll);
+    const look: TrailLook = {
+      style: STROKE.fall, tint: COLORS.hostile, strength: 0.5, life: DRIES, facing: scroll.wide, front: 0.25, seed: 0.31 * i, opens: 0, steps: 4,
+      veil: (rung) => {
+        rung[RUNG.along] = Math.min(0.96, rung[RUNG.along]! / way.long);
+        rung[RUNG.ink]! *= lerp(0.3, 1, smooth(0.5, 1.5, Math.hypot(rung[1]! - ronin.x, rung[3]! - ronin.z)));
+      },
+    };
+    return { ...scroll, dots: way.dots, done: DOTS, trail: new Trail(DOTS + 2), look };
+  });
+  const spot = new Vector3();
+  const doors = { x: 0, z: 0, dx: 0, dz: 1, at: 0 };
+
+  const blow = (x: number, z: number, dx: number, dz: number) => {
+    Object.assign(doors, { x, z, dx, dz, at: clock.now });
+    for (const scroll of scrolls) {
+      scroll.done = 0;
+      scroll.trail.clear(0);
+    }
+    // Cold rolls along with it, where it used to hang before the doors.
+    for (let i = 0; i < 4; i++) sparks.burst(COLD, 2, x + dx * (1 + 2.2 * i), 0.3, z + dz * (1 + 2.2 * i), dx, 0, dz, FROST, 0.75, 0.08 * i, 0.06);
+  };
+
+  /** Writes on, as far as the wind has come. */
+  const write = () => {
+    const { x, z, dx, dz, at } = doors;
+    for (const scroll of scrolls) {
+      const { dots, trail, look, takes, waits, high } = scroll;
+      for (; scroll.done < DOTS; scroll.done++) {
+        // The brush leaves fast and slows down as it rolls up.
+        const share = scroll.done / (DOTS - 1), when = at + waits + takes * share * (0.75 + 0.25 * share);
+        if (when > clock.now) break;
+        const ahead = dots[scroll.done * 2]!, off = dots[scroll.done * 2 + 1]!;
+        spot.set(x + dx * ahead + dz * off, high + 0.25 * Math.sin(share * 3), z + dz * ahead - dx * off);
+        trail.record(when, spot, spot);
+      }
+      if (trail.empty) continue;
+      trail.expire(clock.now, DRIES);
+      trail.draw(kit.strokes, clock.now, ctx.camera.position, look);
+    }
+  };
+
   const exhale = ({ x, z, facing }: EnemyState) => {
     const dx = Math.sin(facing);
     const dz = Math.cos(facing);
@@ -94,8 +174,9 @@ export function createGateEffects(kit: Kit): SceneSystem {
     wake.tint.copy(COLORS.hostile);
     wake.power = 0.85;
     wake.cover = 0.35;
+    if (flags.savage) blow(x, z, dx, dz);
+    else sparks.burst(COLD, 12, x + dx * 0.9, 0.8, z + dz * 0.9, dx, 0, dz, FROST);
     sparks.burst(GUST, 34, x + dx * 0.9, 1.1, z + dz * 0.9, dx, 0, dz, COLORS.hostile);
-    sparks.burst(COLD, 12, x + dx * 0.9, 0.8, z + dz * 0.9, dx, 0, dz, FROST);
     sparks.burst(SOOT, 16, x + dx * 0.9, 1, z + dz * 0.9, dx, 0.1, dz, INK);
     // The water parts before it, further and further out.
     for (let i = 0; i < 4; i++) {
@@ -161,9 +242,17 @@ export function createGateEffects(kit: Kit): SceneSystem {
         const gate = gateOf(sim, event.enemyId);
         if (gate) claim(event, gate);
       } else if (event.type === 'kill' && event.kind === 'gate') fall(event);
-      else if (event.type === 'runStart') owed = down = 0;
+      else if (event.type === 'runStart') {
+        owed = down = 0;
+        for (const scroll of scrolls) {
+          scroll.done = DOTS;
+          scroll.trail.clear(0);
+        }
+      }
     },
-    update({ foeDt }, { enemies }) {
+    update({ foeDt }, { enemies, player }) {
+      [ronin.x, ronin.z] = [player.x, player.z];
+      write();
       const gate = enemies.find(({ kind }) => kind === 'gate');
       if (!gate) return;
       const { anim, animTime, animDuration, facing, x, z } = gate;

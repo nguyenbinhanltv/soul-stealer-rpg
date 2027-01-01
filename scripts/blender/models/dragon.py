@@ -23,7 +23,7 @@ SHEEN = srgb("#5b8193")
 IVORY = srgb("#c2b594")
 IVORY_DARK = srgb("#4f4636")
 MANE = srgb("#d9d6cb")
-MANE_ROOT = srgb("#3b4654")
+MANE_ROOT = srgb("#4d4b48")
 CREST = srgb("#8a2a26")
 HORN = srgb("#b59f74")
 HORN_DARK = srgb("#3a2d1f")
@@ -239,10 +239,11 @@ def add_eyes(geo):
         eye = Vector((EYE.x * side, EYE.y, EYE.z))
         gaze = Vector((0.80 * side, -0.52, 0.30)).normalized()
         verts, faces = sphere(0.118, 12, 7)
-        geo.add(([eye + v for v in verts], faces), WHITE, "M_Glow", "head")
         up = Vector((0, 0, 1))
         across = gaze.cross(up).normalized()
         up = across.cross(gaze).normalized()
+        # Where on the iris it lies, along the slit and across it, as on the toad.
+        geo.add(([eye + v for v in verts], faces), lambda p, eye=eye, up=up, across=across: (0.5 + 0.5 * (p - eye).dot(up) / 0.118, 0.5 + 0.5 * (p - eye).dot(across) / 0.118, 0.0), "M_Glow", "head")
         slit = [eye + (gaze + across * 0.13 * math.cos(a) + up * 0.62 * math.sin(a)).normalized() * 0.1215 for a in (TAU * i / 10 for i in range(10))]
         geo.add(([eye + gaze * 0.124, *slit], [(0, 1 + (i + 1) % 10, 1 + i) for i in range(10)]), PUPIL, "M_Skin", "head", closed=False)
         # A heavy brow that runs out behind into a horn of its own.
@@ -336,7 +337,8 @@ def whisker(side):
 
 def add_pearl(geo):
     verts, faces = sphere(0.19, 16, 10)
-    geo.add(([PEARL + v for v in verts], faces), WHITE, "M_Glow", "pearl")
+    # A little blue tells the game that fire turns in it.
+    geo.add(([PEARL + v for v in verts], faces), (1.0, 1.0, 0.25), "M_Glow", "pearl")
     # Two tongues of flame hold it, as on every roof in the country.
     for side in (-1, 1):
         points = [PEARL + Vector((0.10 * side, 0.02, 0.15)), PEARL + Vector((0.23 * side, 0.10, 0.02)), PEARL + Vector((0.20 * side, 0.28, -0.08)), PEARL + Vector((0.10 * side, 0.50, -0.02))]

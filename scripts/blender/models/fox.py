@@ -14,7 +14,7 @@ from mathutils import Matrix, Vector, noise
 
 from lib import rig, scene
 from lib.clay import Clay, ball, both, limb
-from lib.geo import TAU, Geo, mix, scale_color, sphere, srgb, tube
+from lib.geo import TAU, Geo, mix, place, scale_color, sphere, srgb, tube
 from models.husk import aim, bend_shading, smooth
 from models.toad import rounded
 
@@ -23,6 +23,7 @@ CREAM = srgb("#d8c6ac")
 SHADE = srgb("#a9978a")
 INK = srgb("#1b1517")
 INK_DEEP = srgb("#0a0809")
+CLAW = srgb("#6d5f58")
 CINNABAR = srgb("#b3261c")
 EMBER = srgb("#d9542a")
 WHITE = (1.0, 1.0, 1.0)
@@ -77,10 +78,10 @@ def body_clay():
     # Legs like those of a deer.
     front = [(0.130, -0.40, 0.88), (0.150, -0.35, 0.63), (0.152, -0.415, 0.42), (0.150, -0.445, 0.28), (0.150, -0.475, 0.07)]
     clay.add(both(limb(front, [0.098, 0.062, 0.043, 0.041, 0.038])), 0.06)
-    clay.add(both(ball((0.150, -0.525, 0.048), (0.054, 0.088, 0.048))), 0.03)
+    clay.add(both(ball((0.150, -0.515, 0.050), (0.050, 0.070, 0.048))), 0.03)
     hind = [(0.125, 0.45, 0.86), (0.168, 0.32, 0.62), (0.166, 0.50, 0.46), (0.160, 0.625, 0.355), (0.160, 0.575, 0.07)]
     clay.add(both(limb(hind, [0.135, 0.088, 0.052, 0.043, 0.037])), 0.06)
-    clay.add(both(ball((0.160, 0.52, 0.048), (0.054, 0.088, 0.048))), 0.03)
+    clay.add(both(ball((0.160, 0.53, 0.050), (0.050, 0.070, 0.048))), 0.03)
     return clay
 
 
@@ -258,10 +259,10 @@ def add_ears(geo):
             add_tuft(geo, root, (way * 0.9 + out * 0.35 + across * (k - 1) * 0.3).normalized(), 0.115, 0.018, SNOW, name)
 
 
-def add_tuft(geo, root, way, length, wide, color, bone, bend=Vector((0, 0, 0))):
-    """A lock of fur: flat, thick in the middle, and pointed."""
+def add_tuft(geo, root, way, length, wide, color, bone, bend=Vector((0, 0, 0)), lies=None):
+    """A lock of fur: flat, thick in the middle, and pointed. One that `lies` on the coat, whose normal that is, has no underside."""
     way = way.normalized()
-    x = way.cross(Vector((0, 0, 1)))
+    x = way.cross(lies or Vector((0, 0, 1)))
     x = x.normalized() if x.length > 0.1 else Vector((1, 0, 0))
     up = x.cross(way).normalized()
     spots = [(0.0, 0.62), (0.40, 1.0), (0.75, 0.55), (1.0, 0.0)]
@@ -269,20 +270,31 @@ def add_tuft(geo, root, way, length, wide, color, bone, bend=Vector((0, 0, 0))):
     for t, w in spots:
         c = root + way * length * t + bend * length * t * t
         verts += [c - x * wide * w, c + up * wide * 0.42 * w, c + x * wide * w, c - up * wide * 0.25 * w]
-    faces = [(4 * i + k, 4 * i + (k + 1) % 4, 4 * i + 4 + (k + 1) % 4, 4 * i + 4 + k) for i in range(3) for k in range(4)]
-    geo.add((verts, faces), color, "M_Cloth", bone)
+    faces = [(4 * i + k, 4 * i + (k + 1) % 4, 4 * i + 4 + (k + 1) % 4, 4 * i + 4 + k) for i in range(3) for k in range(2 if lies else 4)]
+    geo.add((verts, faces), color, "M_Cloth", bone, **({"closed": False} if lies else {}))
+
+
+def add_paws(geo):
+    """Four toes on each, the middle ones ahead, and a claw that the stone keeps short."""
+    for bone, x, y in (("paw", 0.150, -0.548), ("foot", 0.160, 0.497)):
+        for side, name in ((1, "L"), (-1, "R")):
+            for off, ahead, size in ((-0.040, 0.0, 0.86), (-0.0145, 0.026, 1.0), (0.0145, 0.026, 1.0), (0.040, 0.0, 0.86)):
+                at = Vector((side * x + off, y - ahead, 0.030 * size))
+                geo.add(place(sphere(1.0, 6, 4), at, (-8, 0, -off * 260), (0.0165 * size, 0.040 * size, 0.029 * size)), scale_color(INK, 1.25), "M_Cloth", f"{bone}_{name}")
+                tip = at + Vector((off * 0.25, -0.034 * size, -0.004))
+                geo.add(tube([tip, tip + Vector((off * 0.10, -0.022, -0.002)), tip + Vector((off * 0.16, -0.036, -0.016))], [0.0085, 0.0060, 0.0008], n=4), CLAW, "M_Skin", f"{bone}_{name}")
 
 
 def add_fur(geo, coat_of):
     """Locks that break the outline: the ruff, the cheeks, the elbows, the haunches and the belly."""
-    def lock(p, way, length, wide, weight=skin):
+    def lock(p, way, length, wide, weight=skin, lies=False):
         p = Vector(p)
         n = coat_of.normal(p)
         p = p - n * coat_of.depth(p)
         way = Vector(way).normalized()
-        flat = (way - n * way.dot(n) + n * 0.34).normalized()
+        flat = (way - n * way.dot(n) + n * (0.20 if lies else 0.34)).normalized()
         # All of it follows the spot that it grows from.
-        add_tuft(geo, p - n * 0.012, flat, length, wide, coat, weight(p), Vector((0, 0, -0.28)))
+        add_tuft(geo, p - n * (0.004 if lies else 0.012), flat, length, wide, coat, weight(p), Vector((0, 0, -0.06 if lies else -0.28)), n if lies else None)
 
     # The ruff hangs in rows round her throat, longest in front.
     for row, (z, y) in enumerate(((1.42, -0.72), (1.34, -0.66), (1.24, -0.60), (1.13, -0.54), (1.01, -0.50))):
@@ -301,6 +313,21 @@ def add_fur(geo, coat_of):
             lock((side * 0.23, 0.56 + 0.012 * k, 0.98 - 0.075 * k), (side * 0.12, 0.85, -0.55), 0.13, 0.032)
         for k in range(6):
             lock((side * 0.10, -0.22 + 0.10 * k, 0.76 + 0.012 * k), (side * 0.10, 0.7, -0.6), 0.10, 0.030, TRUNK)
+    # Her coat lies in rows from the withers to the root of the tails, each over the next, and longer on the haunches.
+    for row in range(9):
+        y = 0.64 - 0.115 * row
+        for k in range(11):
+            a = math.radians(-112 + 224 * (k + 0.5 * (row % 2)) / 10.5)
+            low = 1 - math.cos(a)
+            p = (math.sin(a) * 0.30, y + 0.02 * math.sin(7 * k + row), 1.00 + math.cos(a) * 0.26)
+            lock(p, (math.sin(a) * 0.10, 1, -0.16 - 0.30 * low), 0.215 + 0.04 * math.sin(3 * k + 2 * row), 0.025, lies=True)
+    # Breeches behind the thighs, and feathers down the back of the forelegs to the hem of the stockings.
+    for side in (-1, 1):
+        for k in range(6):
+            lock((side * (0.20 - 0.006 * k), 0.60 - 0.035 * k, 0.90 - 0.062 * k), (side * 0.25, 0.8, -0.75), 0.18 - 0.012 * k, 0.023, lies=True)
+            lock((side * 0.25, 0.46 - 0.030 * k, 0.92 - 0.060 * k), (side * 0.20, 0.55, -0.85), 0.17 - 0.010 * k, 0.024, lies=True)
+        for k in range(4):
+            lock((side * 0.155, -0.26 - 0.012 * k, 0.66 - 0.055 * k), (side * 0.05, 0.6, -0.9), 0.10 - 0.010 * k, 0.019)
     for k in range(14):
         lock((0.055 * (-1) ** k, -0.60 + 0.085 * k, 1.36), (0.16 * (-1) ** k, 1, -0.12), 0.19, 0.019)
 
@@ -626,10 +653,11 @@ def build(out_dir):
     clay = body_clay()
     coat_of = Coat(clay)
     geo = Geo()
-    geo.add(clay.shape((-0.36, -1.36, -0.04), (0.36, 0.84, 1.80), 0.026, keep=0.52), coat, "M_Cloth", skin)
+    geo.add(clay.shape((-0.36, -1.36, -0.04), (0.36, 0.84, 1.80), 0.026, keep=0.42), coat, "M_Cloth", skin)
     add_face(geo, coat_of)
     add_jaw(geo)
     add_ears(geo)
+    add_paws(geo)
     add_fur(geo, coat_of)
     for tail in range(TAILS):
         add_tail(geo, tail)

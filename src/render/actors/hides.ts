@@ -1,0 +1,171 @@
+/**
+ * What some foes wear instead of plain cloth and skin: wet hair, hide with warts, scales, eyes with an iris, a pearl, and
+ * ink with embers in its folds. All of it is worked out in the shader of weld.ts, so nobody needs a picture or a draw of his own.
+ */
+import type { BufferAttribute, InterleavedBufferAttribute, IUniform, MeshStandardMaterial, WebGLProgramParametersWithUniforms } from 'three';
+import { flags } from '../../flags';
+import type { CrowdKind } from './enemyView';
+import { addAfter, rewrite } from './patch';
+import type { Rims } from './weld';
+
+/** Hair, which shares its material with cloth but is darker than any: `rims.hair` is its rim light. */
+const HAIRY = 0.2;
+const HAIR_OF = 'M_Cloth';
+const HAIR_TONE = 0.06;
+/** Skin with warts: `rims.hide` is its rim light. Flesh and whatever else it holds lies so far off that no pixel between the two is taken for hair. */
+const HIDE = 0.35;
+const FLESH = 0.45;
+/** Skin with scales wherever it is more blue than red: `rims.scales` is its rim light. */
+const SCALES = 0.65;
+const SKIN = 'M_Skin';
+/** An eye that glows, where there is a `rims.eyes`. The model is painted with the place on the iris there, which takes the room of roughness and metal. And a pearl with fire in it. */
+const EYE = 0.9;
+const PEARL = 0.8;
+
+/** Who of the crowd wears what. */
+const WORN: Partial<Record<CrowdKind, Partial<Rims>>> = { mada: { hair: 0.14 }, toad: { hide: 0.85, eyes: 1 }, kasa: { eyes: 1 } };
+export const dressed = (kind: CrowdKind, rims: Rims): Rims => (flags.savage ? { ...rims, ...WORN[kind] } : rims);
+
+/** Marks one vertex in `surface`, the attribute that tells materials apart. `full` is the rim light that counts as all of it. */
+export function mark(surface: Uint8Array, color: Float32Array, to: number, name: string, rims: Rims, full: number, light?: BufferAttribute | InterleavedBufferAttribute, i = 0): void {
+  const set = (rim: number, sort: number) => {
+    surface[to * 4 + 2] = Math.round((rim / full) * 255);
+    surface[to * 4 + 3] = Math.round(sort * 255);
+  };
+  const [r, g, b] = [color[to * 3], color[to * 3 + 1], color[to * 3 + 2]];
+  if (rims.hair !== undefined && name === HAIR_OF && r + g + b < 3 * HAIR_TONE) set(rims.hair, HAIRY);
+  // Flesh, the red cord and the black of the eyes have no warts.
+  if (rims.hide !== undefined && name === SKIN) set(rims.hide, r < 3 * g && r > 0.003 ? HIDE : FLESH);
+  if (rims.scales !== undefined && name === SKIN) set(rims.scales, SCALES);
+  if (rims.eyes !== undefined && light && light.getZ(i) < 0.5) {
+    surface[to * 4] = Math.round(light.getX(i) * 255);
+    surface[to * 4 + 1] = Math.round(light.getY(i) * 255);
+    set(0, light.getZ(i) > 0.1 ? PEARL : EYE);
+  }
+}
+
+/**
+ * Wet hair, which a model has as flat ribbons only. Its strands run down from the crown and out over the water, so
+ * they are told apart by the way one looks from the axis of the body, and the ends fray into them.
+ */
+const HAIR = /* glsl */ `if (abs(vSurface.w - ${HAIRY.toFixed(1)}) < 0.05) {
+  float hairTurn = atan(vRest.x, vRest.z) * 0.1591549;
+  // The turn jumps behind her back; counted from there it jumps in front.
+  float hairBack = fract(hairTurn);
+  hairTurn = fwidth(hairTurn) < fwidth(hairBack) ? hairTurn : hairBack;
+  float hairOut = length(vRest.xz);
+  vec2 hairAt = vec2(hairTurn * 7.0, (vRest.y - hairOut) * 0.45);
+  float hairStrand = texture2D(uNoise, hairAt).r * 0.6 + texture2D(uNoise, hairAt * vec2(3.0, 1.3) + 0.4).r * 0.4;
+  if (hairStrand < 0.6 * smoothstep(0.35, 1.3, hairOut)) discard;
+  hairStrand = smoothstep(0.36, 0.64, hairStrand);
+  diffuseColor.rgb = diffuseColor.rgb * (0.3 + 1.2 * hairStrand) + vec3(0.016, 0.03, 0.04) * (hairStrand * hairStrand);
+  roughnessFactor = mix(0.62, 0.3, hairStrand);
+}`;
+
+/**
+ * Skin of bronze with warts close together, each round and wet with ink in the furrow around it, and on the back spots
+ * with a pale border as toads have them. It is a picture laid on from three sides, so the model needs none.
+ */
+const WARTS = /* glsl */ `float hideHeight = 0.0;
+if (abs(vSurface.w - ${EYE.toFixed(1)}) < 0.05) {
+  roughnessFactor = 0.22;
+  metalnessFactor = 0.0;
+}
+if (abs(vSurface.w - ${HIDE.toFixed(2)}) < 0.05) {
+  vec3 hideWay = pow(abs(normalize(vRestNormal)), vec3(4.0));
+  hideWay /= hideWay.x + hideWay.y + hideWay.z;
+  vec3 hideAt = vRest * 2.0;
+  vec2 hideCell = texture2D(uNoise, hideAt.zy).rg * hideWay.x + texture2D(uNoise, hideAt.xz + 0.37).rg * hideWay.y + texture2D(uNoise, hideAt.xy + 0.71).rg * hideWay.z;
+  float hideFine = texture2D(uNoise, hideAt.zy * 2.7).g * hideWay.x + texture2D(uNoise, hideAt.xz * 2.7).g * hideWay.y + texture2D(uNoise, hideAt.xy * 2.7).g * hideWay.z;
+  hideHeight = (1.0 - smoothstep(0.12, 0.62, hideCell.g)) + 0.35 * (1.0 - smoothstep(0.1, 0.6, hideFine));
+  float hideTop = smoothstep(-0.25, 0.35, normalize(vRestNormal).y);
+  float hidePatch = texture2D(uNoise, vRest.xz * 0.85 + vRest.y * 0.5 + 0.13).r;
+  float hideSpot = smoothstep(0.55, 0.585, hidePatch) * hideTop;
+  float hideRing = smoothstep(0.485, 0.53, hidePatch) * hideTop - hideSpot;
+  diffuseColor.rgb *= (0.4 + 0.75 * min(1.0, hideHeight)) * (1.0 - 0.62 * hideSpot + 0.55 * hideRing);
+  roughnessFactor = mix(0.8, 0.36, min(1.0, hideHeight));
+}
+if (abs(vSurface.w - ${SCALES.toFixed(2)}) < 0.05) {
+  // Rows from the nose to the tail, each half a scale aside from the last, and every scale lies over the one behind it.
+  vec2 scaleAt = vec2(-vRest.z * 11.0, atan(vRest.x, vRest.y - 0.05) * 3.8197);
+  float scaleRow = floor(scaleAt.x);
+  float scaleAhead = length(vec2(scaleAt.x - scaleRow, fract(scaleAt.y + 0.5 * mod(scaleRow, 2.0)) - 0.5));
+  float scaleNext = length(vec2(scaleAt.x - scaleRow - 1.0, fract(scaleAt.y + 0.5 * mod(scaleRow + 1.0, 2.0)) - 0.5));
+  bool scaleTop = scaleAhead < 0.7;
+  float scaleOut = (scaleTop ? scaleAhead : scaleNext) / 0.7;
+  // The one in front throws its shadow on the next, and its own rim is worn bright.
+  float scaleShade = scaleTop ? 1.0 : smoothstep(0.7, 0.86, scaleAhead);
+  float scaleThere = smoothstep(1.02, 1.3, diffuseColor.b / max(diffuseColor.r, 0.001)) * (1.0 - smoothstep(0.3, 0.8, fwidth(vRest.z) * 11.0)) * (1.0 - smoothstep(1.38, 1.52, vRest.z));
+  hideHeight = 0.02 + 0.6 * scaleThere * scaleShade * (1.0 - 0.75 * scaleOut * scaleOut);
+  diffuseColor.rgb *= mix(1.0, (0.3 + 0.7 * scaleShade) * (0.7 + 0.5 * scaleOut + 0.9 * smoothstep(0.72, 0.9, scaleOut) * (1.0 - smoothstep(0.93, 1.0, scaleOut))), scaleThere);
+  roughnessFactor = mix(roughnessFactor, 0.34, scaleThere * scaleShade);
+}`;
+const PEBBLES = /* glsl */ `if (hideHeight > 0.0) {
+  vec3 hideX = dFdx(vViewPosition), hideY = dFdy(vViewPosition);
+  vec3 hideA = cross(hideY, normal), hideB = cross(normal, hideX);
+  float hideArea = dot(hideX, hideA);
+  normal = normalize(abs(hideArea) * normal + sign(hideArea) * 0.0055 * (dFdx(hideHeight) * hideA + dFdy(hideHeight) * hideB));
+}`;
+
+/** Goes into the block of the embers in weld.ts, which has worked out `fire` and `heart`. */
+const EYES = /* glsl */ `if (abs(vSurface.w - ${EYE.toFixed(1)}) < 0.05) {
+    // Veins run from the slit to a dark rim, and what glows is brightest around the slit.
+    vec2 eyeAt = vSurface.xy * 2.0 - 1.0;
+    float eyeOut = length(eyeAt);
+    float eyeTurn = atan(eyeAt.y, eyeAt.x) * 0.1591549;
+    float eyeVein = smoothstep(0.34, 0.66, textureLod(uNoise, vec2(eyeTurn * 5.0, eyeOut * 0.22), 0.0).r);
+    float eyeNear = 1.0 - smoothstep(0.9, 2.3, length(eyeAt / vec2(0.6, 0.19)));
+    totalEmissiveRadiance = mix(fire * (0.16 + 0.95 * eyeVein), fire.r * vec3(1.0, 0.62, 0.16) * (0.75 + 0.5 * eyeVein), eyeNear) * (1.0 - smoothstep(0.74, 0.95, eyeOut));
+  } else if (abs(vSurface.w - ${PEARL.toFixed(1)}) < 0.04) {
+    vec2 pearlAt = vec2(vRest.x + 0.6 * vRest.z, vRest.y) * 1.5;
+    float pearlBend = textureLod(uNoise, pearlAt * 0.6 - uTime * vec2(0.03, 0.05), 0.0).r;
+    float pearlFire = textureLod(uNoise, pearlAt + pearlBend * 0.55 + uTime * vec2(0.02, -0.07), 0.0).r;
+    float pearlVein = 1.0 - smoothstep(0.0, 0.07, abs(pearlFire - 0.52));
+    totalEmissiveRadiance = fire * (0.12 + 0.9 * smoothstep(0.42, 0.68, pearlFire)) * (0.35 + 0.65 * heart) + fire.r * vec3(1.0, 0.6, 0.2) * (0.7 * pearlVein * heart);
+  }`;
+
+/**
+ * Light that follows the angle alone lies on a wide skirt like the shine on plastic. Who is made of ink burns as paper
+ * does instead: in a thin line where he ends, torn by the grain, and in threads that climb his folds from the hem.
+ */
+const INK_EDGE = /* glsl */ `float stEdge = pow(1.0 - stFacing, 2.5);
+if (abs(vSurface.w - ${HAIRY.toFixed(1)}) < 0.05) stEdge *= smoothstep(0.015, 0.06, fwidth(stFacing));
+if (uInk > 0.0) {
+  // Cloth whose inside is seen looks away from the eye all over: that is no edge, and no light gets there.
+  float inkOut = smoothstep(-0.05, 0.05, dot(normal, normalize(vViewPosition)));
+  stLit *= 1.0 - 0.85 * uInk * (1.0 - inkOut);
+  float inkHair = texture2D(uNoise, vec2(vRest.x * 2.6 + vRest.z * 2.1, vRest.y * 0.34 - uTime * 0.03)).r;
+  float inkPatch = texture2D(uNoise, vec2(vRest.x * 0.37 - vRest.z * 0.43, vRest.y * 0.31 - uTime * 0.05) + 0.3).r;
+  float inkLine = pow(1.0 - stFacing, 6.0) * (0.35 + 1.1 * smoothstep(0.42, 0.62, inkHair)) * inkOut
+    // At an edge the angle turns within a few pixels; a wide piece of cloth seen from the side only looks like one.
+    * smoothstep(0.015, 0.06, fwidth(stFacing));
+  // Where the grain passes through its middle lies a thread, and only some patches are hot.
+  float inkThread = (1.0 - smoothstep(0.008, 0.03, abs(inkHair - 0.5))) * smoothstep(0.46, 0.62, inkPatch);
+  stEdge = mix(stEdge, inkLine + inkThread * (0.35 + 0.9 * (1.0 - stFacing)), uInk);
+}`;
+
+const inkOf = ({ userData }: MeshStandardMaterial): IUniform<number> => (userData.ink ??= { value: 0 });
+
+/** Turns a welded body to ink, see INK_EDGE: 0 is cloth and skin, 1 is ink through and through. */
+export function inked(material: MeshStandardMaterial, share = 1): MeshStandardMaterial {
+  inkOf(material).value = share;
+  return material;
+}
+
+/** Adds all of it to the shader of a welded material, which weld.ts has just made. */
+export function hides(shader: WebGLProgramParametersWithUniforms, material: MeshStandardMaterial): void {
+  shader.uniforms.uInk = inkOf(material);
+  addAfter(shader, 'vertexShader', '#include <common>', 'varying vec3 vRest;\nvarying vec3 vRestNormal;');
+  addAfter(shader, 'vertexShader', 'vSurface = surface;', 'vRest = position;\nvRestNormal = normal;');
+  addAfter(shader, 'fragmentShader', '#include <common>', '// The place on the model at rest, which does not swim when he moves.\nvarying vec3 vRest;\nvarying vec3 vRestNormal;\nuniform float uInk;\nuniform float uTime;');
+  addAfter(shader, 'fragmentShader', 'metalnessFactor *= vSurface.y;', `${HAIR}\n${WARTS}`);
+  addAfter(shader, 'fragmentShader', '#include <normal_fragment_maps>', PEBBLES);
+  addAfter(shader, 'fragmentShader', 'totalEmissiveRadiance = fire * (0.3 + 0.85 * heart);', EYES);
+  // Soot has no gloss at flat angles; the steel in his hand keeps it.
+  addAfter(shader, 'fragmentShader', '#include <lights_physical_fragment>', '{ float inkSoot = 1.0 - 0.9 * uInk * step(metalnessFactor, 0.5); material.specularF90 *= inkSoot; material.specularColor *= inkSoot; }');
+  // Where stylize() begins to add light at all, and where it lights the silhouette and veils what lies under that light.
+  addAfter(shader, 'fragmentShader', 'float stFacing = saturate(dot(normal, normalize(vViewPosition)));', INK_EDGE);
+  rewrite(shader, 'fragmentShader', 'uStAura * pow(1.0 - stFacing, 2.5)', 'uStAura * stEdge');
+  rewrite(shader, 'fragmentShader', 'uStAura.b)) * pow(1.0 - stFacing, 2.5)', 'uStAura.b)) * stEdge');
+  rewrite(shader, 'fragmentShader', 'stRim * uStRim * vSurface.z', 'stRim * uStRim * vSurface.z * (1.0 - 0.8 * uInk)');
+}

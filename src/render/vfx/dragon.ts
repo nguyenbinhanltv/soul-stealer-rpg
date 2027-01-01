@@ -1,9 +1,11 @@
 /** What Giao Long does to the water: it breaks out of it, foams along its back, spits it, and calls it up in walls. */
-import { Color } from 'three';
+import { Color, Vector3 } from 'three';
+import { flags } from '../../flags';
 import { DRAGON } from '../../game/config';
-import type { BillowState, GameEvent } from '../../game/types';
+import type { BillowState, EnemyState, GameEvent } from '../../game/types';
 import type { SceneSystem } from '../contracts';
 import { Billows } from './billows';
+import { HAND } from './hands';
 import type { Kit } from './kit';
 import { hash, lerp, rand, smooth } from './math';
 import { COLORS, INK } from './shading';
@@ -17,6 +19,12 @@ const SPURT: SparkRecipe = { kind: 'drop', life: [0.3, 0.6], size: [0.03, 0.07],
 const MIST: SparkRecipe = { kind: 'puff', life: [0.6, 1.2], size: [0.6, 1.2], speed: [0.6, 2.2], spread: 0.8, lift: [0.4, 1.6], scatter: 0.6, drag: 2.4, gravity: -0.1, glow: 1, cover: 0.28 };
 const GATHER: SparkRecipe = { kind: 'mote', life: [0.3, 0.6], size: [0.04, 0.09], speed: [0.2, 0.9], spread: 1, lift: [0.4, 1.4], scatter: 0.55, drag: 1, gravity: -1, glow: 2.4, cover: 0.45 };
 const BLOTS: SparkRecipe = { kind: 'blot', life: [0.3, 0.6], size: [0.04, 0.09], speed: [2, 7], spread: 0.5, lift: [0.6, 2.6], scatter: 0.3, drag: 1, gravity: 12, glow: 1, cover: 0.9 };
+/** What flies aside where its jaws meet, and the water that is pressed out between them. */
+const TORN: SparkRecipe = { kind: 'blot', life: [0.34, 0.7], size: [0.05, 0.12], speed: [3, 8.5], spread: 0.35, lift: [1, 3.6], scatter: 0.3, drag: 1.1, gravity: 12, glow: 1, cover: 0.92 };
+const SNAPPED: SparkRecipe = { kind: 'spark', life: [0.16, 0.36], size: [0.04, 0.08], speed: [4, 11], spread: 0.4, lift: [0.4, 3], scatter: 0.3, drag: 4, gravity: 8, glow: 2.2, cover: 0.5 };
+const SLAVER: SparkRecipe = { kind: 'drop', life: [0.4, 0.7], size: [0.03, 0.06], speed: [0.1, 0.5], spread: 1, lift: [-0.2, 0.3], scatter: 0.3, drag: 0.3, gravity: 11, glow: 0.8, cover: 0.5 };
+/** Share of the blow at which the jaws shut (actors/dragon.ts shuts them then), and how long before that the strokes begin. */
+const JAWS = { shut: 0.45, leads: 0.06, reach: 2.05, drips: 34 };
 const MIST_COLOR = new Color('#9fc0c8');
 
 /** The water as the body meets it, and how near to it a part of the body has to be to stir it. */
@@ -76,8 +84,73 @@ export function createDragonWaters(kit: Kit): SceneSystem {
     } else if (attack === 'breach') ring(x, z, 0.6, 3, duration, 0.5, true);
   };
 
+  /** The corner of its mouth, around which the jaws go. */
+  const hinge = new Vector3();
+  let bitten = false;
+
+  /** Two rows of teeth that come together from either side, as far as they can hold somebody. */
+  const teeth = (foe: EnemyState) => {
+    for (const side of [1, -1]) {
+      for (let i = 0; i < 2; i++) {
+        const arc = kit.arcs.add(clock.now, 0.08, i ? 0.3 : 0.42);
+        arc.hand = i ? HAND.nails : HAND.brush;
+        arc.follow = hinge;
+        arc.attached = 0.07;
+        arc.lift = i ? 0.25 : 0.05;
+        arc.facing = foe.facing;
+        arc.from = side * 1.5;
+        arc.to = side * 0.03;
+        arc.roll = side * (i ? 0.62 : 0.34);
+        arc.reach = JAWS.reach * (i ? 0.92 : 1);
+        arc.width = JAWS.reach * (i ? 0.42 : 0.3);
+        arc.gather = 0.1;
+        arc.thick = i ? 0 : 0.12;
+        arc.power = i ? 1.1 : 1.05;
+        arc.tint.copy(COLORS.hostile);
+      }
+    }
+  };
+
+  /** What is between them is torn, and the water under them jumps. */
+  const shut = (foe: EnemyState) => {
+    const [dx, dz] = [Math.sin(foe.facing), Math.cos(foe.facing)];
+    const [x, z] = [hinge.x + dx * JAWS.reach * 0.85, hinge.z + dz * JAWS.reach * 0.85], { y } = body.mouth;
+    for (const side of [1, -1]) {
+      sparks.burst(TORN, 8, x, y, z, dz * side + dx * 0.5, 0.3, -dx * side + dz * 0.5, INK);
+      sparks.burst(SNAPPED, 6, x, y, z, dz * side + dx * 0.4, 0.3, -dx * side + dz * 0.4, COLORS.hostile);
+    }
+    const star = glints.add('star', clock.now, 0.16, x, y, z, 1.5);
+    star.turn = rand(-0.25, 0.25);
+    star.tint.copy(COLORS.hostile);
+    star.power = 1.3;
+    star.cover = 0.45;
+    crown(x, z, 0.35, 1.5, 1.5, 0.55, 0.9);
+    ring(x, z, 0.4, 2.6, 0.55, 0.5);
+    sparks.burst(SPRAY, 18, x, 0.15, z, dx * 0.4, 0.8, dz * 0.4, COLORS.slash, 0.9);
+    sparks.burst(MIST, 4, x, 0.3, z, dx, 0.3, dz, MIST_COLOR, 0.9);
+    env.flash(x, y, z, COLORS.hostile, 1.7, 0.3, 5.5);
+  };
+
+  /** Goes by the clock of the beast, so it holds when time does. */
+  const bites = (foe: EnemyState, dt: number) => {
+    hinge.copy(body.mouth).lerp(body.spine[0], 0.9);
+    const biting = foe.attack === 'bite' && foe.anim === 'attack';
+    const left = JAWS.shut * foe.animDuration - foe.animTime;
+    if (!biting) bitten = false;
+    else if (!bitten && left <= JAWS.leads) {
+      bitten = true;
+      teeth(foe);
+      shutIn = Math.max(0.001, left);
+    }
+    if (shutIn > 0 && (shutIn -= dt) <= 0) shut(foe);
+    // Water runs out between its teeth as it lifts its head again.
+    if (foe.attack === 'bite' && foe.anim === 'recover' && Math.random() < JAWS.drips * dt * (1 - foe.animTime / foe.animDuration)) sparks.burst(SLAVER, 1, body.mouth.x, body.mouth.y - 0.1, body.mouth.z, 0, 0, 0, COLORS.slash);
+  };
+  let shutIn = 0;
+
   const strike = ({ attack }: Event<'enemyAttack'>, coilX: number, coilZ: number) => {
     const { mouth } = body;
+    if (attack === 'bite' && flags.savage) return;
     if (attack === 'bite') {
       sparks.burst(BLOTS, 8, mouth.x, mouth.y, mouth.z, 0, 0.3, 0, INK);
       sparks.burst(SPRAY, 14, mouth.x, 0.2, mouth.z, 0, 0.5, 0, COLORS.slash, 0.8);
@@ -157,6 +230,8 @@ export function createDragonWaters(kit: Kit): SceneSystem {
     },
     update({ foeAlpha, foeDt }, sim) {
       if (body.present) foam(foeDt);
+      const biter = flags.savage && body.present && sim.dragon ? sim.enemies.find(({ id }) => id === sim.dragon!.enemyId) : undefined;
+      if (biter) bites(biter, foeDt);
       if (sim.billows.length > 0) {
         const caller = sim.enemies.find(({ kind }) => kind === 'dragon');
         const left = caller?.anim === 'death' ? 1 - smooth(0, DRAGON.billow.falls, caller.animTime) : 1;

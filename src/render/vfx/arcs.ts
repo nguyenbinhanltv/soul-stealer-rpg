@@ -3,7 +3,7 @@ import { BufferGeometry, Color, Float32BufferAttribute, Vector3, type IUniform }
 import type { RenderContext } from '../contracts';
 import { LiveBatch } from './batch';
 import type { Depth } from './depth';
-import { HAND, STROKES_GLSL, type Hand } from './hands';
+import { FOES_GLSL, HAND, STROKES_GLSL, type Hand } from './hands';
 import { Pool, progress, type Timed } from './pool';
 import { effectMaterial, ORDER } from './shading';
 
@@ -41,10 +41,8 @@ attribute vec4 aSweep;  // from, to, roll, reach
 attribute vec4 aShape;  // width, thickness, gather, seed
 attribute vec4 aTime;   // age, sweep, fade, power
 attribute vec3 aTint;
-#ifdef DEEP
 attribute float aHand;
 varying float vHand;
-#endif
 varying vec4 vStroke;   // metres along, across (0 edge .. 1 inner), seconds since the tip passed, side
 varying vec4 vLook;     // seed, power, fade, position along
 varying vec3 vTint;
@@ -75,9 +73,7 @@ void main() {
   vStroke = vec4(s * abs(aSweep.y - aSweep.x) * aSweep.w, across, age, side);
   vLook = vec4(aShape.w, aTime.w, aTime.z, s);
   vTint = aTint;
-#ifdef DEEP
   vHand = aHand;
-#endif
   gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
 }
 `;
@@ -86,15 +82,20 @@ const FRAGMENT = /* glsl */ `
 varying vec4 vStroke;
 varying vec4 vLook;
 varying vec3 vTint;
-#ifdef DEEP
 varying float vHand;
+#ifdef DEEP
 ${STROKES_GLSL}
 #endif
+${FOES_GLSL}
 void main() {
   float age = vStroke.z;
   if (age < 0.0) discard;
   float across = saturate(vStroke.y);
   float seed = vLook.x;
+  if (vHand > 2.5) {
+    byFoes(vLook.w, vStroke.x, across, age, vLook.z, seed, vStroke.w, vLook.y, vTint);
+    return;
+  }
 #ifdef DEEP
   if (vHand > 0.5) {
     if (vHand > 1.5) bristles(vLook.w, vStroke.x, across, age, vLook.z, seed, vStroke.w, vLook.y, vTint);

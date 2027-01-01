@@ -1,9 +1,12 @@
 /** The rush of an umbrella: a saw of light round its rim, the spray it throws up, and what comes of a stone lantern in its way. */
 import { Color, PlaneGeometry } from 'three';
+import { flags } from '../../flags';
 import type { EnemyState, GameEvent } from '../../game/types';
 import type { FrameInfo, SceneSystem } from '../contracts';
 import { SOUL_COLOR } from '../palette';
 import { LiveBatch } from './batch';
+import { groundAt } from './ground';
+import { HAND } from './hands';
 import type { Kit } from './kit';
 import { hash, lerp, rand, smooth } from './math';
 import { COLORS, effectMaterial, ORDER } from './shading';
@@ -70,6 +73,13 @@ const DIZZY: SparkRecipe = { kind: 'mote', life: [0.32, 0.5], size: [0.07, 0.11]
 const STONE = new Color('#8d8778');
 const FLINT = new Color('#ffc46a');
 
+/** Dust from under its one foot, where there is stone. */
+const KICKED: SparkRecipe = { kind: 'puff', life: [0.45, 0.95], size: [0.25, 0.6], speed: [0.6, 2.4], spread: 0.6, lift: [0.2, 1], scatter: 0.35, drag: 2.6, gravity: -0.12, glow: 0.7, cover: 0.36 };
+const GROUND_DUST = new Color('#8f877c');
+const TORN = [new Color('#7c2720'), new Color('#bfa97e')] as const;
+/** What the rim flings off as it goes by: seconds from one stroke to the next, and how far round it runs. They fall on either side in turn. */
+const CURL = { every: 0.07, from: 0.1, to: 2.5, reach: 1.18 };
+
 /** Per second: drops and mist along the way, and lights round the head of one that reels. */
 const RATE = { spray: 90, mist: 22, dizzy: 48 };
 /** Seconds the saw takes to die down after the rush. */
@@ -86,6 +96,8 @@ export function createRushes(kit: Kit): SceneSystem {
     order: ORDER.arc,
     reflect: true,
   });
+  /** The last stroke each of them has flung off, for as long as it rushes. */
+  const curls = new Map<number, number>();
   const owed = { spray: 0, mist: 0, dizzy: 0 };
   let turn = 0;
 
@@ -144,6 +156,44 @@ export function createRushes(kit: Kit): SceneSystem {
     if (puffs > 0) sparks.burst(MIST, puffs, x - dirX * 0.5, 0.2, z - dirZ * 0.5, -dirX, 0.1, -dirZ, COLORS.slash);
   };
 
+  /** The saw leaves a stroke of ink in the air, curled as the rim is, now to its left and now to its right. */
+  const curl = ({ facing, height }: EnemyState, x: number, z: number, size: number, side: number) => {
+    const arc = kit.arcs.add(clock.now, 0.1, 0.44);
+    arc.hand = HAND.brush;
+    arc.at.set(x, height * (RIM.height - 0.06), z);
+    arc.facing = facing;
+    arc.from = side * CURL.from;
+    arc.to = side * CURL.to;
+    arc.roll = side * 0.16;
+    arc.reach = CURL.reach * size;
+    arc.width = size * 0.66;
+    arc.gather = 0.06;
+    arc.thick = 0.06;
+    arc.power = 1.05;
+    arc.tint.copy(COLORS.hostile);
+    const [dx, dz] = [Math.sin(facing), Math.cos(facing)];
+    if (groundAt(x, z, ctx.env.biome, ctx.env.uniforms.uWaterLevel.value > 0) !== 'water') sparks.burst(KICKED, 4, x - dx * 0.3, 0.14, z - dz * 0.3, -dx * 0.6 + dz * side * 0.7, 0.2, -dz * 0.6 - dx * side * 0.7, GROUND_DUST, size);
+  };
+
+  /** It comes to rest: the last of its speed goes round it once, with the paper that came off. */
+  const spent = ({ facing, height }: EnemyState, x: number, z: number, size: number) => {
+    const arc = kit.arcs.add(clock.now, 0.3, 0.5);
+    arc.hand = HAND.brush;
+    arc.at.set(x, height * 0.34, z);
+    arc.facing = facing;
+    arc.from = 0.2;
+    arc.to = 5.9;
+    arc.reach = 1.35 * size;
+    arc.width = 0.42 * size;
+    arc.gather = 0.3;
+    arc.thick = 0.03;
+    arc.power = 0.9;
+    arc.tint.copy(COLORS.hostile);
+    for (let i = 0; i < 2; i++) kit.scraps.burst(i ? 4 : 7, x, height * 0.5, z, Math.sin(facing), 0.5, Math.cos(facing), 2.8, 0.1, TORN[i]!);
+    if (groundAt(x, z, ctx.env.biome, ctx.env.uniforms.uWaterLevel.value > 0) === 'water') return;
+    for (let i = 0; i < 8; i++) sparks.burst(KICKED, 1, x, 0.14, z, Math.sin(i * 0.785), 0.15, Math.cos(i * 0.785), GROUND_DUST, size);
+  };
+
   const due = (kind: keyof typeof RATE, dt: number): number => {
     owed[kind] += RATE[kind] * dt;
     const count = Math.floor(owed[kind]);
@@ -154,6 +204,7 @@ export function createRushes(kit: Kit): SceneSystem {
   return {
     name: 'vfx.rushes',
     onEvent(event) {
+      if (event.type === 'runStart') curls.clear();
       if (event.type === 'enemyWindup' && event.attack === 'rush') shake(event);
       else if (event.type === 'crash' || (event.type === 'collide' && event.otherId === 0)) crash(event);
     },
@@ -174,7 +225,13 @@ export function createRushes(kit: Kit): SceneSystem {
         else if (anim === 'attack') {
           saw(enemy, x, z, size, 1);
           wake(enemy, x, z, size, drops, puffs);
+          const count = Math.floor(animTime / CURL.every);
+          if (flags.savage && curls.get(enemy.id) !== count) {
+            curls.set(enemy.id, count);
+            curl(enemy, x, z, size, count % 2 ? 1 : -1);
+          }
         } else if (anim === 'recover') {
+          if (curls.delete(enemy.id)) spent(enemy, x, z, size);
           saw(enemy, x, z, size, 0.8 * (1 - smooth(0, RUN_DOWN, animTime)));
           if (animTime < RUN_DOWN || animTime > animDuration - 0.25) continue;
           // Three lights go round its head: now it can be cut down.
