@@ -69,8 +69,8 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | wisp | 8.5 | 8.5 | 8.5 | 8.5 | 9 | 7.4 | **8.6** | Done; drift and idle are plain |
 | kasa | 8.5 | 8 | 8.5 | 8.5 | 9 | 7.7 | **8.5** | Paper without fibre; the leg is a plain tube |
 | brute | 8.5 | 8.5 | 8.5 | 7.5 | 8.5 | 8.3 | 8.3 | Ring and cracks like those of others |
-| toad | 9 | 8 | 8 | 8.5 | 8.5 | 7.4 | 8.4 | The leap lands in dust only and leaves no mark |
-| spider | 9 | 8.5 | 8 | 8.5 | 8 | 8.4 | 8.4 | Landing leaves little |
+| toad | 9 | 8 | 8.6 | 8.5 | 8.5 | 7.4 | **8.5** | Done; the crouch could be deeper |
+| spider | 9 | 8.5 | 8.5 | 8.5 | 8 | 8.4 | **8.5** | Done; twenty-two bones for each of a dozen |
 | mada | 8.5 | 8.5 | 8.5 | 9 | 9 | 7.4 | **8.7** | Done; linen on her shoulders still takes much of the spring's pink |
 | gate | 9 | 8.5 | 8.5 | 8.5 | 8 | 8.0 | **8.5** | Done; eighteen thousand triangles and six draws are much for one foe |
 | elites | – | – | – | – | – | – | – | Not judged yet |
@@ -78,20 +78,20 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | rival | 9 | 8.5 | 8.5 | 9 | 8.5 | 7.3 | **8.7** | Lining of the coat still a little pale from one side; swarm and art not judged yet |
 | dragon | 8.5 | 8.5 | 8.5 | 9 | 8 | 7.9 | **8.5** | The coil closes with little more than a ring; mane from behind is a few slabs |
 | giant | 9 | 8.5 | 8 | 8.5 | 7.5 | 8.3 | 8.3 | Dust of the sweep thin |
-| fox | 8.5 | 8 | 8 | 8.5 | 8 | 7.8 | 8.2 | Pounce and lash leave light but no furrow; rump bare under the tails |
+| fox | 8.5 | 8 | 8.6 | 8.7 | 8 | 7.8 | 8.4 | Rump bare under the tails; the leap itself is stiff |
 | workshop foes and lords | 9 | – | – | – | – | – | – | Portraits seen, blows not judged yet |
 
 ## Queue
 
 Lords and frequent foes first, then the lowest score.
 
-1. fox, toad: marks of the pounce and the lash
-2. elites: judge, then the weakest
-3. workshop foes: judge, then the weakest
+1. elites: judge, then the weakest
+2. workshop foes: judge, then the weakest
+3. fox: the leap, and the rump under the tails
 4. warden: barrage, leap, summon in the second phase
 5. rival: swarm and art
 6. dragon: the coil
-7. giant, brute, spider: the last tenths
+7. giant, brute: the last tenths
 
 ## Notes for whoever goes on
 
@@ -279,3 +279,19 @@ Lords and frequent foes first, then the lowest score.
 **Numbers.** Same triangles and draws (17,920, 6); spring at high: mixed wave 149 (152) calls against 146 (152) before the loop, 156 programs, 179.0 MB against 178.9, six climbs without growth after the fourth (one texture of the fourth floor). P95 15.4 ms against 20.4 under the load of other sessions, so no verdict.
 
 **Seen in** spring high, winter high. Not seen: the wind over the ronin himself (the veil is worked out, not looked at), low quality, a real phone.
+
+### 12 · fox, toad, spider: how they come down (effect)
+
+**Weakness.** Three foes that have nothing in common leap in the same way, and all three landed in the same dust, ring and web of cracks. Nothing on the stone told who had been there. The tails of the fox came down with fire, and two frames later nothing was left of it.
+
+**Research.** A mark on the ground that outlives the blow tells where the reach was, and a mark of its own tells whose it was. Ink laid flat under the red fields (order of `ORDER`) makes a warning stronger and never hides one. The pictures are in the brush sheet already, so there is no new program, texture or draw.
+
+**What changed.** The fox leaves as many strokes as she has tails, in a fan behind her, the middle ones first, and both forepaws tear four furrows each. The toad leaves a blot that is thrown out in seven directions, and a crown of water. The spider leaves eight legs, each with its cut in the stone. Each tail that whips down leaves a long furrow that glows and cools. Cracks under fox and spider are gone; the heavy toad keeps them. A foe that lands on the ronin is pushed aside in the same tick, so it is looked for within a metre.
+
+**Files.** `src/render/vfx/pounces.ts` (new), `scars.ts`, `index.ts`. Nothing of the rules. All of it behind `savage`.
+
+**Seen.** Landing at 28 to 64 ticks after the leap, in spring at high and in winter at low, before and after from the same seed. Lash before and after in spring.
+
+**Numbers.** Autumn at high: twelve toads 127 (P95 134) calls, mixed wave 149 (156) against 149 (152) in round 11, 156 programs, 182.5 MB. Six climbs: no growth after the fourth. Frame times were taken under the load of other sessions: P50 11.6 ms with twelve toads against 8.7 ms in the empty arena. Apple Silicon: not measured.
+
+**Not seen.** The maze of the fox with its copies, a real phone.

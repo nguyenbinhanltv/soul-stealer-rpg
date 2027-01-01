@@ -15,6 +15,7 @@ import { placeOf } from './brush';
 import { DAIS } from './ground';
 import type { Kit } from './kit';
 import { CRACKS_GLSL } from './marks';
+import { leaperAt, legsOf } from './pounces';
 import { COLORS, effectMaterial, ORDER } from './shading';
 import { swingOf } from './swings';
 import { flags } from '../../flags';
@@ -333,6 +334,29 @@ export function createScars(kit: Kit): SceneSystem {
     leave({ kind: 'rake', x: foe.x + Math.sin(way) * away, z: foe.z + Math.cos(way) * away, yaw: way + CLAW.slant, size: 0.9, wide: 0.042, delay: CLAW.lands, drawn: 0.07, tint: COLORS.hostile, glow: 0.7 });
   };
 
+  /** Who comes down on claws tears the stone open where they are, and does not shatter it. Whether it did. */
+  const pounced = ({ x, z, radius }: Event<'groundImpact'>, sim: Readonly<SimState>): boolean => {
+    const foe = leaperAt({ x, z }, sim);
+    if (foe?.kind === 'spider') {
+      legsOf(foe.facing, (angle) => leave({ kind: 'cut', x: x + Math.sin(angle) * radius * 0.8, z: z + Math.cos(angle) * radius * 0.8, yaw: angle, size: radius * 0.24, wide: 0.05, tint: COLORS.hostile, glow: 0.8 }));
+      return true;
+    }
+    if (foe?.kind !== 'fox') return false;
+    // Both of her forepaws, which she draws back towards her.
+    for (const side of [1, -1]) {
+      const way = foe.facing + side * 0.42;
+      leave({ kind: 'rake', x: x + Math.sin(way) * radius * 0.62, z: z + Math.cos(way) * radius * 0.62, yaw: way + Math.PI, size: radius * 0.5, wide: 0.045, drawn: 0.1, tint: COLORS.hostile, glow: 0.8 });
+    }
+    return true;
+  };
+
+  /** A tail that comes down like a whip: one long furrow, and none of them is straight. */
+  const whipped = ({ x, z, facing, length }: Event<'lash'>) => {
+    const size = length * 0.42;
+    const middle = length - size;
+    leave({ kind: 'cut', x: x + Math.sin(facing) * middle, z: z + Math.cos(facing) * middle, yaw: facing, size, angle: (Math.random() - 0.5) * 0.06, wide: 0.075, drawn: 0.05, tint: COLORS.hostile, glow: 0.8 });
+  };
+
   return {
     name: 'vfx.scars',
     onEvent(event, sim) {
@@ -361,8 +385,11 @@ export function createScars(kit: Kit): SceneSystem {
           return;
         case 'groundImpact':
           // Those of his own breakers are told by `bladeImpact`.
+          if (flags.savage && event.hostile && pounced(event, sim)) return;
           if (event.hostile) leave({ kind: 'web', x: event.x, z: event.z, size: Math.min(3.2, event.radius * 0.8), wide: 0.055, tint: COLORS.hostile, glow: 1 });
           return;
+        case 'lash':
+          return flags.savage ? whipped(event) : undefined;
         case 'iceBreak':
           return lose(event);
         case 'biome':
