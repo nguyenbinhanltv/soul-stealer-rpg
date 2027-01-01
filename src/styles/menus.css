@@ -124,7 +124,7 @@
   padding: 1px 10px;
   background: rgb(var(--ink) / 0.72);
   color: var(--text);
-  font-size: 15px;
+  font-size: var(--type-3);
   white-space: nowrap;
   translate: -50% 0;
 }
