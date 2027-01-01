@@ -1730,6 +1730,9 @@ export class GameApp implements GameCommands {
       case 'force':
         this.announce(notices.force(event.force));
         break;
+      case 'playerHeal':
+        this.mended += event.amount;
+        break;
       case 'parry':
         if (event.chain) this.announce(notices.chain(event.chain));
         break;
@@ -1902,6 +1905,8 @@ export class GameApp implements GameCommands {
         break;
       case 'waveStart':
         if (!event.boss) this.announce(notices.floor(event.number, this.sim.state.biome, this.sim.state.omen?.id, event.number === (this.toBeat?.wave ?? NaN) + 1));
+        // His light is still on its way round the stones.
+        if (flags.lamps && !this.sim.state.duel && this.sim.state.stats.bossKills > 0 && isBossWave(event.number - 1)) this.explain('lamps');
         break;
       case 'waveClear':
         // Heaven has the first word.
@@ -2081,6 +2086,8 @@ export class GameApp implements GameCommands {
   /** He has fallen or given up. Either way the run counts as far as it went. */
   private lesson = new Lesson();
   private runParries = 0;
+  /** All the health that the rules have told of as won back, since the page is open. */
+  private mended = 0;
   private lastTraining?: PracticeStats;
   private endRun(): void {
     this.tower?.soon();
@@ -2181,6 +2188,7 @@ export class GameApp implements GameCommands {
     this.offer = offer;
     const patch: Partial<HudState> = {
       hp: player.hp,
+      mended: flags.mends ? this.mended : undefined,
       mail: Math.ceil(player.mail),
       maxHp: player.maxHp,
       gauge: soul.gauge,
