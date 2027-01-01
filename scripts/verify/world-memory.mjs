@@ -89,7 +89,8 @@ async function dock() {
     await page.waitForFunction(() => !['fist-m', 'seal-f'].some((name) => window.__HON_KIEM__.world.assets.has(name)));
     await page.waitForTimeout(500);
     const left = await report(page);
-    assert(left.textures < full.textures - 40 * 2 ** 20 && left.geometry < full.geometry);
+    // Two of the new figures have pictures of 6 MB each.
+    assert(left.textures < full.textures - 10 * 2 ** 20 && left.geometry < full.geometry);
     console.table(rows);
     console.log('Without the other classes', Math.round(left.total / 2 ** 20), 'MB instead of', Math.round(full.total / 2 ** 20));
   } finally {
@@ -139,6 +140,9 @@ async function lord(kind) {
     assert(await holds(page), 'He is gone before anybody could go back to him');
     const full = await report(page),
       own = await weight(page, kind);
+    // As long as the page of his door is open he stays, so it is closed first.
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !window.__HON_KIEM__.world.lords.door);
     await page.evaluate(() => (window.__HON_KIEM__.world.lords.met = -Infinity));
     await page.waitForFunction((kind) => !window.__HON_KIEM__.world.assets.has(kind), kind);
     await page.waitForTimeout(500);
