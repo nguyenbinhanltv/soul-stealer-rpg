@@ -48,6 +48,7 @@ import { createRideEffects } from './ride';
 import { createRivalry } from './rivalry';
 import { createRushes } from './rushes';
 import { createLanterns } from './lanterns';
+import { createFangs } from './fangs';
 import { createHandprints } from './handprints';
 import { createRakes } from './rakes';
 import { createScars } from './scars';
@@ -137,7 +138,7 @@ export function createVfxSystems(ctx: RenderContext) {
     createBeacon(kit),
     createSouls(kit),
     createBolts(kit),
-    ...(flags.savage ? [createSpits(kit), createPounces(kit), createSlabs(kit), createRakes(kit), createLanterns(kit), createHandprints(kit), createCrafts(kit)] : []),
+    ...(flags.savage ? [createSpits(kit), createPounces(kit), createSlabs(kit), createRakes(kit), createLanterns(kit), createHandprints(kit), createFangs(kit), createCrafts(kit)] : []),
     createDipper(kit),
     createParry(kit),
     createFlourishes(kit),

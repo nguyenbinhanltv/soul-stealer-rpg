@@ -76,9 +76,9 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | elites | 8.7 | 8.5 | 8.7 | 8.8 | 8.5 | 8.3 | **8.6** | Done; the break of a shield is still a plain ring |
 | warden | 8.5 | 9 | 8.8 | 9 | 8.5 | 7.8 | **8.8** | Roof of a lantern printed where he lands and calls; during the barrage it is half hidden under him |
 | rival | 9 | 8.5 | 8.5 | 9 | 8.5 | 7.3 | **8.7** | Lining of the coat still a little pale from one side; all blows of both phases seen |
-| dragon | 8.5 | 8.5 | 8.5 | 9 | 8 | 7.9 | **8.5** | The coil closes with little more than a ring; mane from behind is a few slabs |
+| dragon | 9 | 8.5 | 8.9 | 9 | 8 | 7.9 | **8.7** | Bow waves and teeth of foam at the bite; coil and jets judged and left |
 | giant | 9 | 8.5 | 8.9 | 8.9 | 8 | 8.3 | **8.7** | Seal of the hand, seam of the palms; gnaw not seen yet |
-| fox | 8.7 | 8.7 | 8.6 | 8.8 | 8 | 7.8 | **8.6** | Nine simulated tails cost more than any other foe; lash and fires keep their old clips |
+| fox | 9 | 8.5 | 8.7 | 9 | 8 | 7.8 | **8.6** | Fires and maze judged in round 24 and left |
 | paper mill: marten, brush, painter | 9 | 8.6 | 8.7 | 9 | 9 | 7.9 | **8.9** | The brush of the painter still passes through the sleeve at the lowest point |
 | kiln: fan, beetle, potter | 9 | 8.5 | 8.8 | 9 | 9 | 7.9 | **8.9** | The fan bearer is small beside the flames |
 | theatre: buffalo, jester, master | 9 | 8.5 | 8.6 | 9 | 9 | 7.8 | **8.8** | The puppets on the master's poles do not swing |
@@ -88,10 +88,8 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 
 Lords and frequent foes first, then the lowest score.
 
-1. dragon: where the bite closes there is a small flash and a ring, and nothing that says teeth (8)
-2. fox: judge fires and maze
-3. giant: gnaw has not been seen yet
-4. warden: arts of summer, autumn and winter
+1. warden: arts of summer, autumn and winter are being judged; the one of autumn looks empty
+2. giant: gnaw has not been seen yet
 
 ## Notes for whoever goes on
 
@@ -477,3 +475,19 @@ Lords and frequent foes first, then the lowest score.
 **Also judged, and left as they are.** Giant: dig, spit, the cage of ribs. Dragon: coil (its body is the ring, and the water stands up round it) and jets. Toad: it has no other blow than its leap.
 
 **Not seen.** His bite (gnaw): he did not choose it in seventy seconds.
+
+### 24 · dragon: the bite leaves its teeth (effect)
+
+**Weakness.** A head as long as a boat shot six metres over the pond, and the water did not notice it. Where the jaws shut there was a flash and one ring. Score of this blow before: 8.
+
+**Research.** A hull is known by the two waves at its bow, which fall off to either side at a steady angle and last longer than the hull needs to pass. A bite is known by its marks: two rows of wedges that point at each other. On dark water ink is not seen, so both are foam, which is light, and white already means "no danger" in this game.
+
+**What changed.** `fangs.ts`. While the head goes forward two bow waves grow with it, sheets of water stand up beside it and drops fly off. At the tick at which the jaws are shut, two bent rows of six teeth are printed in foam, broad at the root and pointed at the tip, the longest in front. They fade to ink and are gone after a second and a half. Follows the mouth of the model and the clock of the foe, so it stands still in a hit-stop. The jaws of light of round 9 stay as they were.
+
+**Files.** `src/render/vfx/fangs.ts` (new), `index.ts`. Behind `savage`.
+
+**Seen.** Bite and second bite in spring high and winter low.
+
+**Numbers.** Ten seconds of a fight, second phase, high: 95 draw calls (P95 98, most 111), 1,136,600 triangles, 156 programs, 178.8 MB, the same as without it. P50 12.0 ms against 13.2. Low: 60 calls, 482,670 triangles, 115 MB; P50 in four turns 9.1, 4.5, 8.1, 11.9 ms against 5.3, 5.8, 8.2, 8.0 without it, with the processor at 100 % from other programs: not told apart from noise.
+
+**Not seen.** A bite over bare stone: there are no bow waves there, and the teeth are written on the stone.
