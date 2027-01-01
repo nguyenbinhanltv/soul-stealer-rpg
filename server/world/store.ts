@@ -118,6 +118,8 @@ export type Account = Device & {
   /** The same as data. Missing where an older release has written it. */
   said?: Saying[] | null;
   leaving?: number;
+  /** Came with an account alone, without an invitation, so no region lets them in. */
+  arenaOnly?: true | null;
   /** This visit has lengthened the session, so the cookie has to last longer too. */
   renewed?: boolean;
 };
@@ -140,6 +142,7 @@ function prize(h: Hero, ash: number) {
   return brings(say('receipts.arena', { ash }), { ash });
 }
 /** An older release writes a receipt without data, and its sentence stands for it then. */
+const arenaOnly = '(SELECT true FROM world_arena_guest g WHERE g.fighter=c.id) AS "arenaOnly"';
 const lastSaid = `(SELECT CASE WHEN r.message=c.receipt THEN r.detail->'said' END FROM world_receipt r
  WHERE r.character_id=c.id ORDER BY r.revision DESC LIMIT 1) AS said`;
 /** What the audit compares with the last receipt that holds the whole bench, and with the last one that holds the robes,
@@ -204,6 +207,8 @@ export class WorldStore implements Readonly<Switches> {
   readonly tower: boolean;
   readonly season: boolean;
   readonly ranks: boolean;
+  /** An account alone is enough for the arena, for those that the preview takes in. */
+  readonly evens: boolean;
   /** Whether the tables for it are there: since accounts were open for the first time, whatever is switched off later. */
   private towers = false;
   private readonly preview: Set<string>;
@@ -230,7 +235,7 @@ export class WorldStore implements Readonly<Switches> {
   committed = 0;
   private readonly queued: number[] = [];
   constructor(url: string, stop: (err: Error) => void, modes = '', preview = '') {
-    ({ accounts: this.accounts, tower: this.tower, season: this.season, ranks: this.ranks, flags: this.flags } = switchesOf(modes));
+    ({ accounts: this.accounts, tower: this.tower, season: this.season, ranks: this.ranks, evens: this.evens, flags: this.flags } = switchesOf(modes));
     this.preview = new Set(
       preview
         .split(',')
@@ -368,6 +373,10 @@ export class WorldStore implements Readonly<Switches> {
   arena(id = '') {
     return ['realm', 'arena'].every((f) => this.flags.includes(f as Feature)) && (!this.preview.size || this.preview.has(id));
   }
+  /** The same for whoever has nothing but an account. */
+  even(id = '') {
+    return this.evens && this.arena(id);
+  }
   /** The same for the places in it. */
   ranked(id = '') {
     return this.ranks && this.arena(id);
@@ -478,7 +487,7 @@ export class WorldStore implements Readonly<Switches> {
         rows: [a],
       } = await this.db.query<Account & { inherited: number }>(
         `SELECT c.id,c.hero,c.place,c.receipt,${lastSaid},floor(extract(epoch from c.erase_at)*1000)::float8 AS leaving,
-         s.xp AS inherited,${sessionColumns} FROM ${session}
+         s.xp AS inherited,${arenaOnly},${sessionColumns} FROM ${session}
          JOIN world_character c ON c.id=k.id LEFT JOIN world_realm_start s ON s.id=c.id`,
         [digest(token)],
       );
@@ -572,13 +581,18 @@ export class WorldStore implements Readonly<Switches> {
   moved(token: string) {
     return this.run(() => movedFrom(this.db, token));
   }
-  /** Makes the fighter of an account that is signed in without one. */
-  enlist(token: string, name: string, calling?: Calling, body?: BodyId) {
+  /** Makes the fighter of an account that is signed in without one. `alone`: without an invitation, so for the arena alone. */
+  enlist(token: string, name: string, calling?: Calling, body?: BodyId, alone = false) {
     return this.run(async () => {
       const id = await enlist(this.db, token, { hero: freshHero(name, calling, body), place: initial() });
       await this.begin(id);
+      if (alone) await this.db.query('INSERT INTO world_arena_guest(fighter) VALUES ($1)', [id]);
       return id;
     });
+  }
+  /** Somebody who came for the arena alone has shown an invitation. From here on they are a fighter like any other. */
+  invited(id: string) {
+    return this.run(() => this.db.query('DELETE FROM world_arena_guest WHERE fighter=$1', [id]));
   }
   closeAccount(token: string) {
     return this.run(() => closeAccount(this.db, token));

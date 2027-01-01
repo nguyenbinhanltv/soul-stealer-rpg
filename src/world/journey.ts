@@ -9,11 +9,11 @@ import { animals, newStable, keep, type Mount, type Stable } from './animals';
 import { newArts, switches, walkArt, type Arts } from './arts';
 import { checkPrices, syncBench, untested, work, type Bench } from './workshop';
 import { newStory, relevant, storyField, tale, type Story } from './story';
-import type { Hero } from './build';
+import { freshHero, presetCount, type Hero } from './build';
 import { combatMarks, confirmDoor, doors, fought, newBook, proof, type Door, type RealmBook } from './progression';
 import { answerTrial } from './realmTrials';
 import type { Road } from './road';
-import { changeBody, changeCalling, wear } from './callings';
+import { callingOf, changeBody, changeCalling, wear, type Calling } from './callings';
 import { FORMER, VERSION } from './protocol';
 import { requireRule } from './rules';
 import { joined, say, thing, type Said, type Saying } from './say';
@@ -60,6 +60,7 @@ export const features = [
   'daily_tasks',
   'tower_gate',
   'ranked',
+  'arena_even',
 ] as const;
 export type Feature = (typeof features)[number];
 /** 'arts' alone is all three of its parts, and one of the parts brings 'arts' with it. */
@@ -126,6 +127,16 @@ export function unlock(h: Hero, flags: Feature[], inherited: number) {
   if (enabled(h, 'relics')) openRelics(h);
   if (enabled(h, 'hunts')) h.journey!.hunts ??= newHunts();
 }
+/** Who somebody is in a match with equal numbers: a fighter who has just set out, with the name and the figure of this one and
+ * the skills that are open to him. Nothing else of theirs goes in with them, so nobody has anything that the other has not. */
+export function levelled(h: Hero, calling: Calling = callingOf(h)): Hero {
+  const own = freshHero(h.name, calling, h.body);
+  if (h.linked) own.linked = true;
+  unlock(own, h.journey?.active ? h.journey.features : [], 0);
+  return own;
+}
+/** How many sets somebody has to choose from between two rounds. */
+export const setsIn = (h: Hero, even?: boolean) => (even && enabled(h, 'arena_even') ? 1 : presetCount(h));
 /** The owning region supplies terrain and the trial switch at command time. */
 export type Site = Point & { area: Area; winter?: boolean; iceOpen?: boolean; areaPreview?: true };
 export type FieldEvent = {

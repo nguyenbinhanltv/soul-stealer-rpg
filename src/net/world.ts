@@ -38,6 +38,8 @@ export class WorldLink {
   staged = false;
   /** Whether the way leads to the arena instead of the world. Afterwards it is where the last frame came from. */
   arena = false;
+  /** They can be nowhere else so far, so the way out of it leads to the lobby. */
+  arenaOnly?: boolean;
   constructor(
     private receive: (msg: Reply) => void,
     /** How the connection is, for as long as there is something to say about it. */
@@ -119,6 +121,7 @@ export class WorldLink {
       if (msg.at) ahead = msg.at - Date.now();
       this.hero = msg.hero;
       this.me = msg.me;
+      this.arenaOnly = msg.arenaOnly;
       this.epoch = msg.epoch;
       this.seq = 0;
       this.retry = 0;

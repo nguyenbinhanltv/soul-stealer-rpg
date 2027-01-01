@@ -69,6 +69,10 @@ export type Session = {
   said?: Saying[];
   /** The arena is open. */
   arena?: boolean;
+  /** An account alone is enough for it. */
+  even?: boolean;
+  /** The fighter here was made for the arena, without an invitation, and has not shown one since. */
+  arenaOnly?: boolean;
   /** Where the fighter here stands in it. Missing while there is no playing for a place. */
   ranked?: Standing;
   /** The boards of the open world are open, and beside that of the realms there is one for each of these dungeons. */

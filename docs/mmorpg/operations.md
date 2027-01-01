@@ -254,6 +254,20 @@ Cờ `arena` trong `WORLD_FEATURES` mở Võ Đài. Đã mở trên bản công 
 
   Phần CPU ở bảng dưới tính trên mọi tick, kể cả tick báo danh sách người chờ. Trên máy đã kín CPU, các số này gấp khoảng hai lần. Mỗi lần ghép trận với 200 người chờ mất dưới 1 ms, với 800 người mất 6–12 ms. Mỗi người tải xuống khoảng 12 KB mỗi giây.
 - **Bốn chiêu.** Tên `arena_skills` cho Võ Đài dùng đủ bốn chiêu của mỗi lớp, theo [luật ở trang các lớp](classes.md#bốn-chiêu-trong-võ-đài). Cần có sẵn `arena`, `skills`, `falls`, `skills_sword`, `skills_fist` và `skills_seal`. Trận nào có một người thiếu cờ thì cả trận đấu theo bộ một chiêu. Giá trị `all` có gồm tên này. **Rút lại** thì bỏ tên khỏi danh sách rồi khởi động lại: trận đang đấu bị hủy như mỗi lần dừng, trận sau trở về bộ một chiêu với số liệu cũ. Không có gì phải chuyển đổi trong CSDL.
+- **Vào chỉ với tài khoản.** Tên `arena_even`, đang tắt trên bản công khai, cần `account`, `realm` và `arena`. Bật thì có hai thay đổi:
+  - Người đã đăng nhập tạo được nhân vật ở cửa Võ Đài mà không cần mã mời. Nhân vật đó **chỉ ở được trong Võ Đài**: máy chủ từ chối cả hai vùng, dù họ mở `?world`, nối thẳng hay bấm rời Võ Đài. Máy chủ ghi họ vào bảng `world_arena_guest` và chặn theo bảng này, nên *tắt cờ rồi thì họ vẫn bị chặn*. Nhập đúng mã mời ở sảnh thì dòng đó được xóa, và họ vào Thế Giới Mở bằng chính nhân vật ấy. Tài khoản này không chiếm chỗ ở Bến Đèn.
+  - Trận cân bằng dùng nhân vật mẫu: lớp, dáng và tên của người chơi, còn đồ và tu vi như người vừa bắt đầu. Mỗi bên có một bộ, nên giữa hai hiệp không đổi bộ. Trận với máy cũng vậy khi chọn cân bằng.
+  - Mỗi địa chỉ mạng tạo được tối đa 20 nhân vật loại này trong một giờ, đếm lại từ đầu khi máy chủ khởi động lại. Quá mức thì trang báo thử lại sau. Nhân vật tạo bằng mã mời không bị tính.
+  - **Rút lại:** bỏ tên này rồi khởi động lại. Không ai tạo mới được nữa. Ai đã có nhân vật thì vẫn đấu thường được, và trận cân bằng trở về cách tính cũ.
+  - **Đừng lùi về bản phát hành cũ hơn khi cờ này đang mở.** Bản cũ không biết bảng chặn, nên người chưa có mã mời vào được Thế Giới Mở. Tắt cờ không đủ: trong lúc chạy bản cũ, hãy chấp nhận chỗ hở này hoặc đóng `arena`. Không mất dữ liệu.
+- **Tên xấu.** Người vận hành đổi tên được mà không cần khởi động lại. Lệnh đầu chỉ xem, ghi tám ký tự của từng người trùng tên. Lệnh sau mới đổi:
+
+  ```sh
+  kubectl -n indie-game-libraries exec deploy/soul-stealer-rpg-world -c world -- node world.mjs --rename "Tên cũ"
+  kubectl -n indie-game-libraries exec deploy/soul-stealer-rpg-world -c world -- node world.mjs --rename 3f2a9c1b "Tên mới"
+  ```
+
+  Bảng xếp hạng và sảnh ghi tên mới ngay. Ai đang chơi thì thấy tên mới sau lần nhận thưởng kế tiếp hoặc khi tải lại trang. Sổ bang và danh sách trận cũ của đối thủ giữ tên cũ.
 - **Rút lại.** Bỏ `arena` khỏi `WORLD_FEATURES` rồi khởi động lại. Bãi ở Băng Hồ trở về luật cũ với 300 HP. Kết quả đã ghi vẫn xem được. Không có thay đổi cấu trúc dữ liệu.
 - **Đấu hạng.** Cờ `ranked` cần thêm `account`, đang tắt trên bản công khai. Sẽ mở ở dạng chạy thử, còn mùa 1 chờ ít nhất 30 trận giữa người thật. Luật, cách mở và cách rút lại ở [trang riêng](ranked.md), lịch mùa ở [mục Mùa](#mua). Ba bảng của nó là phiên bản 9 của CSDL, bậc điểm của luồng cân bằng là phiên bản 13. Bảng được thêm ở lần khởi động đầu tiên sau khi phát hành, dù cờ tắt.
 
