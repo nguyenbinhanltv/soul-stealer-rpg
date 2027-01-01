@@ -7,7 +7,9 @@ import { BIOME_ORDER } from '../src/game/config';
 import type { AttackId, CallingId, TelegraphState } from '../src/game/types';
 import { playRun } from './bot';
 
-const TELLS = ['quake', 'draft', 'steel', 'embers'] as const satisfies readonly SoundName[];
+/** These come with a wind-up. `charge` belongs to lightning, which nobody winds up. */
+const WOUND = ['quake', 'draft', 'steel', 'embers'] as const satisfies readonly SoundName[];
+const TELLS = [...WOUND, 'charge'] as const satisfies readonly SoundName[];
 const made = new Map(TELLS.map((name) => [name, SOUNDS[name].build()]));
 const tellOf = (attack: AttackId, duration = 1) => cueFor({ type: 'enemyWindup', enemyId: 1, attack, x: 0, z: 0, duration })!;
 const loudness = (samples: Float32Array) => Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length);
@@ -35,7 +37,9 @@ function coloursOf(samples: Float32Array): number[] {
 }
 
 describe('a heavy blow', () => {
-  it.each(TELLS)('%s is loudest when the blow lands, however long it is wound up', (name) => {
+  it('charge is loudest at the same moment of it as the others', () => expect(Math.abs(peakOf(made.get('charge')!) - STRUCK)).toBeLessThan(0.03));
+
+  it.each(WOUND)('%s is loudest when the blow lands, however long it is wound up', (name) => {
     const peak = peakOf(made.get(name)!);
     const attack = ({ quake: 'slam', draft: 'rush', steel: 'cleave', embers: 'spit' } as const)[name];
     for (let duration = 0.46; duration < 1.4; duration += 0.05) {
@@ -71,7 +75,7 @@ describe('a heavy blow', () => {
           for (const event of events) {
             if (event.type !== 'enemyWindup') continue;
             const sound = cueFor(event)?.sound, own = state.telegraphs.filter(({ ownerId }) => ownerId === event.enemyId), mark = own.at(-1);
-            if (!TELLS.some((name) => name === sound) || !mark) continue;
+            if (!WOUND.some((name) => name === sound) || !mark) continue;
             (drawn.get(event.attack) ?? drawn.set(event.attack, new Set()).get(event.attack)!).add(`${marks[own.length > 2 ? 'sector' : mark.shape]}, heard ${sound}`);
           }
         },
