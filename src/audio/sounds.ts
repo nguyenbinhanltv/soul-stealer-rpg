@@ -206,6 +206,11 @@ export const SOUNDS = {
     build: () => make(0.8, (o) => ring(o, { gain: 1, attack: 0.006, decay: 0.2, pitch: ROOT * 2, partials: BELL })),
     gain: 0.13, rest: 0.055, vary: 0, echo: 0.45,
   },
+  /** Health that comes back: two low bells that open softly, and a breath drawn in. The air of the place carries them on. */
+  mend: {
+    build: () => make(0.68, (o) => ring(o, { gain: 0.7, attack: 0.04, decay: 0.15, pitch: ROOT, partials: BELL }), (o) => ring(o, { at: 0.1, gain: 0.8, attack: 0.04, decay: 0.15, pitch: ROOT * 1.5, partials: BELL }), (o) => air(o, { seed: 53, gain: 0.3, attack: 0.12, decay: 0.08, from: 500, to: 1700, sweep: 0.24, focus: 2 })),
+    gain: 0.28, rest: 0.3, vary: 0, echo: 0.7,
+  },
   gain: {
     build: () => make(2.2, (o) => climb(o, 0.06, 0.09, [0, 7, 12, 19], 0.5), (o) => air(o, { seed: 51, gain: 0.35, attack: 0.02, decay: 0.12, from: 2600, to: 6200, sweep: 0.2, focus: 3 }), (o) => ring(o, { gain: 0.35, decay: 0.3, pitch: 1175, partials: METAL })),
     gain: 0.34, rest: 0.4, vary: 0, echo: 0.5, vital: true,

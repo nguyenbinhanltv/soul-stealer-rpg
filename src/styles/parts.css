@@ -238,6 +238,13 @@
   background: rgb(var(--paper) / 0.45);
   transform: translateX(-100%);
 }
+.meter__gain {
+  position: absolute;
+  inset: 0;
+  background: rgb(var(--mend));
+  opacity: 0;
+  transform-origin: left;
+}
 .meter--thin {
   height: 2px;
   background: rgb(var(--paper) / 0.26);

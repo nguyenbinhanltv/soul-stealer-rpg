@@ -15,10 +15,11 @@ function Health() {
   const hp = useHud((s) => Math.ceil(s.hp));
   const max = useHud((s) => Math.ceil(s.maxHp));
   const mail = useHud((s) => s.mail);
-  return <HealthBar hp={hp} max={max} mail={mail} />;
+  const won = useHud((s) => s.mended);
+  return <HealthBar hp={hp} max={max} mail={mail} won={won} />;
 }
 
-function HealthBar({ hp, max, mail = 0 }: { hp: number; max: number; mail?: number }) {
+function HealthBar({ hp, max, mail = 0, won }: { hp: number; max: number; mail?: number; won?: number }) {
   const t = useT('tower');
   const low = hp < max * LOW_HEALTH;
   return (
@@ -30,7 +31,7 @@ function HealthBar({ hp, max, mail = 0 }: { hp: number; max: number; mail?: numb
         </span>
         <span className="health__max">{max}</span>
       </p>
-      <Meter label={t('fight.health')} value={hp / max} text={mail > 0 ? t('fight.healthMail', { now: hp, most: max, mail }) : t('fight.healthNow', { now: hp, most: max })} className="meter--health" trail />
+      <Meter label={t('fight.health')} value={hp / max} text={mail > 0 ? t('fight.healthMail', { now: hp, most: max, mail }) : t('fight.healthNow', { now: hp, most: max })} className="meter--health" trail won={won} />
       <div className="health__petals" data-worn={mail > 0} style={{ '--mail': mail / (max * BOUND.mail.most) } as CSSProperties} />
     </div>
   );

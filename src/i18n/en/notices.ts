@@ -178,6 +178,8 @@ export default area({
   beyondName: 'Sát Khí',
   reelsName: 'A lord’s balance',
   reels: 'Heavy blows fill the line below its health, until it reels',
+  lampsName: 'Lights on the pond',
+  lamps: 'Every lord who falls leaves one',
   chainName: 'Phản Kiếm Liên Hoàn',
   formationsName: 'Kiếm Trận',
   schoolName: 'Kiếm Đường',
