@@ -150,12 +150,24 @@ const INSCRIBE = base({
   foot_R: [[0, POISED.foot_R], [0.16, [-0.22, 0.18, 0, -50, 16]], [0.46, [-0.22, 0.18, 0, -36, 38]], [0.8, [-0.2, 0.16, 0, -54, 8]], [1, [-0.2, 0.15, 0, -52, 8]]],
 });
 
+/** The long flat strides of ronin/clips.mjs under her own soles: they touch, and a foot is over its spot before it is 2 cm from the ground, where footing.ts takes hold of it. */
+const FLEET = [
+  [0, -0.44, 0.0088, -5], [0.05, -0.27, -0.0069, 0], [0.1, -0.1, -0.0032, 7], [0.15, 0.07, -0.0076, 27], [0.2, 0.24, 0, 54], [0.245, 0.375, 0.065, 74], [0.31, 0.42, 0.215, 88],
+  [0.4, 0.25, 0.335, 86], [0.5, -0.06, 0.345, 60], [0.6, -0.37, 0.325, 26], [0.71, -0.62, 0.27, -2], [0.82, -0.65, 0.146, -7.2], [0.905, -0.6126, 0.105, -5.6], [0.985, -0.4717, 0.0281, -10.6],
+];
 /** She runs like the ronin, but carries the brush at her side with the tip ahead, and nothing drags behind her. */
 const SPRINT = {
   ...RUN,
+  foot_R: steps(FLEET, -0.075, -5, 0),
+  foot_L: steps(FLEET, 0.075, 5, 0.5),
   curl: still(0.8),
-  sword: [[0.02, [-64, -50, 0.66]], [0.27, [-52, -42, 0.62]], [0.52, [-46, -38, 0.66]], [0.77, [-54, -46, 0.7]]],
-  blade: [[0.02, [2, 34]], [0.27, [12, 42]], [0.52, [18, 36]], [0.77, [10, 28]]],
+  // The brush lies level beside the body, its head behind, on a bent elbow, as at a sprint: held up past the shoulder it stood between the camera and the face, and with the arm straight it swept through the thigh at every stop.
+  sword: [[0.02, [-74, 3, 0.65]], [0.27, [-74, -3, 0.727]], [0.52, [-83, 1, 0.864]], [0.77, [-88, 0, 0.892]]],
+  blade: [[0.02, [-174, 0]], [0.27, [-179, -7]], [0.52, [-172, -5]], [0.77, [-177, 7]]],
+  elbow_R: still(-72),
+  // Both hands stay a hand above the hips: in a match the legs run sideways under a body that faces the rival, and a raised thigh goes wherever they go.
+  hand: [[0.02, [62, -12, 0.542]], [0.27, [127, -10, 0.715]], [0.52, [67, -20, 0.54]], [0.77, [28, 2, 0.678]]],
+  elbow_L: still(7),
 };
 
 const FIRST = { slash_1: [22 / 60, STROKE_1], slash_2: [22 / 60, STROKE_2] };
