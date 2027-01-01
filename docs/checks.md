@@ -394,6 +394,15 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 | His bar lights up for what he wins back at one stroke, not for a trickle and not for a new run | `tests/mends.test.ts` |
 | The same in the real page for each calling, on three sizes of screen, with pictures | `node scripts/verify/tower-mends.mjs`, and with `--try=-mends` that the switch takes all of it away |
 
+**`amounts`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| Every number over a lotus is what the rules then do, for each blessing, each of its levels, and with an oath or a vow that changes it | `tests/worth.test.ts` |
+| A further level goes on from what he has, and always has a number. His fervor, which comes and goes, changes none | `tests/worth.test.ts` |
+| In the real page, for each calling and in both languages: three levels of two blessings are taken, each does what its label has said, and his page says what they have come to | `node scripts/verify/tower-amounts.mjs`, and with `--try=-amounts` that the switch takes all of it away |
+| The words and the numbers have their place over three lotuses, at a first level as well, at five sizes | `node scripts/verify/tower-pairs.mjs` |
+
 **`layers`**
 
 | What has to hold | What shows it |

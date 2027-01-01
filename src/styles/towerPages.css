@@ -137,6 +137,16 @@
 .page-gift__name .page-soft {
   margin-left: var(--space-2);
 }
+.page-gift__worth {
+  color: rgb(var(--bright));
+  line-height: 1.45;
+}
+.page-gift__worth li {
+  display: inline;
+}
+.page-gift__worth li + li::before {
+  content: ' · ';
+}
 .page-gift__bond b {
   color: rgb(var(--soul));
   font-weight: 500;
