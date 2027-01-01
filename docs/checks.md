@@ -377,6 +377,15 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 | The sign springs apart, flares up, or ends as quietly as ever; what runs out still lands | `tests/foils.test.ts` |
 | The same in the real page, with pictures | `node scripts/verify/tower-foils.mjs` |
 
+**`lamps`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| One for every lord of the run and none in a duel, on open water, clear of whatever stands in the pond | `tests/lamps.test.ts` |
+| His own is set down by his grave and drifts round the stones to its place; those of a run that is taken up again are simply there | `tests/lamps.test.ts` |
+| They burn low before a lord and in an eclipse, and are gone while the water is his | `tests/lamps.test.ts` |
+| The same in the real page on three sizes of screen, with pictures, and the player is told once what they are | `node scripts/verify/tower-lamps.mjs`, and with `--try=-lamps` that the switch takes all of it away |
+
 **`layers`**
 
 | What has to hold | What shows it |

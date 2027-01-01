@@ -1902,6 +1902,8 @@ export class GameApp implements GameCommands {
         break;
       case 'waveStart':
         if (!event.boss) this.announce(notices.floor(event.number, this.sim.state.biome, this.sim.state.omen?.id, event.number === (this.toBeat?.wave ?? NaN) + 1));
+        // His light is still on its way round the stones.
+        if (flags.lamps && !this.sim.state.duel && this.sim.state.stats.bossKills > 0 && isBossWave(event.number - 1)) this.explain('lamps');
         break;
       case 'waveClear':
         // Heaven has the first word.
