@@ -56,7 +56,9 @@ export async function exportFixture(db, data) {
     const p = JSON.parse(row);
     return JSON.stringify({ ...p, session_key: 'disabled', session_until: '1970-01-01T00:00:00+00:00',
       recovery_key: null, recovery_until: null, attempt_key: null, attempt_until: null });
-  }) };
+  }),
+  // Making the fighter has left the number of a browser. It is a digest of nothing but chance, and stays here all the same.
+  world_browser: data.world_browser.filter((row) => JSON.parse(row).browser === 'disabled') };
   checkFixture(tables);
   const bytes = Buffer.from(JSON.stringify({
     format, platform: process.platform, arch: process.arch, tables, positions: await positions(db),

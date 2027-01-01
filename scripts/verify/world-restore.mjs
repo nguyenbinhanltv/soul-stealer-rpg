@@ -385,9 +385,15 @@ try {
     summary.rollback = baseline.commit.slice(0, 7);
   }
   server = await serve(copy, { features: 'all,account,tower,season' });
+  // They came with an account alone. That still keeps them to the arena, until they hand in an invitation.
+  assert.equal((await server.session(undefined, player.cookie)).body.arenaOnly, true);
+  assert.equal((await server.session({ action: 'invite' }, player.cookie)).status, 200);
   const next = await server.connect(player);
   const after = await snapshot(copy.connection);
-  for (const k of [...accounts, ...towers, ...ranks, ...terms]) assert.deepEqual(after[k], before[k], 'Changed rows in ' + k);
+  // Every visit from a browser that has no number yet gets one, and this check brings none along.
+  const old = after.world_browser.filter((row) => before.world_browser.includes(row));
+  for (const k of [...accounts, ...towers, ...ranks, ...terms])
+    assert.deepEqual(k === 'world_browser' ? old : after[k], k === 'world_arena_guest' ? [] : before[k], 'Changed rows in ' + k);
   // Where they stand is read from what came back, and both limits still know of the matches.
   const place = await (await fetch(server.api + '/world/ranks?board=all&page=mine', { headers: { Cookie: player.cookie } })).json();
   assert.deepEqual([place.term, place.total, place.you.place, place.you.rating], [2, 1, 1, 1032]);
