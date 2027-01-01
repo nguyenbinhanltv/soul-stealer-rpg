@@ -110,7 +110,8 @@ export function createFoliage(ctx: RenderContext): SceneSystem {
     const material = stylize(template.clone(), env, { rim: 0.3, wind: SWAY[season], fx: true, turns: true, softNormals: true });
     material.side = DoubleSide;
     if (env.air) recedes(material);
-    if (env.air && flags.blossoms && season === 'spring') blooming(material);
+    // All four seasons, so that they share a program. It changes only the crowns of spring.
+    if (env.air && flags.blossoms) blooming(material);
     materials.push(material);
     crowns[season] = {
       material,

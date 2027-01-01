@@ -36,8 +36,17 @@ it('makes what closes the clumps the shade of the flowers', () => {
 
 it('leaves the crowns of other seasons to their own colours', () => {
   expect(crownOf(plain, 'foliage_summer_a')).toBe(plain);
-  expect(crownOf(plain, 'foliage_autumn_a').getAttribute('color').itemSize).toBe(3);
-  expect(crownOf(plain, 'foliage_spring_a').getAttribute('color').itemSize).toBe(4);
+});
+
+it('gives every crown four numbers for a colour, so that one program draws the trees of the whole year', async () => {
+  const trees = await assetsOf('trees');
+  for (const season of ['spring', 'summer', 'autumn', 'winter']) {
+    const name = `foliage_${season}_a`,
+      colour = crownOf(trees.parts('trees', name)[0].geometry, name).getAttribute('color'),
+      closes = Array.from({ length: colour.count }, (_, i) => colour.getW(i)).filter((way) => way !== 1).length;
+    expect(colour.itemSize).toBe(4);
+    expect(closes > 0).toBe(season === 'spring');
+  }
 });
 
 it('draws the flowers within only on shapes that say where', () => {

@@ -361,14 +361,16 @@ export function tuftsOf(grass: BufferGeometry): { at: Vector3; size: number }[] 
 /** A shape in other colours, which shares all else with the first. */
 function repainted(shape: BufferGeometry, dye: (c: Color) => void): BufferGeometry {
   const from = shape.getAttribute('color');
-  const colours = new Uint16Array(from.count * 3);
+  // As many numbers as the file has for each of them. With fewer it would need a program of its own.
+  const each = from.itemSize;
+  const colours = new Uint16Array(from.count * each).fill(65535);
   for (let i = 0; i < from.count; i++) {
     dye(tint.fromBufferAttribute(from, i));
-    colours.set([tint.r, tint.g, tint.b].map((v) => Math.round(v * 65535)), i * 3);
+    colours.set([tint.r, tint.g, tint.b].map((v) => Math.round(v * 65535)), i * each);
   }
   const shared = new BufferGeometry().setIndex(shape.index);
   for (const [name, attribute] of Object.entries(shape.attributes)) shared.setAttribute(name, attribute);
-  return shared.setAttribute('color', new BufferAttribute(colours, 3, true));
+  return shared.setAttribute('color', new BufferAttribute(colours, each, true));
 }
 
 /** From the shade within a crown to its edge against the sky. */
