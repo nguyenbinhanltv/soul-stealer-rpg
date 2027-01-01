@@ -8,6 +8,7 @@ import { useT } from '../../i18n/useT';
 import { STEPS, type Step } from '../../engine/pairs';
 import { roman } from '../format';
 import { useLinger } from '../hooks';
+import { Amounts } from '../parts/Amounts';
 import type { OathId } from '../../game/types';
 import { PLEDGE, useHud, type GameCommands, type HudGift } from '../store';
 import { useVoice } from '../voice';
@@ -43,19 +44,21 @@ function Toward({ bond, step }: Step) {
   );
 }
 
-function Label({ gift: { blessing, level, bond, pair }, index, game }: { gift: HudGift; index: number; game: GameCommands }) {
+function Label({ gift: { blessing, level, bond, pair, worth = [] }, index, game }: { gift: HudGift; index: number; game: GameCommands }) {
   const t = useVoice();
   const near = useHud((s) => s.near === index);
   const pin = usePin(game, index);
   return (
     <li ref={pin} className="offer__pin" data-near={near}>
-      <div className="offer__label" data-bond={bond ?? undefined} data-pair={pair?.bond}>
+      <div className="offer__label" data-bond={bond ?? undefined} data-pair={pair?.bond} data-worth={worth.length > 0}>
         <p className="offer__name display">
           <span lang="vi">{BLESSINGS[blessing].name}</span>
           {level > 1 && ` ${roman(level)}`}
         </p>
         <p className="offer__meaning display-italic">{t(`gifts.${blessing}`)}</p>
-        <p className="offer__effect">{t(level > 1 ? `gifts.${blessing}Again` : `gifts.${blessing}First`)}</p>
+        {/* Whoever has it knows what it does, and the numbers say the rest. */}
+        {!(level > 1 && worth.length) && <p className="offer__effect">{t(level > 1 ? `gifts.${blessing}Again` : `gifts.${blessing}First`)}</p>}
+        {worth.length > 0 && <Amounts worth={worth} className="offer__effect" />}
         {pair && <Toward {...pair} />}
         {bond && (
           <p className="offer__bond">

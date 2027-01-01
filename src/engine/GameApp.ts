@@ -88,6 +88,7 @@ import { readRecords, surpasses, writeRecord, type Records, type RunRecord } fro
 import { balanceOf } from './reels';
 import { Regrip } from './regrip';
 import { pairStep } from './pairs';
+import { heldOf, worthOf } from './worth';
 import { fell, forge, isKnown, meet, readSouls, writeSouls } from './souls';
 
 const MAX_STEPS = 5;
@@ -2221,12 +2222,12 @@ export class GameApp implements GameCommands {
       remaining: wave.remaining,
       ways: ways.join() === current.ways.join() ? current.ways : ways,
       gate: enemies.some(({ kind, anim }) => kind === 'gate' && anim !== 'death'),
-      offer: sameOffer ? current.offer : (offer?.lotuses.map(({ blessing, level }) => ({ blessing, level, bond: wakenedBy(blessings, blessing), pair: flags.pairs ? pairStep(blessings, blessing) : null })) ?? null),
+      offer: sameOffer ? current.offer : (offer?.lotuses.map(({ blessing, level }) => ({ blessing, level, bond: wakenedBy(blessings, blessing), pair: flags.pairs ? pairStep(blessings, blessing) : null, ...(flags.amounts && { worth: worthOf(this.sim.state, blessing, level) }) })) ?? null),
       near: offer ? this.lotuses.findIndex((place) => place && Math.hypot(place.x - player.x, place.z - player.z) < OFFER.radius * 1.6) : -1,
       pledge: offer?.oath?.id ?? null,
       oath: this.sim.state.oath,
       sworn: this.sim.state.vows,
-      gifts: sameGifts ? current.gifts : known.filter((id) => blessings[id] > 0).map((id) => ({ blessing: id, level: blessings[id], bond: isBonded(blessings, bondOf(id)) ? bondOf(id) : null })),
+      gifts: sameGifts && !flags.amounts ? current.gifts : alike(current.gifts, known.filter((id) => blessings[id] > 0).map((id) => ({ blessing: id, level: blessings[id], bond: isBonded(blessings, bondOf(id)) ? bondOf(id) : null, ...(flags.amounts && { worth: heldOf(this.sim.state, id) }) }))),
       rank: rank.index,
       rankPoints: rank.points,
       rankFloor: rank.floor,
