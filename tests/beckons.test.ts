@@ -1,7 +1,7 @@
 import { PerspectiveCamera, Vector2, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { FERRY, TICK, TOLL } from '../src/game/config';
-import { beckonsOf, callsBell, CROWD, laneOf, placeOf, type BeckonId } from '../src/render/beckons';
+import { beckonsOf, callsBell, CROWD, laneOf, placeOf, REST, type BeckonId } from '../src/render/beckons';
 import { reachOf, Sight } from '../src/render/beyond';
 import { CameraRig } from '../src/render/camera';
 import type { PlayerAnchors } from '../src/render/contracts';
@@ -34,6 +34,12 @@ describe('the sign for the great bell', () => {
     const spent = crowd();
     spent.state.toll.charge = 0.99;
     expect(ids(spent)).toEqual([]);
+  });
+
+  it('stays while some of them are left, once it stands', () => {
+    const calls = (size: number) => beckonsOf(crowd(size).state, everywhere, true).length;
+    expect(calls(REST)).toBe(1);
+    expect(calls(REST - 1)).toBe(0);
   });
 
   it('is not there when he sees the bell, nor in a duel, nor when the run is over', () => {

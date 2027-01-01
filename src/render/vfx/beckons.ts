@@ -81,6 +81,8 @@ const SIZE = { share: 0.03, least: 15, most: 28 };
 const ROOM = 1.55;
 /** How much of it is there at first, after it has been seen for so many seconds, and while a blow is coming from beyond the edge. */
 const PRESENCE = { fresh: 0.95, settles: 5, later: 0.62, yields: 0.3 };
+/** Seconds for which it has to be out of the picture before he is told. Much of that is over sooner. */
+const AFTER = 0.5;
 const APPEARS = 0.35;
 const GOES = 0.25;
 /** How quickly it follows on its way along the edge. */
@@ -100,7 +102,7 @@ export function createBeckons(kit: Kit): SceneSystem {
     capacity: KINDS.length,
     order: ORDER.edge,
   });
-  const views = KINDS.map((id) => ({ id, there: false, age: 0, presence: 0, angle: 0, reach: 0 }));
+  const views = KINDS.map((id) => ({ id, there: false, gone: 0, age: 0, presence: 0, angle: 0, reach: 0 }));
   const sight = new Sight();
   const home = { x: 0, y: 0 };
   const found: Beckon[] = [];
@@ -121,7 +123,7 @@ export function createBeckons(kit: Kit): SceneSystem {
       ctx.renderer.getSize(screen);
       sight.look(ctx.camera, ctx.anchors.root, screen, ctx.panels);
       sight.whereHeIs(home);
-      beckonsOf(sim, known, found);
+      beckonsOf(sim, known, views[0]!.there, found);
       for (const view of views) view.there = false;
       let most = PRESENCE.fresh;
       const size = clamp(Math.min(screen.x, screen.y) * SIZE.share, SIZE.least, SIZE.most);
@@ -146,7 +148,8 @@ export function createBeckons(kit: Kit): SceneSystem {
       }
       const { data } = batch;
       for (const view of views) {
-        const wants = view.there ? Math.min(most, view.age > PRESENCE.settles ? PRESENCE.later : 1) : 0;
+        view.gone = view.there ? view.gone + dt : 0;
+        const wants = view.gone > AFTER ? Math.min(most, view.age > PRESENCE.settles ? PRESENCE.later : 1) : 0;
         view.presence = wants > view.presence ? Math.min(wants, view.presence + dt / APPEARS) : Math.max(wants, view.presence - dt / GOES);
         if (view.presence <= 0) continue;
         view.age += dt;
