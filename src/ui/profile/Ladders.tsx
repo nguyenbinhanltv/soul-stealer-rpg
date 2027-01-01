@@ -3,24 +3,26 @@
  * next. The lobby, the open world and the arena show this one. What cannot be said this moment is said in its own part, and
  * the others go on. A ladder that the server does not have, or does not tell this page about, is not there at all.
  */
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { readRecords } from '../../engine/record';
 import { WAVES_PER_ZONE } from '../../game/config';
 import { accountTower, flags } from '../../flags';
 import type { Say } from '../../i18n';
 import { useT } from '../../i18n/useT';
 import type { ModeId } from '../../modes';
-import { placesOf, type Session, type Traveler } from '../../net/account';
+import { placesOf, wearHonour, type Session, type Traveler } from '../../net/account';
 import { belongsTo } from '../../net/tower';
 import { farther, farthestOf, type Farthest } from '../../tower/profile';
-import type { Ladder } from '../../world/ranks';
+import { foremostOf, honour, type Ladder } from '../../world/ranks';
+import { shownOf } from '../../world/terms';
 import { standingIn, termIn } from '../arena/standing';
-import { streamName, streams } from '../arena/streams';
+import { pickedTitle, pickTitle, streamName, streams } from '../arena/streams';
 import { Shut, whyNot, type Why } from '../boards/Shut';
 import { clock, countIn } from '../format';
 import { stageOf } from '../lobby/doors';
 import { nextOf, realmName } from '../lobby/realm';
 import { useSession } from '../lobby/useSession';
+import { Button } from '../parts/Button';
 import { Crest } from '../parts/Crest';
 import { Meter } from '../parts/Meter';
 import { seasonName } from '../parts/Season';
@@ -31,8 +33,9 @@ const outside = import.meta.env.VITE_WORLD === '1';
 /** Who climbs, as far as the ladder of the realms goes. */
 export type Climber = Pick<Traveler, 'xp' | 'passed' | 'calling'>;
 
-/** One ladder: where he is, a line about that, and how far the next rung is. `beside`: where he is in the season. */
-type Rung = { at: ReactNode; beside?: string; about?: string; way: string; ratio: number; next: string; then?: string };
+/** One ladder: where he is, a line about that, and how far the next rung is. `beside`: where he is in the season. `choice`: what
+ * he can do about it here. */
+type Rung = { at: ReactNode; beside?: string; about?: string; way: string; ratio: number; next: string; then?: string; choice?: ReactNode };
 
 function Rungs({ name, rung }: { name: string; rung: Rung | ReactNode }) {
   const one = rung && typeof rung === 'object' && 'ratio' in rung ? (rung as Rung) : undefined;
@@ -47,6 +50,7 @@ function Rungs({ name, rung }: { name: string; rung: Rung | ReactNode }) {
           <Meter label={one.way} value={one.ratio} text={one.next} className="meter--thin" />
           <p className="ladders__next">{one.next}</p>
           {one.then && <p className="ladders__about">{one.then}</p>}
+          {one.choice}
         </>
       ) : (
         (rung as ReactNode)
@@ -75,6 +79,31 @@ function floorsOf(t: Say, best: Farthest | null): Rung {
     ratio: (floor - behind) / WAVES_PER_ZONE,
     next: best ? t('ladders.nextLord', { floor: lord, n: lord - floor }) : t('ladders.firstLord', { floor: lord }),
   };
+}
+
+/** Of somebody with a title on both ladders, the one that is to stand beside the name. A title of a season before that stands
+ * there now makes room for it. */
+function TitleChoice({ mode, of, session, ask }: { mode: ModeId; of: Ladder; session: Session; ask(): void }) {
+  const t = useT(mode);
+  const [state, turn] = useState<'idle' | 'busy' | 'failed'>('idle');
+  const places = placesOf(session),
+    before = shownOf(session.season, places);
+  if (!streams.every((each) => honour(places[each], each))) return null;
+  const pick = async () => {
+    turn('busy');
+    const free = !before || (await wearHonour(null).then(() => true, () => false));
+    if (free) pickTitle(of);
+    turn(free ? 'idle' : 'failed');
+    if (free) ask();
+  };
+  return (
+    <>
+      <Button aria-pressed={!before && foremostOf(places, pickedTitle()) === of} sending={state === 'busy'} onClick={() => void pick()}>
+        {t('seasons.wear')}
+      </Button>
+      {state === 'failed' && <p role="alert">{t('lobby.refused')}</p>}
+    </>
+  );
 }
 
 /** `who`: the fighter as the open world has him this moment, where that is what is being played. */
@@ -133,6 +162,7 @@ export function Ladders({ mode, who }: { mode: ModeId; who?: Climber }) {
       way: t('ranked.rating'),
       ratio,
       next,
+      choice: session && <TitleChoice {...{ mode, of, session, ask }} />,
     };
   };
   // Until the account has answered, the open world cannot say whose floor it is.

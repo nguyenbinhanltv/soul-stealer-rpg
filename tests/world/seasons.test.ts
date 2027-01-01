@@ -58,7 +58,7 @@ const proven = (who: Somebody, wave: number, at: number, calling: Calling = 'swo
 const honoursOf = async (store: WorldStore, who: Somebody) => ((await store.seasons(holderOf(who))).honours ?? []).map(({ term, mode, title }) => `${mode} ${term}: ${title}`);
 
 describe.skipIf(!url)('two whole seasons', () => {
-  it('count for both modes by one calendar, close by themselves and leave a title', () =>
+  it('count for the Tower and both ladders by one calendar, close by themselves and leave a title', () =>
     isolated(
       async (current, _, db) => {
         const store = current(),
@@ -90,7 +90,7 @@ describe.skipIf(!url)('two whole seasons', () => {
         await climb(a, 28, now);
         await write(store, match(a, b));
         expect((await store.standing(a.id)).term).toBe(0);
-        expect(await store.seasons(holderOf(a))).toMatchObject({ bring: ['tower', 'arena'], terms: [{ number: 1 }, { number: 2 }] });
+        expect(await store.seasons(holderOf(a))).toMatchObject({ bring: ['tower', 'arena', 'even'], terms: [{ number: 1 }, { number: 2 }] });
         expect(await store.seasons(holderOf(a))).not.toHaveProperty('best');
 
         now = await at(FIRST + DAY);
@@ -98,7 +98,12 @@ describe.skipIf(!url)('two whole seasons', () => {
         await climb(a, 21, now + MINUTE, 'fist');
         await climb(b, 9, now);
         for (const other of others) await write(store, match(a, other));
+        // With equal numbers it is a ladder of its own, and five matches on both together are not enough for a title.
+        for (const other of others) await write(store, match(b, other, { even: true }));
+        for (const other of others.slice(0, 4)) await write(store, match(a, other, { even: true }));
         expect(await store.standing(a.id)).toMatchObject({ term: 1, played: 6 });
+        expect(await store.standing(a.id, 'even')).toMatchObject({ term: 1, played: 4 });
+        expect(await store.standing(b.id, 'even')).toMatchObject({ term: 1, played: 6 });
         const [high] = [(await store.standing(a.id)).rating];
         // The highest title counts, not the last one.
         await at(FIRST + 10 * DAY);
@@ -119,11 +124,12 @@ describe.skipIf(!url)('two whole seasons', () => {
         expect(lines('term', now)).toEqual(['Miên: 21', 'Sương: 10']);
         expect(lines('all', now)).toEqual(['Miên: 40', 'Sương: 39']);
         expect(await honoursOf(store, a)).toEqual(['tower 1: watch3', 'arena 1: river']);
-        expect(await honoursOf(store, b)).toEqual(['tower 1: watch1']);
+        expect(await honoursOf(store, b)).toEqual(['tower 1: watch1', 'even 1: step']);
         expect(await honoursOf(store, others[0])).toEqual([]);
 
         now = await at(two.begins + DAY);
         expect(await store.standing(a.id)).toMatchObject({ term: 2, rating: 1000, played: 0 });
+        expect(await store.standing(b.id, 'even')).toMatchObject({ term: 2, rating: 1000, played: 0 });
         expect(await store.seasons(holderOf(a))).not.toHaveProperty('best');
         await climb(a, 31, now);
         for (const other of others) await write(store, match(b, other));
@@ -131,10 +137,12 @@ describe.skipIf(!url)('two whole seasons', () => {
         const kept = await store.ranking('all', 0, a.id, 1);
         expect(kept).toMatchObject({ term: 1, total: 7, you: { played: 12 }, calendar: { terms: [{ number: 1 }, { number: 2 }] } });
         expect(kept).not.toHaveProperty('ends');
+        expect(await store.ranking('all', 0, b.id, 1, 'even')).toMatchObject({ term: 1, total: 8, you: { place: 1, played: 6 } });
+        expect(await store.ranking('all', 0, b.id, 2, 'even')).toMatchObject({ term: 2, total: 0 });
 
         now = await at(two.ends + 30 * WEEK);
         expect(await honoursOf(store, a)).toEqual(['tower 2: watch5', 'tower 1: watch3', 'arena 1: river']);
-        expect(await honoursOf(store, b)).toEqual(['arena 2: river', 'tower 1: watch1']);
+        expect(await honoursOf(store, b)).toEqual(['arena 2: river', 'tower 1: watch1', 'even 1: step']);
         expect(lines('term-1', now)).toEqual(['Miên: 21', 'Sương: 10']);
         // Nothing was taken from what they have in the open world.
         const ash = (await store.lookup(a.token))!.hero.ash;
@@ -226,7 +234,7 @@ describe.skipIf(!url)('what a season leaves', () => {
         await store().redeemRun(a.token, proven(a, 11, one.ends - 2));
         expect(await honoursOf(store(), a)).toEqual(['tower 1: watch3']);
         // Nobody has a season without an account, and floors below the first title bring none.
-        expect(await store().seasons()).toEqual({ now: expect.any(Number), bring: ['tower', 'arena'], terms: [{ number: 1, ...one }] });
+        expect(await store().seasons()).toEqual({ now: expect.any(Number), bring: ['tower', 'arena', 'even'], terms: [{ number: 1, ...one }] });
       },
       all,
       true,
@@ -356,7 +364,11 @@ describe.skipIf(!url)('over HTTP', () => {
         expect((await owner.read()).season.honours).toEqual([{ term: 1, mode: 'tower', title: 'watch1', off: true }]);
         await db.query("INSERT INTO world_term_honour(account,term,mode,title,reached) VALUES ($1,2,'tower','watch2',15)", [id]);
         expect((await owner.read()).season.honours).toEqual([{ term: 2, mode: 'tower', title: 'watch2' }, { term: 1, mode: 'tower', title: 'watch1', off: true }]);
-        for (const wrong of [{}, { wear: 5 }, { wear: 'tower' }]) expect((await owner.post(wrong, '/world/season')).status).toBe(400);
+        // One of the balanced ladder can be chosen like the others.
+        await db.query("INSERT INTO world_term_honour(account,term,mode,title,reached) VALUES ($1,2,'even','cliff',1210)", [id]);
+        expect(await owner.post({ wear: 'even-2' }, '/world/season')).toEqual({ status: 200, worn: 'even-2' });
+        expect((await owner.read()).season).toMatchObject({ worn: 'even-2', honours: [{ title: 'watch2' }, { mode: 'even', title: 'cliff' }, { title: 'watch1' }] });
+        for (const wrong of [{}, { wear: 5 }, { wear: 'tower' }, { wear: 'fair-2' }]) expect((await owner.post(wrong, '/world/season')).status).toBe(400);
         expect((await t.browser().post({ wear: null }, '/world/season')).status).toBe(401);
         expect((await owner.read('/world/ranks?board=all&page=0&term=1')).term).toBe(1);
         expect((await owner.read('/world/ranks?board=all&page=0&term=7')).term).toBe(1);
@@ -372,13 +384,15 @@ describe.skipIf(!url)('the order of the operator', () => {
       await setClock(db, FIRST - 3 * DAY);
       const [a, b] = [await linked(store(), db, 'Miên'), await linked(store(), db, 'Sương')];
       await write(store(), match(a, b));
+      const c = await linked(store(), db, 'Đông');
+      for (const other of [b, c]) await write(store(), match(a, other, { even: true }));
       expect(await season(db, [], on)).toEqual(['no season runs']);
       const shown = await season(db, ['begin', '2027-03-01'], on);
       expect(shown).toEqual([
         'season 1, "Mùa thứ nhất" / "Season One", to come',
         '  begins 2027-03-01 00:00 UTC (2027-03-01 07:00 in Vietnam)',
         '  ends   2027-04-26 00:00 UTC (2027-04-26 07:00 in Vietnam), after 56 days',
-        '  the trial of the ranking ends with it. The points of 2 fighters are wiped and cannot be had back',
+        '  the trial of the ranking ends with it. The points of 2 fighters on the ladder of the Open World and of 3 on the balanced one are wiped and cannot be had back',
         'nothing is written yet. The same with go at the end does it',
       ]);
       expect((await calendarOf(db)).terms).toEqual([]);
@@ -388,7 +402,9 @@ describe.skipIf(!url)('the order of the operator', () => {
       expect((await season(db, [], 'realm')).at(-1)).toMatch(/`season` is not switched on/);
       // `all` alone does not hold the Tower, and without the arena nobody plays for a place.
       expect((await season(db, [], 'all,account,season')).slice(-1)).toEqual(['`tower` is not switched on here, so no floor counts for a title']);
-      expect((await season(db, [], 'realm,account,tower,season')).slice(-1)).toEqual(['`ranked` is not switched on here, so there are no matches to get a title for']);
+      const balanced = '`ranked_even` is not switched on here, so there are none on the balanced ladder either';
+      expect((await season(db, [], 'realm,account,tower,season')).slice(-2)).toEqual(['`ranked` is not switched on here, so there are no matches to get a title for', balanced]);
+      expect((await season(db, [], 'realm,arena,ranked,account,tower,season')).slice(-1)).toEqual([balanced]);
     }, 'all,account', true));
 
   it('refuses an overlap, a time that is over and what it cannot read', () =>

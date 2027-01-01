@@ -429,7 +429,7 @@ export class WorldStore implements Readonly<Switches> {
   private told: { at: number; calendar: ReturnType<typeof calendarOf> } = { at: 0, calendar: Promise.resolve({ now: 0, terms: [] }) };
   /** The same for the page of somebody, with what they have got out of them. */
   seasons(me?: Holder) {
-    const bring = [this.tower && ('tower' as const), this.ranks && ('arena' as const)].filter((mode) => mode !== false);
+    const bring = [this.tower && ('tower' as const), this.ranks && ('arena' as const), this.fairs && ('even' as const)].filter((mode) => mode !== false);
     return this.run(() => seasonsOf(this.db, bring, me));
   }
   /** Shows one of the honours with the name, or none. Undefined for whoever is not signed in. */

@@ -115,8 +115,8 @@ async function open(which: Page, session?: () => Session, language: 'en' | 'vi' 
       await vi.dynamicImportSettled();
     });
   await settle();
-  const press = async (name: string) => {
-    await page.press(name);
+  const press = async (name: string, nth?: number) => {
+    await page.press(name, nth);
     await settle();
   };
   /** Opens the profile over the lobby, or closes it. */
@@ -476,6 +476,41 @@ it('marks the title that really stands beside the name, also when nobody has cho
   await lobby.leave();
 });
 
+it('lets whoever has a title on both ladders say which one stands beside the name', async () => {
+  at(FIRST + 20 * DAY);
+  const honours: Honour[] = [{ term: 1, mode: 'even', title: 'step' }];
+  let worn: string | undefined;
+  // That of the balanced ladder is the higher one.
+  const both = () => ({ ...owner, even: true, fair: { ...standing, rating: 1240 }, season: seasons({ honours, ...(worn && { worn }) }) }) as Session;
+  const { page, text, press, asked, leave } = await open('profile', both);
+  const pressed = () => page.each('BUTTON').flatMap((b) => b.attributes['aria-pressed'] ?? []);
+  const wear = (nth: number) => press('Show with my name', nth);
+  expect(text()).toContain('Stone Step, Season One');
+  // First come the two ladders, the balanced one before the other, and then what the seasons have left.
+  expect(pressed()).toEqual(['true', 'false', 'false']);
+  await wear(1);
+  expect(pressed()).toEqual(['false', 'true', 'false']);
+  expect(asked.filter((a) => a.includes('wear'))).toEqual([]);
+  // A title of a season before goes first, and makes room for the one that is chosen after it.
+  worn = 'even-1';
+  await wear(2);
+  expect(pressed()).toEqual(['false', 'false', 'true']);
+  worn = undefined;
+  await wear(0);
+  expect(asked).toContain('/world/season {"wear":null}');
+  expect(pressed()).toEqual(['true', 'false', 'false']);
+  await wear(1);
+  await leave();
+  const lobby = await open('lobby', both);
+  expect(lobby.text()).toContain('Brook');
+  expect(lobby.text()).not.toContain('Cliff');
+  await lobby.leave();
+  // With a title on one ladder alone there is nothing to choose.
+  const single = await open('profile', () => ({ ...both(), fair: { ...standing, rating: 1000, played: 0 }, season: seasons() }) as Session);
+  expect(single.text()).not.toContain('Show with my name');
+  await single.leave();
+});
+
 it('gives a watch of the night for every five floors from the tenth on, and shows one title at a time', () => {
   expect([9, 10, 14, 15, 20, 25, 29, 30, 99].map(watchAt)).toEqual([undefined, 'watch1', 'watch1', 'watch2', 'watch3', 'watch4', 'watch4', 'watch5', 'watch5']);
   const honours: Seasons['honours'] = [{ term: 2, mode: 'tower', title: 'watch2' }, { term: 1, mode: 'arena', title: 'sea' }];
@@ -487,4 +522,10 @@ it('gives a watch of the night for every five floors from the tenth on, and show
   expect(shown(seasons({ honours, worn: 'arena-1' }), { own: standing })).toBe('sea');
   expect(shown(seasons({ honours: honours.map((it) => ({ ...it, off: true })) }))).toBeUndefined();
   expect(honours!.map(markOf)).toEqual(['tower-2', 'arena-1']);
+  // Of two titles that are as high it is the one of the own strength, unless its owner says otherwise.
+  const places = { own: standing, even: standing };
+  expect([shown(undefined, places), shown(undefined, places, 'even'), shown(undefined, places, 'own')]).toEqual(['brook', 'step', 'brook']);
+  expect(shown(undefined, { own: standing, even: { ...standing, rating: 1400 } })).toBe('range');
+  // Whoever has lost the one that they chose is not left without any.
+  expect(shown(undefined, { own: standing, even: { ...standing, played: 0 } }, 'even')).toBe('brook');
 });

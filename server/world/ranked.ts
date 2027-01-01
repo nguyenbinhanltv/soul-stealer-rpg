@@ -34,7 +34,7 @@ import { leftToday } from './rewards';
 /** Where each ladder is kept, and its matches beside it. They are tables of their own because a release from before the second
  * ladder reads and writes the first one without asking which it is. */
 const tables: Record<Ladder, string> = { own: 'world_rank', even: 'world_rank_even' };
-const matches = (of: Ladder) => tables[of] + '_match';
+export const matchesOf = (of: Ladder) => tables[of] + '_match';
 const ladder = (of: Ladder) => `
 CREATE TABLE IF NOT EXISTS ${tables[of]}(
   fighter uuid NOT NULL REFERENCES world_character(id), term integer NOT NULL CHECK (term>=0),
@@ -45,14 +45,14 @@ CREATE TABLE IF NOT EXISTS ${tables[of]}(
 CREATE INDEX IF NOT EXISTS ${tables[of]}_board ON ${tables[of]}(term,board,rating DESC,at,fighter);
 -- One line for each side of a match that was for the place. \`why\` says why it did not count. \`left_it\` is whoever gave it
 -- up, also before it had begun: then there is no result, only this one has a line, and it says 'unfought'.
-CREATE TABLE IF NOT EXISTS ${matches(of)}(
+CREATE TABLE IF NOT EXISTS ${matchesOf(of)}(
   match uuid NOT NULL, fighter uuid NOT NULL REFERENCES world_character(id), account uuid,
   opponent uuid NOT NULL, opposed uuid, term integer, calling text NOT NULL, why text,
   rating_before integer NOT NULL, rating_after integer NOT NULL, left_it boolean NOT NULL DEFAULT false,
   at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(match,fighter)
 );
-CREATE INDEX IF NOT EXISTS ${tables[of]}_matches ON ${matches(of)}(fighter,at);
-CREATE INDEX IF NOT EXISTS ${tables[of]}_accounts ON ${matches(of)}(account,at) WHERE account IS NOT NULL;`;
+CREATE INDEX IF NOT EXISTS ${tables[of]}_matches ON ${matchesOf(of)}(fighter,at);
+CREATE INDEX IF NOT EXISTS ${tables[of]}_accounts ON ${matchesOf(of)}(account,at) WHERE account IS NOT NULL;`;
 
 /** Version 9 of the tables, only added to what is there. They know a fighter by the number and never by the name.
  * `world_rank_term` is the calendar of the Tower too (terms.ts), and an operator writes it: the server starts no term and
@@ -137,7 +137,7 @@ export async function standingOf(db: Client, id: string, of: Ladder): Promise<St
     rows: [leaves],
   } = await db.query<{ n: number; last: number | null }>(
     `SELECT count(*)::int AS n,${ms('max(at)')} AS last FROM (${ladders
-      .map((l) => `SELECT at FROM ${matches(l)} WHERE fighter=$1 AND left_it AND at>${recent}`)
+      .map((l) => `SELECT at FROM ${matchesOf(l)} WHERE fighter=$1 AND left_it AND at>${recent}`)
       .join(' UNION ALL ')}) AS gone`,
     [id],
   );
@@ -182,7 +182,7 @@ async function met(db: Client, of: Ladder, [a, b]: [string, string], accounts: M
   const {
     rows: [{ n }],
   } = await db.query<{ n: number }>(
-    `SELECT count(DISTINCT match)::int AS n FROM ${matches(of)}
+    `SELECT count(DISTINCT match)::int AS n FROM ${matchesOf(of)}
      WHERE why IS NULL AND at>${recent}
       AND (fighter=$1 OR account=$2) AND (opponent=$3 OR opposed=$4)`,
     [a, accounts.get(a) ?? null, b, accounts.get(b) ?? null],
@@ -263,7 +263,7 @@ export async function judge(db: Client, m: Match): Promise<Map<string, Verdict>>
 }
 const write = (db: Client, of: Ladder, lines: object[]) =>
   db.query(
-    `INSERT INTO ${matches(of)}(match,fighter,account,opponent,opposed,term,calling,why,rating_before,rating_after,left_it)
+    `INSERT INTO ${matchesOf(of)}(match,fighter,account,opponent,opposed,term,calling,why,rating_before,rating_after,left_it)
      SELECT match,fighter,account,opponent,opposed,term,calling,why,rating_before,rating_after,left_it
      FROM jsonb_to_recordset($1::jsonb) AS q(match uuid,fighter uuid,account uuid,opponent uuid,opposed uuid,term int,
       calling text,why text,rating_before int,rating_after int,left_it boolean) ON CONFLICT DO NOTHING`,
@@ -336,14 +336,14 @@ export async function boardOf(
 }
 
 /** Everything in here that hangs on the number of a fighter. */
-const theirs = [...ladders.flatMap((of) => [tables[of], matches(of)]), 'world_arena_guest', 'world_browser'];
-/** How many stand on either ladder of the trial, which the first term wipes. */
+const theirs = [...ladders.flatMap((of) => [tables[of], matchesOf(of)]), 'world_arena_guest', 'world_browser'];
+/** How many stand on each ladder of the trial, which the first term wipes. */
 export const onTrial = async (db: Client) =>
   (
-    await db.query<{ n: number }>(
-      `SELECT count(*)::int AS n FROM (${ladders.map((of) => `SELECT fighter FROM ${tables[of]} WHERE term=0`).join(' UNION ')}) AS those`,
+    await db.query<Record<Ladder, number>>(
+      `SELECT ${ladders.map((of) => `(SELECT count(DISTINCT fighter)::int FROM ${tables[of]} WHERE term=0) AS ${of}`).join(',')}`,
     )
-  ).rows[0].n;
+  ).rows[0];
 /** The points of the trial end with it. A release from before these tables does not know of them when it erases somebody, and
  * marks them as finished all the same, so whoever is erased and still in here is taken out now. */
 export async function tidyRanks(db: Client) {
@@ -359,5 +359,5 @@ export async function tidyRanks(db: Client) {
 /** Whoever is erased stands on no board. The others keep their own lines, with a number that leads to nobody. */
 export async function forgetRank(db: Client, id: string) {
   for (const table of theirs) await db.query(`DELETE FROM ${table} WHERE fighter=$1`, [id]);
-  for (const of of ladders) await db.query(`UPDATE ${matches(of)} SET opposed=NULL WHERE opponent=$1`, [id]);
+  for (const of of ladders) await db.query(`UPDATE ${matchesOf(of)} SET opposed=NULL WHERE opponent=$1`, [id]);
 }

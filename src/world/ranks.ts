@@ -186,11 +186,16 @@ export function honour(s?: Pick<Standing, 'rating' | 'played' | 'former'>, of: L
   return s.former === undefined ? undefined : titleAt(s.former, of);
 }
 const stepOf = (title?: Title) => (title ? ladders.map((of) => titlesOf[of].findIndex(({ id }) => id === title)).find((i) => i >= 0)! : -1);
-/** What stands beside the name and around the portrait, where there is room for one: the higher of the two, and of two that are
- * as high the one of somebody's own strength. */
-export function foremost({ own, even }: Standings): Title | undefined {
-  const [mine, fair] = [honour(own), honour(even, 'even')];
-  return stepOf(fair) > stepOf(mine) ? fair : mine;
+/** On which ladder the title is that stands beside the name and around the portrait, where there is room for one: the ladder that
+ * its owner has picked, or else the one where theirs is higher, and of two that are as high that of their own strength. */
+export function foremostOf(places: Standings, picked?: Ladder): Ladder | undefined {
+  const [mine, fair] = ladders.map((of) => stepOf(honour(places[of], of)));
+  if (Math.min(mine, fair) >= 0 && picked) return picked;
+  return Math.max(mine, fair) < 0 ? undefined : fair > mine ? 'even' : 'own';
+}
+export function foremost(places: Standings, picked?: Ladder): Title | undefined {
+  const of = foremostOf(places, picked);
+  return of && honour(places[of], of);
 }
 /** What stands there in a match: the title of its ladder, as long as there is that ladder. */
 export const titleIn = (places: Standings = {}, even?: boolean) => {

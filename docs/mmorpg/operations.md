@@ -352,12 +352,13 @@ Tháp và Võ Đài chung một lịch mùa. Luật nằm ở [trang riêng](sea
 kubectl -n indie-game-libraries exec deploy/soul-stealer-rpg-world -c world -- node world.mjs --season begin 2027-03-01
 ```
 
-Lệnh chỉ nói nó sẽ làm gì. Đọc lại ngày, rồi chạy đúng lệnh đó thêm `go` ở cuối thì mới ghi:
+Lệnh chỉ nói nó sẽ làm gì. Đọc lại ngày, rồi chạy đúng lệnh đó thêm `go` ở cuối thì mới ghi. Số người dưới đây chỉ là ví dụ:
 
 ```text
 season 1, "Mùa thứ nhất" / "Season One", to come
   begins 2027-03-01 00:00 UTC (2027-03-01 07:00 in Vietnam)
   ends   2027-04-26 00:00 UTC (2027-04-26 07:00 in Vietnam), after 56 days
+  the trial of the ranking ends with it. The points of 41 fighters on the ladder of the Open World and of 67 on the balanced one are wiped and cannot be had back
 nothing is written yet. The same with go at the end does it
 ```
 
@@ -371,13 +372,13 @@ nothing is written yet. The same with go at the end does it
 
 - **Lúc** là một ngày, tính từ 0 giờ UTC như tuần của bảng xếp hạng, hoặc một thời điểm có múi giờ: `2027-03-01T20:00+07:00`. Nên bắt đầu vào thứ hai, lệnh nhắc nếu không phải.
 - Lệnh từ chối hai mùa chồng lên nhau, và từ chối mọi lúc cách hiện tại chưa tới mười phút, để bảng xếp hạng kịp hỏi. Mùa sau được bắt đầu đúng lúc mùa trước kết thúc.
-- **Mở mùa đầu tiên xóa điểm chạy thử của đấu hạng.** Lệnh ghi có bao nhiêu người. Sao lưu trước.
+- **Mở mùa đầu tiên xóa điểm chạy thử của đấu hạng, ở cả hai luồng.** Lệnh ghi có bao nhiêu người ở mỗi luồng. Sao lưu trước.
 - Trên máy phát triển, đặt `WORLD_DB` rồi thay `node world.mjs` bằng `node artifacts/world/main.mjs`.
 
 **Trước khi mở mùa đầu tiên:**
 
-1. Thêm `season` vào `WORLD_FEATURES`, cùng với `account`. Danh hiệu của Tháp cần thêm `tower`, danh hiệu của Võ Đài cần thêm `ranked` (`all` đã gồm). Khởi động lại. Trang cũng phải bật cờ `tower` trong `src/flags.ts` (đã bật từ 31/12/2026): thiếu nó thì trang không gửi lượt nào của Tháp vào tài khoản, nên không ai có danh hiệu của Tháp.
-2. Đặt mùa bằng lệnh trên. Lệnh nhắc nếu thiếu `season`, `tower` hoặc `ranked`. Nó không thấy được cờ của trang.
+1. Thêm `season` vào `WORLD_FEATURES`, cùng với `account`. Danh hiệu của Tháp cần thêm `tower`, danh hiệu của Võ Đài cần thêm `ranked`, và `ranked_even` cho luồng Cân bằng (`all` đã gồm cả hai). Khởi động lại. Trang cũng phải bật cờ `tower` trong `src/flags.ts` (đã bật từ 31/12/2026): thiếu nó thì trang không gửi lượt nào của Tháp vào tài khoản, nên không ai có danh hiệu của Tháp.
+2. Đặt mùa bằng lệnh trên. Lệnh nhắc nếu thiếu `season`, `tower`, `ranked` hoặc `ranked_even`. Nó không thấy được cờ của trang.
 3. Xem bảng xếp hạng đã nghe chưa: `curl https://soul-stealer.alandev.io.vn/api/healthz` có `seasons` với `known` từ 1, `shown: true` và `heard` trong vòng vài phút. `null` là chưa từng hỏi được, xem `WORLD_URL` của container `board`.
 
 **Dữ liệu.** CSDL lên **phiên bản 12** ở lần khởi động đầu tiên, dù cờ tắt hay bật: thêm một cột cho `world_rank_term` và hai bảng trống. Tệp của bảng xếp hạng có thêm hai bảng. Bản trước mở được cả hai.

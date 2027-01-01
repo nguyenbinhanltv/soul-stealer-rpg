@@ -335,7 +335,7 @@ export function answer({
       if (tasks) return answerTasks(true);
       if (season) {
         const { wear } = JSON.parse(raw) ?? {};
-        if (wear !== null && (typeof wear !== 'string' || !/^(tower|arena)-[1-9]\d{0,5}$/.test(wear))) return reply({}, 400);
+        if (wear !== null && (typeof wear !== 'string' || !/^(tower|arena|even)-[1-9]\d{0,5}$/.test(wear))) return reply({}, 400);
         return (await reads.run(() => store.wear(cookie(req), wear))) ? reply({ worn: wear }) : reply({}, 401);
       }
       const { name, invite, action, code, set, device, attempt, calling, body, arena } = JSON.parse(raw) ?? {},

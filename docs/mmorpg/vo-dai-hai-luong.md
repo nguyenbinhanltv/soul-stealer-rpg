@@ -325,6 +325,7 @@ Mỗi chặng là một PR, phát hành được ngay cả khi chưa mở cờ. 
 - **Xong khi:** hai mùa giả chạy trọn với cả hai luồng và Tháp. Hỏi mười lần vẫn chỉ nhận một danh hiệu.
 - **Kiểm tra:** `tests/world/seasons.test.ts`, `tests/seasonsPage.test.ts`, `scripts/verify/world-seasons.mjs`.
 - **Rủi ro:** trao nhầm danh hiệu. **Tắt:** bỏ `season`.
+- **Trạng thái, 1/1/2027:** xong, cờ đóng, chưa mùa nào bắt đầu. Mỗi mùa để lại tối đa ba danh hiệu, luồng nào tính luồng đó. Lệnh mở mùa ghi số người mất điểm ở từng luồng. Lựa chọn danh hiệu đang giữ nằm trong trình duyệt, không theo tài khoản: chỉ chính người đó thấy nó, và làm vậy thì không phải thêm cột nào vào CSDL.
 
 ### Chặng 7. Mở trên trang thật
 

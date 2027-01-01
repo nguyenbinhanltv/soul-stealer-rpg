@@ -1,8 +1,9 @@
 import type { Client } from 'pg';
 import type { Calling } from '../../src/world/callings';
-import { early } from '../../src/world/ranks';
+import { early, type Ladder } from '../../src/world/ranks';
 import { honourFor, isHonour, markOf, type Deed, type Honour, type Seasons } from '../../src/world/terms';
 import type { Receipt } from '../receipt';
+import { matchesOf } from './ranked';
 import { latestAt, termAt, type Term, type TermName } from '../terms';
 
 /** The number of these tables, only added to what is there. `world_rank_term` is the calendar of the Tower and of the arena
@@ -51,13 +52,14 @@ export async function climb(db: Client, account: string, { wave, points, time, a
 
 /** What somebody has reached in the seasons that are over and has nothing for yet, or something lower: a receipt can come
  * days after the end. A title of the arena needs as many matches as it does there. */
+const fought = (mode: Deed, of: Ladder) => `
+  UNION ALL SELECT term,'${mode}',max(rating_after) FROM (
+    SELECT term,rating_after,row_number() OVER (PARTITION BY term ORDER BY at,match) AS played
+    FROM ${matchesOf(of)} WHERE fighter=$2 AND why IS NULL AND term>0) m
+  WHERE played>=${early.matches} GROUP BY term`;
 const due = `
 WITH best AS (
-  SELECT term,'tower' AS mode,max(wave) AS reached FROM world_term_climb WHERE account=$1 GROUP BY term
-  UNION ALL SELECT term,'arena',max(rating_after) FROM (
-    SELECT term,rating_after,row_number() OVER (PARTITION BY term ORDER BY at,match) AS played
-    FROM world_rank_match WHERE fighter=$2 AND why IS NULL AND term>0) m
-  WHERE played>=${early.matches} GROUP BY term)
+  SELECT term,'tower' AS mode,max(wave) AS reached FROM world_term_climb WHERE account=$1 GROUP BY term${fought('arena', 'own')}${fought('even', 'even')})
 SELECT best.term,best.mode,reached FROM best JOIN world_rank_term t ON t.number=best.term AND t.ends<=now()
 WHERE NOT EXISTS (SELECT 1 FROM world_term_honour h
   WHERE h.account=$1 AND h.term=best.term AND h.mode=best.mode AND h.reached>=best.reached)`;
@@ -93,7 +95,7 @@ export async function seasonsOf(db: Client, bring: Deed[], me?: { id: string; fi
     [me.id, latest ?? null],
   );
   const { rows } = await db.query<{ term: number; mode: string; title: string; worn: boolean | null }>(
-    'SELECT term,mode,title,worn FROM world_term_honour WHERE account=$1 ORDER BY term DESC,mode DESC',
+    "SELECT term,mode,title,worn FROM world_term_honour WHERE account=$1 ORDER BY term DESC,array_position(ARRAY['tower','arena','even'],mode)",
     [me.id],
   );
   const worn = rows.find((r) => r.worn && isHonour(r)),

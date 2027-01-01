@@ -13,7 +13,7 @@ import { MODES, type ModeId } from '../../modes';
 import { answered, askSession, placesOf, type Answer, type Session } from '../../net/account';
 import { shown } from '../../world/terms';
 import { titled } from '../arena/standing';
-import { keepStream, lastStream } from '../arena/streams';
+import { keepStream, lastStream, pickedTitle } from '../arena/streams';
 import { GROUPS, type Group } from '../hub/way';
 import { useFocusWhen } from '../hooks';
 import { Key } from '../parts/Button';
@@ -99,7 +99,7 @@ function Who({ t, known: { reach, session }, ways }: { t: Say; known: Known; way
   if (reach === 'away')
     return (
       <div className="lobby__who">
-        <Coin calling={session?.fighter?.calling} body={session?.fighter?.body} title={shown(session?.season, placesOf(session))} />
+        <Coin calling={session?.fighter?.calling} body={session?.fighter?.body} title={shown(session?.season, placesOf(session), pickedTitle())} />
         <div>
           <p className="lobby__self">{t(navigator.onLine ? 'lobby.unreached' : 'lobby.offline')}</p>
           <button type="button" className="lobby__link" onClick={ways.ask}>
@@ -111,7 +111,7 @@ function Who({ t, known: { reach, session }, ways }: { t: Say; known: Known; way
   if (!session) return null;
   const { name, account, provider, fighter, leaving } = session;
   const at = fighter && stageOf(fighter),
-    title = shown(session.season, placesOf(session));
+    title = shown(session.season, placesOf(session), pickedTitle());
   const look = account !== undefined && (unsettled(session) || worthALook(session));
   // A character that is to be deleted cannot be given to an account, and where nobody can sign in there is no button for it.
   if (account === null && provider && !look)
