@@ -20,7 +20,7 @@ const broken = [];
 async function look(size, language, calling) {
   const [width, height] = size.split('x').map(Number), touch = Math.min(width, height) < 500, name = `${size}-${language}-${calling}`;
   const page = await (await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, locale: 'en-GB' })).newPage();
-  page.setDefaultTimeout(60000);
+  page.setDefaultTimeout(90000);
   page.on('pageerror', (e) => broken.push(e.message));
   await page.addInitScript(([language, calling]) => {
     localStorage.setItem('hon-kiem.settings', JSON.stringify({ version: 1, chosen: { language, quality: 'low', sound: 'off', looks: false } }));
@@ -98,7 +98,9 @@ async function look(size, language, calling) {
   return { name, touch, seen, hinted, roar };
 }
 
-const all = await Promise.all([look('1280x720', 'en', 'sword'), look('844x390', 'vi', 'fist'), look('568x320', 'vi', 'seal'), look('390x844', 'en', 'sword')]);
+// Two at a time: four pictures at once are too much for a machine that has other work.
+const all = [];
+for (const pair of [[['1280x720', 'en', 'sword'], ['844x390', 'vi', 'fist']], [['568x320', 'vi', 'seal'], ['390x844', 'en', 'sword']]]) all.push(...(await Promise.all(pair.map((of) => look(...of)))));
 await browser.close();
 await new Promise((done) => server.httpServer.close(done));
 assert.deepEqual(broken, []);
