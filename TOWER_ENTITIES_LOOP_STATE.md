@@ -77,7 +77,7 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | warden | 8.5 | 9 | 8.8 | 9 | 8.5 | 7.8 | **8.8** | Roof of a lantern printed where he lands and calls; during the barrage it is half hidden under him |
 | rival | 9 | 8.5 | 8.5 | 9 | 8.5 | 7.3 | **8.7** | Lining of the coat still a little pale from one side; all blows of both phases seen |
 | dragon | 8.5 | 8.5 | 8.5 | 9 | 8 | 7.9 | **8.5** | The coil closes with little more than a ring; mane from behind is a few slabs |
-| giant | 9 | 8.5 | 8.7 | 8.7 | 8 | 8.3 | **8.6** | Ink thinner on snow at low quality; palm, clap and cage keep the effects they had |
+| giant | 9 | 8.5 | 8.9 | 8.9 | 8 | 8.3 | **8.7** | Seal of the hand, seam of the palms; gnaw not seen yet |
 | fox | 8.7 | 8.7 | 8.6 | 8.8 | 8 | 7.8 | **8.6** | Nine simulated tails cost more than any other foe; lash and fires keep their old clips |
 | paper mill: marten, brush, painter | 9 | 8.6 | 8.7 | 9 | 9 | 7.9 | **8.9** | The brush of the painter still passes through the sleeve at the lowest point |
 | kiln: fan, beetle, potter | 9 | 8.5 | 8.8 | 9 | 9 | 7.9 | **8.9** | The fan bearer is small beside the flames |
@@ -88,8 +88,10 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 
 Lords and frequent foes first, then the lowest score.
 
-1. Blows that no round has looked at yet: dragon coil, jets and bite; giant palm, clap, gnaw and cage; fox fires and maze; toad tongue and croak; the warden's arts of the other seasons. Judge them, mend what is below 8.5
-2. dragon: the coil closes with little more than a ring
+1. dragon: where the bite closes there is a small flash and a ring, and nothing that says teeth (8)
+2. fox: judge fires and maze
+3. giant: gnaw has not been seen yet
+4. warden: arts of summer, autumn and winter
 
 ## Notes for whoever goes on
 
@@ -457,3 +459,21 @@ Lords and frequent foes first, then the lowest score.
 **Numbers.** Ten seconds of a fight in the second phase, high: 94 draw calls (P95 97, most 109), 1,186,117 triangles, 156 programs, 178.9 MB, as before. P50 11.2 ms against 9.9 before, with other programs at work: not told apart from noise.
 
 **Not seen.** His arts of summer, autumn and winter.
+
+### 23 · giant: the hand that seals, the palms that meet (effect)
+
+**Weakness.** His palm is as large as a cart and left the same web of cracks as the fist of a brute. Where both palms met, a flash went off and then there was nothing at all.
+
+**Research.** A hand dipped in ink and laid on paper is the oldest of all signatures. What makes it readable is that it is exactly this hand, so the print has to come from the bones themselves and not from a picture. A dry stroke that is straight and narrow is only a few hairs: on stone nobody sees it, while the wet one is solid. And as long as its light is fresh, ink looks brown; the light has to be gone after a tenth of a second.
+
+**What changed.** `handprints.ts`. The model tells where all twenty joints of either hand are (`GiantAnchors.hands`), and with the blow each bone is printed where it lies. Ink runs on from each fingertip, drops and dust shoot out between the fingers, the stone bursts from each fingertip on. While he lies there the hand hides the print; he lifts it, and there it is, for 6.5 seconds in all. Clap: one broad seam and two beside it out at both ends, and the ink between the palms flies off with them. The plain ring and the web are left out for both.
+
+**Files.** `src/render/vfx/handprints.ts` (new), `src/render/actors/knuckles.ts` (new), `actors/giant.ts`, `contracts.ts`, `GameApp.ts`, `lords/giant.ts` (room for the joints), `scars.ts`, `impacts.ts`, `index.ts`. Behind `savage`.
+
+**Seen.** Clap, palm and second palm in spring high and winter low, up to 170 ticks after the blow. On water there is a splash and no print.
+
+**Numbers.** Ten seconds of a fight, second phase, high: 94 draw calls (P95 100, most 110), 1,247,446 triangles, 156 programs, 178.8 MB. Frame time in turns with the change and without: P50 10.0 and 9.9 ms against 9.9 and 9.6 ms, with the processor at 100 % from other programs. Low: 58 calls, 498,356 triangles, 115 MB.
+
+**Also judged, and left as they are.** Giant: dig, spit, the cage of ribs. Dragon: coil (its body is the ring, and the water stands up round it) and jets. Toad: it has no other blow than its leap.
+
+**Not seen.** His bite (gnaw): he did not choose it in seventy seconds.

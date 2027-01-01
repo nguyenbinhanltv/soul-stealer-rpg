@@ -15,10 +15,12 @@ import { placeOf } from './brush';
 import { DAIS } from './ground';
 import type { Kit } from './kit';
 import { CRACKS_GLSL } from './marks';
+import { rand } from './math';
 import { landerAt } from './lanterns';
 import { leaperAt, legsOf } from './pounces';
 import { rakes } from './rakes';
 import { COLORS, effectMaterial, ORDER } from './shading';
+import { fingersOf, layerAt } from './handprints';
 import { fistsOf, slammerAt } from './slabs';
 import { swingOf } from './swings';
 import { flags } from '../../flags';
@@ -390,8 +392,25 @@ export function createScars(kit: Kit): SceneSystem {
     }
   };
 
-  /** Two fists leave two pits, and from each the stone splits on ahead. Whether it was they, or the feet of a lantern. */
+  /** Under the hand of Vạn Cốt the stone bursts from every fingertip on, and where his palms meet it splits along the seam. */
+  const sealed = ({ x, z, radius }: Event<'groundImpact'>, { giant }: Readonly<SimState>, blow: 'palm' | 'clap') => {
+    const crack = (from: number, way: number, size: number, wide: number, fx = x, fz = z) =>
+      leave({ kind: 'cut', x: fx + Math.sin(way) * (from + size), z: fz + Math.cos(way) * (from + size), yaw: way, size, angle: rand(-0.12, 0.12), wide, drawn: 0.09, tint: COLORS.hostile, glow: 1 });
+    if (!giant) return;
+    if (blow === 'clap') for (const way of [1, -1]) crack(0.25, giant.along + (way * Math.PI) / 2, radius * 0.95, 0.1);
+    else {
+      leave({ kind: 'web', x, z, yaw: 0, size: radius * 0.42, wide: 0.06, tint: COLORS.hostile, glow: 1 });
+      fingersOf(ctx.giant.hands[giant.side === 1 ? 0 : 1], (tip, heading) => crack(0.1, heading, radius * rand(0.24, 0.34), 0.075, tip.x, tip.z));
+    }
+  };
+
+  /** Two fists leave two pits, and from each the stone splits on ahead. Whether it was they, the feet of a lantern or the hands of a giant. */
   const pounded = (e: Event<'groundImpact'>, sim: Readonly<SimState>): boolean => {
+    const laid = layerAt(e, sim);
+    if (laid) {
+      sealed(e, sim, laid);
+      return true;
+    }
     const lander = landerAt(e, sim);
     if (lander) trodden(e, lander);
     const foe = slammerAt(e, sim);

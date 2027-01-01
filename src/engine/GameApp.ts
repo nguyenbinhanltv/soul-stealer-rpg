@@ -56,6 +56,7 @@ import { bodyOf, type BodyId } from '../world/bodies';
 import { callsBell } from '../render/beckons';
 import { Sight, threatsOf, waysTo } from '../render/beyond';
 import { CameraRig } from '../render/camera';
+import { boneHands } from '../render/actors/knuckles';
 import { foxAnchors } from '../render/actors/tails';
 import type { FrameInfo, PlayerAnchors, QualityLevel, RenderContext, SceneSystem } from '../render/contracts';
 import { Environment } from '../render/environment';
@@ -479,7 +480,7 @@ export class GameApp implements GameCommands {
       }
       this.assets = assets;
       const { renderer, scene, camera, env, anchors } = this;
-      const ctx: RenderContext = { self: this.self, renderer, scene, camera, env, anchors, dragon: { present: false, mouth: new Vector3(), spine: [] }, giant: { present: false, mouth: new Vector3(), brow: new Vector3(), heart: new Vector3(), palms: [new Vector3(), new Vector3()], splashes: [] }, fox: foxAnchors(), stages: { own: new Stage(), rival: new Stage() }, meter: this.meter, panels: [], assets, quality: settingsFor(this.settings.quality, window.devicePixelRatio, this.governor.given), ...(flags.tower_layers && { lens: new TowerLens() }) };
+      const ctx: RenderContext = { self: this.self, renderer, scene, camera, env, anchors, dragon: { present: false, mouth: new Vector3(), spine: [] }, giant: { present: false, mouth: new Vector3(), brow: new Vector3(), heart: new Vector3(), palms: [new Vector3(), new Vector3()], hands: boneHands(), splashes: [] }, fox: foxAnchors(), stages: { own: new Stage(), rival: new Stage() }, meter: this.meter, panels: [], assets, quality: settingsFor(this.settings.quality, window.devicePixelRatio, this.governor.given), ...(flags.tower_layers && { lens: new TowerLens() }) };
       this.post.slips = !!ctx.lens;
       ctx.waitingFor = name => {
         const { state } = this.sim;
