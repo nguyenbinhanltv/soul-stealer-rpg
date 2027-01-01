@@ -21,7 +21,7 @@ import { Halves } from './halves';
 import { HAT, outfitOf, scarfOf } from './outfit';
 import { RoninMotion, SLASHES, type Act, type Clip } from './roninMotion';
 import { dampAngle, turnBetween } from './turns';
-import { inked } from './weld';
+import { inked } from './hides';
 
 /** What is left of his colours: blue-black cloth, straw like charcoal, and steel that still catches the light. */
 const INKED = new Color(0.12, 0.1, 0.14);

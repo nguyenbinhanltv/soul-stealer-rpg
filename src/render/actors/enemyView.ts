@@ -1,7 +1,6 @@
 /** One enemy on screen. The simulation says what it does; this finds the clip, the glow and the way to die that go with it. */
 import { Color, MathUtils, Vector3, type AnimationClip, type MeshStandardMaterial, type Object3D } from 'three';
 import { ELITE, ENEMIES, LAST, TOSS } from '../../game/config';
-import { flags } from '../../flags';
 import type { AttackId, EnemyAnim, EnemyKind, EnemyState } from '../../game/types';
 import type { FrameInfo, RenderContext } from '../contracts';
 import { SOUL_COLOR, TRAIT_COLORS } from '../palette';
@@ -15,6 +14,7 @@ import { Halves } from './halves';
 import { Motion } from './motion';
 import { strideOf } from './stride';
 import { dampAngle } from './turns';
+import { dressed } from './hides';
 import { RIM, type Rims } from './weld';
 import { familyOf, woundable, Wounds, type Fabric } from './wounds';
 
@@ -118,12 +118,8 @@ const KNEELS = 0.72;
 /** Share of a shade that is always smouldering. */
 const TATTERED = 0.16;
 
-/** What is more than plain cloth, skin and light on some of them, see weld.ts. */
-const SAVAGE: Partial<Record<CrowdKind, Partial<Rims>>> = { mada: { hair: 0.14 }, toad: { hide: 0.85, eyes: 1 }, kasa: { eyes: 1 } };
-
 /** The body of a kind, which others may borrow. */
-export const shapeOf = (ctx: Pick<RenderContext, 'assets'>, kind: CrowdKind) =>
-  new Shape(ctx.assets, kind, { ...RIMS, ...(familyOf(kind) === 'pierce' && { M_Cloth: PAPER }), ...(flags.savage && SAVAGE[kind]) });
+export const shapeOf = (ctx: Pick<RenderContext, 'assets'>, kind: CrowdKind) => new Shape(ctx.assets, kind, dressed(kind, familyOf(kind) === 'pierce' ? { ...RIMS, M_Cloth: PAPER } : RIMS));
 
 /** What all enemies of one kind share. */
 export class Species {
