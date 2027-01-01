@@ -3,6 +3,7 @@
  * sides, how it is struck, reels and dies, and a dense wave with what that costs. Needs a build of the page.
  *   node scripts/verify/tower-foes.mjs --kinds husk,brute [--what attacks,body,falls,elites,crafts,wave,leaks] [--web dist] [--name before-] [--try=-flag] [--season winter] [--quality high] [--attacks slam]
  * `crafts` takes the foes of the four workshops by their role, as in --kinds marten,painter,jester-elite --what crafts.
+ * There --stand 0,6 says where the ronin is, and --then 0,-5.5 where they go as soon as the blow has fallen.
  * With --after 2,5,9 an attack is shown that many ticks after it was let go, and larger; --yaw turns the near view.
  * Contact sheets and numbers are left in artifacts/tower-foes. */
 import assert from 'node:assert/strict';
@@ -15,7 +16,7 @@ const text = (value) => ({ type: 'string', default: value });
 const { values } = parseArgs({
   options: {
     ...{ kinds: text('husk'), what: text('attacks'), web: text('dist'), name: text(''), try: text(''), season: text('spring') },
-    ...{ quality: text('high'), attacks: text(''), seconds: text('40'), out: text('artifacts/tower-foes'), pages: text('1'), size: text('1280x720'), trait: text(''), phase: text('1'), after: text(''), yaw: text('1.05') },
+    ...{ quality: text('high'), attacks: text(''), seconds: text('40'), out: text('artifacts/tower-foes'), pages: text('1'), size: text('1280x720'), trait: text(''), phase: text('1'), after: text(''), stand: text(''), then: text(''), yaw: text('1.05') },
   },
 });
 const [width, height] = values.size.split('x').map(Number);
@@ -321,6 +322,8 @@ const SCENES = {
         const { enemies, player } = sim.state;
         for (let i = enemies.length; i--; ) if (enemies[i].id !== id) enemies.splice(i, 1);
         Object.assign(player, { hp: player.maxHp });
+        const spot = (o.fell && o.then) || o.stand;
+        if (spot) [player.x, player.z] = spot.split(',').map(Number);
         const foe = it();
         if (foe && foe.anim !== 'death' && !o.dying) foe.hp = Math.max(foe.hp, foe.maxHp * (+o.phase === 2 ? 0.4 : 0.9));
       };
@@ -346,6 +349,7 @@ const SCENES = {
         if (o.after) moments.length = 0;
         for (const n of o.after ? o.after.split(',').map(Number) : [1, 5, 11, 20, 34]) moments.push([lasts + n, `+${n}`]);
         for (let tick = 1; tick <= moments.at(-1)[0]; tick++) {
+          o.fell = tick > lasts;
           const now = moments.find(([at]) => at === tick);
           await alone(!!now || moments.some(([at]) => at - tick < 4 && at > tick));
           if (tick > lasts) {

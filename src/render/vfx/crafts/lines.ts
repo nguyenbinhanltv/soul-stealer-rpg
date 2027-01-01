@@ -12,9 +12,9 @@ import { STROKE } from '../strokes';
 export const TAU = Math.PI * 2;
 /** Above the floor of every workshop, and above what is painted on it. */
 export const LIFTS = 0.075;
-/** Rungs of a line at the most, and lines at once: two cones of fire, or a line, its echo and what two others have left. */
+/** Rungs of a line at the most, and lines at once: a beat of the drum and its answer, or two cones of fire and what two others have left. */
 const RUNGS = 30;
-const LINES = 20;
+const LINES = 28;
 /** Per second: how fast the light goes out of a line. What is left is ink, and ink is no warning. */
 const COOLS = 7;
 

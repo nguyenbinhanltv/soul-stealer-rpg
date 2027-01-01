@@ -6,16 +6,20 @@ import type { Cast, Move, Site } from '../../../game/workshops/types';
 import type { SceneSystem } from '../../contracts';
 import type { Kit } from '../kit';
 import { whose } from '../pool';
+import { createDrums } from './drums';
 import { createKiln } from './kiln';
 import { createHand } from './lines';
 import { createPaper } from './paper';
 import { createTheatre } from './theatre';
 
-type Works = Partial<Record<Move, (c: Cast) => void>>;
+/** `kept`: the ronin has done what was asked of them, and the blow is theirs. */
+type Works = Partial<Record<Move, (c: Cast, kept: boolean) => void>>;
+/** Ticks that a sign of the rules is shown for, and how many of them may have gone before a picture is drawn. */
+const SIGN = { lasts: 24, late: 4 };
 
 export function createCrafts(kit: Kit): SceneSystem {
   const hand = createHand(kit);
-  const works: Partial<Record<Site, Works>> = { paper: createPaper(kit, hand), kiln: createKiln(kit, hand), puppet: createTheatre(kit, hand) };
+  const works: Partial<Record<Site, Works>> = { paper: createPaper(kit, hand), kiln: createKiln(kit, hand), puppet: createTheatre(kit, hand), drum: createDrums(kit, hand) };
   // Who is on the way, and when each of them is due: the rules wipe that as soon as it has fallen.
   let known: Cast[] = [];
   let fresh: Cast[] = [];
@@ -35,11 +39,12 @@ export function createCrafts(kit: Kit): SceneSystem {
       if (shop.clock < hour) forget();
       hour = shop.clock;
       const here = works[shop.site];
+      const kept = shop.effect?.type === 'stamp' && shop.effect.until >= hour + SIGN.lasts - SIGN.late;
       for (const cast of known) {
         if (shop.casts.includes(cast)) continue;
         if (here && hour >= (due.get(cast.id) ?? Infinity)) {
           whose.own = false;
-          here[cast.move]?.(cast);
+          here[cast.move]?.(cast, kept);
           whose.own = true;
         }
         due.delete(cast.id);

@@ -82,20 +82,19 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | paper mill: marten, brush, painter | 9 | 7.5 | 8.7 | 9 | 9 | 7.9 | **8.6** | The brush lifts where it should strike; the marten lands like a statue |
 | kiln: fan, beetle, potter | 9 | 7.5 | 8.8 | 9 | 9 | 7.9 | **8.7** | The plates in flight are small and plain; the potter moves his arms and little else |
 | theatre: buffalo, jester, master | 9 | 7 | 8.6 | 9 | 9 | 7.8 | **8.5** | The buffalo itself still jumps from end to end; the master lifts one arm |
-| drums: stork, strongman, keeper | 9 | 7.5 | 6 | 8.5 | 9 | 8.0 | 8.0 | A beat is a thin ring; slam and sweep show nothing |
+| drums: stork, strongman, keeper | 9 | 7.5 | 8.7 | 9 | 9 | 8.0 | **8.6** | The red waves are quieter than the blue ones; the strongman swings his mallet little |
 
 ## Queue
 
 Lords and frequent foes first, then the lowest score.
 
-1. drums: the beat, the two blows of the keeper
-2. workshop foes: bodies that wind up and strike
-3. fox: the leap, and the rump under the tails
-4. brute: ring and cracks of its own
-5. warden: barrage, leap, summon in the second phase
-6. rival: swarm and art
-7. dragon: the coil
-8. giant: dust of the sweep, and what it costs
+1. workshop foes: bodies that wind up, strike and run
+2. fox: the leap, and the rump under the tails
+3. brute: ring and cracks of its own
+4. warden: barrage, leap, summon in the second phase
+5. rival: swarm and art
+6. dragon: the coil
+7. giant: dust of the sweep, and what it costs
 
 ## Notes for whoever goes on
 
@@ -365,3 +364,19 @@ Lords and frequent foes first, then the lowest score.
 **Numbers.** Autumn, high: 100 calls at the most, of 147; winter, low: 59 of 105. 162 and 159 programs, as without.
 
 **Not seen.** The calf, the way out to the left and right side, a real phone.
+
+### 17 · bronze drums: waves, the star and the Lac birds (effect)
+
+**Weakness.** A beat was one thin ring on a pad, while the blow itself covers a cone of fifteen metres. Nothing told that it is sound that strikes. When the ronin answers the beat in time, the blow is theirs, and it looked no different. The two blows of the keeper showed nothing.
+
+**Research.** Sound is seen by what it moves: fronts that leave one middle one after the other, each wider and weaker at its ends, and dust that jumps where they pass. The drum has its own pictures, cast in bronze for two thousand years: a star of fourteen rays in the middle and birds that fly round it. They say where one is faster than any shape out of a kit.
+
+**What changed.** Six waves run through the cone in 0.2 s, each in two halves from the line it was struck along. An answer in time sends them out in the blue of souls, with light, and a missed one in red. The keeper's mallet drives four Lac birds of bronze before it. His slam makes the star of the drum spring up with its fourteen rays, and the skin swings in three rings under it.
+
+**Files.** New: `src/render/vfx/crafts/drums.ts`. `crafts/index.ts` tells a blow whether it was kept. `scripts/verify/tower-foes.mjs` can put the ronin somewhere (`--stand`, `--then`).
+
+**Seen.** Stork, strongman and keeper in autumn at high, strongman and keeper in winter at low and high, an answer that was kept.
+
+**Numbers.** Autumn, high: 101 calls at the most, of 147; winter, low: 58 of 105. 162 and 159 programs, as without.
+
+**Not seen.** The feint of the strong ones, an answer that was missed, a real phone.
