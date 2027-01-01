@@ -9,7 +9,7 @@ import type { Fighter } from '../../src/world/hits';
 import { clearArt, type Zone } from '../../src/world/zone';
 import { Challenges } from './challenges';
 import type { Interest } from './interest';
-import { parseOrder, referee, type Arms } from './referee';
+import { bare, parseOrder, referee, type Arms } from './referee';
 import { Spar, type Entrant } from './spar';
 import { type Said, say } from '../../src/world/say';
 type Seat = { p: Fighter; parked?: Fighter; interest: Interest; frozen: string };
@@ -266,7 +266,6 @@ export class Versus {
   /** Two at the ring have agreed. */
   private pair(ids: [string, string], [a, b]: [Arms, Arms], even: boolean) {
     if (!this.door) return this.start(ids, [a, b]);
-    const bare = ({ blade, touch }: Arms) => ({ blade, touch });
     this.door(ids, [bare(a), bare(b)], even);
     for (const id of ids) this.clear(id);
   }

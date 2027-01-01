@@ -28,6 +28,7 @@ export default area({
   // The last matches
   noMatches: 'No matches yet.',
   matchId: 'match {id}',
+  asClasses: '{mine} against {theirs}',
   block: 'Block',
   blocked: 'Blocked',
   report: 'Report the match',
@@ -57,6 +58,7 @@ export default area({
   range: `${names.power} from {a} to {b}`,
   widened: 'Widened to {n}%: from {a} to {b}',
   anybody: 'Meets anybody who wants equal strength too',
+  searchesAs: 'You fight as a {calling}.',
   strongest: 'It goes by your strongest set, because you may change sets between two rounds.',
   within: 'within {n}%',
   widens: '{time} to {n}%',

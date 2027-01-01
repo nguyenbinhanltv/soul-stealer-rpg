@@ -1,10 +1,12 @@
 import { requireRule, type Family, type Hero } from '../../src/world/build';
 import { blocked, reachable, social } from '../../src/world/community';
+import type { Calling } from '../../src/world/callings';
+import { classFor } from '../../src/world/journey';
 import { HZ } from '../../src/world/protocol';
 import { say, type Saying } from '../../src/world/say';
 import { readyToFight, rival, type Friend, type FriendsView, type Rival } from '../../src/world/versus';
 import { Challenges } from './challenges';
-import type { Arms } from './referee';
+import { bare, type Arms } from './referee';
 import type { Pact } from './region';
 
 /** Somebody who plays now, as the gateway knows them. */
@@ -20,7 +22,7 @@ export type Present = {
   party: string[];
 };
 export type Call = { ids: [string, string]; pact: Pact };
-const order = /^(ask|yes):(slash|crush|pierce):([a-f0-9-]{1,36})(?::(even))?(?::(touch|desk))?$/;
+const order = /^(ask|yes):(slash|crush|pierce):([a-f0-9-]{1,36})(?::(even)(?::(sword|fist|seal))?)?(?::(touch|desk))?$/;
 /** The invitations count in ticks everywhere. The gateway has none, so it takes the clock on the wall. */
 const ticks = () => Math.floor((Date.now() * HZ) / 1000);
 
@@ -64,8 +66,11 @@ export class Friends {
     if (arg === 'no') return void this.asking.clear(me.id);
     const m = order.exec(arg);
     requireRule(m, 'refusals.chooseArms');
-    const [, what, blade, who, even, device] = m,
-      arms: Arms = { blade: blade as Family, touch: device ? device === 'touch' : undefined },
+    const [, what, blade, who, even, calling, device] = m,
+      arms: Arms = {
+        ...{ blade: blade as Family, touch: device ? device === 'touch' : undefined },
+        ...(calling && { calling: calling as Calling }),
+      },
       other = this.look(who);
     requireRule(readyToFight(me.hero, Date.now(), 'arena'), 'refusals.duelNeeds');
     requireRule(!me.duel, 'refusals.fighting');
@@ -74,8 +79,7 @@ export class Friends {
       const offer = this.asking.accept(me.id, who, t);
       requireRule(this.stands(other, me), 'refusals.duelOther');
       for (const id of [who, me.id]) this.asking.clear(id);
-      const { blade, touch } = offer;
-      return { ids: [who, me.id], pact: { ids: [who, me.id], arms: [{ blade, touch }, arms], even: offer.even } };
+      return { ids: [who, me.id], pact: { ids: [who, me.id], arms: [bare(offer), arms], even: offer.even } };
     }
     const muted = !!other && !!social(other.hero)?.muted.includes(me.id);
     requireRule(
@@ -99,7 +103,7 @@ export class Friends {
           ...(me.party.includes(b.id) && { party: true }),
           ...(!this.free(b) && { busy: true }),
         })),
-      ...(from && { from: { ...this.card(from), ...(offer.even && { even: true }) } }),
+      ...(from && { from: { ...this.card(from), ...(offer.even && { even: true, calling: classFor(from.hero, offer.calling) }) } }),
       ...(out && { out: { name: this.look(out)!.hero.name, ...(offers.get(out)!.even && { even: true }) } }),
     };
   }

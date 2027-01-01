@@ -20,7 +20,7 @@ import { Confirm, useAsk } from './parts/Confirm';
 import type { AdventureProps } from './WorldAdventure';
 import { count, facing, Figures, nameIn, Rounds, Sets, sideOf, standing, tally } from './WorldBout';
 import { useHall } from './WorldCommunity';
-import { ArmsChoice, Blade, Counts, OwnShade, Rivals, Searching, Shade, useDevice, type Arms } from './WorldRivals';
+import { answerTo, ArmsChoice, Blade, ClassChoice, classIn, Counts, OwnShade, Rivals, Searching, Shade, termsOf, useDevice, type Arms } from './WorldRivals';
 import { ArenaBoard } from './arena/Board';
 import { Matches } from './arena/Matches';
 import { KindChoice, RankedSeek } from './arena/Ranked';
@@ -218,23 +218,25 @@ function Calls({ hero, self, send, view, friends, arms, bring, rest }: Omit<Prop
   const [out, back] = view?.out ? [view.out, 'vs:decline'] : [friends?.out, 'arena:no'];
   return (
     <>
-      {calls.map(
-        ({ from, yes, no }) =>
-          from && (
-            <section key={yes} className="hub-offer">
-              <h3 className="display">{t(from.even ? 'arena.asksEven' : 'arena.asks', { name: from.name })}</h3>
-              <div className="world-row">
-                <Button primary onClick={() => send(yes + arms.blade + ':' + from.id + device)}>
-                  {t('arena.accept')}
-                </Button>
-                <Button onClick={() => send(no)}>{t('arena.decline')}</Button>
-              </div>
-              <Blade {...{ hero, arms, bring }} />
-              <Sides mine={rival(self.id, hero)} theirs={from} even={from.even} />
-              {from.even && <p>{t('arena.evenText')}</p>}
-            </section>
-          ),
-      )}
+      {calls.map(({ from, yes, no }) => {
+        if (!from) return null;
+        const terms = { even: !!from.even, calling: arms.calling };
+        return (
+          <section key={yes} className="hub-offer">
+            <h3 className="display">{t(from.even ? 'arena.asksEven' : 'arena.asks', { name: from.name })}</h3>
+            <div className="world-row">
+              <Button primary onClick={() => send(yes + arms.blade + ':' + from.id + answerTo(hero, terms) + device)}>
+                {t('arena.accept')}
+              </Button>
+              <Button onClick={() => send(no)}>{t('arena.decline')}</Button>
+            </div>
+            <ClassChoice {...{ hero, arms, bring }} even={terms.even} />
+            <Blade {...{ hero, arms, bring }} even={terms.even} />
+            <Sides mine={{ ...rival(self.id, hero), calling: classIn(hero, terms) }} theirs={from} even={from.even} />
+            {from.even && <p>{t('arena.evenText')}</p>}
+          </section>
+        );
+      })}
       {out && (
         <section className="hub-offer">
           <h3 className="display">{t('arena.waits', { name: out.name })}</h3>
@@ -266,7 +268,7 @@ function Seek({ hero, frame, send, view, arms, bring, called }: Pick<Props, 'her
       <>
         {kind}
         <RankedSeek {...{ hero, view, device, send }} blade={arms.blade}>
-          <Blade {...{ hero, arms, bring }} />
+          <Blade {...{ hero, arms, bring }} even={false} />
         </RankedSeek>
       </>
     );
@@ -283,7 +285,7 @@ function Seek({ hero, frame, send, view, arms, bring, called }: Pick<Props, 'her
       <p>
         {t(arms.even ? 'arena.ruleEven' : 'arena.rule', { n: searching.near })} {t('arena.machineRule', { n: searching.machine })}
       </p>
-      <Button primary onClick={() => send('vs:open:' + arms.blade + (arms.even ? ':even' : '') + device)}>
+      <Button primary onClick={() => send('vs:open:' + arms.blade + termsOf(hero, arms) + device)}>
         {t('arena.seek')}
       </Button>
       <ArmsChoice {...{ hero, arms, bring }} />

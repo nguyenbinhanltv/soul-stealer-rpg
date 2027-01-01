@@ -3,6 +3,7 @@ import { serverNow } from '../../net/world';
 import type { Family, Hero } from '../../world/build';
 import type { ArenaView, Outcome } from '../../world/versus';
 import { sideOf } from '../WorldBout';
+import { answerTo, termsOf } from '../WorldRivals';
 
 /** How long an invitation stands, in seconds. */
 const patience = 30;
@@ -31,11 +32,13 @@ type Terms = {
   level: string;
   send: (s: string) => void;
 };
-/** One press asks for another match with the same blade and on the same terms, however long both still have to rest. */
+/** One press asks for another match with the same blade, as the same class and on the same terms, however long both still have to
+ * rest. */
 export function useRematch({ last, me, hero, view, device, level, send }: Terms): [Rematch, blade: Family, press: () => void] {
   const side = sideOf(last, me),
     foe = last.sides[1 - side],
     blade = last.blades[side],
+    terms = { even: !!last.even, calling: last.sides[side].calling },
     now = serverNow(),
     until = hero.journey?.record?.protection ?? 0,
     rests = until > now;
@@ -49,11 +52,11 @@ export function useRematch({ last, me, hero, view, device, level, send }: Terms)
   const invite = () => {
     want(false);
     sent.current = now;
-    send(`vs:invite:${blade}:${foe.id}${last.even ? ':even' : ''}${device}`);
+    send(`vs:invite:${blade}:${foe.id}${termsOf(hero, terms)}${device}`);
   };
   const accept = () => {
     want(false);
-    send(`vs:accept:${blade}:${foe.id}${device}`);
+    send(`vs:accept:${blade}:${foe.id}${answerTo(hero, { ...terms, even: !!view?.from?.even })}${device}`);
   };
   // If they have asked for the same meanwhile, both have said yes. Otherwise a moment is added, because the server counts
   // the rest to the millisecond and the two of them need not end in the same one.
@@ -62,7 +65,7 @@ export function useRematch({ last, me, hero, view, device, level, send }: Terms)
     if (due) again ? accept() : barred ? want(false) : invite();
   }, [due]);
   const press = () => {
-    if (last.machine) return send(`vs:machine:${blade}${last.even ? ':even' : ''}${device}`);
+    if (last.machine) return send(`vs:machine:${blade}${termsOf(hero, terms)}${device}`);
     if (last.shade) return send(`vs:shade:${blade}:${level}${device}`);
     if (asks) return accept();
     if (out) return send('vs:decline');

@@ -3,6 +3,7 @@ import { heavy, numbersOf, type Numbers } from './bouts';
 import { say, textOf, thing, type Saying } from './say';
 import { callingOf, type Calling } from './callings';
 import type { Peer } from './community';
+import { picksClass } from './journey';
 import type { Stroke } from './lords';
 import { HZ } from './protocol';
 import { perOpponent, type Standing, type Title, type Verdict } from './ranks';
@@ -85,6 +86,8 @@ export type RecordBook = {
     at: number;
     summary: string;
     said?: Saying;
+    /** As whom both have fought, the own class first. Only where that is chosen for each match. */
+    callings?: [Calling, Calling];
     /** What a match for the place has changed, or why it has not. */
     ranked?: Verdict;
   }[];
@@ -160,6 +163,8 @@ export type Search = {
   since: number;
   /** Both with the plain numbers of their calling. Then it does not matter how strong anybody is. */
   even?: true;
+  /** As whom, where that is chosen for each match. */
+  calling?: Calling;
   /** For a place, and so only among those who want that too. */
   ranked?: true;
   /** What the search goes by: that of the strongest of the own sets, because sets can be changed between two rounds. */
@@ -279,6 +284,7 @@ export function battleReceipt(h: Hero, id: string, b: Match, now: number, verdic
   book.protection = now + 15000;
   book.last.unshift({
     ...{ id: b.id, opponent, ...(others.length && { others }), at: now, summary: textOf(said), said },
+    ...(b.even && picksClass(h) && { callings: [side, 1 - side].map((at) => b.callings?.[at] ?? 'sword') as [Calling, Calling] }),
     ...(verdict && { ranked: verdict }),
   });
   book.last.length = Math.min(12, book.last.length);

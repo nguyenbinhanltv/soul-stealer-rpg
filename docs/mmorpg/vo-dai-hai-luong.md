@@ -217,7 +217,8 @@ Luồng Thế Giới Mở giữ sáu tên về nước đã có. Luồng Cân b�
 
 | Chỗ | Hiện nay | Thêm (mới) |
 | --- | --- | --- |
-| Lệnh tìm trận | `vs:open:<kiểu>:even` hoặc `:ranked` | `vs:open:<kiểu>:fair` là cân bằng có hạng. Trận cân bằng kèm thêm mã lớp |
+| Lệnh tìm trận | `vs:open:<kiểu>:even` hoặc `:ranked` | `vs:open:<kiểu>:fair` là cân bằng có hạng. Trận cân bằng kèm thêm mã lớp: `vs:open:slash:even:seal`. Mời, nhận lời, đấu máy và mời bạn từ xa cũng vậy. Không ghi lớp thì theo nhân vật |
+| Danh sách trận | `summary`, `opponent` | `callings`: lớp của mình rồi tới lớp đối thủ, chỉ ở trận cân bằng |
 | `GET /world/session` | `arena`, `ranked`, `season`, `invite` | `even`: luồng Cân bằng có mở không. `arenaOnly`: chỉ được ở Võ Đài. Thứ hạng ở luồng này thêm ở chặng 4 |
 | `POST /world/session` | `name`, `invite`, `calling`, `body` | `arena: true` để tạo không cần mã. `action: 'invite'` để nhập mã sau |
 | `GET /world/ranks` | `board`, `page`, `term` | `of=even`. Không ghi thì là luồng Thế Giới Mở |
@@ -295,6 +296,7 @@ Mỗi chặng là một PR, phát hành được ngay cả khi chưa mở cờ. 
 - **Xong khi:** một người đấu ba trận bằng ba lớp. Cảnh trước trận, trong trận, kết quả và danh sách trận đều ghi đúng lớp.
 - **Kiểm tra:** `tests/world/arenaPage.test.ts`, `tests/world/arenaBalance.test.ts`, `scripts/verify/world-arena.mjs`, `scripts/verify/world-duels.mjs`.
 - **Rủi ro:** sót một chỗ ghi sai lớp. **Tắt:** ẩn hàng chọn, lớp về theo nhân vật.
+- **Trạng thái, 1/1/2027:** xong, cờ đóng. Ba trận bằng ba lớp có trong `tests/world/arenaClass.test.ts` và `scripts/verify/world-even.mjs`. Đấu với bóng vẫn theo sức và lớp của mình.
 
 ### Chặng 4. Luật đấu hạng cân bằng
 
