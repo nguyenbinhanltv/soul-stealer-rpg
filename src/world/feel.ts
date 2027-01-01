@@ -200,13 +200,16 @@ function struck(cut: Effect, hit: Point) {
   if (by === 'seal' && !form) return distance(to, hit) < SLACK;
   return told(cut, hit) !== undefined && (form === 'wide' || distance(cut, hit) < SLACK || Math.cos(toward(cut, hit) - toward(cut, to)) > Math.cos(SLASH.halfAngle) - 0.1);
 }
-/** The same events, and with each hit of the viewer's own the cut it comes from. The region does not say so, but it tells of both at once. */
-export function withCuts(events: readonly Effect[]): Effect[] {
+/** Whether the viewer himself has struck here. In a duel his rival is told of as hurt, and as somebody else's. */
+export const met = (e: Effect) => e.type === 'hit' && !!e.amount && (e.hurt ? !!e.remote && !!e.hostile : !e.remote);
+/** The same events, and with each hit of the viewer's own the cut it comes from. The region does not say so, but it tells of both at once.
+ * `rivals`: with those on the other player in a duel, too. */
+export function withCuts(events: readonly Effect[], rivals = true): Effect[] {
   const cuts = events.filter((e) => e.type === 'swing' && !e.remote && e.to),
     // Skills come after those: whoever stands close is within reach of nearly any of them.
     skills = events.filter((e) => (e.type === 'act' || e.type === 'palm' || e.type === 'pulse') && !e.remote);
   return events.map((e) => {
-    const cut = e.type === 'hit' && !e.remote && !e.hurt && e.amount ? (cuts.find((c) => struck(c, e)) ?? skills.find((s) => told(s, e) !== undefined)) : undefined;
+    const cut = met(e) && (rivals || !e.hurt) ? (cuts.find((c) => struck(c, e)) ?? skills.find((s) => told(s, e) !== undefined)) : undefined;
     return cut ? { ...e, cut } : e;
   });
 }
