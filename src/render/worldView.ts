@@ -268,6 +268,8 @@ export class WorldView {
         }
         found?.actor.struck(tint);
       },
+      limb: () => this.actors.get(this.mine)?.actor.body,
+      glows: (tint) => this.actors.get(this.mine)?.actor.struck(tint),
       hush: (deep) => (deep ? this.lens.hush(deep, this.effects.kit.now) : this.lens.lets(this.effects.kit.now)),
       gives: (kind, at, to, strength, back = 0) => this.lens.gives(kind, at, to, strength, back, this.effects.kit.now),
     };
@@ -961,6 +963,8 @@ export class WorldView {
     this.fightsWith = link.hero ? current(link.hero).pair : [];
     this.effects.skilled = !!frame.craft;
     this.effects.match = !!frame.duel?.strokes;
+    this.effects.duels = !!frame.duel;
+    this.cast.holds = flags.shine && !frame.duel;
     const p = this.predicted;
     const env = this.cast.env;
     const hall = frame.run?.kind === 'hunt' ? undefined : frame.run;

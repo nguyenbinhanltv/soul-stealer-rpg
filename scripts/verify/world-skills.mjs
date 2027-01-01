@@ -2,6 +2,7 @@
  * run in one tab on a clock of their own, so every run gives the same pictures.
  *   node scripts/verify/world-skills.mjs [--calling sword] [--skills thrust,issen] [--who own,other] [--grounds spring,snow]
  *     [--body male|female|both] [--quality high,low] [--size 1280x720] [--set flashes=soft,shake=off] [--pair crush,pierce] [--still] [--try footwork,clips] [--large]
+ *     [--frames 26,29 instead of those of the scene] [--warm rush, played once before anything is kept, so that all pictures are there]
  * writes a sheet of key frames for each to artifacts/world-skills, or with --large every frame by itself.
  *   node scripts/verify/world-skills.mjs --cost [--quality low,medium]
  * lets four of the calling use all they have at Quỷ Môn, with one skill and with four by turns, and counts draw calls and
@@ -19,7 +20,7 @@ const { values } = parseArgs({
   options: {
     calling: { type: 'string', default: 'sword' }, body: { type: 'string', default: '' }, skills: { type: 'string', default: '' }, who: { type: 'string', default: 'own' }, grounds: { type: 'string', default: 'spring' },
     quality: { type: 'string', default: 'high' }, size: { type: 'string', default: '1280x720' }, set: { type: 'string', default: '' }, pair: { type: 'string', default: '' }, try: { type: 'string', default: '' },
-    still: { type: 'boolean', default: false }, large: { type: 'boolean', default: false }, cost: { type: 'boolean', default: false }, port: { type: 'string', default: '5660' }, name: { type: 'string', default: '' },
+    warm: { type: 'string', default: '' }, frames: { type: 'string', default: '' }, still: { type: 'boolean', default: false }, large: { type: 'boolean', default: false }, cost: { type: 'boolean', default: false }, port: { type: 'string', default: '5660' }, name: { type: 'string', default: '' },
   },
 });
 const out = 'artifacts/world-skills';
@@ -115,11 +116,13 @@ async function pictures(browser) {
     const page = await open(browser, quality);
     for (const ground of values.grounds.split(','))
       for (const who of values.who.split(','))
-        for (const skill of skills) {
+        for (const skill of [...(values.warm ? [values.warm] : []), ...skills]) {
+          const warms = skill === values.warm;
           const urls = await page.evaluate(
-            async ({ calling, ground, large, pair, skill, who }) => {
+            async ({ asked, calling, ground, large, pair, skill, who }) => {
               const { M, Stage, page, scenes, view, world } = window;
-              const { after = [], again, first = 0, foes, frames, lasts = 0, needs = {}, of = skill, open, slot, struck, stays } = scenes[skill];
+              const { after = [], again, first = 0, foes, frames: usual, lasts = 0, needs = {}, of = skill, open, slot, struck, stays } = scenes[skill];
+              const frames = asked ?? usual;
               const START = Math.max(1.2, first / 60 + 0.2);
               const [w, h] = [view.w, view.h];
               const scale = large ? 1 : 640 / w;
@@ -198,8 +201,13 @@ async function pictures(browser) {
               stage.close();
               return large ? pictures : [['', sheet.toDataURL('image/jpeg', 0.92)]];
             },
-            { calling: values.calling, ground, large: values.large, pair: values.pair, skill, who },
+            { asked: warms ? [2] : values.frames ? values.frames.split(',').map(Number) : null, calling: values.calling, ground, large: values.large, pair: values.pair, skill, who },
           );
+          // The pictures that it draws with are fetched for the first who needs them.
+          if (warms) {
+            await page.waitForTimeout(1200);
+            continue;
+          }
           for (const [at, url] of urls) {
             const file = `${out}/${[values.calling, values.body, skill, who, ground, quality, width, values.name, at].filter((x) => x !== '').join('-')}.${url.startsWith('data:image/png') ? 'png' : 'jpg'}`;
             writeFileSync(file, Buffer.from(url.split(',')[1], 'base64'));

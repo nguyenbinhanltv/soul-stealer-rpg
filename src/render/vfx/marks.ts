@@ -16,8 +16,10 @@ import { BRUSH_GLSL, effectMaterial, ORDER, WET_GLSL } from './shading';
  *
  * links  the same ring in thin lines, for what has depth: circles with a point in them, each joined to the next, as on the drums
  * dabs   and one of single short strokes that point to the middle, with nothing to join them
+ *
+ * sealed  a square seal, with the flag `shine`: a frame within a frame, and between them the teeth of a drum. It is no letter
  */
-const KIND = { ring: 0, crack: 1, glow: 2, wake: 3, teeth: 4, links: 5, dabs: 6 } as const;
+const KIND = { ring: 0, crack: 1, glow: 2, wake: 3, teeth: 4, links: 5, dabs: 6, sealed: 7 } as const;
 export type Band = 'teeth' | 'links' | 'dabs';
 export type MarkKind = Exclude<keyof typeof KIND, Band>;
 
@@ -111,6 +113,31 @@ void main() {
     float l = length(vAt / vSize.xy);
     float soft = pow(max(0.0, 1.0 - l), 2.2);
     paint(tint * soft * power, vTint.a * soft);
+  } else if (vKind > 6.5) {
+    vec2 p = vAt / vSize.x;
+    vec2 q = abs(p);
+    float far = max(q.x, q.y);
+    float near = min(q.x, q.y);
+    float px = max(fwidth(p.x) + fwidth(p.y), 1e-4) * 0.7;
+    float line = 1.0 - smoothstep(0.035, 0.035 + px, abs(far - 0.93));
+    line = max(line, 1.0 - smoothstep(0.018, 0.018 + px, abs(far - 0.68)));
+    // Teeth from the outer frame to the inner one, and a stone in each corner.
+    float along = far == q.x ? p.y : p.x;
+    float k = abs(fract(along * 5.0 + 0.5) - 0.5) * 2.0;
+    float tooth = smoothstep(-px * 5.0, px * 5.0, (far - 0.70) / 0.2 - 0.15 - k * 0.95) * step(0.70, far) * step(far, 0.90) * step(near, 0.68);
+    line = max(line, tooth * 0.85);
+    line = max(line, 1.0 - smoothstep(0.045, 0.045 + px, max(abs(q.x - 0.80), abs(q.y - 0.80))));
+    // The star of the drum in its middle, eight rays of it, and a ring that holds them.
+    float l = length(p);
+    float ray = abs(fract(atan(p.y, p.x) / 6.28318 * 8.0 + 0.5) - 0.5) * 2.0;
+    line = max(line, smoothstep(-0.05, 0.05, 1.0 - l / 0.40 - ray * 1.15) * step(l, 0.45));
+    line = max(line, 1.0 - smoothstep(0.016, 0.016 + px, abs(l - 0.52)));
+    float grain = spread(texture2D(uNoise, vAt * 0.35 + vSize.w).r);
+    float left_ = smoothstep(t * 1.2 - 0.25, t * 1.2 + 0.05, grain + 0.1);
+    float opens = smoothstep(0.0, 0.06, t);
+    float heat = exp(-t * 6.0);
+    float bed = (1.0 - smoothstep(0.9, 1.0, far)) * 0.5;
+    paint((mix(tint, hot, heat) * line * (0.35 + 1.5 * heat) + tint * bed * heat * 0.3) * power * left_ * opens, max(line, bed) * vTint.a * left_ * opens);
   } else if (vKind > 4.5) {
     float l = length(vAt);
     float px = max(fwidth(l), 1e-4);
