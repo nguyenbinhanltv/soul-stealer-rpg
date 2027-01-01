@@ -49,14 +49,14 @@ export class Heavy extends Fetched<Context> {
   pale = 1;
 
   constructor(ctx: Context, uniforms: Record<string, IUniform>) {
-    super(ctx, [{ url: smokeUrl }, { url: stoneUrl }]);
+    super(ctx, [{ url: smokeUrl }, { url: stoneUrl, emptyCorner: true }]);
     this.broken = new Broken(this.inside, uniforms, BREAKS);
     this.rocks = new Rocks(this.inside, uniforms);
     this.smoke = new Smoke(this.inside, uniforms, 'heavy', SHEETS, 72);
   }
-  protected dress([smoke, stone]: readonly Texture[]) {
+  protected dress([smoke, stone, press]: readonly Texture[]) {
     this.smoke.wear(smoke);
-    this.broken.wear(stone);
+    this.broken.wear(stone, press);
   }
 
   setTime(now: number) {

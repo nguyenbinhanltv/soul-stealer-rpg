@@ -49,7 +49,8 @@ export const SEAL = {
   full: 100,
   gains: { beat: 5, more: 0.35, bow: 40 },
   /** Pháp Lực: by this share every full gauge of souls makes her stronger than she was, and so much health it adds. */
-  force: { gains: 0.056, health: 9 },
+  // Regular Tower after the first pond. A second stream of floor-wide attacks makes long casts riskier.
+  force: { gains: 0.056, health: 9, towerHealth: 18 },
 } as const;
 
 /** How far a skill has come, as an `act` tells it. The numbers are those of the open world. */

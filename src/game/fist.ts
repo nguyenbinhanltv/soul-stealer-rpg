@@ -52,7 +52,9 @@ export function isRooted(w: World): boolean {
 const isFree = ({ action, slashLanded }: World['state']['player']) => action === 'idle' || action === 'run' || (action === 'slash' && slashLanded);
 const steers = ({ moveX, moveZ }: PlayerInput) => length(moveX, moveZ) > 0.1;
 /** What the souls have made of his strength. */
-export const inward = (w: World) => Math.pow(1 + FIST.force.gains, w.state.fist?.force ?? 0);
+export function inward(w: World): number {
+  return Math.pow(1 + FIST.force.gains, w.state.fist?.force ?? 0);
+}
 
 /** Seconds from one Song Kình to the next, and from one Hộ Thể to the next. */
 const swift = (w: Shown) => (isSworn(w, 'frail') ? SWORN.frail.cooldown : 1);
@@ -476,7 +478,8 @@ export function forsake(w: World): void {
 export function deepen(w: World): boolean {
   const { player, fist } = w.state;
   if (!fist) return true;
-  healPlayer(w, strengthen(w, FIST.force.health));
+  const health = w.mainTower && w.state.workshop ? FIST.force.towerHealth : FIST.force.health;
+  healPlayer(w, strengthen(w, health));
   emit(w, { type: 'force', force: ++fist.force, x: player.x, z: player.z });
   return true;
 }

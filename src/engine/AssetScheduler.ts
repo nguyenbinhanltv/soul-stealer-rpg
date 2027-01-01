@@ -1,5 +1,6 @@
 import type { AssetName } from '../render/contracts';
 import { lordOf } from '../game/signs';
+import { pondLord } from '../game/workshops/route';
 import { CALLING_ORDER } from '../game/config';
 import type { SimState } from '../game/types';
 import { callingIn, figureOf, FIGURES, isFigure, reflectionOf, STAND_IN, type Figure } from '../render/figures';
@@ -55,7 +56,8 @@ export class AssetScheduler {
   next(s: SimState) {
     const urgent = this.needed(s);
     if (urgent) return urgent;
-    const next = family(lordOf(s.seed, Math.max(1,s.wave.number)), reflectionOf(s.calling, this.self.body));
+    const lord = s.workshop?.site ? 'warden' : (s.workshop ? pondLord : lordOf)(s.seed, Math.max(1,s.wave.number));
+    const next = family(lord, reflectionOf(s.calling, this.self.body));
     if (next !== 'guardians' && !this.ready.has(next)) return next;
     return ahead.find(p => !this.ready.has(p));
   }

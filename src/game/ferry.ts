@@ -34,10 +34,10 @@ function sail(ferry: Ferry): void {
 const remember = (ferry: Ferry) => Object.assign(ferry, { px: ferry.x, pz: ferry.z, pfacing: ferry.facing });
 
 /** A wave begins: in some of them the boat is on its way. From which side follows from the seed alone. */
-export function callFerry(w: World): void {
+export function callFerry(w: World, visit = zoneOf(w.state.wave.number)): void {
   const { seed, wave } = w.state;
   if (wave.number < FERRY.first || stepOf(wave.number) !== FERRY.step) return;
-  const side = (seed + zoneOf(wave.number)) % 2 === 0 ? 1 : -1;
+  const side = (seed + visit) % 2 === 0 ? 1 : -1;
   const ferry: Ferry = {
     id: nextId(w),
     side,

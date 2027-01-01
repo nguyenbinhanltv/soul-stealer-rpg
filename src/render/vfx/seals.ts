@@ -10,12 +10,14 @@ import type { RenderContext } from '../contracts';
 import { LiveBatch } from './batch';
 import { Depth, DEPTH_GLSL } from './depth';
 import { easeOut, smooth } from './math';
+import { SealPrint } from './sealPrint';
 import { Pool, progress, whose, type Timed } from './pool';
 import { effectMaterial, INK, ORDER } from './shading';
 
 const INK_GLSL = `vec3(${INK.toArray().map((v) => v.toFixed(4)).join()})`;
 
 const VERTEX = /* glsl */ `
+uniform vec4 uPrintWindow;
 attribute float piece;  // the ring, from the star outwards
 attribute vec4 aPlace;  // centre, radius
 attribute vec4 aFacing; // heading, how far it looks up, turn, how far it has opened; beyond 1 it falls to dust
@@ -38,7 +40,7 @@ void main() {
   vec2 yaw = vec2(sin(aFacing.x), cos(aFacing.x));
   vec3 facing = vec3(yaw.x * cos(aFacing.y), sin(aFacing.y), yaw.y * cos(aFacing.y));
   vec3 right = vec3(yaw.y, 0.0, -yaw.x);
-  vUv = uv;
+  vUv = (uv - uPrintWindow.xy) * uPrintWindow.zw;
   vAt = position.xy;
   vTint = aTint;
   vFrom = aFrom;
@@ -155,15 +157,17 @@ const YIELD = 0.22;
 
 export class Seals {
   private readonly batch: LiveBatch;
+  private readonly print: SealPrint;
   private readonly pool = new Pool<Stamp>(8, () => ({ born: 0, life: 1, x: 0, y: 0, z: 0, radius: 1, yaw: 0, tilt: 0, turn: 0, power: 1, cover: 0.4, from: 0, own: true, tint: new Color() }));
 
   /** `depth`: the switch and the values that it shares with others. Without it a face stays as it was. */
   constructor(ctx: Pick<RenderContext, 'scene' | 'assets'>, uniforms: Record<string, IUniform>, depth = new Depth()) {
     const drum = ctx.assets.parts('blades', 'seal')[0] as Mesh<Mesh['geometry'], MeshStandardMaterial>;
+    this.print = SealPrint.take(drum.material.map, drum.geometry.getAttribute('uv'));
     this.batch = new LiveBatch(ctx.scene, {
       name: 'seals',
       shape: flatParts(drum.geometry),
-      material: depth.wears(effectMaterial('seals', { uNoise: uniforms.uNoise, uNow: uniforms.uNow, uPicture: { value: drum.material.map }, ...depth.uniforms }, VERTEX, FRAGMENT)),
+      material: depth.wears(effectMaterial('seals', { uNoise: uniforms.uNoise, uNow: uniforms.uNow, uPicture: this.print.picture, uPrintWindow: this.print.trim, ...depth.uniforms }, VERTEX, FRAGMENT)),
       layout: { aPlace: 4, aFacing: 4, aTint: 4, aFrom: 1 },
       capacity: this.pool.items.length + 4,
       kept: this.pool.items.length + 1,
@@ -215,5 +219,6 @@ export class Seals {
 
   dispose(): void {
     this.batch.dispose();
+    this.print.release();
   }
 }

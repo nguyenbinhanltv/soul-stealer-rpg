@@ -1,7 +1,9 @@
 /** Follow camera: a fixed three-quarter view with gentle lead, boss framing and a low title shot. */
 import { MathUtils, Vector3, type PerspectiveCamera } from 'three';
 import { placeOf } from '../game/army';
-import { ARMY, GIANT } from '../game/config';
+import type { Site } from '../game/workshops/types';
+import { firstLesson } from '../game/workshops/minds';
+import { ARMY, GIANT, ZONE_PAUSE } from '../game/config';
 import type { EnemyKind, EnemyState, SimState } from '../game/types';
 import type { FrameInfo, PlayerAnchors } from './contracts';
 import { Entrance, hasEntrance, stage, towards } from './entrance';
@@ -24,6 +26,12 @@ const TITLE: Shot = { distance: 8.2, pitch: 0.075, yaw: 0.42, lift: 1.62, aside:
 const SEASON: Shot = { distance: 27, pitch: 0.56, yaw: 0, lift: 1.4, aside: 0, fov: 33 };
 /** How far it follows the ronin meanwhile, on an upright phone and on a wide screen. */
 const SEASON_SHARE = { narrow: 0.8, wide: 0.4 };
+const CRAFT: Record<Site, Shot> = {
+  paper: { distance: 10.75, pitch: 0.25, yaw: -0.652, lift: 1.92, aside: 0, fov: 32 },
+  kiln: { distance: 7.52, pitch: 0.42, yaw: 0.37, lift: 1.17, aside: 0, fov: 30 },
+  puppet: { distance: 10.53, pitch: 0.41, yaw: 0.115, lift: 1.12, aside: 0, fov: 30 },
+  drum: { distance: 15.9, pitch: 0.94, yaw: -0.19, lift: 0.28, aside: 0, fov: 33 },
+};
 /** The ten thousand swords: further back and lower, so that the one they become has room to fall. */
 const CALL: Shot = { distance: 26, pitch: 0.55, yaw: 0, lift: 3.5, aside: 0, fov: 33 };
 /** How far it looks towards the place where that comes down, and how much faster it moves than usual. */
@@ -286,7 +294,7 @@ export class CameraRig {
     this.snapped = false;
   }
 
-  update(frame: FrameInfo, sim: Readonly<SimState>, anchors: PlayerAnchors): void {
+  update(frame: FrameInfo, sim: Readonly<SimState>, anchors: PlayerAnchors, curtain?: Vector3): void {
     const { dt, time } = frame;
     if (this.roaming) {
       this.wander(this.roaming, dt);
@@ -378,15 +386,35 @@ export class CameraRig {
     this.target.copy(anchors.root).add(this.lean);
     // Near the rim, look inwards a little so the pond stays in view, and much more when all of it is to be seen.
     if (sim.phase === 'playing') this.target.multiplyScalar(want === SEASON ? MathUtils.lerp(SEASON_SHARE.narrow, SEASON_SHARE.wide, MathUtils.clamp(this.camera.aspect - 0.6, 0, 1)) : 0.94);
-    this.target.y = want.lift;
+    const shop = sim.workshop;
+    // A glimpse of the opposite bank before the first lesson. It neither takes
+    // input away nor runs its own clock. A cast immediately asks for PLAY.
+    const landing = shop?.site && this.looks && this.shakeScale > 0 && want === PLAY &&
+      sim.phase === 'playing' && firstLesson(sim.wave.number) && shop.casts.length === 0
+      ? 1 - MathUtils.smootherstep(shop.clock, 29, 95) : 0;
+    this.target.y = want.lift + landing * 1.08;
+    this.target.z -= landing * 1.65;
+    distance += landing * 6.6;
+    // Keep the eight response positions above the action bar without
+    // changing the aim every time a beat switches sectors. Outside the ring,
+    // hand control back to the ordinary follow camera towards the bank.
+    if ((want === PLAY || want === BOSS) && (shop?.site === 'drum' || shop?.site === 'puppet')) {
+      const centre = (1 - MathUtils.smootherstep(Math.hypot(anchors.root.x, anchors.root.z), 4.5, 12.7)) * (1 - landing);
+      const drum = shop.site === 'drum';
+      const pull = centre * (want === BOSS ? .185 : .832);
+      this.target.z = MathUtils.lerp(this.target.z, drum ? 1.89 : .934, pull);
+      this.target.x *= 1 - pull * .62;
+      const reach = (drum ? 24.83 : 21.23) * this.lens.distance / want.distance;
+      distance += Math.max(0,reach-distance) * centre;
+    }
     if (sim.phase === 'gallery') this.pointAt(sim);
 
     const yaw = sim.phase === 'title' ? want.yaw + Math.sin(time * 0.11) * 0.35 : want.yaw;
     const s = this.shot;
     s.distance = damp(s.distance, distance, 2.6 * hurry);
-    s.pitch = damp(s.pitch, want.pitch, 2.6 * calling);
+    s.pitch = damp(s.pitch, want.pitch - landing * .536, 2.6 * calling);
     s.yaw = damp(s.yaw, yaw, 2.6);
-    s.fov = damp(s.fov, fov, 2.6 * calling);
+    s.fov = damp(s.fov, fov + landing * 5.4, 2.6 * calling);
     s.aside = damp(s.aside, this.camera.aspect > 1.2 ? want.aside : 0, 2.6);
     this.focus.x = damp(this.focus.x, this.target.x, 7);
     this.focus.y = damp(this.focus.y, this.target.y, 3);
@@ -396,6 +424,16 @@ export class CameraRig {
     this.punch.multiplyScalar(Math.exp(-9 * dt));
     this.trauma = Math.max(0, this.trauma - dt * 1.7);
     const shake = this.trauma * this.trauma * this.shakeScale * this.enter(frame, sim);
+    // Wait for the original finishing blow. Return to the ordinary follow
+    // shot before the next season, without steering the player or stopping time.
+    if (shop?.site && sim.phase === 'playing' && sim.wave.phase === 'cleared' && curtain && this.looks && this.shakeScale > 0) {
+      const t = ZONE_PAUSE - sim.wave.timer;
+      const share = MathUtils.smootherstep(t,1.58,2.68) * MathUtils.smootherstep(sim.wave.timer,.65,2);
+      if (share > 0) {
+        const along = shop.site === 'paper' ? (t - 1.45) * 1.14 : 0;
+        this.mix(CRAFT[shop.site], share, curtain.x, curtain.z - along);
+      }
+    }
     const wobble = (seed: number) => Math.sin(time * 41 + seed * 17) * 0.6 + Math.sin(time * 67 + seed * 31) * 0.4;
 
     const { camera, eye: focus, punch, recoil, view } = this;
