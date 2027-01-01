@@ -8,10 +8,12 @@ import type { SceneSystem } from '../contracts';
 import { FAMILY_COLORS, TIER_GLOW } from '../palette';
 import { groundAt } from './ground';
 import type { Kit } from './kit';
+import { landerAt } from './lanterns';
 import { isDeep } from './layered';
 import { rand } from './math';
 import { COLORS, INK } from './shading';
 import type { ShardRecipe } from './shards';
+import { layerAt } from './handprints';
 import { slammerAt } from './slabs';
 import type { SparkRecipe } from './sparks';
 
@@ -320,8 +322,8 @@ export function createImpacts(kit: Kit): SceneSystem {
         case 'recallCleave':
           return cleave(event);
         case 'groundImpact':
-          // What the fists of a brute leave is raised in slabs.ts.
-          return strikeGround(event, cuts(sim), flags.savage && event.hostile && groundAt(event.x, event.z, env.biome, env.uniforms.uWaterLevel.value > 0) !== 'water' && !!slammerAt(event, sim));
+          // What the fists of a brute leave is raised in slabs.ts, what a lantern prints in lanterns.ts, and the hands of a giant in handprints.ts.
+          return strikeGround(event, cuts(sim), flags.savage && event.hostile && groundAt(event.x, event.z, env.biome, env.uniforms.uWaterLevel.value > 0) !== 'water' && !!(slammerAt(event, sim) ?? landerAt(event, sim) ?? layerAt(event, sim)));
         default:
       }
     },

@@ -5,7 +5,7 @@
  * breaks they are gone with it.
  */
 import { PlaneGeometry, type Color } from 'three';
-import { BLADES, ICE, RUSH } from '../../game/config';
+import { BLADES, GIANT, ICE, RUSH } from '../../game/config';
 import type { EnemyState, GameEvent, SimState } from '../../game/types';
 import { cuts } from '../bladed';
 import type { SceneSystem } from '../contracts';
@@ -15,8 +15,12 @@ import { placeOf } from './brush';
 import { DAIS } from './ground';
 import type { Kit } from './kit';
 import { CRACKS_GLSL } from './marks';
+import { rand } from './math';
+import { landerAt } from './lanterns';
 import { leaperAt, legsOf } from './pounces';
+import { rakes } from './rakes';
 import { COLORS, effectMaterial, ORDER } from './shading';
+import { fingersOf, layerAt } from './handprints';
 import { fistsOf, slammerAt } from './slabs';
 import { swingOf } from './swings';
 import { flags } from '../../flags';
@@ -29,7 +33,8 @@ type Event<T extends GameEvent['type']> = Extract<GameEvent, { type: T }>;
  * web     cracks around a hole
  * scorch  where lightning went in: soot, with thin veins
  * vein    what ran on through the stone from the point of a thunder sword
- * rake    four nails side by side. There are many of them, so they are the first to wear away
+ * rake    four nails side by side. There are many of them, so they are the first to wear away. With a minus as its angle it is drawn
+ *         the other way round, and bends to the same side
  */
 const KIND = { cut: 0, arc: 1, web: 2, scorch: 3, vein: 4, rake: 5 } as const;
 
@@ -76,7 +81,8 @@ void main() {
   vToKey = vec2(key.x * c - key.y * s, key.x * s + key.y * c);
   vSize = aSize;
   vGlow = aGlow;
-  vState = vec4(aPlace.w, age, aTime.y > 0.0 ? clamp(age / aTime.y, 0.0, 1.0) : 1.0, left_);
+  // Whatever was stopped on its way says how far it had come.
+  vState = vec4(aPlace.w, age, aTime.y > 0.0 ? clamp(age / aTime.y, 0.0, 1.0) : 1.0 + aTime.y, left_);
   gl_Position = projectionMatrix * viewMatrix * vec4(vWorld.x, ${LIFT.toFixed(3)}, vWorld.y, 1.0);
 }
 `;
@@ -129,7 +135,7 @@ float carved(vec2 p) {
     deep = max(cracks(p, vSize.x, wide, 5.0, 0.0, seed), cracks(p, vSize.x * 0.9, wide * 0.55, 13.0, 0.16, seed + 0.61));
   } else if (vState.x > 4.5) {
     // The hand swings round whoever it belongs to, and the long finger digs deepest.
-    float along = p.y / vSize.x;
+    float along = p.y / vSize.x * (vSize.y < 0.0 ? -1.0 : 1.0);
     float lane = (p.x - (along * along - 0.35) * vSize.x * 0.2) / (wide * 4.2) + 2.0;
     float n = clamp(floor(lane), 0.0, 3.0);
     float own = abs(n - 1.3);
@@ -217,13 +223,14 @@ export function createScars(kit: Kit): SceneSystem {
     glow: number;
   }
 
-  /** None on open water. */
-  const leave = ({ kind, x, z, yaw = 0, size, angle = 0, wide, delay = 0, drawn = 0, tint, glow }: Scar): void => {
-    if (ctx.dragon.present || (env.biome !== 'winter' && Math.hypot(x, z) - size > EDGE)) return;
-    if (env.uniforms.uHoles.value.some((hole) => hole.w > 0 && Math.hypot(x - hole.x, z - hole.y) < hole.z)) return;
+  /** Where its numbers begin, or -1: none stays on open water. */
+  const leave = ({ kind, x, z, yaw = 0, size, angle = 0, wide, delay = 0, drawn = 0, tint, glow }: Scar): number => {
+    if (ctx.dragon.present || (env.biome !== 'winter' && Math.hypot(x, z) - size > EDGE)) return -1;
+    if (env.uniforms.uHoles.value.some((hole) => hole.w > 0 && Math.hypot(x - hole.x, z - hole.y) < hole.z)) return -1;
     const born = clock.now + delay;
     const { data } = batch;
-    let i = batch.next(born + (kind === 'rake' ? RAKE.lasts + RAKE.wears : LASTS + WEARS));
+    const first = batch.next(born + (kind === 'rake' ? RAKE.lasts + RAKE.wears : LASTS + WEARS));
+    let i = first;
     data[i++] = x;
     data[i++] = z;
     data[i++] = yaw;
@@ -238,6 +245,7 @@ export function createScars(kit: Kit): SceneSystem {
     data[i++] = glow;
     data[i++] = born;
     data[i++] = drawn;
+    return first;
   };
 
   /** The ice they were in is no more. */
@@ -326,6 +334,7 @@ export function createScars(kit: Kit): SceneSystem {
   /** What a claw takes out of the stone, on the side where the hand comes down. */
   const clawed = (e: Event<'enemyAttack'>, sim: Readonly<SimState>) => {
     const foe = sim.enemies.find(({ id }) => id === e.enemyId);
+    if (foe && e.attack === 'sweep' && sim.giant?.enemyId === foe.id) return combed(sim.giant.bearing);
     if (foe && e.attack === 'cleave') return cleft(foe, sim);
     if (foe && e.attack === 'cut' && sim.rival) return mirrored(foe, sim.rival.combo, sim);
     if (foe?.kind === 'kasa' && e.attack === 'rush') return scratched(foe, sim);
@@ -351,10 +360,61 @@ export function createScars(kit: Kit): SceneSystem {
     return true;
   };
 
-  /** Two fists leave two pits, and from each the stone splits on ahead. Whether it was they. */
+  /** The four long fingers of Vạn Cốt go over the stone with his arm. If that is stopped, so are they. */
+  let raked = -1;
+  let rakedFor = 0;
+  let rakedAt = 0;
+  const combed = (bearing: number) => {
+    const { gathers, halfAngle, time, z } = GIANT.sweep;
+    // The arm is quicker at the end, and the stone is only the middle of its way.
+    const when = (angle: number) => ((1 - angle / halfAngle) / 2) ** (1 / gathers) * time;
+    const half = COMB.half / COMB.radius;
+    rakedFor = when(-half) - when(half);
+    rakedAt = clock.now + when(half);
+    raked = leave({ kind: 'rake', x: GIANT.home.x, z: z + COMB.radius, yaw: Math.PI / 2, size: COMB.half, angle: -Math.sign(bearing), wide: COMB.wide, delay: when(half), drawn: rakedFor, tint: COLORS.hostile, glow: 0.9 });
+  };
+  const hold = (sim: Readonly<SimState>) => {
+    if (raked < 0 || rakes(sim)) return;
+    const share = (clock.now - rakedAt) / rakedFor;
+    if (share < 1) {
+      batch.data[raked + BORN + 1] = Math.max(0, share) - 1;
+      batch.touch();
+    }
+    raked = -1;
+  };
+
+  /** Two feet of stone as wide as a man, and four cracks from corner to corner. */
+  const trodden = ({ x, z, radius }: Event<'groundImpact'>, { facing }: EnemyState) => {
+    for (const side of [1, -1]) leave({ kind: 'web', x: x + Math.cos(facing) * side * 0.6, z: z - Math.sin(facing) * side * 0.6, yaw: facing + side, size: radius * 0.34, wide: 0.07, tint: COLORS.hostile, glow: 1 });
+    for (let i = 0; i < 4; i++) {
+      const way = facing + Math.PI / 4 + (i * Math.PI) / 2, size = radius * 0.3;
+      leave({ kind: 'cut', x: x + Math.sin(way) * radius * 0.6, z: z + Math.cos(way) * radius * 0.6, yaw: way, size, wide: 0.085, drawn: 0.08, tint: COLORS.hostile, glow: 1.1 });
+    }
+  };
+
+  /** Under the hand of Vạn Cốt the stone bursts from every fingertip on, and where his palms meet it splits along the seam. */
+  const sealed = ({ x, z, radius }: Event<'groundImpact'>, { giant }: Readonly<SimState>, blow: 'palm' | 'clap') => {
+    const crack = (from: number, way: number, size: number, wide: number, fx = x, fz = z) =>
+      leave({ kind: 'cut', x: fx + Math.sin(way) * (from + size), z: fz + Math.cos(way) * (from + size), yaw: way, size, angle: rand(-0.12, 0.12), wide, drawn: 0.09, tint: COLORS.hostile, glow: 1 });
+    if (!giant) return;
+    if (blow === 'clap') for (const way of [1, -1]) crack(0.25, giant.along + (way * Math.PI) / 2, radius * 0.95, 0.1);
+    else {
+      leave({ kind: 'web', x, z, yaw: 0, size: radius * 0.42, wide: 0.06, tint: COLORS.hostile, glow: 1 });
+      fingersOf(ctx.giant.hands[giant.side === 1 ? 0 : 1], (tip, heading) => crack(0.1, heading, radius * rand(0.24, 0.34), 0.075, tip.x, tip.z));
+    }
+  };
+
+  /** Two fists leave two pits, and from each the stone splits on ahead. Whether it was they, the feet of a lantern or the hands of a giant. */
   const pounded = (e: Event<'groundImpact'>, sim: Readonly<SimState>): boolean => {
+    const laid = layerAt(e, sim);
+    if (laid) {
+      sealed(e, sim, laid);
+      return true;
+    }
+    const lander = landerAt(e, sim);
+    if (lander) trodden(e, lander);
     const foe = slammerAt(e, sim);
-    if (!foe) return false;
+    if (!foe) return !!lander;
     fistsOf(e, foe.facing, (x, z, side) => {
       leave({ kind: 'web', x, z, yaw: foe.facing + side, size: e.radius * 0.46, wide: 0.06, tint: COLORS.hostile, glow: 1.1 });
       const way = foe.facing + side * 0.55;
@@ -413,8 +473,9 @@ export function createScars(kit: Kit): SceneSystem {
         default:
       }
     },
-    update() {
+    update(_, sim) {
       ice.value = env.biome === 'winter' ? 1 : 0;
+      hold(sim);
       if (ctx.dragon.present) cleared.value = clock.now;
       batch.flush(clock.now);
     },
@@ -426,6 +487,8 @@ export function createScars(kit: Kit): SceneSystem {
 const SKY = 9;
 /** The warden's: metres from him to the furrow, and half its length. */
 const CLEFT = { radius: 4.2, half: 3.1 };
+/** The middle of his hand when it goes round, half the way it has over the stone, and how wide one finger digs. */
+const COMB = { radius: 10.1, half: 4.6, wide: 0.1 };
 /** Where the nails of a husk so many metres tall meet the ground: how far to its left and ahead, across that way, and seconds after it lets go. */
 const CLAW = { tall: 1.6, away: 1.35, turn: 0.22, slant: Math.PI / 2 + 0.3, lands: 0.065 };
 /** Half the length of a vein, in metres, and how far and how long another one keeps away from it. */

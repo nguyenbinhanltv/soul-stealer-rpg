@@ -74,11 +74,11 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | mada | 8.5 | 8.5 | 8.5 | 9 | 9 | 7.4 | **8.7** | Done; linen on her shoulders still takes much of the spring's pink |
 | gate | 9 | 8.5 | 8.5 | 8.5 | 8 | 8.0 | **8.5** | Done; eighteen thousand triangles and six draws are much for one foe |
 | elites | 8.7 | 8.5 | 8.7 | 8.8 | 8.5 | 8.3 | **8.6** | Done; the break of a shield is still a plain ring |
-| warden | 8.5 | 9 | 8.5 | 8.5 | 8.5 | 7.8 | **8.6** | Cleave done; barrage, leap and summon not looked at in the second phase |
-| rival | 9 | 8.5 | 8.5 | 9 | 8.5 | 7.3 | **8.7** | Lining of the coat still a little pale from one side; swarm and art not judged yet |
-| dragon | 8.5 | 8.5 | 8.5 | 9 | 8 | 7.9 | **8.5** | The coil closes with little more than a ring; mane from behind is a few slabs |
-| giant | 9 | 8.5 | 8 | 8.5 | 7.5 | 8.3 | 8.3 | Dust of the sweep thin |
-| fox | 8.7 | 8.7 | 8.6 | 8.8 | 8 | 7.8 | **8.6** | Nine simulated tails cost more than any other foe; lash and fires keep their old clips |
+| warden | 8.5 | 9 | 8.9 | 9 | 8.5 | 7.8 | **8.8** | Arts of all four seasons judged; autumn now leaves ink, foam and leaves |
+| rival | 9 | 8.5 | 8.5 | 9 | 8.5 | 7.3 | **8.7** | Lining of the coat still a little pale from one side; all blows of both phases seen |
+| dragon | 9 | 8.5 | 8.9 | 9 | 8 | 7.9 | **8.7** | Bow waves and teeth of foam at the bite; coil and jets judged and left |
+| giant | 9 | 8.5 | 9 | 8.9 | 8 | 8.3 | **8.7** | Every blow on film now; the gnaw leaves two bows of teeth |
+| fox | 9 | 8.5 | 8.7 | 9 | 8 | 7.8 | **8.6** | Fires and maze judged in round 24 and left |
 | paper mill: marten, brush, painter | 9 | 8.6 | 8.7 | 9 | 9 | 7.9 | **8.9** | The brush of the painter still passes through the sleeve at the lowest point |
 | kiln: fan, beetle, potter | 9 | 8.5 | 8.8 | 9 | 9 | 7.9 | **8.9** | The fan bearer is small beside the flames |
 | theatre: buffalo, jester, master | 9 | 8.5 | 8.6 | 9 | 9 | 7.8 | **8.8** | The puppets on the master's poles do not swing |
@@ -88,10 +88,7 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 
 Lords and frequent foes first, then the lowest score.
 
-1. warden: barrage, leap, summon in the second phase
-2. rival: swarm and art
-3. dragon: the coil
-4. giant: dust of the sweep, and what it costs
+1. measure every lord again with all their blows, then all checks and the release of rounds 21 to 26
 
 ## Notes for whoever goes on
 
@@ -427,3 +424,115 @@ Lords and frequent foes first, then the lowest score.
 **Mended after the full tests.** The clefts held a copy of the colour of warnings and would have stayed red for a player who has chosen yellow; they follow it now. The record of the desktop build knows of the new argument in `growths.ts`.
 
 **Not seen.** A brute that strikes on open water in the rain season.
+
+### 21 · giant: his arm is a brush (effect)
+
+**Weakness.** The widest blow of the game went over the whole floor and left it clean. A few pale clouds looked like cotton on the red field.
+
+**Research.** A sweep is read from what it pushes: matter piles up before the front, flies on when the front stops, and lies combed behind it. Effects that follow a time of their own part from the limb as soon as it is stopped, so stroke and furrows take their length from the bearing that the rules give, not from a clock.
+
+**What changed.** `rakes.ts`: his forearm writes one broad stroke of ink with a dry one beside it, both exactly as far as the arm has come. Drops of ink, sheaves of it and chips of stone fly before the hand; the clouds are fewer, larger and thinner. Where the arm ends, four last sheaves fly on. Four fingers comb the stone (`scars.ts`, the nails that were there, now able to run either way). If a sword stops the arm, stroke and furrows end under the hand and splinters of bone fly.
+
+**Files.** `src/render/vfx/rakes.ts` (new), `scars.ts`, `crafts/lines.ts` (a line may follow something else than its time), `index.ts`, `scripts/verify/tower-foes.mjs` (`duel` measures a fight, `--halt` stops a blow). Behind `savage`.
+
+**Seen.** The sweep from 10 ticks before it to 60 after, from the camera of the fight and from close by, spring high and winter low, and stopped after 20 ticks.
+
+**Numbers.** Ten seconds of a fight, high: giant 93 draw calls (P95 101, most 110), 1,216,594 triangles, P50 11.0 and P95 19.8 ms; warden 94, 1,192,892, 9.9; dragon 96, 1,156,590, 9.6; fox 96, 1,191,516, 9.4. Low: giant 58 calls, 488,600 triangles, 7.0 ms, 115 MB. 156 programs. Measured with other programs at work. He is one call and one shadow call like the other lords, which is an 8 by the scale above; the 7.5 had been given for his 76 bones without a measurement.
+
+**Not seen.** The sweep in a rage, where a second one follows at once; on a real parry of the rules, only on a blow stopped by hand.
+
+### 22 · warden: the roof of a lantern (effect)
+
+**Weakness.** In the second phase only his cleave was his own. He came down like a brute, his men rose out of the same white rings as in any wave, and nothing on the ground said that they were his.
+
+**Research.** He is a lantern of stone, and its roof has eight sides. A shape with corners is told from rings at a glance, in any colour and on any ground. First try: the eight sides in one stroke, then in four; the brush runs dry on its way, so half of the sides were missing. What held: eight straight beams, each a stroke of its own, that cross at the corners as in carpentry.
+
+**What changed.** `lanterns.ts`. Landing: the roof with its eight ribs is printed on the floor as wide as the blow was, fire spills through four windows, dust and blocks over the four walls. Two feet and four cracks from corner to corner in place of the common web (`scars.ts`), the plain ring of the impact is left out. Summoning: ink runs from him to each place where somebody rises, and each rises out of a small roof. Barrage: he stands in a roof while he fires. The ink has cooled when the warning is gone.
+
+**Files.** `src/render/vfx/lanterns.ts` (new), `impacts.ts`, `scars.ts`, `slabs.ts` (recipes shared), `crafts/lines.ts` (a hand may ask for more lines), `index.ts`. Behind `savage`.
+
+**Seen.** Leap, summoning and barrage in the second phase, spring high; leap, second leap and summoning in winter low; the first phase in spring. His art of spring and the roar were looked at and left as they are, and so were all blows of the rival in the second phase: each of them has its own shape.
+
+**Numbers.** Ten seconds of a fight in the second phase, high: 94 draw calls (P95 97, most 109), 1,186,117 triangles, 156 programs, 178.9 MB, as before. P50 11.2 ms against 9.9 before, with other programs at work: not told apart from noise.
+
+**Not seen.** His arts of summer, autumn and winter.
+
+### 23 · giant: the hand that seals, the palms that meet (effect)
+
+**Weakness.** His palm is as large as a cart and left the same web of cracks as the fist of a brute. Where both palms met, a flash went off and then there was nothing at all.
+
+**Research.** A hand dipped in ink and laid on paper is the oldest of all signatures. What makes it readable is that it is exactly this hand, so the print has to come from the bones themselves and not from a picture. A dry stroke that is straight and narrow is only a few hairs: on stone nobody sees it, while the wet one is solid. And as long as its light is fresh, ink looks brown; the light has to be gone after a tenth of a second.
+
+**What changed.** `handprints.ts`. The model tells where all twenty joints of either hand are (`GiantAnchors.hands`), and with the blow each bone is printed where it lies. Ink runs on from each fingertip, drops and dust shoot out between the fingers, the stone bursts from each fingertip on. While he lies there the hand hides the print; he lifts it, and there it is, for 6.5 seconds in all. Clap: one broad seam and two beside it out at both ends, and the ink between the palms flies off with them. The plain ring and the web are left out for both.
+
+**Files.** `src/render/vfx/handprints.ts` (new), `src/render/actors/knuckles.ts` (new), `actors/giant.ts`, `contracts.ts`, `GameApp.ts`, `lords/giant.ts` (room for the joints), `scars.ts`, `impacts.ts`, `index.ts`. Behind `savage`.
+
+**Seen.** Clap, palm and second palm in spring high and winter low, up to 170 ticks after the blow. On water there is a splash and no print.
+
+**Numbers.** Ten seconds of a fight, second phase, high: 94 draw calls (P95 100, most 110), 1,247,446 triangles, 156 programs, 178.8 MB. Frame time in turns with the change and without: P50 10.0 and 9.9 ms against 9.9 and 9.6 ms, with the processor at 100 % from other programs. Low: 58 calls, 498,356 triangles, 115 MB.
+
+**Also judged, and left as they are.** Giant: dig, spit, the cage of ribs. Dragon: coil (its body is the ring, and the water stands up round it) and jets. Toad: it has no other blow than its leap.
+
+**Not seen.** His bite (gnaw): he did not choose it in seventy seconds.
+
+### 24 · dragon: the bite leaves its teeth (effect)
+
+**Weakness.** A head as long as a boat shot six metres over the pond, and the water did not notice it. Where the jaws shut there was a flash and one ring. Score of this blow before: 8.
+
+**Research.** A hull is known by the two waves at its bow, which fall off to either side at a steady angle and last longer than the hull needs to pass. A bite is known by its marks: two rows of wedges that point at each other. On dark water ink is not seen, so both are foam, which is light, and white already means "no danger" in this game.
+
+**What changed.** `fangs.ts`. While the head goes forward two bow waves grow with it, sheets of water stand up beside it and drops fly off. At the tick at which the jaws are shut, two bent rows of six teeth are printed in foam, broad at the root and pointed at the tip, the longest in front. They fade to ink and are gone after a second and a half. Follows the mouth of the model and the clock of the foe, so it stands still in a hit-stop. The jaws of light of round 9 stay as they were.
+
+**Files.** `src/render/vfx/fangs.ts` (new), `index.ts`. Behind `savage`.
+
+**Seen.** Bite and second bite in spring high and winter low.
+
+**Numbers.** Measured again in round 26, because the ten seconds taken first held only a roar and the art, no bite. Thirty seconds of the second phase with all six blows in them, high: 95 draw calls (P95 99, most 111) as before, 1,148,692 triangles against 1,147,247, 156 programs, 178.9 MB; P50 8.7 ms, P95 14.1, against 7.1 and 10.6 without it. Low: 60 calls, 485,049 triangles, 115 MB, as before; P50 5.7 ms against 5.0. Other programs kept the processor busy, so these times are one pair each and no proof of a difference or of none.
+
+**Not seen.** A bite over bare stone: there are no bow waves there, and the teeth are written on the stone.
+
+### 25 · warden: the cuts of autumn (effect)
+
+**Weakness.** Arts of all four seasons judged. Spring grows blossoms, summer bamboo, winter ice. Autumn, named after the crimson leaf, had lines of light that went out after a third of a second and left nothing, and the leaves were too small to be seen from the camera of the game. Score of this art before: 7.9. The other three: 8.7 to 9, left alone.
+
+**Research.** A cut that is only light has no weight; a stroke of the brush that stays for a moment after it has both. It has to be dark, because the next figure is already being shown in red while this one fades. Petals, stalks and ice are things of the season standing in the figure; for autumn that can only be leaves, and they are read by their outline, so a few large ones do more than many small ones.
+
+**What changed.** `maples.ts`. Every cut writes one stroke from rim to rim in under a tenth of a second, ink on stone and foam on the pond, which run into each other at the edge of the stone. It is dark after a fifth of a second and gone after one. Leaves two and a half times as large as those of a footstep fly up along every cut and most of them where the cuts cross. A leaf of maple printed at the crossing was tried and taken out: it could not be told from the cuts.
+
+**Files.** `src/render/vfx/maples.ts` (new), `debris.ts` (size of a burst), `index.ts`. Behind `savage`.
+
+**Seen.** All three figures in autumn, high and low.
+
+**Numbers.** Ten seconds of a fight, second phase, autumn, high: 94 draw calls (P95 99, most 116) as before, 1,125,825 triangles against 1,123,577, 156 programs, 182.4 MB as before. P50 in turns 8.5 and 6.7 ms against 11.3 and 7.7 without it. Low: 58 calls, 498,313 triangles, 118.6 MB, P50 5.2 ms.
+
+**Not seen.** The art while the ronin stands at the rim, where cuts are short.
+
+### 26 · giant: the gnaw closes two jaws (effect), and a fault in the measuring
+
+**Weakness.** This blow had never been on film, because he only tries it when the ronin stands within 6.8 m of him. The skull falls eight metres in half a second, and where it landed there were a little dust and a few chips; on the pond, three rings. Score of this blow before: 7.6.
+
+**Research.** His are the jaws of a man: two bows of broad teeth, one inside the other, not the wedges of an animal (round 24). What makes a large thing heavy is what gives way under it, and how long that takes to settle. The print has to stay for as long as the head lies there and can be struck, which is the reward of the blow: 1.45 s.
+
+**What changed.** `jaws.ts`. Two bows of nine and six broad teeth, open towards him, foam on the pond and ink on stone, the lower jaw a twentieth of a second after the upper. On water a crown of 3 m and fifteen sheets stand up round them, on stone eleven sprays of ink, blocks, dust and a crack. Chips of bone in both cases, and the light of a blow.
+
+**Files.** `src/render/vfx/jaws.ts` (new), `index.ts`, `scripts/verify/tower-foes.mjs` (`--stand` for `attacks` and `duel`, `--seconds` for `duel`, which now tells its blows). Behind `savage`.
+
+**Seen.** Gnaw in spring high on stone and on water, winter low on stone.
+
+**Numbers.** Thirty seconds of the second phase with roar, art, palm, gnaw and clap in them, high: 97 draw calls (P95 101, most 110) against 96, 1,209,471 triangles, 156 programs, 178.9 MB, the same as without it; P50 7.5 ms, P95 12.1, against 7.9 and 15.6.
+
+**A fault found.** Until now `duel` always took ten seconds. In the second phase these hold only a roar and an art. The numbers of rounds 21 to 24 taken in that phase therefore say little about the blow that had changed. All five lords have been measured again for thirty seconds of the second phase (calls: half of the frames, 95 % of them, most; triangles: half, most; frame time P50 and P95, with other programs at work):
+
+| Who | Blows in it | Calls | Triangles | ms | MB |
+| --- | --- | --- | --- | --- | ---: |
+| warden | roar, art, cleave, summon, leap, barrage | 113 / 120 / 121 | 1,233,805 / 1,311,997 | 8.6 / 12.9 | 179.1 |
+| rival | roar, art, iai, cut, swarm, reap | 114 / 129 / 133 | 1,250,446 / 1,684,496 | 6.2 / 9.1 | 179.4 |
+| dragon | roar, art, breach, coil, bite, jets | 95 / 99 / 111 | 1,148,692 / 1,394,072 | 8.7 / 14.1 | 178.9 |
+| giant | roar, art, palm, gnaw, clap | 97 / 101 / 110 | 1,209,471 / 1,327,787 | 7.5 / 12.1 | 178.9 |
+| fox | roar, maze, fires, pounce | 100 / 105 / 116 | 1,241,561 / 1,544,493 | 8.2 / 11.9 | 179.6 |
+| warden, winter, low | the same as above | 70 / 75 / 76 | 478,645 / 662,755 | 4.6 / 6.8 | 116.9 |
+| giant, winter, low | the same as above | 60 / 64 / 73 | 438,416 / 643,229 | 4.6 / 6.5 | 116.6 |
+
+The budget of 1,490,000 triangles is for the mean of a scene and holds. The moments in which rival and fox go beyond it are their mirror images and doubles; for the rival it is the same number with `savage` off. Runs begun again and again leave 96 geometries, 79 textures and 179.1 MB with giant, dragon and warden, the same every time. The bow waves of round 24 made new objects in every frame of a bite; they no longer do.
+
+**Not seen.** The gnaw on ice in winter, and the giant's first phase.

@@ -8,6 +8,7 @@ import { court, rooted } from '../../world/runs';
 import { offset, type Point } from '../../world/shore';
 import { Shape } from '../actors/body';
 import { createGiant, GIANT_RIMS } from '../actors/bosses';
+import { boneHands } from '../actors/knuckles';
 import { whose } from '../vfx/pool';
 import { COLORS, INK } from '../vfx/shading';
 import type { ShardRecipe } from '../vfx/shards';
@@ -42,7 +43,7 @@ export class GiantShow implements Show {
   private readonly ribs;
   private readonly marks = {
     ...{ present: false, mouth: new Vector3(), brow: new Vector3(), heart: new Vector3() },
-    ...{ palms: [new Vector3(), new Vector3()], splashes: [] as { x: number; z: number; size: number }[] },
+    ...{ palms: [new Vector3(), new Vector3()], hands: boneHands(), splashes: [] as { x: number; z: number; size: number }[] },
   };
   private readonly body: EnemyState = foe('giant', 1);
   private readonly hand: GiantState = {
