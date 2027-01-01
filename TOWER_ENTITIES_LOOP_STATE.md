@@ -80,7 +80,7 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | giant | 9 | 8.5 | 8 | 8.5 | 7.5 | 8.3 | 8.3 | Dust of the sweep thin |
 | fox | 8.5 | 8 | 8.6 | 8.7 | 8 | 7.8 | 8.4 | Rump bare under the tails; the leap itself is stiff |
 | paper mill: marten, brush, painter | 9 | 7.5 | 8.7 | 9 | 9 | 7.9 | **8.6** | The brush lifts where it should strike; the marten lands like a statue |
-| kiln: fan, beetle, potter | 9 | 7.5 | 5.5 | 8.5 | 9 | 7.9 | 7.9 | Flame, slam and sweep come down without anything to be seen |
+| kiln: fan, beetle, potter | 9 | 7.5 | 8.8 | 9 | 9 | 7.9 | **8.7** | The plates in flight are small and plain; the potter moves his arms and little else |
 | theatre: buffalo, jester, master | 9 | 7 | 5.5 | 8.5 | 9 | 7.8 | 7.8 | The buffalo is there without having run; slam and sweep show nothing |
 | drums: stork, strongman, keeper | 9 | 7.5 | 6 | 8.5 | 9 | 8.0 | 8.0 | A beat is a thin ring; slam and sweep show nothing |
 
@@ -88,16 +88,15 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 
 Lords and frequent foes first, then the lowest score.
 
-1. kiln: fire, shards and the two blows of the potter
-2. theatre: the run of the buffalo, pegs, the two blows of the master
-3. drums: the beat, the two blows of the keeper
-4. workshop foes: bodies that wind up and strike
-5. fox: the leap, and the rump under the tails
-6. brute: ring and cracks of its own
-7. warden: barrage, leap, summon in the second phase
-8. rival: swarm and art
-9. dragon: the coil
-10. giant: dust of the sweep, and what it costs
+1. theatre: the run of the buffalo, pegs, the two blows of the master
+2. drums: the beat, the two blows of the keeper
+3. workshop foes: bodies that wind up and strike
+4. fox: the leap, and the rump under the tails
+5. brute: ring and cracks of its own
+6. warden: barrage, leap, summon in the second phase
+7. rival: swarm and art
+8. dragon: the coil
+9. giant: dust of the sweep, and what it costs
 
 ## Notes for whoever goes on
 
@@ -333,3 +332,21 @@ Lords and frequent foes first, then the lowest score.
 **Numbers.** In the mill, autumn, high: 71 calls with the blow on the ground, 68 without it. 163 programs and 194 MB with and without. Lines go into the batch of strokes that is there already; nothing is made anew while drawing.
 
 **Not seen.** The echo of the second phase beside another line, a real phone.
+
+### 15 · kiln: fire runs out of the fan and leaves soot (effect)
+
+**Weakness.** The fan of the kiln opens, the cone of the warning fills with red, and when the fire comes there is none. The jar of the potter is thrown without a jar, his poker is drawn through the embers without embers.
+
+**Research.** Fire seen from above is no flat cone: it runs in tongues that part, sway and lick at different lengths, its front is hot and what it has passed is soot at once. In ink it is drawn from its root, black below and light only in the gaps. The tip has to run in the time the rules take for the blow, so the eye sees from where to where; what stays must be dark, for the next warning is laid over it.
+
+**What changed.** Five tongues out of the fan, seven out of the lord's, each with its own length and sway, run to the edge in 0.2 s. Along them flames leap up with the same mark that stone and water are thrown up with, sparks rise, and soot stays for a second and a half. The lord's poker draws one thick stroke and throws embers off its end. His jar breaks into clay and glaze from half way out, with cracks of fire under it. The beetle spits soot where the plates leave it. The fire is more yellow than any warning and lies under the red of the next one.
+
+**Taken back on the way.** Tongues as straight stripes (looked like a searchlight). Flames from the marks for feathers (looked like feathers). Blocks with a broken side that glows: their light is the blue of the ronin. Sherds thrown from the middle: they pass in front of the ronin, who then shines through in blue.
+
+**Files.** New: `src/render/vfx/crafts/kiln.ts`. What was `crafts.ts` is now `crafts/index.ts` (who has fallen), `crafts/lines.ts` (the strokes) and `crafts/paper.ts`.
+
+**Seen.** Fan, beetle and potter in autumn at high, in winter at low and at high.
+
+**Numbers.** Autumn, high: 101 calls at the most with the fire, 93 without it, of 147. Winter, low: 59 of 105. 162 and 159 programs, 192 and 127 MB, the same as without.
+
+**Not seen.** Two cones at once in the second phase, a real phone.
