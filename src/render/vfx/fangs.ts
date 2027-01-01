@@ -53,10 +53,14 @@ export function createFangs(kit: Kit): SceneSystem {
   const part = ({ facing }: EnemyState, dt: number) => {
     const { mouth } = body;
     const [dx, dz] = [Math.sin(facing), Math.cos(facing)];
-    waves.forEach((wave, i) => {
-      const side = i ? -1 : 1;
-      Object.assign(wave, { gone: 1, tx: mouth.x + dz * side * 0.35, tz: mouth.z - dx * side * 0.35, x: from.x + dz * side * BOW.opens, z: from.z - dx * side * BOW.opens });
-    });
+    for (let i = 0; i < waves.length; i++) {
+      const side = i ? -1 : 1, wave = waves[i];
+      wave.gone = 1;
+      wave.x = from.x + dz * side * BOW.opens;
+      wave.z = from.z - dx * side * BOW.opens;
+      wave.tx = mouth.x + dz * side * 0.35;
+      wave.tz = mouth.z - dx * side * 0.35;
+    }
     sheets += RATES.sheets * dt;
     for (; sheets >= 1; sheets--) {
       const side = Math.random() < 0.5 ? 1 : -1;
@@ -99,8 +103,7 @@ export function createFangs(kit: Kit): SceneSystem {
   return {
     name: 'vfx.fangs',
     update({ foeDt }, { dragon, enemies }) {
-      const foe = body.present && dragon ? enemies.find(({ id }) => id === dragon.enemyId) : undefined;
-      const bites = foe?.attack === 'bite' && foe.anim === 'attack';
+      const foe = body.present && dragon ? enemies.find(({ id }) => id === dragon.enemyId) : undefined, bites = foe?.attack === 'bite' && foe.anim === 'attack';
       whose.own = false;
       if (foe && bites) {
         const shut = foe.animTime >= SHUT * foe.animDuration;

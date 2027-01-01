@@ -521,6 +521,18 @@ Lords and frequent foes first, then the lowest score.
 
 **Numbers.** Thirty seconds of the second phase with roar, art, palm, gnaw and clap in them, high: 97 draw calls (P95 101, most 110) against 96, 1,209,471 triangles, 156 programs, 178.9 MB, the same as without it; P50 7.5 ms, P95 12.1, against 7.9 and 15.6.
 
-**A fault found.** Until now `duel` always took ten seconds. In the second phase these hold only a roar and an art. The numbers of rounds 21 to 24 taken in that phase therefore say little about the blow that had changed. Dragon and giant have been measured again; the other lords follow before the release.
+**A fault found.** Until now `duel` always took ten seconds. In the second phase these hold only a roar and an art. The numbers of rounds 21 to 24 taken in that phase therefore say little about the blow that had changed. All five lords have been measured again for thirty seconds of the second phase (calls: half of the frames, 95 % of them, most; triangles: half, most; frame time P50 and P95, with other programs at work):
+
+| Who | Blows in it | Calls | Triangles | ms | MB |
+| --- | --- | --- | --- | --- | ---: |
+| warden | roar, art, cleave, summon, leap, barrage | 113 / 120 / 121 | 1,233,805 / 1,311,997 | 8.6 / 12.9 | 179.1 |
+| rival | roar, art, iai, cut, swarm, reap | 114 / 129 / 133 | 1,250,446 / 1,684,496 | 6.2 / 9.1 | 179.4 |
+| dragon | roar, art, breach, coil, bite, jets | 95 / 99 / 111 | 1,148,692 / 1,394,072 | 8.7 / 14.1 | 178.9 |
+| giant | roar, art, palm, gnaw, clap | 97 / 101 / 110 | 1,209,471 / 1,327,787 | 7.5 / 12.1 | 178.9 |
+| fox | roar, maze, fires, pounce | 100 / 105 / 116 | 1,241,561 / 1,544,493 | 8.2 / 11.9 | 179.6 |
+| warden, winter, low | the same as above | 70 / 75 / 76 | 478,645 / 662,755 | 4.6 / 6.8 | 116.9 |
+| giant, winter, low | the same as above | 60 / 64 / 73 | 438,416 / 643,229 | 4.6 / 6.5 | 116.6 |
+
+The budget of 1,490,000 triangles is for the mean of a scene and holds. The moments in which rival and fox go beyond it are their mirror images and doubles; for the rival it is the same number with `savage` off. Runs begun again and again leave 96 geometries, 79 textures and 179.1 MB with giant, dragon and warden, the same every time. The bow waves of round 24 made new objects in every frame of a bite; they no longer do.
 
 **Not seen.** The gnaw on ice in winter, and the giant's first phase.
