@@ -125,7 +125,7 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 | 6 | Thế Giới Mở và Tháp: ánh sáng mùa thu (W9), kéo theo T7 | W9 6,5 → 8,6 · T7 7,9 → 8,1 | `9fa1133b` |
 | 7 | Thế Giới Mở, cảnh quanh Lôi Đài: đá tảng (W7) | 7,4 → 8,5 | `696b01a0` |
 | 8 | Lôi Đài và Tháp: bóng tối quanh trận đấu (A3, T6), kéo theo A1 | A3 8,0 → 8,6 · T6 7,9 → 8,5 · A1 8,0 → 8,3 | `718de009` |
-| 9 | Tháp: trăng trên mặt hồ (T5), kéo theo T2 và T3 | T5 8,1 → 8,5 · T2 8,5 → 8,6 · T3 7,9 → 8,2 | `feat(map-gfx): the moon on the pond…` |
+| 9 | Tháp: trăng trên mặt hồ (T5), kéo theo T2 và T3 | T5 8,1 → 8,5 · T2 8,5 → 8,6 · T3 7,9 → 8,2 | `0c243c23` |
 
 ### Vòng 0 · mốc gốc
 
@@ -251,7 +251,7 @@ Thời gian mỗi khung ở mức cao 1920×1080, đo xen kẽ với bản gốc
 - **Đã thử rồi bỏ:** trăng máu sáng như trăng thường (vẫn giống dấu báo đòn). Đường viền sáng cho trăng thường (mép bị răng cưa).
 - **File:** `world/moonpath.ts` (mới), `world/water.ts`, `world/sky.ts`, `environment.ts`; công tắc `moonpath`; `tests/moonpath.test.ts`.
 - **Điểm** T5 (khối, liệu, sáng, đọc, máy): 8,5 / 8,5 / 8,5 / 8,5 / 8,5.
-- **Dấu báo đòn** (ΔE so với sàn, gốc → nay): huyết nguyệt 40,8 → 41,6; xuân 42,0 → 41,5; hạ 39,4 → 40,4. Trăng máu khác dấu báo đòn nhiều hơn trước: 18,1 → 25,0.
+- **Dấu báo đòn** (ΔE so với sàn, gốc → nay): huyết nguyệt 40,8 → 41,6; xuân 42,0 → 41,5; hạ 39,4 → 40,4. Trăng máu so với màu báo đòn, đo 160 ô nước quanh trăng (ngay trước vòng 9 → nay, số lớn là khác nhiều hơn): ô giống nhất 15,5 → 17,3; trung bình mười ô giống nhất 16,5 → 20,1; số ô dưới 20 còn 2, trước là 29. Lần đo đầu chỉ lấy một ô tối trên mặt trăng (18,1 → 25,0) nên quá đẹp, đã bỏ.
 - **Số** (lệnh vẽ / nghìn tam giác / MB): mức cao 81 đến 93 / 888 đến 1013 / 170 đến 179, không thêm lệnh vẽ nào. Mức vừa 72 đến 84 / 686 đến 732 / 157 đến 165. Mức thấp 49 đến 56 / 399 đến 420 / 110 đến 118.
 - **Thời gian mỗi khung**, mức cao 1920×1080, máy đang bận (nay / gốc, ms): huyết nguyệt P50 11,3 / 10,6, P95 14,9 / 13,2; xuân 11,4 / 11,1, 14,1 / 14,3. Bản nay còn gồm cả phần mới của `main`. Dưới ngưỡng 16,7 ms.
 
