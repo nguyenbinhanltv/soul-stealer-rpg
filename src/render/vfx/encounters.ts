@@ -8,3 +8,4 @@ export { createWebs } from './webs';
 export { createToads } from './toads';
 export { createGhosts } from './ghosts';
 export { createCraneEffects } from './crane';
+export { createMoon } from './moon';

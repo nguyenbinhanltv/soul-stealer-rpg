@@ -193,14 +193,13 @@ No browser and no database. They print tables.
 | `tower-balance.mjs` | How far the bot gets in the Tower with each calling at three grades of skill, on the same seeds. The middle floors of a grade may lie 10% apart. `--gifts` asks instead whether a gift is taken always or never by the better half of the runs, `--vows` whether Tầng Kiếp is harder with every rule more and leads beyond floor 5 with all three, `--set` tries other numbers. What it said last is below | 8 min for `--runs=192`, 7 min for `--gifts --runs=32` |
 | `world-years.mjs` | A year of playing as the game advises | 2 min |
 
-**The callings of the Tower, 30 December 2026**, rules `f3ea2280a1eac9da`, `--runs=384 --from=50000`, seeds that no number was tuned with. The floor in the middle, and the average:
+**The callings of the Tower, 2 January 2027**, rules `60eb18cdacbad587`, `--runs=384 --from=50000`, seeds that no number was tuned with. The floor in the middle, and the average:
 
 | | Kiếm Sĩ | Võ phu | Trận sư | apart |
 | --- | --- | --- | --- | --- |
-| a beginner | 15 (15.1) | 15 (15.3) | 15 (14.0) | 0% |
-| a sensible player | 20 (20.9) | 21 (21.7) | 20 (19.4) | 5.0% |
-| an expert | 28 (28.5) | 27 (27.0) | 28 (28.4) | 3.7% |
-| an expert, `--from=20000` | 28 (27.8) | 27 (26.9) | 28 (28.3) | 3.7% |
+| a beginner | 15 (14.6) | 15 (14.5) | 15 (14.3) | 0% |
+| a sensible player | 22.5 (21.6) | 23 (23.8) | 23 (21.8) | 2.2% |
+| an expert | 29 (28.8) | 31 (29.2) | 29 (29.8) | 6.9% |
 
 **Tầng Kiếp, 30 December 2026**, rules `8e16d7ad11f40890`, `--vows --runs=16 --grades=2`: the floor in the middle for an expert, over all the runs with as many rules, and the average. Without what the rules take from the first floor on (`vowed` in `SWORN`) they made nobody's run harder.
 

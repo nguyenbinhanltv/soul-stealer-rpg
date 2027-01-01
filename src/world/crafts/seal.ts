@@ -109,8 +109,9 @@ export type Circle = Point & { id: number; radius: number; left: number; of: rea
 export const reach = 12;
 /** Điểm Tinh. It falls on the nearest enemy within `far` metres, or `ahead` of her, and at her own feet as soon as one of them has come
  * within its `radius`: then it drives the light ones so many metres away. It lasts so many ticks. The circle nearest to it, if that
- * is within `joins`, strikes with each of its beats along the way there as well, so far to either side. `power` in first cuts. */
-export const star = { far: 9, ahead: 5, radius: 1.8, power: 0.45, lasts: 480, joins: 12, half: 0.6, push: { metres: 1.2, over: 8 } } as const;
+ * is within `joins`, strikes with each of its beats along the way there as well, so far to either side. In a match it is settled for the last `settles` ticks
+ * where it falls, a little too few to walk out of it. `power` in first cuts. */
+export const star = { far: 9, ahead: 5, radius: 1.8, power: 0.45, lasts: 480, joins: 12, half: 0.6, push: { metres: 1.2, over: 8 }, settles: 16 } as const;
 /** Its stages: it falls, a beat has run along the line, from the circle to it, and it is gone. */
 export const shines = { begins: 0, falls: 1, beats: 2, fades: 3 } as const;
 /** Di Trận: the first and the last frame in which she is on her way. On the first one the circle is where she stood. */
@@ -174,7 +175,7 @@ export const fresh = () => ({
   /** Her circles that stand. */
   circles: [] as readonly Circle[],
   /** The star she is about to dab, on whom, and the one that lies there. */
-  dab: undefined as { began: number; at: Point; foe: string } | undefined,
+  dab: undefined as { began: number; at: Point; foe: string; close?: boolean } | undefined,
   star: undefined as { began: number; at: Point; family: Family } | undefined,
   /** Those that one at her feet drives away, from where, and the last tick in which it does. */
   driven: undefined as { ids: string[]; from: Point; until: number } | undefined,

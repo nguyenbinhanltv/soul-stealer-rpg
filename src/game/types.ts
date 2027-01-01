@@ -27,7 +27,8 @@ export type FormationId = 'peacock' | 'bell' | 'geese';
 /** One tick of player intent. Move axes are world-space and at most length 1. */
 export interface PlayerInput {
   preciseDash?: boolean;
-  /** True only on the tick the key went down. Xuyên Vân: he goes after the point of his sword. */
+  /** True only on the tick the key went down. Q, by the name that it has on every tape since the first skill that stood there: Huyền
+   * Nguyệt, Thốn Lôi, Điểm Tinh. */
   thrust?: boolean;
   /** True only on the tick the key went down. Liên Hoàn of the fist fighter, Khai Trận of the master of seals. */
   chain?: boolean;
@@ -58,30 +59,33 @@ export interface PlayerInput {
 /**
  * The skills of the fist fighter, by the names that the open world has for them:
  *
- * rush          Song Kình, two palms after a leap
+ * thunder       Thốn Lôi, one blow through everybody in a line, and the thunder after it
  * ward          Hộ Thể, both arms up
  * ward_out      letting go of all that they have taken
  * quake         Địa Chấn
- * chain_thrust  Liên Hoàn, by what he has hit with before: Xuyên Tâm after Song Kình,
+ * chain_thrust  Liên Hoàn, by what he has hit with before: Xuyên Tâm after Thốn Lôi,
  * chain_push    Đẩy Sơn after Hộ Thể,
  * chain_whirl   and Toàn Phong after Địa Chấn
  */
-export type FistSkill = 'rush' | 'ward' | 'ward_out' | 'quake' | ChainId;
+export type FistSkill = 'thunder' | 'ward' | 'ward_out' | 'quake' | ChainId;
 export type ChainId = 'chain_thrust' | 'chain_push' | 'chain_whirl';
-export type Opener = 'rush' | 'ward_out' | 'quake';
+export type Opener = 'thunder' | 'ward_out' | 'quake';
 
 /**
  * The skills of the master of seals, by the names that the open world has for them:
  *
- * shift     Di Trận, she and her circle change places
+ * star      Điểm Tinh, one dab of ink far from her, and a line from it to her circle
  * inscribe  Bày Trận, she draws one
  * grand     Đại Trận, a second ring around it
  * unseal    Khai Trận, all the beats that are left of it at once
  */
-export type SealSkill = 'shift' | 'inscribe' | 'grand' | 'unseal';
+export type SealSkill = 'star' | 'inscribe' | 'grand' | 'unseal';
 
-/** `ride`: he stands on one of his blades. `issen`: One Flash, a dash through somebody who reels. `thrust`: Xuyên Vân. `myriad`: he calls the ten thousand swords. */
-export type PlayerAction = 'idle' | 'run' | 'sheathe' | 'dash' | 'ride' | 'issen' | 'thrust' | 'myriad' | 'slash' | 'guard' | 'parry' | 'bear' | 'cast' | 'point' | 'recall' | 'hurt' | 'dead' | FistSkill | SealSkill;
+/** The one skill of the swordsman that goes by its name in the open world: Huyền Nguyệt. */
+export type SwordSkill = 'moon';
+
+/** `ride`: he stands on one of his blades. `issen`: One Flash, a dash through somebody who reels. `myriad`: he calls the ten thousand swords. */
+export type PlayerAction = 'idle' | 'run' | 'sheathe' | 'dash' | 'ride' | 'issen' | 'myriad' | 'slash' | 'guard' | 'parry' | 'bear' | 'cast' | 'point' | 'recall' | 'hurt' | 'dead' | SwordSkill | FistSkill | SealSkill;
 
 /**
  * Lasting gifts, one of three at a time.
@@ -98,7 +102,7 @@ export type PlayerAction = 'idle' | 'run' | 'sheathe' | 'dash' | 'ride' | 'issen
  * And what the fist fighter has instead of the moons and the swords:
  *
  * aftershock  the ground answers more often
- * twinforce   the two palms are ready again when they fell somebody
+ * twinforce   Thốn Lôi is ready again when it fells somebody
  *
  * And the master of seals:
  *
@@ -135,8 +139,8 @@ export type CallingId = 'sword' | 'fist' | 'seal';
  * moonlit  the flying blades set out with the crescent, at no cost
  * tide     still water stirs fervor, which does not burn out meanwhile
  * mail     healing beyond full health becomes armour
- * upheaval the ground breaks where the second palm lands, at no cost
- * crossing her circle strikes at both ends when she changes places with it, at no cost
+ * upheaval the ground breaks where the thunder comes down, at no cost
+ * crossing her circle strikes at both ends of the line when a star joins it, at no cost
  */
 export type BondId = 'storm' | 'moonlit' | 'tide' | 'mail' | 'upheaval' | 'crossing';
 
@@ -176,8 +180,9 @@ export interface PlayerState {
   drawn: boolean;
   dashCooldownLeft: number;
   dashCooldown: number;
-  /** Seconds until he can do Xuyên Vân again. */
-  thrustLeft: number;
+  /** Seconds until he can do Huyền Nguyệt again, and the moon that he is drawing or that hangs. */
+  moonLeft: number;
+  hung: HungState | null;
   /** Seconds of invulnerability left, from dashing or from having just been hit. */
   invulnLeft: number;
   /** The water ghost that has him by the legs, or 0. */
@@ -1088,26 +1093,42 @@ export interface ArmyState {
   bows: number;
 }
 
+/** Huyền Nguyệt: where it opens, or hangs, across `facing`. Its clocks are in ticks. */
+export interface HungState {
+  x: number;
+  z: number;
+  facing: number;
+  /** Since the press, and since he called it shut, or -1. */
+  age: number;
+  called: number;
+  /** Whom it is for, or 0. */
+  foe: number;
+  /** He has asked for it to shut before it was there. */
+  over: boolean;
+}
+
 /** What only a fist fighter has. Ages are in ticks. */
 export interface FistState {
   /** Nội Phong, the wind that his hits have gathered, 0 to 100. Full, it pays for one Địa Chấn. */
   blows: number;
   /** Nội Lực: how many times souls have filled up for him. They make him stronger where others get a blade. */
   force: number;
-  /** Seconds until Song Kình and Hộ Thể are ready again. */
-  rushLeft: number;
+  /** Seconds until Thốn Lôi and Hộ Thể are ready again. */
+  thunderLeft: number;
   wardLeft: number;
   /** His arms are up since `age`, have taken so many blows, the last one `struck` ticks ago (-1: none), and come down as soon as they can if `over`. */
   ward: { age: number; notches: number; struck: number; over: boolean } | null;
   /** The blows that are in the one he is letting go of. */
   out: number;
+  /** Where it will thunder, and whom that goes with, or 0. */
+  rolls: { x: number; z: number; foe: number; age: number }[];
   /** Everywhere he has struck the ground and it has not said its last yet. `left`: how many answers are still to come. */
   quakes: { x: number; z: number; age: number; left: number }[];
   /** The skill he has hit with last, and for how many ticks more Liên Hoàn can follow it. */
   link: { by: Opener; left: number } | null;
   /** Seconds for which a press of its key still counts. */
   chainBuffer: number;
-  /** Song Kình, or the way to a lord on his knees: whom it is meant for, the way he goes, and the metres that are left of it. */
+  /** Whom Thốn Lôi or the way to a lord on his knees is meant for; and of the latter the way he goes, and the metres that are left of it. */
   preyId: number;
   dirX: number;
   dirZ: number;
@@ -1136,16 +1157,17 @@ export interface SealState {
   charge: number;
   /** Pháp Lực: how many times souls have filled up for her. They make her stronger where others get a blade. */
   force: number;
-  /** Seconds until Bày Trận and Di Trận are ready again. */
+  /** Seconds until Bày Trận and Điểm Tinh are ready again. */
   drawLeft: number;
-  shiftLeft: number;
+  starLeft: number;
   /** The one that burns, and the one she is still drawing. */
   circle: CircleState | null;
   drawing: { x: number; z: number; family: BladeArchetype } | null;
   /** The family of the last one, for one that is meant for nobody. */
   family: BladeArchetype;
-  /** Di Trận from the frame on in which she leaves: from where to where. */
-  way: { fromX: number; fromZ: number; toX: number; toZ: number } | null;
+  /** The star that she is about to dab, on whom, or 0, and the one that lies there. */
+  dab: { x: number; z: number; family: BladeArchetype; foe: number } | null;
+  star: { x: number; z: number; family: BladeArchetype; age: number } | null;
   /** Khai Trận under a lord on his knees, or 0. */
   lordId: number;
   /** Seconds for which a press of its key still counts. */
@@ -1238,11 +1260,11 @@ export interface SimState {
   stats: RunStats;
 }
 
-export type DamageSource = 'katana' | 'thrust' | 'hurl' | 'turned' | 'parry' | 'issen' | 'ride' | 'crane' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'bell' | 'crescent' | 'core' | 'gale' | 'thunder' | 'levin' | 'sky' | 'moon' | 'heaven' | 'peaks' | 'guard' | 'myriad' | 'bamboo' | 'army' | 'ice' | 'wind' | 'rush' | 'burst' | 'quake' | 'chain' | 'circle' | 'grand' | 'unseal';
+export type DamageSource = 'katana' | 'halfmoon' | 'hurl' | 'turned' | 'parry' | 'issen' | 'ride' | 'crane' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'bell' | 'crescent' | 'core' | 'gale' | 'thunder' | 'levin' | 'sky' | 'moon' | 'heaven' | 'peaks' | 'guard' | 'myriad' | 'bamboo' | 'army' | 'ice' | 'wind' | 'rumble' | 'burst' | 'quake' | 'chain' | 'star' | 'circle' | 'grand' | 'unseal';
 
 /** Why a skill does not come: it needs a full wind, or a hit with another one before it, or both arms are up already. For a master of
- * seals: it needs a circle that stands, or enough beats, or it is too far off, or there is no room for her there. */
-export type Refusal = 'blows' | 'hit' | 'held' | 'circle' | 'beats' | 'away' | 'shut';
+ * seals: it needs a circle that stands, or enough beats, or it is too far off. */
+export type Refusal = 'blows' | 'hit' | 'held' | 'circle' | 'beats' | 'away';
 
 /** Things that happened during a tick. Views react to them; state alone must stay sufficient to draw. */
 export type GameEvent =
@@ -1332,10 +1354,6 @@ export type GameEvent =
   | { type: 'issen'; x: number; z: number; toX: number; toZ: number; dirX: number; dirZ: number; enemyIds: number[] }
   /** His sword is back in its sheath and the cut tells, on this many. */
   | { type: 'issenLand'; x: number; z: number; dirX: number; dirZ: number; count: number }
-  /** Xuyên Vân: he draws the sword back, leaves along this unit vector, and has gone from the one point to the other through so many. */
-  | { type: 'thrust'; x: number; z: number; dirX: number; dirZ: number }
-  | { type: 'thrustLeave'; x: number; z: number; dirX: number; dirZ: number }
-  | { type: 'thrustArrive'; fromX: number; fromZ: number; x: number; z: number; dirX: number; dirZ: number; count: number }
   /** His sword intent is full. */
   | { type: 'intentReady' }
   /**
@@ -1343,7 +1361,7 @@ export type GameEvent =
    * far as the other point, and `count` have felt it. For a quake it is the place where the ground broke. With `circle` it is about
    * that one, which lies at the other point and has so many beats to come.
    */
-  | { type: 'act'; skill: FistSkill | SealSkill; stage: number; x: number; z: number; toX: number; toZ: number; facing: number; family: BladeArchetype; count: number; circle?: { id: number; radius: number; left: number } }
+  | { type: 'act'; skill: SwordSkill | FistSkill | SealSkill; stage: number; x: number; z: number; toX: number; toZ: number; facing: number; family: BladeArchetype; count: number; circle?: { id: number; radius: number; left: number } }
   /** One of her three strokes has landed there, and how it was written. */
   | { type: 'stroke'; combo: 0 | 1 | 2; form: CutForm; x: number; z: number; toX: number; toZ: number; count: number }
   /** The wind of his hits is full, or the beats of her circles are enough; and souls have made them stronger, for the `force`th time. */

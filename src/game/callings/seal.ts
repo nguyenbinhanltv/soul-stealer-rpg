@@ -1,6 +1,6 @@
 /** Trận sư, the master of seals: a long brush, and a circle that strikes for her. */
 import { DIPPER, SLASH, TICK } from '../config';
-import { bears, breakOff, close, deepen, forsake, freshSeal, glide, goOn, haste, inward, isRooted, landStroke, pass, standFast, tend, tryGrand, tryInscribe, tryShift, tryUnseal, unseal, widen } from '../seal';
+import { bears, breakOff, close, deepen, fall, forsake, freshSeal, goOn, haste, inward, isRooted, landStroke, standFast, tend, tryGrand, tryInscribe, tryStar, tryUnseal, unseal, widen } from '../seal';
 import { SEAL } from '../sealTable';
 import type { Blow, Calling } from './calling';
 
@@ -45,8 +45,8 @@ export const seal: Calling = {
   hears: standFast,
   far: true,
   keys: {
-    /** Di Trận. */
-    q: { heed: tryShift, carry: (w) => (glide(w) ? 'through' : null), arrive: pass },
+    /** Điểm Tinh. */
+    q: { heed: tryStar, strike: fall },
     /** Bày Trận. */
     e: { heed: tryInscribe, strike: close, goOn },
     /** Đại Trận. Her clocks run on here, because nobody is asked before R. */
@@ -61,7 +61,7 @@ export const seal: Calling = {
     f: { heed: tryUnseal, strike: unseal },
   },
   blades: false,
-  // Nothing turns a blow aside for her. She is somewhere else when it lands: see Di Trận.
+  // Nothing turns a blow aside for her. She keeps them off, and throws back whoever comes too close: see Điểm Tinh.
   shield: { isUp: none, takes: () => {}, stopsFoe: none, stops: none },
   begins(w) {
     w.state.seal = freshSeal();

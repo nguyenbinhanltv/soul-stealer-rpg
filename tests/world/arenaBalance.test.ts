@@ -13,8 +13,8 @@ const habits = [
 ] as const;
 type Level = keyof typeof hands;
 type Habit = readonly [Calling, Calling, readonly number[], readonly number[]];
-/** How often the first of a pair wins between equals, with all four skills or without. */
-function share([a, b, mine, theirs]: Habit, level: Level, games: number, arts = false) {
+/** How often the first of a pair wins between equals, with all four skills or without, and with the Q that stays or the former one. */
+function share([a, b, mine, theirs]: Habit, level: Level, games: number, arts = false, still = false) {
   let share = 0;
   for (const [i, x] of mine.entries())
     for (const [j, y] of theirs.entries()) {
@@ -25,9 +25,10 @@ function share([a, b, mine, theirs]: Habit, level: Level, games: number, arts = 
         const side = (calling: Calling, keeps: number) => ({
             calling,
             hand: { ...hands[level], keeps, varies: uneven },
-            numbers: arts ? withArts(numbers(calling), calling) : numbers(calling),
+            numbers: arts ? withArts(numbers(calling), calling, still) : numbers(calling),
             falls: arts,
             arts,
+            still,
           }),
           { by } = fight([side(a, distances[i]), side(b, distances[j])], 7919 * (9 * k + 3 * i + j) + 1);
         sum += by;
@@ -59,18 +60,34 @@ it.each(habits.map((h) => [h[0], h[1], h] as const))('lets neither %s nor %s run
 }, 60000);
 
 /** The same where both have all four skills. There a level of skill also changes from where one fights best. */
-const skilledHabits: readonly (readonly [Calling, Calling, Record<Level, readonly [readonly number[], readonly number[]]>])[] = [
+type Habits = readonly (readonly [Calling, Calling, Record<Level, readonly [readonly number[], readonly number[]]>])[];
+const formerHabits: Habits = [
   ['fist', 'sword', { new: [[0, 0, 1], [1, 0, 0]], used: [[0, 0, 1], [1, 0, 0]], good: [[0, 0, 1], [1, 0, 0]] }],
   ['seal', 'sword', { new: [[0, 1, 0], [0, 0, 1]], used: [[0, 1, 0], [0, 0, 1]], good: [[0, 0.8, 0.2], [0.7, 0, 0.3]] }],
   ['fist', 'seal', { new: [[0.2, 0, 0.8], [0.9, 0.1, 0]], used: [[0, 0, 1], [0, 1, 0]], good: [[0, 0, 1], [1, 0, 0]] }],
 ];
-// Measured over 4500 matches each, all nine lie between 48 and 53 of a hundred. Here it is 100 each, which is off by four of a
-// hundred, or by twelve if one is unlucky. The three together are off by two or three.
-it.each(skilledHabits)('keeps %s and %s even with all four skills, whether they are new to it or good', (a, b, at) => {
-  const levels = (['new', 'used', 'good'] as const).map((level) => share([a, b, ...at[level]], level, 100, true));
-  for (const one of levels) expect(Math.abs(one - 0.5), levels.join(' ')).toBeLessThan(0.05 + 0.12);
-  expect(Math.abs(levels.reduce((x, y) => x + y) / 3 - 0.5), levels.join(' ')).toBeLessThan(0.09);
-}, 60000);
+/** With a Q that takes nobody to the other one, a fist fighter stays near all the time and nobody else does. */
+const stillHabits: Habits = [
+  ['fist', 'sword', { new: [[1, 0, 0], [0, 0, 1]], used: [[1, 0, 0], [0, 0, 1]], good: [[1, 0, 0], [0.2, 0.8, 0]] }],
+  ['seal', 'sword', { new: [[0.5, 0, 0.5], [0.8, 0.2, 0]], used: [[0.3, 0.7, 0], [0.5, 0.5, 0]], good: [[0.1, 0.9, 0], [0.5, 0.5, 0]] }],
+  ['fist', 'seal', { new: [[1, 0, 0], [0, 1, 0]], used: [[1, 0, 0], [0, 0, 1]], good: [[1, 0, 0], [0, 1, 0]] }],
+];
+// Measured over 4500 matches each, all nine lie between 48 and 53 of a hundred with the former Q and between 46 and 54 with the one
+// that stays. Here it is 100 each, which is off by four of a hundred, or by twelve if one is unlucky. The three together are off by
+// two or three.
+it.each([
+  ...formerHabits.map(([a, b, at]) => [a, b, 'the former Q', at] as const),
+  ...stillHabits.map(([a, b, at]) => [a, b, 'the Q that stays', at] as const),
+])(
+  'keeps %s and %s even with all four skills and %s, whether they are new to it or good',
+  (a, b, which, at) => {
+    const levels = (['new', 'used', 'good'] as const).map((level) => share([a, b, ...at[level]], level, 100, true, which === 'the Q that stays')),
+      all = which + ': ' + levels.join(' ');
+    for (const one of levels) expect(Math.abs(one - 0.5), all).toBeLessThan(0.05 + 0.12);
+    expect(Math.abs(levels.reduce((x, y) => x + y) / 3 - 0.5), all).toBeLessThan(0.09);
+  },
+  60000,
+);
 
 /** So much more Lực chiến than a new fighter, half of it in health and half in the blow. */
 const stronger = (c: Calling, percent: number) => {

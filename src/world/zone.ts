@@ -495,6 +495,11 @@ export class Zone {
   plain(m: Mob) {
     return this.visible(m) && !m.away && !this.challenge?.veiled?.(m);
   }
+  /** Somebody to whom something of his clings, as long as anybody can tell where that one is. */
+  marked(_p: Fighter, id = ''): Mob | undefined {
+    const m = this.mobs.get(id);
+    return m && this.plain(m) ? m : undefined;
+  }
   openReserves(index: number, center: Point, count: number) {
     const current = this.busyCamps.get(index) ?? 0;
     if (count <= current) return;

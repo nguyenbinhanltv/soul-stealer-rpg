@@ -119,7 +119,7 @@ Cách khác là xếp hạng theo tài khoản, không có nhân vật nào. **K
 
 **Nhân vật mẫu (mới).** Máy chủ tự dựng bằng `freshHero` (`src/world/build.ts:82`) và `unlock` (`src/world/journey.ts:103`), lấy tên và dáng của người chơi. Trận cân bằng không đọc đồ thật nữa. Một cách làm sửa được bẫy 1 và 2, và áp dụng cho cả trận cân bằng không tính hạng.
 
-**Cân bằng ba lớp** mới chỉ đo bằng người chơi giả lập: cả chín ô nằm trong 47–53%. Chưa có số nào từ người thật.
+**Cân bằng ba lớp** mới chỉ đo bằng người chơi giả lập: cả chín ô nằm trong 46–54% với Q mới, 47–53% với Q cũ. Chưa có số nào từ người thật.
 
 ## 5. Chống gian lận
 

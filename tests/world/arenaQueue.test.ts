@@ -238,7 +238,8 @@ it('writes the difference on both screens before two who are far apart can meet,
     expect(b.view!.search).toBeUndefined();
     // And does not get the same one again.
     await b.act('vs:open:slash');
-    await seconds(w, 25);
+    // Long enough for an offer, and not for the machine that he fights meanwhile to be done with him.
+    await seconds(w, 21);
     expect(a.view!.search!.wide).toBeUndefined();
     await b.act('vs:wide:yes');
     expect(b.notes.at(-1)).toBe('Lời mời đã hết');
@@ -623,7 +624,7 @@ it('meets a friend who is in the arena already, whichever of the two asks', () =
     await w.step(8);
     expect(b.view!.match).toMatchObject({ sides: [{ id: 'b' }, { id: 'a' }] });
     expect(a.view!.search).toBeUndefined();
-    await warmed(w, a, b);
+    await warmed(w, b, a);
     await falls(w, 'b');
     await falls(w, 'b');
     await seconds(w, 3);

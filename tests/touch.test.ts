@@ -17,7 +17,7 @@ it('holds a skill for as long as the thumb stays on it', async () => {
   vi.stubGlobal('window', new EventTarget());
   const input = new InputController(new EventTarget() as HTMLElement, { onDevice() {} } as unknown as InputHandlers);
   input.enabled = true;
-  const page = await stage(() => h(SkillButton, { input, slot: 'q', icon: 'rush', className: 'thumb--volley', children: 'Song Kình' }));
+  const page = await stage(() => h(SkillButton, { input, slot: 'q', icon: 'thunder', className: 'thumb--volley', children: 'Thốn Lôi' }));
   const [button] = page.each('BUTTON');
   const thumb = () => Object.entries(button).find(([key]) => key.startsWith('__reactProps$'))![1] as Thumb;
   const land = () => thumb().onPointerDown({ button: 0, pointerId: 1, currentTarget: { setPointerCapture() {} } });

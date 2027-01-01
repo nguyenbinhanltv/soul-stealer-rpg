@@ -37,8 +37,23 @@ export const SEAL = {
   },
   /** From how far off she still has a hold on it. */
   reach: 12,
-  /** Di Trận: she leaves, and stands where it lay. */
-  shift: { lasts: 28, leaves: 8, arrives: 16, frees: 18, rests: 360 },
+  /** Điểm Tinh: a dab of ink on somebody up to `far` metres off, or `ahead` with nobody there. Whoever has come within `radius` gets it at
+   * her own feet, and is thrown back. It lies there for `stays` frames, and a circle within `joins` metres strikes along the line to it as
+   * well, `half` metres to either side. */
+  star: {
+    lasts: 30,
+    falls: 18,
+    rests: 360,
+    far: 9,
+    ahead: 5,
+    radius: 1.8,
+    stays: 480,
+    joins: 12,
+    half: 0.6,
+    blow: force('star', 3, 1.6, 0.3, 5),
+    /** What throws them back from her feet. */
+    drives: { push: 8, stagger: 0.5 },
+  },
   /** Đại Trận: it costs a full charge. The four beats of the drum, and then the wide circle strikes. However late it comes, `least` beats
    * are still to come, and they are worth `beats` times the others. */
   grand: { lasts: 60, drums: [12, 17, 21, 24], strikes: 32, frees: 46, radius: 5, least: 2, beats: 1.25, blow: force('grand', 23, 2, 0.9, 24) },
@@ -50,12 +65,13 @@ export const SEAL = {
   gains: { beat: 5, more: 0.35, bow: 40 },
   /** Pháp Lực: by this share every full gauge of souls makes her stronger than she was, and so much health it adds. */
   // Regular Tower after the first pond. A second stream of floor-wide attacks makes long casts riskier.
-  force: { gains: 0.056, health: 9, towerHealth: 18 },
+  force: { gains: 0.05, health: 9, towerHealth: 18 },
 } as const;
 
 /** How far a skill has come, as an `act` tells it. The numbers are those of the open world. */
 export const STAGES = {
-  shift: { begins: 0, leaves: 1, arrives: 2 },
+  /** It falls, a line strikes that joins it with her circle, and it goes out. */
+  star: { begins: 0, falls: 1, beats: 2, fades: 3 },
   /** It closes, beats, and goes out. */
   inscribe: { begins: 0, closes: 1, beats: 2, gone: 3 },
   /** Four beats of the drum. On the last one the band between the two rings opens, and then it strikes. */

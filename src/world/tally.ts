@@ -21,7 +21,7 @@ export const thrown = ({ hit, parried, dodged }: Count) => hit + parried + dodge
 /** Ticks between two frames. With more than that one is missing, and nobody knows what was in it. */
 const step = 4;
 /** What goes on striking by itself, whatever he turns to meanwhile. */
-const alone = new Set(['wheel', 'grand', 'unseal', 'quake']);
+const alone = new Set(['wheel', 'grand', 'unseal', 'quake', 'moon', 'thunder', 'star']);
 /** What somebody does instead of a blow, and how long it takes. */
 const instead: Record<string, number> = { dash: terms.dash.total, guard: 15 };
 

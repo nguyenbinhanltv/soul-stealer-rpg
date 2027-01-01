@@ -1477,7 +1477,7 @@ Các bài `tests/world/` ở đây cần CSDL thử (`WORLD_TEST_DB`). Chưa ai 
 - [ ] Có kết quả đo sức chứa: để sau theo quyết định ngày 30/12/2026, Võ Đài mở với 4 trận cùng lúc
 - [x] Từ sảnh vào trận không cần đi bộ và không chiếm chỗ trong vùng Thế Giới Mở: `tests/world/arenaRooms.test.ts`, `world-arena.mjs`
 - [x] Đổi đồ hoặc lên cảnh thì chỉ số trong trận đổi đúng bảng ở mục 2.5: `tests/world/arenaNumbers.test.ts`
-- [x] Hai nhân vật bằng chỉ số: ba cặp lớp nằm trong 45–55% ở cả ba mức tay nghề. Đo được 47–53%: `world-duels.mjs --skills --strict`
+- [x] Hai nhân vật bằng chỉ số: ba cặp lớp nằm trong 45–55% ở cả ba mức tay nghề. Đo được 47–53%, và 46–54% với Q mới từ ngày 2/1/2027: `world-duels.mjs --skills --strict`
 - [x] Trong mức chênh 10%, bên yếu hơn vẫn thắng ít nhất 25% số trận khi cùng tay nghề. Ô thấp nhất 26%: cùng lệnh trên
 - [x] Mất mạng, tắt tab, xin thua, hết giờ, hòa, server khởi động lại: mỗi trường hợp ra đúng một kết quả: `tests/world/arenaRooms.test.ts`, `arenaRounds.test.ts`
 - [x] Gửi lại cùng một kết quả 10 lần chỉ đổi điểm một lần: `tests/world/ranked.test.ts`

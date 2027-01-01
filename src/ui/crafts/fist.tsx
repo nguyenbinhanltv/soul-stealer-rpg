@@ -30,23 +30,23 @@ function Meters({ craft, t }: { craft: Seen; t: Say }) {
 /** What a fist fighter sees of his skills. */
 export const fist: Look = {
   skills: {
-    rush: { name: 'keys.fistSkill', short: 'world.rush', icon: 'rush', says: 'world.saysRush' },
-    thunder: { name: 'keys.thunder', short: 'world.thunder', icon: 'thunder', says: 'world.saysThunder', trial: true },
+    rush: { name: 'keys.fistSkill', short: 'world.rush', icon: 'rush', says: 'world.saysRush', former: true },
+    thunder: { name: 'keys.thunder', short: 'world.thunder', icon: 'thunder', says: 'world.saysThunder' },
     ward: { name: 'keys.ward', short: 'world.ward', icon: 'ward', says: 'world.saysWard' },
     ward_out: { name: 'keys.wardOut', short: 'world.wardOut', icon: 'release', says: 'world.saysWardOut', takes: 'world.takesWard' },
     quake: { name: 'keys.quake', short: 'world.quake', icon: 'quake', says: 'world.saysQuake', takes: 'world.takesBlows' },
-    chain_thrust: { name: 'keys.chainThrust', short: 'world.chainThrust', icon: 'drive', says: 'world.saysChainThrust', takes: 'world.takesRush', outside: 'world.saysChainGuard', still: { says: 'world.saysChainThrustStill', takes: 'world.takesThunder' } },
+    chain_thrust: { name: 'keys.chainThrust', short: 'world.chainThrust', icon: 'drive', says: 'world.saysChainThrust', takes: 'world.takesThunder', outside: 'world.saysChainGuard', before: { says: 'world.saysChainThrustBefore', takes: 'world.takesRush' } },
     chain_push: { name: 'keys.chainPush', short: 'world.chainPush', icon: 'push', says: 'world.saysChainPush', takes: 'world.takesWardOut', outside: 'world.saysChainGuard' },
     chain_whirl: { name: 'keys.chainWhirl', short: 'world.chainWhirl', icon: 'spin', says: 'world.saysChainWhirl', takes: 'world.takesQuake', outside: 'world.saysChainGuard' },
   },
   // What he hits with next decides how it ends.
   waits: { f: { name: 'keys.chain', short: 'world.chain', icon: 'chain' } },
-  slots: { q: 'keys.fistSkill', e: 'keys.ward', r: 'keys.quake', f: 'keys.chain' },
+  slots: { q: 'keys.thunder', e: 'keys.ward', r: 'keys.quake', f: 'keys.chain' },
   reasons: { blows: 'world.noBlows', hit: 'world.noHit', ward: 'world.noWard', held: 'world.armsBusy' },
   lit: (id, _, usable) => usable && id !== 'rush' && id !== 'thunder' && id !== 'ward',
   gauges: { e: Ward, r: Blows, f: Link },
   Meters,
   shares: { e: ({ ward }) => ward && standing(ward), r: charged, f: ({ link }) => (link ? Math.min(1, link[1] / chain.window) : 0) },
-  undoes: { slash: ['world.chainWhirl'], pierce: ['world.rush', 'world.chainThrust'], crush: ['world.rush', 'world.quake', 'world.wardOut', 'world.chainPush'] },
+  undoes: { slash: ['world.chainWhirl'], pierce: ['world.thunder', 'world.chainThrust'], crush: ['world.thunder', 'world.quake', 'world.wardOut', 'world.chainPush'] },
   ends: 'f',
 };

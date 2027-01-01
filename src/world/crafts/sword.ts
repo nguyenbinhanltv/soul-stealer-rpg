@@ -161,8 +161,9 @@ export const isWay = (anim: string): anim is keyof typeof ways => anim in ways;
 
 /** Huyền Nguyệt. It opens on the nearest enemy within `far` metres, or `ahead` of him: so wide to either side and so deep. Shut, it takes
  * whoever stands within `shut` metres of its middle, and wears their stance down by `wears` more than such a blow does. It lasts so
- * many ticks, but not once he is further than `holds` from it. Powers are in first cuts. */
-export const moon = { far: 6, ahead: 4, wide: 2.1, deep: 0.5, power: 0.4, shut: 1.65, close: 0.6, wears: 21, lasts: 240, holds: 12 } as const;
+ * many ticks, but not once he is further than `holds` from it. In a match it follows nobody any more for the last `settles` ticks before it
+ * opens, a little too few to walk out of it. Powers are in first cuts. */
+export const moon = { far: 6, ahead: 4, wide: 2.1, deep: 0.5, power: 0.4, shut: 1.65, close: 0.6, wears: 21, lasts: 240, holds: 12, settles: 7 } as const;
 
 /** How far each has come, as `act` tells it. `begins` is on the first frame. */
 export const stages = {

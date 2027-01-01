@@ -3,8 +3,8 @@ import { current, strength, type Family, type Hero, type Weapon } from '../../sr
 import { callingOf, craftsmen, type Calling } from '../../src/world/callings';
 import { blocked, social } from '../../src/world/community';
 import { out, quake, spans, ward, type Opener } from '../../src/world/crafts/fist';
-import { full, grand, reach as hold } from '../../src/world/crafts/seal';
-import { flash, heat, pass, wheel } from '../../src/world/crafts/sword';
+import { full, grand, reach as hold, star } from '../../src/world/crafts/seal';
+import { flash, heat, moon, pass, skills as swords, wheel } from '../../src/world/crafts/sword';
 import type { Fighter } from '../../src/world/hits';
 import { nextBlow, touches, type Stroke } from '../../src/world/lords';
 import { HZ, key, neutral, slotKeys } from '../../src/world/protocol';
@@ -128,7 +128,13 @@ export class Mind {
       off = Math.sin(toward(s, p) - s.face);
     // The blades follow him to the side, and a blow of the hand opens too wide for that.
     if (s.shape === 'lane' && s.width! > 1) return s.face + ((Math.abs(off * d) > 0.05 ? Math.sign(off) : turn) * Math.PI) / 2;
-    return d > 0.1 ? toward(s, p) : toward(foe, p) + turn;
+    const shortest = d > 0.1 ? toward(s, p) : toward(foe, p) + turn;
+    if (!p.craft?.still || p.calling !== 'fist' || s.shape !== 'fan' || s.half) return shortest;
+    // Somebody who has to walk up to the other one leaves a circle on that side, if it is not much farther.
+    const ahead = toward(p, foe),
+      side = toward(p, s) - ahead,
+      way = d * Math.cos(side) + Math.sqrt(Math.max(0, s.reach ** 2 - (d * Math.sin(side)) ** 2));
+    return way <= s.reach - d + 2 ? ahead : shortest;
   }
   /** Presses what this one presses in the tick that is about to be played. */
   act(r: Spar) {
@@ -262,10 +268,19 @@ export class Mind {
     }
     if (p.warn || p.until > t || plan || caught || t < this.ready) return;
     const keys = this.chooses(ring, t, d);
-    if (!keys || (keys === key.slash && (nextBlow(coming, p, t)?.warn ?? Infinity) - t <= 13)) return;
-    p.input.keys = keys;
+    if (!keys && this.closes(t, d, seen)) Object.assign(p.input, { x: Math.sin(toward(p, foe)), z: Math.cos(toward(p, foe)), keys: key.dash });
+    else if (!keys || (keys === key.slash && (nextBlow(coming, p, t)?.warn ?? Infinity) - t <= 13)) return;
+    else p.input.keys = keys;
     this.ready = t + Math.round(4 + roll() * hand.sees);
     this.loosen();
+  }
+  /** Nothing carries a fist fighter to the other one any more, so he comes nearer with a dash as soon as he has a blow for it, through
+   * whatever he sees if it ends behind that. */
+  private closes(t: number, d: number, seen: readonly Stroke[]) {
+    const { p, foe, own, late } = this;
+    if (!p.craft!.still || p.calling !== 'fist' || d < own.far + 0.5 || t < Math.max(p.dash, p.cast) + late) return false;
+    const ends = offset(p, toward(p, foe), 3.5);
+    return !seen.some((s) => touches(s, ends));
   }
   /** How far from the other one he would like to stand now. */
   private wants(t: number) {
@@ -284,13 +299,15 @@ export class Mind {
   private chooses(ring: Ring, t: number, d: number): number {
     const { p, foe, own, waits } = this,
       { q, e, r, f } = slotKeys,
-      { heat: warm, wheel: turning, blows, link, ward: raised, charge, circles } = p.craft!,
+      { heat: warm, wheel: turning, blows, link, ward: raised, charge, circles, still, moon: hung } = p.craft!,
       rested = (slot: 'q' | 'e' | 'r') => t >= (p.rests[slot] ?? 0) + this.late,
       near = waits / 4 + 0.3;
     this.opening = ring.openFor(foe) ? this.opening || t : 0;
     if (p.calling === 'sword') {
       // He has turned the blow himself, so he knows, and does nothing else before he has cut.
       if (this.opening && d <= flash.reach - near) return t - this.opening >= this.sees / 2 ? f : 0;
+      // What he has left out there he lets go of as soon as it will take him, and he has to notice that as well.
+      if (hung && !hung.shuts && t - hung.began >= swords.moon.startup + this.sees / 2 && distance(hung.at, foe) <= moon.shut - near / 2) return q;
       if (warm >= heat.ready && !turning && d <= wheel.reach + 0.5 - near) return r;
     }
     if (p.calling === 'fist') {
@@ -304,14 +321,15 @@ export class Mind {
         const off = distance(lies, foe);
         if (charge >= full && lies.radius < grand.radius && off <= grand.radius - 0.5 - near) return r;
         if (off <= lies.radius - 0.4 - near && lies.left > 2) return f;
-        if (rested('q') && d <= 3 && off > lies.radius + 0.5) return q;
+        if (!still && rested('q') && d <= 3 && off > lies.radius + 0.5) return q;
       }
     }
     // Whoever stands behind a ward is waited for.
     const stands = foe.craft!.ward;
     if (stands && !stands.over && t - stands.began >= this.sees && t - stands.began < ward.match - 20) return 0;
     if (t >= p.cast + this.late && d <= own.far - waits - 0.3 && !turning) return key.cast;
-    if (p.calling === 'sword' && rested('q') && d <= pass.length - near) return q;
+    if (p.calling === 'sword' && !hung && rested('q') && d <= (still ? moon.far : pass.length) - near) return q;
+    if (p.calling === 'seal' && still && rested('q') && d <= star.far - near) return q;
     return d <= own.near - waits / 4 - 0.6 ? key.slash : 0;
   }
 }
@@ -333,10 +351,10 @@ export function fielded(id: string, h: Hero, { blade: chosen, touch }: Arms, eve
     corner: corner(id, hero, blade, even),
   };
 }
-/** The same with all four skills of the calling. */
-export function armed({ corner: own, ...g }: Fielded): Fielded {
-  const numbers = withArts(g.numbers, own.calling);
-  return { ...g, numbers, arts: true, corner: { ...own, arts: true, numbers: weighed(numbers, g.blade) } };
+/** The same with all four skills of the calling. `still`: its Q is the one that keeps his feet where they are. */
+export function armed({ corner: own, ...g }: Fielded, still = false): Fielded {
+  const numbers = withArts(g.numbers, own.calling, still);
+  return { ...g, numbers, arts: true, still, corner: { ...own, arts: true, ...(still && { still }), numbers: weighed(numbers, g.blade) } };
 }
 /** The shadow of this fighter in the set they wear. Nothing of it says whose it is unless they lend their name. */
 export function shadowOf(h: Hero, named = !!social(h)?.shade): Fielded {

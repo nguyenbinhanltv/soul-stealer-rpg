@@ -6,7 +6,7 @@ import { WHEEL } from '../../game/config';
 import { useT } from '../../i18n/useT';
 import type { Slot } from '../../slots';
 import { VOLLEYS } from '../hud/Arsenal';
-import { Rings, ThrustRest, VolleyRest } from '../hud/Keys';
+import { Rings, MoonRest, VolleyRest } from '../hud/Keys';
 import { Refusal, SkillThumbs, useBlow, useLook } from '../hud/Skills';
 import { Icon, type IconName } from '../parts/icons';
 import { Lords } from '../parts/Lords';
@@ -123,11 +123,12 @@ function DashButton({ input }: { input: TouchInput }) {
 }
 
 /** Only the layout with a place for four skills has room for it. */
-function ThrustButton({ input }: { input: TouchInput }) {
+function MoonButton({ input }: { input: TouchInput }) {
   const t = useT('tower');
+  const hangs = useHud((s) => s.moonHangs);
   return (
-    <TouchButton slot="q" icon="pierce" glyph={glyph('pierce')} crest={flags.hub && <ThrustRest />} className="thumb--thrust" ready={useHud((s) => s.thrust)} onPress={() => input.press('thrust')}>
-      {t('fight.thrust')}
+    <TouchButton slot="q" icon="moon" glyph={glyph('moon')} crest={flags.hub && <MoonRest />} className={hangs ? 'thumb--moon thumb--lit' : 'thumb--moon'} ready={useHud((s) => (s.moonHangs ? 1 : s.moon))} onPress={() => input.press('thrust')}>
+      {t(hangs ? 'fight.moonShut' : 'fight.moon')}
     </TouchButton>
   );
 }
@@ -186,7 +187,7 @@ export function TouchControls({ input }: { input: TouchInput }) {
         {!look && <WheelButton input={input} />}
         <SlashButton input={input} />
         {!look && <VolleyButton input={input} />}
-        {!look && flags.keys && <ThrustButton input={input} />}
+        {!look && flags.keys && <MoonButton input={input} />}
         {look ? <SkillThumbs input={input} brushed={flags.hub} /> : flags.hub && <Refusal touch />}
         <DashButton input={input} />
       </div>

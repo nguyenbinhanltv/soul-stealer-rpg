@@ -58,16 +58,16 @@ describe('her keys and her buttons', () => {
   it('say what each skill still rests or lacks', () => {
     const field = ring();
     const told = () => Object.fromEntries(skillsIn(field.state, craftIn(field.state)).map(({ slot, id, ready, lacks }) => [slot, [id, ready === 1, lacks]]));
-    expect(told()).toMatchObject({ q: ['shift', false, 'circle'], e: ['inscribe', true, undefined], r: ['grand', false, 'circle'], f: ['unseal', false, 'circle'] });
+    expect(told()).toMatchObject({ q: ['star', true, undefined], e: ['inscribe', true, undefined], r: ['grand', false, 'circle'], f: ['unseal', false, 'circle'] });
     field.tap({ volley: true });
     field.run(SEAL.circle.lasts * TICK);
     expect(refusalOf(field.state, 'e')).toBe('rest');
-    expect(told()).toMatchObject({ q: ['shift', true, undefined], e: ['inscribe', false, undefined], f: ['unseal', true, undefined] });
+    expect(told()).toMatchObject({ q: ['star', true, undefined], e: ['inscribe', false, undefined], f: ['unseal', true, undefined] });
     expect(craftIn(field.state)!.circles![0]).toMatchObject({ radius: SEAL.circle.radius });
     // Too far from it to have a hold on it.
     Object.assign(field.state.player, { x: 9, z: 9 });
     Object.assign(field.state.seal!.circle!, { x: -9, z: -9 });
-    expect(told()).toMatchObject({ q: ['shift', false, 'away'], f: ['unseal', false, 'away'] });
+    expect(told()).toMatchObject({ q: ['star', true, undefined], f: ['unseal', false, 'away'] });
     expect(canEnd(field.state)).toBe(false);
   });
 
@@ -94,8 +94,8 @@ describe('her words', () => {
   it('name every skill she has asked for when her run is gone through again, and what it means beside it', () => {
     const asked = ['thrust', 'volley', 'wheel', 'chain', 'slash'] as const;
     const words = (locale: 'en' | 'vi') => asked.map((act) => voiced(speakers[locale], 'seal')(`run.${act}`));
-    expect(words('en')).toEqual(['Di Trận', 'Bày Trận', 'Đại Trận', 'Khai Trận', 'draw']);
-    expect(words('vi')).toEqual(['Di Trận', 'Bày Trận', 'Đại Trận', 'Khai Trận', 'vẽ phù']);
+    expect(words('en')).toEqual(['Điểm Tinh', 'Bày Trận', 'Đại Trận', 'Khai Trận', 'draw']);
+    expect(words('vi')).toEqual(['Điểm Tinh', 'Bày Trận', 'Đại Trận', 'Khai Trận', 'vẽ phù']);
     for (const face of Object.values(looks.seal.skills)) {
       expect(halvesOf(speakers.en(face!.name)).every(Boolean), face!.name).toBe(true);
       expect(halvesOf(speakers.vi(face!.name))[1], face!.name).toBe('');

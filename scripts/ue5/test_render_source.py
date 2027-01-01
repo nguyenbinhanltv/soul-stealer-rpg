@@ -64,8 +64,8 @@ class SharedRendererTests(unittest.TestCase):
                 ('world/lanterns', 'env.air && plainerLantern', 'plainerLantern'),
                 ('environment', 'if (!scenery) return;', ''),
                 ('actors/player', '!bearing && flags.clips &&', '!bearing &&'),
-                ('actors/player', "action === 'thrust' || (home", "action !== 'thrust' && (home"),
-                ('actors/player', 'isPassing(player) || isPiercing(player)', 'isPiercing(player)'),
+                ('actors/player', "if (player.action === 'moon') return", "if (player.action !== 'moon') return"),
+                ('actors/player', "player.action === 'dash' || isPassing(player)", 'isPassing(player)'),
                 ('actors/player', 'M_Hair: 0.6', 'M_Hair: 0.7')]:
             with self.subTest(name=name):
                 source = (stage.ROOT / 'src/render' / (name + '.ts')).read_text(encoding='utf-8')
@@ -143,7 +143,7 @@ class SharedRendererTests(unittest.TestCase):
                 ('vfx/lotuses', '...OATH_ORDER])]', '])]'),
                 ('vfx/lotuses', 'const CLOSED = 0.1', 'const CLOSED = 0.2'),
                 ('vfx/lotuses', '|| sim.vows.length)', '|| sim.gifts.length)'),
-                ('vfx/numbers', "'thrust', 'turned'", "'thrust', 'flight', 'turned'"),
+                ('vfx/numbers', "'halfmoon', 'turned'", "'halfmoon', 'flight', 'turned'"),
                 ('vfx/numbers', '? FACE : BLADE_FACE', '? BLADE_FACE : FACE')]:
             with self.subTest(name=name, change=before):
                 path = 'src/emblems.ts' if name == 'emblems' else 'src/render/' + name + '.ts'

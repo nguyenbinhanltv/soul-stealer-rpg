@@ -6,7 +6,7 @@ import { CALLINGS } from '../src/game/callings';
 import { damageOf } from '../src/game/combat';
 import { BLESSINGS, BOND, CRESCENT, MAX_BLESSING, SLASH, SOUL } from '../src/game/config';
 import { loose } from '../src/game/crescent';
-import { rushRests } from '../src/game/fist';
+import { thunderRests } from '../src/game/fist';
 import { drainFervor, stir } from '../src/game/progression';
 import { bears, haste } from '../src/game/seal';
 import { honourDodge } from '../src/game/still';
@@ -112,11 +112,11 @@ describe('what a lotus says of its blessing is what the rules then do', () => {
     }
   });
 
-  it.each(LEVELS)('twinforce %i: when Song Kình is ready again', (level) => {
+  it.each(LEVELS)('twinforce %i: when Thốn Lôi is ready again', (level) => {
     const { world, said } = taken('twinforce', level, { calling: 'fist' });
     // The first level does something else, and the words say so.
     if (level === 1) expect(said).toEqual({});
-    else expect(said.rush).toBeCloseTo(rushRests(world), 6);
+    else expect(said.rumbles).toBeCloseTo(thunderRests(world), 6);
   });
 
   it.each(LEVELS)('eye %i: how much faster she is inside her circle, and how much less a blow hurts', (level) => {

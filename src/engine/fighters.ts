@@ -5,15 +5,17 @@
 import { kneelingLord } from '../game/blows';
 // Before fist.ts: the two know each other, and only this way round is each there when the other needs it.
 import '../game/callings';
-import { rushRests, wardRests } from '../game/fist';
+import { thunderRests, wardRests } from '../game/fist';
 import { FIST } from '../game/fistTable';
-import { drawRests, lackOf as lacksIn, shiftRests, strokesOf } from '../game/seal';
+import { drawRests, lackOf as lacksIn, starRests, strokesOf } from '../game/seal';
+import { SEAL } from '../game/sealTable';
 import type { CallingId, SimState } from '../game/types';
 import { flags } from '../flags';
 import type { Slot } from '../slots';
 import { lackOf, type Reason, type Seen } from '../world/crafts/craft';
-import { felt, skills, stages } from '../world/crafts/fist';
+import { felt, stages } from '../world/crafts/fist';
 import * as seal from '../world/crafts/seal';
+import * as sword from '../world/crafts/sword';
 import type { Marks } from '../world/frames';
 import { skillIn } from '../world/skills';
 import { HANDS } from './commands';
@@ -34,14 +36,15 @@ interface Fighter {
 
 /**
  * The skills of the fist fighter: how far they push the view is told by the open world, and here a blow that meets somebody is felt
- * in the hand as well. The first palm of Song Kình and the low blows of Liên Hoàn are only knocks.
+ * in the hand as well. The low blows of Liên Hoàn are only knocks. What thunders does so far from his hands, so it shakes the ground.
  */
 function driven({ skill, stage, count, facing, x, z, toX, toZ }: Act): Feel | null {
   // A blow that his arms have stopped drives him back a little.
   if (skill === 'ward') return stage >= stages.ward.first && stage <= stages.ward.third ? { shake: 0.2, kick: along(facing, -0.12), stop: 0.05 } : null;
-  const shake: Marks['shake'] = skill === 'rush' ? (stage === 2 ? skills.rush.marks.shake : undefined) : felt(skill, stage, Math.hypot(toX - x, toZ - z));
+  const shake: Marks['shake'] = felt(skill, stage, Math.hypot(toX - x, toZ - z));
   if (!shake) return count ? { kick: along(facing, 0.05), shake: 0.06 } : null;
   if (skill === 'quake') return { shake: 0.44, ...(count && { stop: 0.07 }) };
+  if (skill === 'thunder' && stage === stages.thunder.answers) return { shake: count ? 0.34 : 0.16, ...(count && { stop: 0.05 }) };
   const { push = 0.1 } = shake;
   return { kick: along(facing, count ? push : push / 2), ...(count && { shake: 0.2, stop: 0.05 }) };
 }
@@ -58,6 +61,13 @@ function written({ skill, stage, count, circle }: Act): Feel | null {
   return { shake: back ? 0.4 : 0.14 + 0.2 * left, ...(back && { back: [back, seconds] }), ...(count && { stop: 0.06 }) };
 }
 
+/** Huyền Nguyệt: a cut that he draws far from himself, and two horns that meet. */
+function hung({ stage, count, facing }: Act): Feel | null {
+  const { opens, shuts } = sword.stages.moon;
+  if (stage === opens) return { kick: along(facing, 0.1), ...(count && { shake: 0.1, stop: 0.03 }) };
+  return stage === shuts ? { shake: count ? 0.34 : 0.14, ...(count && { stop: 0.06 }) } : null;
+}
+
 const FIGHTERS: Partial<Record<CallingId, Fighter>> = {
   fist: {
     craft(state) {
@@ -65,11 +75,12 @@ const FIGHTERS: Partial<Record<CallingId, Fighter>> = {
       if (!fist) return null;
       const { blows, ward, link } = fist;
       // A lord on his knees asks for Liên Hoàn as well, and he waits.
-      const way = link ? ([link.by, link.left, 'pierce'] as const) : kneelingLord({ state }) ? (['rush', FIST.chain.window, 'pierce'] as const) : undefined;
-      return { blows, ...(ward && { ward: [ward.age, ward.notches] as const }), ...(way && { link: way }) };
+      // Out there Thốn Lôi opens it by the name of the skill that it has taken the place of.
+      const way = link ? ([link.by === 'thunder' ? 'rush' : link.by, link.left, 'pierce'] as const) : kneelingLord({ state }) ? (['rush', FIST.chain.window, 'pierce'] as const) : undefined;
+      return { still: true, blows, ...(ward && { ward: [ward.age, ward.notches] as const }), ...(way && { link: way }) };
     },
     rests: {
-      q: (state) => [state.fist?.rushLeft ?? 0, rushRests({ state })],
+      q: (state) => [state.fist?.thunderLeft ?? 0, thunderRests({ state })],
       // What else the slot rests for is nothing to wait for: a ward that stands can always be let go.
       e: (state) => [state.fist?.ward ? 0 : (state.fist?.wardLeft ?? 0), wardRests({ state })],
     },
@@ -79,14 +90,14 @@ const FIGHTERS: Partial<Record<CallingId, Fighter>> = {
   seal: {
     craft({ seal }) {
       if (!seal) return null;
-      const { charge, circle } = seal;
-      return { charge, circles: circle ? [{ id: circle.id, x: circle.x, z: circle.z, radius: circle.radius, left: strokesOf(circle), of: [circle.family] }] : [] };
+      const { charge, circle, star } = seal;
+      return { still: true, charge, ...(star && { star: { x: star.x, z: star.z, left: SEAL.star.stays - star.age } }), circles: circle ? [{ id: circle.id, x: circle.x, z: circle.z, radius: circle.radius, left: strokesOf(circle), of: [circle.family] }] : [] };
     },
     rests: {
-      q: (state) => [state.seal?.shiftLeft ?? 0, shiftRests({ state })],
+      q: (state) => [state.seal?.starLeft ?? 0, starRests({ state })],
       e: (state) => [state.seal?.drawLeft ?? 0, drawRests({ state })],
     },
-    lacks: (state, id) => (id === 'inscribe' ? null : lacksIn({ state }, id as 'shift' | 'grand' | 'unseal')),
+    lacks: (state, id) => (id === 'grand' || id === 'unseal' ? lacksIn({ state }, id) : null),
     ends: (state) => !!kneelingLord({ state }),
     feels: written,
   },
@@ -101,7 +112,7 @@ export interface HudSkill {
   lacks?: Reason;
 }
 
-export const feelOf = (calling: CallingId, act: Act): Feel | null => FIGHTERS[calling]?.feels(act) ?? null;
+export const feelOf = (calling: CallingId, act: Act): Feel | null => (calling === 'sword' ? hung(act) : (FIGHTERS[calling]?.feels(act) ?? null));
 
 export const craftIn = (state: Readonly<SimState>): Seen | null => FIGHTERS[state.calling]?.craft(state) ?? null;
 

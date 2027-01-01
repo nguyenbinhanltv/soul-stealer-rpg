@@ -12,7 +12,7 @@ PR #53 chỉ công bố các mốc của lượt chơi. [Tape](ordinary-12345.ta
 
 Ba lần đọc cùng tape cho cùng SHA-256 qua 3.600 bước 60 Hz. Lúc 60 giây mô phỏng, đợt 3, 77 mạng, 885 điểm. `replay` của gói luật Node `89316244f358ac4d` cho cùng kết quả, kể cả chi tiết trang bị. Không có tape Cloud để so từng byte.
 
-Từ khi Tháp có chiêu Xuyên Vân, gói luật mang tên khác (`rulesToday`). Tape này không bấm chiêu đó nên vẫn cho đúng diễn biến cũ, chỉ trừ ba trường mới của người chơi ra khỏi phép so. Bản C++ còn theo luật ở `rules` và chưa có chiêu này.
+Từ khi Tháp có chiêu ở phím Q (trước là Xuyên Vân, nay là Huyền Nguyệt), gói luật mang tên khác (`rulesToday`). Tape này không bấm phím đó nên vẫn cho đúng diễn biến cũ, chỉ trừ các trường mới của người chơi ra khỏi phép so. Bản C++ còn theo luật ở `rules` và chưa có chiêu này.
 
 Từ khi mỗi lượt chơi ghi rõ môn phái, tape mới có thêm một byte ở đầu: 128 cộng thứ tự trong `CALLING_ORDER`. Tape ở đây ghi từ trước, bắt đầu bằng mùa, và được đọc là của Kiếm Sĩ. Phép so bỏ thêm trường `calling`. `RunTape.h` đọc được cả hai dạng và luôn ghi dạng mới.
 

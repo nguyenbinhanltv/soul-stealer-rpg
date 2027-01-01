@@ -162,7 +162,7 @@ export default areaLike<typeof english>()({
   familyTest: 'Thử {family} tại hình nhân',
   familyInk: 'Mở nét mực {family} tại hình nhân',
   familyNext: '{family} · còn {left} thông thạo tới {next}',
-  goalHunt_fist: '{done}/{all} thông thạo Song Kình',
+  goalHunt_fist: '{done}/{all} thông thạo Thốn Lôi',
   goalHunt_seal: '{done}/{all} thông thạo Bày Trận',
   trialHunt_fist: 'Đổi gốc, hệ quyền hoặc sở trường rồi săn {n} quái',
   trialHunt_seal: 'Đổi gốc, hệ trận hoặc sở trường rồi săn {n} quái',

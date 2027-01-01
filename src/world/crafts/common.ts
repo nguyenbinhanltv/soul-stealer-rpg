@@ -20,12 +20,13 @@ export function begin(z: Zone, p: Adept, { id, slot, move: own }: Skill) {
   p.free = t + (own.cancelFrom ?? own.total);
 }
 
-type Blow = { family?: Family; heavy?: boolean };
-/** So many first cuts at once with a skill he has begun at `began`, of one of the three systems or of none. */
-export function strike(z: Zone, p: Adept, own: string, began: number, m: Mob, cuts: number, { family, heavy }: Blow = {}) {
+type Blow = { family?: Family; heavy?: boolean; from?: Point };
+/** So many first cuts at once with a skill he has begun at `began`, of one of the three systems or of none. `from`: where a guard has to
+ * look for it, if that is not the middle of the ground it takes. */
+export function strike(z: Zone, p: Adept, own: string, began: number, m: Mob, cuts: number, { family, heavy, from }: Blow = {}) {
   const power = z.cuts(p, cuts),
     hit = family ? z.land(m, p, { family, power }) : z.hit(m, p, power, undefined, false, undefined, heavy);
-  if (hit) Object.assign(hit, { own, began, geared: true });
+  if (hit) Object.assign(hit, { own, began, geared: true, ...(from && { at: here(from) }) });
 }
 
 /** How far somebody of the usual size reaches beyond the point where he stands. */

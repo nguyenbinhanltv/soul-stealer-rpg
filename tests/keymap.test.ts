@@ -407,7 +407,7 @@ describe('the list of keys in the open world', () => {
     const before = await rows(undefined, false);
     expect(before).toContain('Phi kiếm E');
     Object.assign(flags, { keys: true });
-    expect(await rows('fist', false)).toContain('Song Kình Q');
+    expect(await rows('fist', false)).toContain('Thốn Lôi Q');
     expect(await rows('seal', false)).toContain('Bày Trận E');
     // As long as nobody knows what he will fight as, it promises him no key.
     expect((await rows(undefined, false, false)).join()).not.toMatch(/Phi kiếm|\b[QE]\b/);

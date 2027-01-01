@@ -8,7 +8,7 @@ import { callingOf } from './callings';
 import type { Arc } from './callings/calling';
 import { BOUND, GIFTS, isBoss, LAST, SWORN, TICK } from './config';
 import { holdOut, shakePoise } from './enemies/boss';
-import { isHittable } from './enemies/common';
+import { isAlive, isHittable } from './enemies/common';
 import { isBarred } from './enemies/gate';
 import { dredge } from './enemies/mada';
 import { Math } from './exact';
@@ -25,16 +25,14 @@ import { emit, findEnemy, type Enemy, type World } from './world';
 /** The page asks some of this as well, and it has no more than the state. */
 type Shown = { readonly state: Readonly<SimState> };
 
-const ENDS: Readonly<Record<Opener, ChainId>> = { rush: 'chain_thrust', ward_out: 'chain_push', quake: 'chain_whirl' };
+const ENDS: Readonly<Record<Opener, ChainId>> = { thunder: 'chain_thrust', ward_out: 'chain_push', quake: 'chain_whirl' };
 /** What a run begins with. */
-export const freshFist = (): FistState => ({ blows: 0, force: 0, rushLeft: 0, wardLeft: 0, ward: null, out: 0, quakes: [], link: null, chainBuffer: 0, preyId: 0, dirX: 0, dirZ: 1, way: 0 });
+export const freshFist = (): FistState => ({ blows: 0, force: 0, thunderLeft: 0, wardLeft: 0, ward: null, out: 0, rolls: [], quakes: [], link: null, chainBuffer: 0, preyId: 0, dirX: 0, dirZ: 1, way: 0 });
 
 // --- What he is doing -------------------------------------------------------------------
 
 /** How many ticks ago it began. */
 const frameOf = ({ actionTime }: Readonly<PlayerState>) => Math.round(actionTime / TICK);
-/** On his way, and nothing makes him stop. */
-export const isRushing = (player: Readonly<PlayerState>) => player.action === 'rush' && frameOf(player) < FIST.rush.hits[0];
 const isChain = (action: string): action is ChainId => action in FIST.chain.ends;
 /** The last blow of Liên Hoàn has met somebody. */
 export const hasEnded = ({ skill, stage, count }: { skill: string; stage: number; count: number }) => isChain(skill) && stage === LAST_BLOW && count > 0;
@@ -56,9 +54,9 @@ export function inward(w: World): number {
   return Math.pow(1 + FIST.force.gains, w.state.fist?.force ?? 0);
 }
 
-/** Seconds from one Song Kình to the next, and from one Hộ Thể to the next. */
+/** Seconds from one Thốn Lôi to the next, and from one Hộ Thể to the next. */
 const swift = (w: Shown) => (isSworn(w, 'frail') ? SWORN.frail.cooldown : 1);
-export const rushRests = (w: Shown) => FIST.rush.rests * TICK * (1 - GIFTS.twinforce.haste * Math.max(0, w.state.blessings.twinforce - 1)) * swift(w);
+export const thunderRests = (w: Shown) => FIST.thunder.rests * TICK * (1 - GIFTS.twinforce.haste * Math.max(0, w.state.blessings.twinforce - 1)) * swift(w);
 export const wardRests = (w: Shown) => FIST.ward.rests * TICK * swift(w);
 /** Frames for which a ward stands that has taken so many blows, from the press on. */
 export const wardLasts = (notches: number) => FIST.ward.stands + Math.min(FIST.ward.longest, FIST.ward.keeps + FIST.ward.more * notches);
@@ -130,109 +128,91 @@ function breakGround(w: World, x: number, z: number, reach: number, blow: Force)
 export function tend({ state }: World): void {
   const { fist } = state;
   if (!fist) return;
-  fist.rushLeft = countDown(fist.rushLeft);
+  fist.thunderLeft = countDown(fist.thunderLeft);
   fist.wardLeft = countDown(fist.wardLeft);
   fist.chainBuffer = countDown(fist.chainBuffer);
   if (fist.link && --fist.link.left <= 0) fist.link = null;
+  for (const roll of fist.rolls) roll.age++;
   for (const quake of fist.quakes) quake.age++;
   if (!fist.ward) return;
   fist.ward.age++;
   if (fist.ward.struck >= 0) fist.ward.struck++;
 }
 
-// --- Song Kình --------------------------------------------------------------------------
+// --- Thốn Lôi ---------------------------------------------------------------------------
 
-/** The key is down, or was a moment ago. */
-export function tryRush(w: World, input: PlayerInput): void {
+/** The key is down, or was a moment ago. Until he strikes he turns to whoever it is for. */
+export function tryThunder(w: World, input: PlayerInput): void {
   const { player, fist, phase } = w.state;
-  if (!fist || player.thrustBuffer <= 0) return;
+  if (!fist) return;
+  const { lasts, reach, strikes } = FIST.thunder;
+  if (player.action === 'thunder' && frameOf(player) <= strikes) {
+    const prey = findEnemy(w, fist.preyId);
+    if (prey && isHittable(prey) && length(prey.x - player.x, prey.z - player.z) > 0.3) turnTo(w, input, prey);
+  }
+  if (player.thrustBuffer <= 0) return;
   if (input.thrust && fist.ward) refuse(w, 'q', 'held');
-  if (fist.rushLeft > 0 || player.heldBy !== 0 || phase !== 'playing' || !isFree(player)) return;
-  const { hits, lasts, length: most, looks } = FIST.rush;
-  const prey = preyOf(w, input, looks);
+  if (fist.thunderLeft > 0 || player.heldBy !== 0 || phase !== 'playing' || !isFree(player)) return;
+  const prey = preyOf(w, input, reach);
   player.thrustBuffer = 0;
-  fist.rushLeft = rushRests(w);
+  fist.thunderLeft = thunderRests(w);
   fist.preyId = prey?.id ?? 0;
   turnTo(w, input, prey);
-  setOff(w, fist, prey, most);
-  setAction(player, 'rush', lasts * TICK);
-  tell(w, 'rush', STAGES.rush.begins, prey ? fist.way : most * (1 + 1 / hits[0]), 'pierce');
+  setAction(player, 'thunder', lasts * TICK);
+  tell(w, 'thunder', STAGES.thunder.begins, reach, 'pierce');
 }
 
-/** Points him at somebody and leaves him so many metres to go, or lets him go all the way with nobody there. */
-function setOff({ state: { player } }: World, fist: FistState, prey: Enemy | null, most: number): void {
-  const { gap } = FIST.rush;
-  fist.dirX = Math.sin(player.slashFacing);
-  fist.dirZ = Math.cos(player.slashFacing);
-  fist.way = prey ? Math.min(most, Math.max(0, length(prey.x - player.x, prey.z - player.z) - prey.radius - gap)) : most;
+/** What either of its blows is worth, and with Hồi Kình he has it again at once if somebody has fallen to it. */
+function reap(w: World, fist: FistState, foes: readonly Enemy[], count: number): void {
+  if (count === 0) return;
+  gather(w, fist, FIST.gains.skill, count);
+  open(fist, 'thunder');
+  if (w.state.blessings.twinforce > 0 && foes.some(({ hp }) => hp <= 0)) fist.thunderLeft = 0;
 }
 
-/** So many frames are left to him for the rest of the way. Whoever he goes to does not wait for him. */
-function draw(w: World, fist: FistState, framesLeft: number): void {
-  const { player } = w.state;
-  const prey = findEnemy(w, fist.preyId);
-  if (prey) {
-    const dx = prey.x - player.x;
-    const dz = prey.z - player.z;
-    const away = length(dx, dz);
-    if (away > EPSILON) {
-      fist.dirX = dx / away;
-      fist.dirZ = dz / away;
-      player.slashFacing = Math.atan2(dx, dz);
-    }
-    fist.way = Math.min(fist.way, Math.max(0, away - prey.radius - FIST.rush.gap));
-  }
-  const step = fist.way / framesLeft;
-  fist.way -= step;
-  player.vx = (fist.dirX * step) / TICK;
-  player.vz = (fist.dirZ * step) / TICK;
-  player.pushX = player.pushZ = 0;
-}
-
-/** Sets the speed at which he goes. Returns whether he is on his way at all. */
-export function leap(w: World): boolean {
+/** One blow straight through everybody on the way. The thunder clings to the first of them, or waits where the blow ends. */
+export function drive(w: World): void {
   const { player, fist } = w.state;
-  if (!fist || !isRushing(player)) return false;
-  draw(w, fist, FIST.rush.hits[0] - frameOf(player));
-  return true;
+  const { blow, half, reach, strikes } = FIST.thunder;
+  if (!fist || player.action !== 'thunder' || frameOf(player) !== strikes) return;
+  const { x, z, slashFacing } = player;
+  const arc = { range: reach, halfAngle: 0, halfWidth: half };
+  const foes = inArc(w, x, z, slashFacing, arc);
+  const gapTo = (enemy: Enemy) => length(enemy.x - x, enemy.z - z) - enemy.radius;
+  const first = foes.reduce<Enemy | null>((best, enemy) => (best && gapTo(best) <= gapTo(enemy) ? best : enemy), null);
+  const at = { x: first?.x ?? x + Math.sin(slashFacing) * reach, z: first?.z ?? z + Math.cos(slashFacing) * reach };
+  const count = strike(w, foes, blow, x, z);
+  reap(w, fist, foes, count);
+  fist.rolls.push({ ...at, foe: first?.id ?? 0, age: 0 });
+  sweepPlace(w, slashFacing, arc);
+  emit(w, { type: 'act', skill: 'thunder', stage: STAGES.thunder.strikes, x, z, toX: at.x, toZ: at.z, facing: slashFacing, family: 'pierce', count });
 }
 
-/** Where the way of either skill ends he stands, and does not slide on. */
-export function halt(w: World): void {
-  const { player } = w.state;
-  const ends = player.action === 'rush' ? FIST.rush.hits[0] : isChain(player.action) ? FIST.chain.hits[0] : 0;
-  if (frameOf(player) === ends - 1) player.vx = player.vz = 0;
-}
+/** Tells the page of the place where it comes down, or would have. */
+const rumble = (w: World, { x, z }: { x: number; z: number }, stage: number, count = 0) => emit(w, { type: 'act', skill: 'thunder', stage, x, z, toX: x, toZ: z, facing: 0, family: 'crush', count });
 
-/** Whoever he has come for, or else the next one who is close enough. */
-export function layPalms(w: World): void {
-  const { player, fist, blessings } = w.state;
-  if (!fist || player.action !== 'rush') return;
-  const { hits, palms, reach } = FIST.rush;
-  const nth = (hits as readonly number[]).indexOf(frameOf(player));
-  if (nth < 0) return;
-  const near = (enemy: Enemy) => isHittable(enemy) && length(enemy.x - player.x, enemy.z - player.z) - enemy.radius <= reach;
-  const meant = findEnemy(w, fist.preyId);
-  const foe = meant && near(meant) ? meant : w.state.enemies.filter(near).sort((a, b) => length(a.x - player.x, a.z - player.z) - length(b.x - player.x, b.z - player.z))[0];
-  if (foe) player.slashFacing = Math.atan2(foe.x - player.x, foe.z - player.z);
-  const count = foe ? strike(w, [foe], palms[nth], player.x, player.z) : 0;
-  if (count > 0) {
-    gather(w, fist, FIST.gains.skill);
-    open(fist, 'rush');
-    if (blessings.twinforce > 0 && foe.hp <= 0) fist.rushLeft = 0;
+/** It goes where that one goes, and a moment later it comes down on everybody around. */
+function thunder(w: World, fist: FistState): void {
+  if (fist.rolls.length === 0) return;
+  const { after, echo, radius } = FIST.thunder;
+  for (const roll of fist.rolls) {
+    const foe = findEnemy(w, roll.foe);
+    if (foe && isAlive(foe)) Object.assign(roll, { x: foe.x, z: foe.z });
+    if (roll.age < echo) continue;
+    dredge(w, roll.x, roll.z, radius);
+    const foes = inArc(w, roll.x, roll.z, 0, { range: radius, halfAngle: Math.PI, halfWidth: 0 });
+    const count = strike(w, foes, after, roll.x, roll.z);
+    reap(w, fist, foes, count);
+    rumble(w, roll, STAGES.thunder.answers, count);
+    if (isBonded(w.state.blessings, 'upheaval')) heave(w, roll);
   }
-  sweepPlace(w, player.slashFacing, { range: reach, halfAngle: 0.5, halfWidth: 0 });
-  tell(w, 'rush', nth + 1, foe ? length(foe.x - player.x, foe.z - player.z) : FIST.rush.gap, palms[nth].family!, count);
-  if (nth === 1 && isBonded(blessings, 'upheaval')) heave(w);
+  fist.rolls = fist.rolls.filter(({ age }) => age < echo);
 }
 /** Chấn Kình. It feeds nothing and answers nothing. */
-function heave(w: World): void {
-  const { player } = w.state;
+function heave(w: World, { x, z }: { x: number; z: number }): void {
   const { power, reach } = BOUND.upheaval;
-  const x = player.x + Math.sin(player.slashFacing) * FIST.rush.gap;
-  const z = player.z + Math.cos(player.slashFacing) * FIST.rush.gap;
   const count = breakGround(w, x, z, reach, { ...FIST.quake.after, power });
-  emit(w, { type: 'act', skill: 'quake', stage: STAGES.quake.answers, x, z, toX: x, toZ: z, facing: player.slashFacing, family: 'crush', count });
+  emit(w, { type: 'act', skill: 'quake', stage: STAGES.quake.answers, x, z, toX: x, toZ: z, facing: 0, family: 'crush', count });
 }
 
 // --- Hộ Thể -----------------------------------------------------------------------------
@@ -402,11 +382,40 @@ export function tryChain(w: World, input: PlayerInput): void {
   fist.way = 0;
   if (lord) {
     fist.preyId = lord.id;
-    setOff(w, fist, lord, LAST.reach);
+    setOff(w, fist, lord);
     holdOut(lord);
   }
   setAction(player, ending, FIST.chain.lasts * TICK);
   tell(w, ending, STAGES.chain.begins, arc.range, FIST.chain.ends[ending].blow.family!);
+}
+
+/** Points him at somebody and leaves him the metres to go that are between them. */
+function setOff({ state: { player } }: World, fist: FistState, prey: Enemy): void {
+  fist.dirX = Math.sin(player.slashFacing);
+  fist.dirZ = Math.cos(player.slashFacing);
+  fist.way = Math.min(LAST.reach, Math.max(0, length(prey.x - player.x, prey.z - player.z) - prey.radius - FIST.chain.gap));
+}
+
+/** So many frames are left to him for the rest of the way. Whoever he goes to does not wait for him. */
+function draw(w: World, fist: FistState, framesLeft: number): void {
+  const { player } = w.state;
+  const prey = findEnemy(w, fist.preyId);
+  if (prey) {
+    const dx = prey.x - player.x;
+    const dz = prey.z - player.z;
+    const away = length(dx, dz);
+    if (away > EPSILON) {
+      fist.dirX = dx / away;
+      fist.dirZ = dz / away;
+      player.slashFacing = Math.atan2(dx, dz);
+    }
+    fist.way = Math.min(fist.way, Math.max(0, away - prey.radius - FIST.chain.gap));
+  }
+  const step = fist.way / framesLeft;
+  fist.way -= step;
+  player.vx = (fist.dirX * step) / TICK;
+  player.vz = (fist.dirZ * step) / TICK;
+  player.pushX = player.pushZ = 0;
 }
 
 /** The way to a lord on his knees, who may be a good way off. */
@@ -416,6 +425,11 @@ export function closeIn(w: World): boolean {
   if (!fist || !isChain(player.action) || left <= 0 || fist.way <= 0) return false;
   draw(w, fist, left);
   return true;
+}
+/** Where it ends he stands, and does not slide on. */
+export function halt(w: World): void {
+  const { player } = w.state;
+  if (isChain(player.action) && frameOf(player) === FIST.chain.hits[0] - 1) player.vx = player.vz = 0;
 }
 
 export function follow(w: World): void {
@@ -439,6 +453,7 @@ export function follow(w: World): void {
 export function goOn(w: World): void {
   const { player, fist } = w.state;
   if (!fist) return;
+  thunder(w, fist);
   answer(w, fist);
   if (fist.ward && (player.action !== 'ward' || fist.ward.age >= wardLasts(fist.ward.notches))) lose(w, fist);
 }
@@ -460,15 +475,17 @@ export function breakOff(w: World): void {
 /** Who strikes with his whole body does not feel all of what strikes him. */
 export function bears({ state: { player } }: World): number {
   const { action } = player;
-  return action === 'rush' || action === 'quake' || action === 'ward_out' || isChain(action) ? FIST.bears : 1;
+  return action === 'thunder' || action === 'quake' || action === 'ward_out' || isChain(action) ? FIST.bears : 1;
 }
-/** The ground does not answer for the dead. */
+/** Neither thunder nor the ground answers for the dead. */
 export function forsake(w: World): void {
   const { fist } = w.state;
   if (!fist) return;
   lose(w, fist);
   for (const { x, z } of fist.quakes) emit(w, { type: 'act', skill: 'quake', stage: STAGES.quake.gone, x, z, toX: x, toZ: z, facing: 0, family: 'crush', count: 0 });
+  for (const roll of fist.rolls) rumble(w, roll, STAGES.thunder.gone);
   fist.quakes = [];
+  fist.rolls = [];
   fist.link = null;
 }
 

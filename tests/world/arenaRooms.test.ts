@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { arena as table, numbers, skilled, vigor, withArts } from '../../src/world/bouts';
+import { arena as table, numbers, skilled, stilled, vigor, withArts } from '../../src/world/bouts';
 import { freshHero, resolveHero } from '../../src/world/build';
 import { newStable } from '../../src/world/animals';
 import { features } from '../../src/world/journey';
@@ -682,7 +682,8 @@ it('stays as it was while the arena is closed', () =>
 
 it.each([
   ['', features.filter((f) => f !== 'arena_skills'), table.sword, numbers('sword')],
-  [', with all their skills', features, skilled.sword, withArts(numbers('sword'), 'sword')],
+  [', with all their skills', features, stilled.sword, withArts(numbers('sword'), 'sword', true)],
+  [', with all their skills but the former one on Q', features.filter((f) => f !== 'skills_still'), skilled.sword, withArts(numbers('sword'), 'sword')],
 ] as const)('shows both what they would stand against before they agree, and what the match goes by once they have%s', (_, flags, row, own) =>
   arenaTest({}, async (w) => {
     const strong = fighter('a', flags);
