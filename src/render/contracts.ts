@@ -149,6 +149,8 @@ export interface GiantAnchors {
   heart: Vector3;
   /** Where the fingers begin on his left hand and on his right. */
   palms: readonly [Vector3, Vector3];
+  /** The bones of either hand: its wrist, and then for each finger from the thumb on three joints and the tip. */
+  hands: readonly [Vector3[], Vector3[]];
   /** Where a bone has gone through the water since the last frame, and about how large it was. */
   splashes: { x: number; z: number; size: number }[];
 }

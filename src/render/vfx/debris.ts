@@ -122,7 +122,7 @@ export class Debris {
   }
 
   /** Throws leaves up from a disc of `radius` on the ground, outwards and up. */
-  burst(count: number, x: number, z: number, radius: number, speed: number, delay = 0): void {
+  burst(count: number, x: number, z: number, radius: number, speed: number, delay = 0, large = 1): void {
     const season = this.ctx.env.biome;
     const { size, gravity } = NODES[season];
     const batch = this.batches[season];
@@ -142,7 +142,7 @@ export class Debris {
       data[i++] = Math.abs(to.y) * push;
       data[i++] = to.z * push;
       data[i++] = life;
-      data[i++] = size;
+      data[i++] = size * large;
       data[i++] = gravity;
     }
   }

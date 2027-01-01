@@ -19,7 +19,7 @@ type Event<T extends GameEvent['type']> = Extract<GameEvent, { type: T }>;
 /** The stone that it is made of, the floor in winter, and the dust of both. */
 const STONE = new Color('#6f7072');
 const ICE = new Color('#a9c4d6');
-const DUST_COLOR = new Color('#b9b2a6');
+export const DUST_COLOR = new Color('#b9b2a6');
 /** Crags round the blow: how many, in which share of its radius, and radians to either side of where the brute looks. Behind them it stands itself. */
 const CRAGS = { many: 9, at: 0.68, wide: 2.0, height: [0.95, 1.5], girth: [0.85, 1.15], lean: [0.6, 0.95], life: [0.8, 1.05] } as const;
 /** Those that the ring lifts: where, how many, and seconds that they come after its front. */
@@ -34,8 +34,8 @@ const FISTS = 0.42;
 const TREMBLES = { from: 0.45, every: 0.05 };
 
 const HOPS: ShardRecipe = { life: [0.35, 0.55], size: [0.03, 0.07], stretch: [0.8, 1.3], speed: [0.1, 0.5], spread: 1, lift: [1.1, 2.2], scatter: 0.1, gravity: 12, tumble: true, glow: 0 };
-const BLOCKS: ShardRecipe = { life: [0.8, 1.4], size: [0.07, 0.17], stretch: [0.85, 1.3], speed: [2, 5], spread: 0.45, lift: [2.6, 5.6], scatter: 0.3, gravity: 17, tumble: true, glow: 0 };
-const DUST: SparkRecipe = { kind: 'puff', life: [0.5, 1], size: [0.4, 0.8], speed: [1, 3], spread: 0.7, lift: [0.3, 1.2], scatter: 0.3, drag: 2.8, gravity: -0.1, glow: 0.95, cover: 0.6 };
+export const BLOCKS: ShardRecipe = { life: [0.8, 1.4], size: [0.07, 0.17], stretch: [0.85, 1.3], speed: [2, 5], spread: 0.45, lift: [2.6, 5.6], scatter: 0.3, gravity: 17, tumble: true, glow: 0 };
+export const DUST: SparkRecipe = { kind: 'puff', life: [0.5, 1], size: [0.4, 0.8], speed: [1, 3], spread: 0.7, lift: [0.3, 1.2], scatter: 0.3, drag: 2.8, gravity: -0.1, glow: 0.95, cover: 0.6 };
 
 /** The brute whose fists have just come down here, if they are those of one. */
 export const slammerAt = ({ x, z }: Readonly<{ x: number; z: number }>, sim: Readonly<SimState>): EnemyState | undefined =>

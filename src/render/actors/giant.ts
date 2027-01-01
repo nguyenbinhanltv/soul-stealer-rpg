@@ -56,6 +56,7 @@ export function createGiant(ctx: RenderContext, shape: Shape): SceneSystem {
   const bonefall = new Bonefall(colossus.bones, HOME);
   const [mouth, core, skull] = ['socket_mouth', 'socket_core', 'skull_L'].map((name) => body.part(name));
   const palms = [LEFT, RIGHT].map((side) => body.part(`finger_${side === LEFT ? 'L' : 'R'}20`));
+  const fingers = (['L', 'R'] as const).map((hand) => [body.part(`palm_${hand}`), ...[0, 1, 2, 3, 4].flatMap((i) => [0, 1, 2].map((k) => body.part(`finger_${hand}${i}${k}`)))]);
   const flinch = new Flinch();
   const lamp = new Color();
 
@@ -245,6 +246,16 @@ export function createGiant(ctx: RenderContext, shape: Shape): SceneSystem {
     core.getWorldPosition(anchors.heart);
     skull.localToWorld(anchors.brow.copy(BROW));
     palms.forEach((palm, side) => palm.getWorldPosition(anchors.palms[side]));
+    fingers.forEach(([wrist, ...bones], side) => {
+      const hand = anchors.hands[side];
+      hand[0].setFromMatrixPosition(wrist.matrixWorld);
+      bones.forEach((bone, i) => {
+        const at = i + 1 + Math.floor(i / 3);
+        hand[at].setFromMatrixPosition(bone.matrixWorld);
+        // The last bone is about as long as the one before it.
+        if (i % 3 === 2) hand[at + 1].copy(hand[at]).addScaledVector(hand[at - 1], -1).multiplyScalar(0.9).add(hand[at]);
+      });
+    });
     anchors.present = there;
   };
 
