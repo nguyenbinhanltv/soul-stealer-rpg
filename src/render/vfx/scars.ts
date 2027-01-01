@@ -330,6 +330,10 @@ export function createScars(kit: Kit): SceneSystem {
       switch (event.type) {
         case 'enemyAttack':
           return flags.savage ? clawed(event, sim) : undefined;
+        case 'projectileEnd':
+          // Burning oil runs down from where the ball of a lantern bursts.
+          if (flags.savage && event.kind === 'wisp') leave({ kind: 'scorch', x: event.x, z: event.z, yaw: event.x * 3 + event.z, size: 0.62, wide: 0.03, delay: 0.06, tint: COLORS.hostile, glow: 0.9 });
+          return;
         case 'grasp':
           return flags.savage ? dragged(event, sim) : undefined;
         case 'slash':

@@ -66,7 +66,7 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | Who | S | A | V | I | P | Start | Now | What is weakest |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | husk | 8 | 8.5 | 8.5 | 8.5 | 9 | 7.0 | **8.5** | Was: hardly any stroke, and it ran against the hand |
-| wisp | 8 | 7 | 6 | 7 | 9 | 7.4 | 7.4 | No flash where the ball leaves, nothing stays |
+| wisp | 8.5 | 8.5 | 8.5 | 8.5 | 9 | 7.4 | **8.6** | Done; drift and idle are plain |
 | kasa | 8 | 8 | 6.5 | 7 | 9 | 7.7 | 7.7 | Little trace after the rush |
 | brute | 8.5 | 8.5 | 8.5 | 7.5 | 8.5 | 8.3 | 8.3 | Ring and cracks like those of others |
 | toad | 6.5 | 8 | 7 | 7 | 8.5 | 7.4 | 7.4 | Skin plain, glow of the eyes has a jagged edge |
@@ -85,17 +85,16 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 
 Lords and frequent foes first, then the lowest score.
 
-1. wisp: muzzle and hit of the ball
-2. fox: paws
-3. toad: eyes and skin
-4. dragon: bite
-5. kasa: trace of the rush
-6. gate: wind
-7. elites: judge, then the weakest
-8. workshop foes: judge, then the weakest
-9. warden: barrage, leap, summon in the second phase
-10. rival: swarm and art
-11. giant, brute, spider: the last tenths
+1. fox: paws
+2. toad: eyes and skin
+3. dragon: bite
+4. kasa: trace of the rush
+5. gate: wind
+6. elites: judge, then the weakest
+7. workshop foes: judge, then the weakest
+8. warden: barrage, leap, summon in the second phase
+9. rival: swarm and art
+10. giant, brute, spider: the last tenths
 
 ## Notes for whoever goes on
 
@@ -186,3 +185,19 @@ Lords and frequent foes first, then the lowest score.
 **Numbers.** 156 programs as before; 12 of her 126 (131) calls, 1,235,338 triangles; 20 mixed 149 (152); 179.0 MB, the same over six climbs.
 
 **Seen in** spring at high, winter at high from rising to burning away, autumn at low. Not seen: summer, holding on to somebody over several pulls, a real phone.
+
+### 6 · wisp, its ball from breath to ashes (effect)
+
+**Weakness.** Four sparks where the ball left, seven where it ended, nothing on the ground. Nothing but the swelling of the paper told that it was about to spit, and there is no painted warning for balls.
+
+**Research.** The four phases of an effect: what gathers must move the other way from what leaves. Embers that start on a sphere and arrive at the mouth when they die need only a speed of radius over life, no new shader. Soot with fire in front of it is lost; it has to stay behind when the ball has gone.
+
+**Change.** Breath: 20 embers drawn into the mouth over the first 0.6 s, a halo at the end. Release: a tongue of sparks along its way, soot that hangs at the mouth for a second, light on the ground. Burst: blots of ink, soot, a ring of fire, steam over the pond. Linger: a scorched spot that glows out and stays. Many that end in one frame still share the limit of eight.
+
+**Files.** `src/render/vfx/{bolts,scars}.ts`.
+
+**Scores of the layer.** S 7 → 8.5, A 7 → 8.5, V 6 → 8.5, I 7 → 8.5, P 9 → 9; average 7.2 → **8.6**.
+
+**Numbers** in turns with the build before the loop: 12 wisps 127 (129) → 127 (129) calls, 1,101,758 → 1,101,904 triangles; 20 mixed 146 (152) → 149 (152); 156 programs, 178.9 MB, the same over six climbs. P50 11.9 → 10.1 ms for 12 wisps, which is the load of the PC and not a gain.
+
+**Seen in** spring at high, winter at low. Not seen: a ball that ends over the pond, the end of a zone with many balls in the air, a real phone.
