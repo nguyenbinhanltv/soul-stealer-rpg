@@ -10,7 +10,7 @@ import { burden, isSworn } from '../game/vows';
 
 export type What =
   | 'dash' | 'dashRests' | 'leaps' | 'crit' | 'lesser' | 'blades' | 'bladesRest' | 'lasts' | 'returns' | 'rises' | 'fades'
-  | 'soul' | 'health' | 'bears' | 'answers' | 'rush' | 'pull' | 'inside';
+  | 'soul' | 'health' | 'bears' | 'answers' | 'rumbles' | 'pull' | 'inside';
 /** `times` counts something that the words of the first level name already. */
 export type Unit = 'points' | 'times' | 'decimal' | 'percent';
 export interface Worth {
@@ -53,7 +53,7 @@ function amounts(state: Shown, blessing: BlessingId, level: number): readonly Am
     case 'aftershock':
       return [['answers', 'times', GIFTS.aftershock.more * level]];
     case 'twinforce':
-      return [['rush', 'decimal', FIST.rush.rests * TICK * (1 - GIFTS.twinforce.haste * Math.max(0, level - 1)) * swift]];
+      return [['rumbles', 'decimal', FIST.thunder.rests * TICK * (1 - GIFTS.twinforce.haste * Math.max(0, level - 1)) * swift]];
     case 'gather':
       return [['pull', 'times', level]];
     case 'eye':

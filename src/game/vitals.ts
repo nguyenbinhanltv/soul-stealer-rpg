@@ -8,8 +8,7 @@ import { length } from './math';
 import { addFervor } from './progression';
 import { honourDodge } from './still';
 import { callingOf } from './callings';
-import { isUnderWay } from './passing';
-import { breakThrust, isDrawing } from './thrust';
+import { isCutting, breakMoon } from './moon';
 import type { Bane, PlayerAction } from './types';
 import type { CraftFoe, Move } from './workshops/types';
 import { burden } from './vows';
@@ -22,7 +21,7 @@ const DODGE_FERVOR = 0.06;
 const ANNOUNCED_HEAL = 5;
 
 /** For these the sword is in his hand. One Flash comes from the scabbard and goes back into it. */
-const BARES: ReadonlySet<PlayerAction> = new Set(['slash', 'guard', 'parry', 'bear', 'hurt', 'thrust', 'myriad', 'dead']);
+const BARES: ReadonlySet<PlayerAction> = new Set(['slash', 'guard', 'parry', 'bear', 'hurt', 'moon', 'myriad', 'dead']);
 
 export function setAction(player: Player, action: PlayerAction, duration = 0): void {
   if (BARES.has(action)) player.home = false;
@@ -78,8 +77,8 @@ export function strikePlayer(w: World, by: Bane, damage: number, dirX: number, d
   player.invulnLeft = PLAYER.hurtInvuln;
   // The petals have taken all of it, and he does not even break his stride.
   if (taken === 0 && player.hp > spares) return false;
-  const held = absorb(w.state, taken) || isUnderWay(player);
-  const push = isUnderWay(player) ? 0 : held ? HURT_PUSH * .25 : HURT_PUSH;
+  const held = absorb(w.state, taken);
+  const push = held ? HURT_PUSH * .25 : HURT_PUSH;
   player.pushX = nx * push;
   player.pushZ = nz * push;
   emit(w, { type: 'playerHit', by, damage: taken, dirX: nx, dirZ: nz, ...(workshopMove && { workshopMove }), ...(workshopFoe && { workshopFoe }) });
@@ -99,7 +98,7 @@ export function strikePlayer(w: World, by: Bane, damage: number, dirX: number, d
 export function seizePlayer(w: World, enemyId: number, dirX: number, dirZ: number): boolean {
   const { player, phase } = w.state;
   // No hands reach up to the blade he rides.
-  if ((phase !== 'playing' && phase !== 'gallery') || player.heldBy !== 0 || player.action === 'ride' || isUnderWay(player)) return false;
+  if ((phase !== 'playing' && phase !== 'gallery') || player.heldBy !== 0 || player.action === 'ride') return false;
   if (player.dodgeLeft > 0) {
     dodge(w);
     return false;
@@ -107,8 +106,8 @@ export function seizePlayer(w: World, enemyId: number, dirX: number, dirZ: numbe
   if (player.invulnLeft > 0 || w.invulnerable) return false;
   const size = Math.max(1e-6, length(dirX, dirZ));
   if (takeBlow(w, dirX / size, dirZ / size) || callingOf(w).shield?.stops(w, dirX / size, dirZ / size)) return false;
-  if (isDrawing(player)) {
-    breakThrust(player);
+  if (isCutting(player)) {
+    breakMoon(w);
     setAction(player, 'idle');
   }
   player.heldBy = enemyId;

@@ -95,7 +95,7 @@ export default areaLike<typeof english>()({
   'sweep-true': 'Quét',
   'sweep-false': 'Đâm',
   spread: 'Phi kiếm',
-  spread_fist: 'Song Kình',
+  spread_fist: 'Thốn Lôi',
   spread_seal: 'Bày Trận',
   'spread-true': 'Chia mục tiêu',
   'spread-false': 'Gom mục tiêu',

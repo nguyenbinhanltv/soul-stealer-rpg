@@ -50,10 +50,11 @@ export default areaLike<typeof english>()({
   ferry: 'lái đò',
   army: 'âm binh',
 
-  rush: 'Song Kình',
+  rumble: 'Thốn Lôi',
   burst: 'Hộ Thể',
   quake: 'Địa Chấn',
   chain: 'Liên Hoàn',
+  star: 'Điểm Tinh',
   circle: 'Bày Trận',
   grand: 'Đại Trận',
   unseal: 'Khai Trận',

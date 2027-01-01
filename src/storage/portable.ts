@@ -1,5 +1,5 @@
 import { SCHOOL, migrate, readSchool } from './school';
-import { compatible } from './compat';
+import { playsOn } from './compat';
 import { MANUAL, validPages } from '../engine/manual';
 import { validTotals } from '../engine/weekly';
 import { records, validRush } from '../engine/rush';
@@ -66,7 +66,7 @@ export async function importProfile(raw:string, rules:string) {
     if (key === SCHOOL && !readSchool()) throw Error('School profile needs a compatible version');
     if (slots.includes(key)) {
       const run = JSON.parse(data);
-      if (!compatible(run.rules,rules,run.calling,run.vows)) continue;
+      if (!playsOn(run,rules,run.calling,run.vows)) continue;
     }
     (slots.includes(key) || key===HISTORY ? large : local).push([key,data]);
   }

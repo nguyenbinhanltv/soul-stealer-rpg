@@ -19,6 +19,7 @@ import { inkFor } from '../worldInk';
 import { JADE, WorldSeals } from '../worldSeals';
 import { SealSkills } from '../worldSealSkills';
 import { Shine } from '../worldShine';
+import { WorldStills } from '../worldStills';
 import { Arcs } from './arcs';
 import type { Kit } from './kit';
 import { bendsOf, Layered, piecesOf } from './layered';
@@ -27,14 +28,14 @@ import { ORDER } from './shading';
 
 type Act = Extract<GameEvent, { type: 'act' }>;
 type Stroke = Extract<GameEvent, { type: 'stroke' }>;
-type Work = Exclude<SealSkill, 'inscribe'>;
+type Work = Exclude<SealSkill, 'inscribe' | 'star'>;
 
 /** How long after a dash the next stroke is still written twice. */
 const SLIDES = 0.3;
 /** The two forms of the last stroke that the open world has as well. The one that lifts them is drawn here. */
 const FORMS: Partial<Record<CutForm, Effect['form']>> = { thrust: 'narrow', whirl: 'wide' };
 /** The last stage of each, after which nothing can break it off. */
-const LAST: Record<Work, number> = { shift: STAGES.shift.arrives, grand: STAGES.grand.strikes, unseal: STAGES.unseal.bursts };
+const LAST: Record<Work, number> = { grand: STAGES.grand.strikes, unseal: STAGES.unseal.bursts };
 
 /** What whoever is hit by the end of each is hit by. */
 const SOURCES: Partial<Record<Work, DamageSource>> = { grand: 'grand', unseal: 'unseal' };
@@ -94,6 +95,7 @@ export function createCircles(kit: Kit): SceneSystem {
   seals.layers = layered?.blows;
   seals.hand = layered?.depths.hand;
   const skills = new SealSkills(pieces, light, seals, { field });
+  const stills = new WorldStills(pieces, light, ctx, { field: { foes: () => [], where: () => undefined, shaken: () => {} }, shine: layered?.shine }, undefined, seals);
 
   /** The circle that lies there by its number in the rules, and the one she draws. Here each has a number from its first stroke on. */
   let last = 0;
@@ -102,6 +104,8 @@ export function createCircles(kit: Kit): SceneSystem {
   /** What she does with it, and how far that has come. `lent`: a circle that opens under a lord, and is not hers to keep. */
   let work: { skill: Work; stage: number; lent: number } | null = null;
   let dashed = -Infinity;
+  /** A star is on its way from her brush. */
+  let dabs = false;
   /** The more her own strength has grown, the larger her circles look. */
   let tier = 1;
 
@@ -138,9 +142,10 @@ export function createCircles(kit: Kit): SceneSystem {
   };
 
   const act = (event: Act, sim: Readonly<SimState>) => {
-    const { skill, stage, x, z, toX, toZ, family, circle, count } = event;
+    const { skill, stage, x, z, toX, toZ, family, circle } = event;
     if (skill === 'inscribe') return inscribe(event, sim);
-    if (skill !== 'shift' && skill !== 'grand' && skill !== 'unseal') return;
+    if (skill === 'star') return star(event);
+    if (skill !== 'grand' && skill !== 'unseal') return;
     if (stage === 0) work = { skill, stage, lent: 0 };
     if (!circle && skill === 'unseal' && work && !work.lent) {
       // It opens under a lord on his knees, all at once and only for this.
@@ -150,15 +155,24 @@ export function createCircles(kit: Kit): SceneSystem {
     if (work) work.stage = stage;
     const ring = work?.lent || lies?.ring;
     if (!ring) return;
-    const [at, to] = skill === 'shift' ? [{ x, z }, { x: toX, z: toZ }] : [{ x: toX, z: toZ }, { x, z }];
-    const e: Effect = { type: 'act', by: 'seal', skill, amount: stage, ...at, to, family, ring, radius: circle?.radius ?? SEAL.circle.radius };
+    const at = { x: toX, z: toZ };
+    const e: Effect = { type: 'act', by: 'seal', skill, amount: stage, ...at, to: { x, z }, family, ring, radius: circle?.radius ?? SEAL.circle.radius };
     layered?.tell(e, SOURCES[skill]);
     skills.act(e, clock.now, 1);
-    // Song Trận strikes on the way, where she leaves and where she comes out.
-    if (skill === 'shift' && count) seals.ripple({}, clock.now, 0.45, stage === STAGES.shift.leaves ? at : to, 0.4, SEAL.circle.radius, 0.16, inkFor({ type: 'act', family }), 1.2 * light.flash, 0.4);
     if (stage !== LAST[skill]) return;
     if (skill === 'unseal' && !work?.lent) lies = null;
     work = null;
+  };
+
+  /** Her star, and the line from a circle to it. */
+  const star = ({ stage, x, z, toX, toZ, family, count }: Act) => {
+    const to = { x: toX, z: toZ };
+    const e: Effect = { type: 'act', by: 'seal', skill: 'star', amount: stage, x, z, to, family };
+    layered?.tell(e, 'star');
+    stills.act(e, clock.now, 1);
+    dabs = stage === STAGES.star.begins;
+    // Song Trận strikes at both ends of the line.
+    if (stage === STAGES.star.beats && count) for (const at of [e, to]) seals.ripple({}, clock.now, 0.45, at, 0.4, SEAL.circle.radius, 0.16, inkFor(e), 1.2 * light.flash, 0.4);
   };
 
   const strike = ({ combo, form, x, z, toX, toZ }: Stroke) => {
@@ -175,15 +189,12 @@ export function createCircles(kit: Kit): SceneSystem {
   };
 
   /** She was thrown out of it. */
-  const giveUp = () => {
-    if (!work) return;
-    const { skill, lent } = work;
+  const giveUp = (skill: SealSkill, lent = 0) => {
     const e: Effect = { type: 'broken', by: 'seal', skill, x: anchors.root.x, z: anchors.root.z };
     layered?.depths.broken(e);
-    skills.broken(e, clock.now);
+    (skill === 'star' ? stills : skills).broken(e, clock.now);
     if (lent) for (const { x, z } of seals.of(lent)) seals.fade({ type: 'fade', x, z, ring: lent }, clock.now, 1);
     seals.spill({ type: 'broken', x: anchors.root.x, z: anchors.root.z }, clock.now, 1);
-    work = null;
   };
 
   return {
@@ -207,7 +218,9 @@ export function createCircles(kit: Kit): SceneSystem {
         ring.follow = anchors.bladeTip;
       } else if (event.type === 'runStart') {
         skills.clear();
+        stills.clear();
         lies = work = null;
+        dabs = false;
         drawn = 0;
         tier = 1;
       }
@@ -215,7 +228,14 @@ export function createCircles(kit: Kit): SceneSystem {
     update(_frame, sim) {
       const { blessings, player, seal } = sim;
       if (player.action === 'dash') dashed = clock.now;
-      if (work && player.action !== work.skill) giveUp();
+      if (work && player.action !== work.skill) {
+        giveUp(work.skill, work.lent);
+        work = null;
+      }
+      if (dabs && player.action !== 'star') {
+        giveUp('star');
+        dabs = false;
+      }
       const told = layered?.due(sim);
       if (told) seals.strike(clock.now - dashed < SLIDES ? { ...told, chained: true } : told, clock.now, 1);
       const circle = seal?.circle;
@@ -225,6 +245,7 @@ export function createCircles(kit: Kit): SceneSystem {
         beat({ x: circle.x, z: circle.z, ring: last, family: circle.family, radius: circle.radius, amount: left(sim) });
       }
       skills.draw(clock.now, env.glareScale === 0);
+      stills.draw(clock.now, env.glareScale === 0);
       layered?.land();
       const { x, z } = anchors.root;
       // Trận Nhãn holds her as well, for as long as she stands in it.

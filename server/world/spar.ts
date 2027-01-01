@@ -74,9 +74,12 @@ export type Entrant = {
   falls?: boolean;
   /** Whether he has all four skills of his calling, with the numbers that go with them. */
   arts?: boolean;
+  /** And whether his Q is the one that keeps his feet where they are. */
+  still?: boolean;
 };
-/** What strikes without him: the blades that turn around him or fly from him, her circles and the ground. */
-const afar = new Set(['wheel', 'grand', 'unseal', 'quake']);
+/** What strikes without him, or far from him: the blades that turn around him or fly from him, a moon, her circles and stars, and the
+ * ground. */
+const afar = new Set(['wheel', 'grand', 'unseal', 'quake', 'moon', 'star']);
 /** What a blow is told as, unless it is a plain one. */
 const skillOf = ({ own, family }: Struck) => own ?? (family && 'cast');
 const alive = (p: Fighter) => p.hp > 0 && !p.dead;
@@ -117,6 +120,8 @@ export class Spar {
   private falls: boolean;
   /** The ring itself where everybody in it has all his skills. */
   readonly arts?: Ring;
+  /** Whether the Q of everybody in it is the one that keeps his feet where they are. */
+  private readonly still: boolean;
   constructor(
     readonly id: string,
     members: Entrant[],
@@ -129,6 +134,7 @@ export class Spar {
   ) {
     this.shares = members.every((a) => a.numbers);
     this.falls = members.every((a) => a.falls);
+    this.still = members.every((a) => a.still);
     if (this.shares && this.falls && !banner && members.every((a) => a.arts))
       this.arts = new Ring(id, areaPreview, {
         foes: (p) => this.rivals(this.fighters.get(p.id)!).filter(alive),
@@ -161,7 +167,7 @@ export class Spar {
     p.calling = a.calling ?? 'sword';
     if (this.falls) p.stats = { ...p.stats, poise: (p.poise = craftsmen[p.calling].poise) };
     // Nobody cools down in the middle of a match.
-    if (this.arts) Object.assign(p, { craft: fresh(), skilled: true, combat: Infinity });
+    if (this.arts) Object.assign(p, { craft: fresh(this.still), skilled: true, combat: Infinity });
     // Seen, but worth nothing here.
     p.weapon = a.weapon ?? p.weapon;
     p.face = side ? -Math.PI / 2 : Math.PI / 2;
@@ -598,7 +604,8 @@ export class Spar {
       // What he keeps up he lets go of with the same button, and a ward leaves his hands free for nothing else.
       if (skill.id === 'ward_out') craft!.ward!.over = true;
       else if (craft!.ward) z.refuse(p, skill, true);
-      else if (!(craft!.wheel && ask('press', z, p, skill))) {
+      // Nor does he have to be free to shut a moon.
+      else if (!((craft!.wheel || skill.id === 'moon_shut') && ask('press', z, p, skill))) {
         p.asked = slot;
         p.castUntil = t + skill.move.buffer;
         if (readyAt(p, slot) > t) z.refuse(p, skill, true);
@@ -807,7 +814,7 @@ export class Spar {
   /** A guard has turned this blow. Whoever has struck it with his own body stands open for a moment, and what was still to come of
    * the same skill does not. */
   private turned(hit: Struck) {
-    const { from, to, own, family } = hit,
+    const { from, to, own, family, began } = hit,
       z = this.arts!,
       { t } = z;
     if (to.dash !== t) {
@@ -817,7 +824,9 @@ export class Spar {
       to.dash = t;
       ask('answered', z, to, 'guard');
     }
-    if (own ? afar.has(own) : family && from.calling !== 'fist') return;
+    // Thunder comes long after the fist that has called it.
+    const without = own === 'thunder' ? t - began! > fists.thunder.startup : own && afar.has(own);
+    if (own ? without : family && from.calling !== 'fist') return;
     z.openUntil.set(from.id, t + flash.open);
     from.craft!.chain = undefined;
   }

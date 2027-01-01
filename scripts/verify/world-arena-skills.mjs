@@ -1,6 +1,6 @@
 /** What a match in the arena with all four skills looks like: the sign of every blow on the ground while it is wound up, and the
  * blow itself, as the one it is meant for sees it or as his own page shows it to whoever strikes. No server and no database.
- *   node scripts/verify/world-arena-skills.mjs [--skills thrust,issen] [--who other,own] [--size 844x390] [--warning yellow]
+ *   node scripts/verify/world-arena-skills.mjs [--skills moon,issen] [--who other,own] [--size 844x390] [--warning yellow]
  *     [--delay 75] [--quality high] [--still] [--large]
  * writes a sheet for each to artifacts/world-arena-skills, or with --large every picture by itself. `--delay` counts in
  * milliseconds, one way. What is shown stands in skills/arena.mjs. */

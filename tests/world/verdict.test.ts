@@ -74,10 +74,10 @@ it('compares what two callings strike with by what a new fighter of each has', (
   expect(advantage(who('sword', 217, 1.1), who('fist', 200, 1.1))).toEqual({ health: 17, blow: 0 });
 });
 it('finds no difference between two with all skills who have grown alike, whatever their callings', () => {
-  for (const power of [100, 113, 131]) {
+  for (const [power, still] of [100, 113, 131].flatMap((power) => [[power, false], [power, true]] as const)) {
     const alike = callings.map((calling) => {
-      const n = withArts(numbers(calling, { max: craftsmen[calling].health, power, tempo: 100 }), calling);
-      return { calling, arts: true, numbers: weighed(n, 'slash') } as Corner;
+      const n = withArts(numbers(calling, { max: craftsmen[calling].health, power, tempo: 100 }), calling, still);
+      return { calling, arts: true, still, numbers: weighed(n, 'slash') } as unknown as Corner;
     });
     for (const a of alike) for (const b of alike) expect(Object.values(advantage(a, b)).map(Math.abs)).toEqual([0, 0]);
   }

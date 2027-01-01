@@ -32,6 +32,15 @@ export const skilled: Record<Calling, Row & Arts> = {
   fist: { power: 11.75, reach: 2.3, near: 3, auto: 2, far: 9.25, stride: 0.5, force: 1.14, art: 0.4, gathers: 3.5 },
   seal: { power: 11, reach: 4.2, near: 4.9, auto: 4, far: 7.5, stride: 0.25, force: 0.84, art: 0.4, gathers: 4 },
 };
+/** And where the Q of everybody in it is the one that keeps his feet where they are, see `skills_still`. Nobody is carried to the other one
+ * any more, so a fist fighter has to walk up to him, and that thunder goes no farther than `far`. These three rows were found together as
+ * well. His thunder weighs more in them than his twin strike did and his plain blows less, the brush weighs more, and a flying sword and a
+ * circle do not reach as far. */
+export const stilled: typeof skilled = {
+  sword: { power: 10.45, reach: 3, near: 3.95, auto: 2.6, far: 6.3, stride: 0.25, force: 0.98, art: 0.41, gathers: 1.6 },
+  fist: { power: 8.2, reach: 2.3, near: 3.35, auto: 2, far: 4.35, stride: 0.425, force: 1.395, art: 0.315, gathers: 3.6 },
+  seal: { power: 14.4, reach: 4.2, near: 4.9, auto: 4, far: 5.45, stride: 0.25, force: 0.69, art: 0.41, gathers: 4.35 },
+};
 /** The health of a new fighter of any calling in the arena, and that of everybody where nothing earned counts. */
 export const vigor = { arena: 200, even: 300 } as const;
 /** What an engraving does in a match, where its number from the open world does not fit. Out there `wide` belongs to a third
@@ -86,15 +95,15 @@ export function numbers(calling: Calling, has: Own = { max: craftsmen[calling].h
     refund: has.light ? engraved.light.refund : 0,
   };
 }
-export function numbersOf(h: Hero, even = false, arts = false) {
+export function numbersOf(h: Hero, even = false, arts = false, still = false) {
   const calling = callingOf(h),
     n = numbers(calling, even ? undefined : own(h));
-  return arts ? withArts(n, calling) : n;
+  return arts ? withArts(n, calling, still) : n;
 }
 /** The same fighter with all four skills. */
-export function withArts(n: Numbers, calling: Calling): Numbers {
+export function withArts(n: Numbers, calling: Calling, still = false): Numbers {
   const from = arena[calling],
-    to = skilled[calling],
+    to = (still ? stilled : skilled)[calling],
     share = (k: 'power' | 'reach' | 'force') => (n[k] * to[k]) / from[k];
   return { ...n, ...to, power: share('power'), reach: share('reach'), force: share('force') };
 }
@@ -102,5 +111,7 @@ export function withArts(n: Numbers, calling: Calling): Numbers {
 export function hasArts(h: Hero) {
   return (['arena_skills', 'falls', 'skills', switchOf[callingOf(h)]] as const).every((f) => enabled(h, f));
 }
+/** And whether his Q there is the one that keeps his feet where they are. That takes both as well. */
+export const hasStill = (h: Hero) => hasArts(h) && enabled(h, 'skills_still');
 /** What the second button takes with this blade. */
 export const heavy = (n: Numbers, blade: Family) => grave[blade] * n.force;

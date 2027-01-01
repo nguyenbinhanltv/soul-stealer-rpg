@@ -1,5 +1,5 @@
 import { onRoad } from './animals';
-import { arena, bouts, guardTicks, palm, settles, skilled, terms } from './bouts';
+import { arena, bouts, guardTicks, palm, settles, skilled, stilled, terms } from './bouts';
 import { PARRY, PLAYER } from '../game/config';
 import type { Family } from './build';
 import type { Form } from './feel';
@@ -11,7 +11,7 @@ import { spot } from './crafts/spot';
 import { headed, isWay, moon, myriad, opening, pace, pass, past, ways } from './crafts/sword';
 import { combos, frameData, isDown, moveOf, outOf, second, secondsOf, warning } from './moves';
 import { blowOf, HZ, key, type Effect, type Frame, type Input, type Pose } from './protocol';
-import { heldFor, homeOf, letsGo, pressed, refusal, refusedFor, restOf, skillIn, strikesAt, type Skill } from './skills';
+import { heldFor, letsGo, pressed, refusal, refusedFor, restOf, skillIn, strikesAt, type Skill } from './skills';
 import { constrain, distance, move, offset, origin, ringCenter, ringRadius, toward, type Point } from './shore';
 import { nextBlow, strokesIn } from './lords';
 import { threatened } from './telegraph';
@@ -46,7 +46,7 @@ const wayOf = (anim: string) => (anim === 'shift' ? glide : isWay(anim) ? ways[a
 const leads = (anim = '') => anim === 'dash' || anim === 'rush' || !!wayOf(anim);
 const dashOf = ({ calling = 'sword' }: Pose) => frameData[calling].dash;
 /** What he fights with in a match. */
-const rowOf = ({ duel }: Frame, { calling = 'sword' }: Pose) => duel && (duel.strokes ? skilled : duel.arena ? arena : bouts)[calling];
+const rowOf = ({ duel, craft }: Frame, { calling = 'sword' }: Pose) => duel && (duel.strokes ? (craft?.still ? stilled : skilled) : duel.arena ? arena : bouts)[calling];
 /** One of the skills beside the first one of his calling, and how many ticks it is from its beginning in a match, which it has
  * behind it if they are less than none. Until then he is only seen to wind up for it. */
 function ahead(f: Frame, a: Pose, tick: number) {
@@ -313,8 +313,8 @@ export class LocalMotion {
       rest = Math.max(0, rest - Math.round(at - f.tick));
       const foe = !!near && (!row || distance(self, near) <= row.far),
         lacks = f.duel && !row ? undefined : refusal(skill, { rest, foe, circle: !!f.rings, craft: f.craft, open: !!open, place }, self.calling),
-        // There a rush goes for nobody else either.
-        why = lacks ?? (row && !rest && !foe && skill.slot === homeOf(self.calling) ? 'far' : undefined);
+        // There the first skill of a calling goes for nobody else either.
+        why = lacks ?? (row && !rest && !foe && skill.move === second[self.calling ?? 'sword'] ? 'far' : undefined);
       this.refused = { seq, until: now + (refusedFor * 1000) / HZ, why: why && [skill.slot, why] };
       if (row && why) return;
     }
@@ -341,6 +341,8 @@ export class LocalMotion {
     const calling = self.calling ?? 'sword',
       own = moves[calling],
       r = near ? distance(self, near) : Infinity;
+    // The region says when it shuts, whatever else he does meanwhile.
+    if (skill?.id === 'moon_shut') return;
     if (row) {
       const next = keys & key.slash ? nextBlow(strokesIn(f), self, at) : undefined;
       if (next && next.warn - at <= guardTicks) return begin('guard', guardTicks + 3);
@@ -354,7 +356,7 @@ export class LocalMotion {
           first = !skill || move === second[calling] ? undefined : strikesAt({ id, move: skill.move });
         const after = first === undefined ? terms.recovery : id === 'wheel' ? 0 : move.total - first;
         // The first skill of a calling has a pose of its own until then.
-        return begin(skill?.slot === homeOf(calling) ? 'cast' : id, held + after, toward(self, near), held);
+        return begin(skill && move === second[calling] ? 'cast' : id, held + after, toward(self, near), held);
       }
     }
     let alarm: (Point & { warn: number }) | undefined;
@@ -381,8 +383,6 @@ export class LocalMotion {
         metres = skill.id === 'ward_out' ? out.reach[f.craft!.ward![1]] : skill.id === 'thunder' ? thunder.reach : isChain(skill.id) ? spans[skill.id] : 0;
       return goesAhead(skill, faced(self, wish, turns(data), foes, far), metres, isChain(skill.id) ? f.craft!.link![2] : undefined);
     }
-    // The region says when it shuts, whatever else he does meanwhile.
-    if (skill?.id === 'moon_shut') return;
     if (skill && (skill.id === 'moon' || skill.id === 'star')) {
       if (rest || self.until > tick) return;
       const wish = turns(data) ? Math.atan2(x, z) : this.heading(f, self),

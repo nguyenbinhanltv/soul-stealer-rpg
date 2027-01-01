@@ -31,7 +31,7 @@ const AFLOAT = 2;
 const WAVERS = 0.9;
 const HOME = ARENA.radius - 3.5;
 /** One Flash and a ride set it off as well as a dash. */
-const RUSHES: ReadonlySet<string> = new Set(['dash', 'issen', 'thrust', 'ride', 'rush', 'shift']);
+const RUSHES: ReadonlySet<string> = new Set(['dash', 'issen', 'ride']);
 
 /** Whether it may blow at all: in autumn, while there is a fight. The flood, the maze and heaven have a weather of their own, and before the soldiers of the night the air stands still. */
 export function hasWind({ army, biome, dragon, duel, fox, ordeal, wave }: SimState): boolean {
@@ -156,11 +156,10 @@ function setOff(w: World, whirl: WhirlState, heading: number): void {
 }
 
 /** His katana goes through every whirl in its arc, and sends it the way he cuts. */
-export function cutWhirls(w: World, facing: number, arc: Arc): void {
-  const { player, whirls } = w.state;
-  for (const whirl of whirls) {
-    const dx = whirl.x - player.x;
-    const dz = whirl.z - player.z;
+export function cutWhirls(w: World, facing: number, arc: Arc, from: Readonly<{ x: number; z: number }> = w.state.player): void {
+  for (const whirl of w.state.whirls) {
+    const dx = whirl.x - from.x;
+    const dz = whirl.z - from.z;
     if (within(arc, length(dx, dz), turnBetween(facing, Math.atan2(dx, dz)), WHIRL.radius)) setOff(w, whirl, facing);
   }
 }

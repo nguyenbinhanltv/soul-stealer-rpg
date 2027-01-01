@@ -11,7 +11,6 @@ import { startReturn } from './flight';
 import { within } from './forms';
 import { sweptBySteel } from './grove';
 import { clamp, countDown, EPSILON, length, turnBetween } from './math';
-import { isUnderWay } from './passing';
 import type { WebCause } from './types';
 import { emit, findEnemy, nextId, type Blade, type Enemy, type Web, type World } from './world';
 
@@ -166,15 +165,15 @@ function tear(w: World, web: Web, by: WebCause, at = 0, blown: 1 | -1 = 1): void
 const wayFrom = ({ heading, x, z }: Web, fromX: number, fromZ: number): 1 | -1 => ((x - fromX) * Math.sin(heading) + (z - fromZ) * Math.cos(heading) >= 0 ? 1 : -1);
 
 /** His katana cuts every web in its arc. */
-export function cutWebs(w: World, facing: number, arc: Arc): void {
-  const { player, webs } = w.state;
+export function cutWebs(w: World, facing: number, arc: Arc, from: Readonly<{ x: number; z: number }> = w.state.player): void {
+  const { webs } = w.state;
   for (const web of webs) {
     if (!isHung(web)) continue;
     const strand = STRANDS.find((share) => {
       const { x, z } = footOf(web, share * HALF);
-      return within(arc, length(x - player.x, z - player.z), turnBetween(facing, Math.atan2(x - player.x, z - player.z)), GIRTH);
+      return within(arc, length(x - from.x, z - from.z), turnBetween(facing, Math.atan2(x - from.x, z - from.z)), GIRTH);
     });
-    if (strand !== undefined) tear(w, web, 'steel', strand * HALF, wayFrom(web, player.x, player.z));
+    if (strand !== undefined) tear(w, web, 'steel', strand * HALF, wayFrom(web, from.x, from.z));
   }
 }
 
@@ -230,7 +229,7 @@ function walkThrough(w: World, web: Web): boolean {
   const through = crossing(web, player.px, player.pz, player.x, player.z);
   if (!through) return false;
   tear(w, web, 'step', through.at, through.blown);
-  if (player.action === 'dash' || player.action === 'ride' || player.action === 'issen' || isUnderWay(player)) return true;
+  if (player.action === 'dash' || player.action === 'ride' || player.action === 'issen') return true;
   player.webbed = SPIDER.clings;
   emit(w, { type: 'webbed', x: player.x, z: player.z });
   return true;

@@ -16,7 +16,7 @@ import * as sword from './sword';
 export type Reason = 'rest' | 'far' | 'blades' | 'held' | 'away' | 'shut' | 'beats' | NonNullable<Move['needs']>;
 /** All that somebody may have, whatever he fights as. Without the feature of his calling he has none of it. */
 export type Own = ReturnType<typeof sword.fresh> & ReturnType<typeof fist.fresh> & ReturnType<typeof seal.fresh> & {
-  /** His Q is the one that keeps his feet where they are. Never in a match. */
+  /** His Q is the one that keeps his feet where they are. In a match both of them have it, or neither. */
   still?: boolean;
 };
 export const fresh = (still = false): Own => ({ ...sword.fresh(), ...fist.fresh(), ...seal.fresh(), ...(still && { still }) });

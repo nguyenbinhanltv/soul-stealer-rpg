@@ -18,7 +18,7 @@ import { emit, findEnemy, type Enemy, type World } from './world';
 export type Fate = 'caught' | 'missed' | 'struck';
 
 /** Blows of a flying blade, on its way out and on its way home, and those of the skills of whoever has none. */
-const STEEL: ReadonlySet<DamageSource> = new Set<DamageSource>(['slash', 'pierce', 'crush', 'recall', 'rush', 'burst', 'quake', 'chain', 'circle', 'grand', 'unseal']);
+const STEEL: ReadonlySet<DamageSource> = new Set<DamageSource>(['slash', 'pierce', 'crush', 'recall', 'rumble', 'burst', 'quake', 'chain', 'star', 'circle', 'grand', 'unseal']);
 
 // --- Coming down ------------------------------------------------------------------
 

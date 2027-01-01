@@ -239,18 +239,15 @@ BEARING = {
     ],
 }
 
-# Xuyên Vân, the skill on Q. The desktop keeps the rules from before it, in which
+# Huyền Nguyệt, the skill on Q. The desktop keeps the rules from before it, in which
 # nobody ever does it, so none of these places would be reached there.
-THRUST = {
+MOON = {
     'actors/player': [
-        ("import { isPiercing } from '../../game/thrust';\n", ''),
-        ("if (action === 'thrust' || (home && (action === 'dash' || action === 'ride'))) return action;",
-         "if (home && (action === 'dash' || action === 'ride')) return action;"),
-        ("'issen', 'thrust', 'hurt']", "'issen', 'hurt']"),
-        (' || isPiercing(player), at)', ', at)'),
-    ],
-    'vfx/numbers': [
-        (" || e.source === 'thrust'", ''),
+        ("import { skills } from '../../world/crafts/sword';\n", ''),
+        ("  if (player.action === 'moon') return 'slash_2';\n  return player.action as Clip;\n", '  return player.action;\n'),
+        ('/** Huyền Nguyệt is the second cut up to where it has landed, and slower. */\nconst CUTS = skills.moon.part!;\n\n', ''),
+        ("    act.part = player.action === 'moon' ? [CUTS.from, CUTS.to] : undefined;\n", ''),
+        ("'issen', 'moon', 'hurt']", "'issen', 'hurt']"),
     ],
 }
 # The fist fighter and the master of seals of the Tower. The desktop has the swordsman
@@ -275,9 +272,9 @@ CALLINGS = {
     'vfx/numbers': [
         ('import type { DamageSource, GameEvent }', 'import type { GameEvent }'),
         ('/** What he strikes himself, unlike what flies for him. */\n'
-         "const HANDS: ReadonlySet<DamageSource> = new Set<DamageSource>(['katana', 'thrust', 'turned', 'parry', 'issen', "
-         "'crescent', 'rush', 'burst', 'quake', 'chain', 'grand', 'unseal']);\n", ''),
-        ('HANDS.has(e.source)', "e.source === 'katana' || e.source === 'thrust' || e.source === 'turned' || e.source === 'parry' "
+         "const HANDS: ReadonlySet<DamageSource> = new Set<DamageSource>(['katana', 'halfmoon', 'turned', 'parry', 'issen', "
+         "'crescent', 'rumble', 'burst', 'quake', 'chain', 'star', 'grand', 'unseal']);\n", ''),
+        ('HANDS.has(e.source)', "e.source === 'katana' || e.source === 'turned' || e.source === 'parry' "
          "|| e.source === 'issen' || e.source === 'crescent'"),
     ],
 }
@@ -331,8 +328,8 @@ FIGURES = {
     ],
 }
 # What came last is taken out first.
-WEB = {name: [change for layer in (FIGURES, CALLINGS, THRUST, BEARING, SCENERY) for change in layer.get(name, [])]
-       for name in {**FIGURES, **CALLINGS, **THRUST, **BEARING, **SCENERY}}
+WEB = {name: [change for layer in (FIGURES, CALLINGS, MOON, BEARING, SCENERY) for change in layer.get(name, [])]
+       for name in {**FIGURES, **CALLINGS, **MOON, **BEARING, **SCENERY}}
 
 # The lords of the open world also strike along an arc, and nobody in the pond
 # does. The desktop is given these files without it, see `without_lords`.

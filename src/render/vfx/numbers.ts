@@ -71,7 +71,7 @@ interface Floater extends Timed {
 
 const FACE = new Color(1.12, 1.12, 1.12);
 /** What he strikes himself, unlike what flies for him. */
-const HANDS: ReadonlySet<DamageSource> = new Set<DamageSource>(['katana', 'thrust', 'turned', 'parry', 'issen', 'crescent', 'rush', 'burst', 'quake', 'chain', 'grand', 'unseal']);
+const HANDS: ReadonlySet<DamageSource> = new Set<DamageSource>(['katana', 'halfmoon', 'turned', 'parry', 'issen', 'crescent', 'rumble', 'burst', 'quake', 'chain', 'star', 'grand', 'unseal']);
 const BLADE_FACE = COLORS.soul.clone().lerp(new Color(1, 1, 1), 0.42).multiplyScalar(1.12);
 /** Most of the blow went into a shield. */
 const WARD_FACE = TRAIT_COLORS.aegis.clone().multiplyScalar(0.72);

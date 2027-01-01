@@ -11,13 +11,13 @@ export const { q, e, r: great, f } = slotKeys;
 export const at = (x: number, z = 0) => pt(ringCenter.x + x, ringCenter.z + z);
 export type Press = Partial<Input>;
 /** One round, and what the first of the two shows the second of his blows. */
-export function bout(mine: Calling, theirs: Calling = 'sword', apart = 2, arts = true) {
+export function bout(mine: Calling, theirs: Calling = 'sword', apart = 2, arts = true, still = false) {
   const s = new Spar(
     'm',
     [mine, theirs].map((calling, i) => ({
       ...{ id: 'ab'[i], name: 'ab'[i], blade: 'slash' as const, calling },
-      ...{ auto: false, session: true, falls: true, arts },
-      numbers: arts ? withArts(numbers(calling), calling) : numbers(calling),
+      ...{ auto: false, session: true, falls: true, arts, still },
+      numbers: arts ? withArts(numbers(calling), calling, still) : numbers(calling),
     })),
     0,
   );
@@ -57,8 +57,8 @@ export const guarded = (b: Bout) => {
   b.tick({ keys: key.slash });
   while (b.foe.warn) b.tick();
 };
-/** Every blow there is, how it is brought about, and what the first sign of it is. */
-export const blows: [name: string, calling: Calling, keys: number, shape: string, before?: (b: Bout) => unknown, apart?: number][] = [
+/** Every blow there is, how it is brought about, and what the first sign of it is. `still`: where Q keeps his feet where they are. */
+export const blows: [name: string, calling: Calling, keys: number, shape: string, before?: (b: Bout) => unknown, apart?: number, still?: boolean][] = [
   ['a cut', 'sword', key.slash, 'fan'],
   ['Phi Kiếm', 'sword', e, 'lane', undefined, 5],
   ['Xuyên Vân', 'sword', q, 'lane', undefined, 3],
@@ -72,10 +72,13 @@ export const blows: [name: string, calling: Calling, keys: number, shape: string
   ['Toàn Phong', 'fist', f, 'fan fan', linked('quake')],
   ['a stroke of the brush', 'seal', key.slash, 'fan', undefined, 3],
   ['Bày Trận', 'seal', e, 'fan', undefined, 4],
+  ['Huyền Nguyệt', 'sword', q, 'lane', undefined, 4, true],
+  ['Thốn Lôi', 'fist', q, 'lane', undefined, 3, true],
+  ['Điểm Tinh', 'seal', q, 'fan', undefined, 6, true],
 ];
 /** Presses, and waits for the first blow that is shown. Whoever has just turned a blow has to lower his guard first. */
-export function begun([, calling, keys, , before, apart = 2]: (typeof blows)[number]) {
-  const b = bout(calling, 'sword', apart);
+export function begun([, calling, keys, , before, apart = 2, still]: (typeof blows)[number]) {
+  const b = bout(calling, 'sword', apart, true, still);
   before?.(b);
   b.wait(before ? 1 : 0);
   b.tick({ keys });

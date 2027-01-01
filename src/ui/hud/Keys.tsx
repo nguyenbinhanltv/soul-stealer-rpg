@@ -32,10 +32,10 @@ export function VolleyRest() {
   return <Cool seconds={useHud((s) => s.volleyRest)} says={(seconds) => t('fight.rests', { seconds })} writes={(left) => pointed(t, String(left))} />;
 }
 
-/** The time until he can go through them again. */
-export function ThrustRest() {
+/** The time until he can cut another moon. As long as one hangs, his key shuts it. */
+export function MoonRest() {
   const t = useT('tower');
-  return <Cool seconds={useHud((s) => s.thrustRest)} says={(seconds) => t('fight.rests', { seconds })} writes={(left) => pointed(t, String(left))} />;
+  return <Cool seconds={useHud((s) => (s.moonHangs ? 0 : s.moonRest))} says={(seconds) => t('fight.rests', { seconds })} writes={(left) => pointed(t, String(left))} />;
 }
 
 /** The same for whoever cannot see the rings. */
@@ -107,16 +107,18 @@ function Dash({ input }: { input: TouchInput }) {
   );
 }
 
-function Thrust({ input }: { input: TouchInput }) {
+function Moon({ input }: { input: TouchInput }) {
   const t = useT('tower');
+  const hangs = useHud((s) => s.moonHangs);
   return (
     <Hex
-      label={t('keys.thrust')}
+      label={t(hangs ? 'keys.moonShut' : 'keys.moon')}
+      data-lit={hangs}
       {...hold(() => input.press('thrust'))}
-      icon={<Icon name="pierce" brushed />}
+      icon={<Icon name="moon" brushed />}
       hint={<ActionHint action="q" />}
-      ready={useHud((s) => s.thrust >= 1)}
-      cool={<ThrustRest />}
+      ready={useHud((s) => s.moonHangs || s.moon >= 1)}
+      cool={<MoonRest />}
     />
   );
 }
@@ -175,7 +177,7 @@ export function Keys({ input }: { input: TouchInput }) {
         <SkillKeys input={input} />
       ) : (
         <>
-          {flags.keys && <Thrust input={input} />}
+          {flags.keys && <Moon input={input} />}
           <Volley input={input} />
           <Wheel input={input} />
           <Refusal touch={false} />

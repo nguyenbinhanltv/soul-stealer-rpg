@@ -3,7 +3,7 @@ import { BIOME_ORDER, CALLING_ORDER } from '../game/config';
 import { isDaily } from '../game/daily';
 import { SITES, type Site } from '../game/workshops/types';
 import type { WorkshopStart } from '../ui/store';
-import { BEFORE_SEAL_COVER, SEAL_COVER, TODAY } from '../storage/compat';
+import { BEFORE_SEAL_COVER, BEFORE_STILLS, isUntouched, SEAL_COVER, TODAY } from '../storage/compat';
 import type { RecordedSim } from '../game/tape';
 
 const KEY = 'hon-kiem.workshops.local.v1';
@@ -11,6 +11,8 @@ const MARKS = 'hon-kiem.workshops.stamps.v1';
 export interface ClimbSnapshot {
   start: WorkshopStart;
   rules: string;
+  /** If those are older: the ones with which it has gone on since. */
+  since?: string;
   tape: string;
   ticks: number;
   wave: number;
@@ -34,8 +36,9 @@ export function lastWorkshop(rules: string): ClimbSnapshot | null {
     if (
       saved &&
       (rules === saved.rules ||
-        (rules === TODAY && (saved.rules === SEAL_COVER || saved.rules === BEFORE_SEAL_COVER)) ||
+        (rules === TODAY && saved.start?.calling === 'sword' && (saved.rules === SEAL_COVER || saved.rules === BEFORE_SEAL_COVER || saved.rules === BEFORE_STILLS)) ||
         (rules === SEAL_COVER && saved.rules === BEFORE_SEAL_COVER)) &&
+      isUntouched(saved, rules) &&
       validStart(saved.start) &&
       saved.start.site === null &&
       !saved.start.demo &&
@@ -67,6 +70,7 @@ export function keepWorkshop(sim: RecordedSim, start: WorkshopStart, rules: stri
     for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
     const saved: ClimbSnapshot = {
       rules: s.workshop.options.legacySeal ? BEFORE_SEAL_COVER : rules,
+      since: TODAY,
       start,
       ticks: s.tick,
       wave: s.wave.number,

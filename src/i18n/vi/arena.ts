@@ -118,7 +118,7 @@ export default areaLike<typeof english>()({
   line: 'Nét khắc',
   blow: 'Đòn thường',
   swordSecond: names.blade,
-  fistSecond: 'Song Kình',
+  fistSecond: 'Thốn Lôi',
   sealSecond: 'Bày Trận',
   allSkills: 'Chiêu',
   recovery: 'Thu đòn',

@@ -4,7 +4,7 @@ import { enterLandscape, leaveLandscape } from './landscape';
 import { RULES } from 'virtual:rules';
 import { blowIn, type Blow } from './blow';
 import { cueDelay, stamp, type Presented } from './combatClock';
-import { BEFORE_SEAL_COVER, compatible, pondRoute } from '../storage/compat';
+import { BEFORE_SEAL_COVER, playsOn, pondRoute } from '../storage/compat';
 import { flushed } from '../storage/database';
 import { trained } from './loadouts';
 import { schoolEnabled, readSchool, schoolResult, finishSchool } from '../storage/school';
@@ -28,7 +28,7 @@ import { rehearse, PracticeStats, type Practice } from './practice';
 import { BARRED } from '../audio/cues';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import { isOfTrials, type RunResult, type Span } from '../../server/protocol';
-import { BIOME_ORDER, CRESCENT, DUEL, GROVE, isBoss, isBossWave, isLord, OFFER, PARRY, THRUST, TICK } from '../game/config';
+import { BIOME_ORDER, CRESCENT, DUEL, GROVE, HUYEN_NGUYET, isBoss, isBossWave, isLord, OFFER, PARRY, TICK } from '../game/config';
 import { bondOf, isBonded, wakenedBy } from '../game/bonds';
 import { isDaily } from '../game/daily';
 import { CALLINGS } from '../game/callings';
@@ -84,6 +84,7 @@ import { readArms, writeArms } from './arms';
 import { carriesBlades, readBody, readCalling, writeBody, writeCalling } from './calling';
 import { enter, judge, readDuels, writeDuels } from './duels';
 import { ALWAYS, Feeling, LAST_OF_WAVE, type Feel } from './feel';
+import { canShut } from '../game/moon';
 import { canEnd, craftIn, feelOf, refusalOf, skillsIn } from './fighters';
 import { InputController } from './input';
 import { HANDS, keymapOf } from './commands';
@@ -805,7 +806,7 @@ export class GameApp implements GameCommands {
 
   private ghost?: { run:Entry; sim:ReturnType<typeof createSim>; next:()=>boolean; finished:boolean };
   raceGhost(run:Entry) {
-    if(!this.ctx || this.lost || !run.tape || !compatible(run.rules,RULES,run.details.calling,run.details.vows))return;
+    if(!this.ctx || this.lost || !run.tape || !playsOn(run,RULES,run.details.calling,run.details.vows))return;
     const sim=createSim();
     try {
       const route = pondRoute(run.rules);
@@ -838,7 +839,7 @@ export class GameApp implements GameCommands {
   }
 
   watch(run: Entry): void {
-    if (!this.ctx || this.lost || !compatible(run.rules,RULES,run.details.calling,run.details.vows) || !run.tape || this.hud.get().screen !== 'title') return;
+    if (!this.ctx || this.lost || !playsOn(run,RULES,run.details.calling,run.details.vows) || this.hud.get().screen !== 'title') return;
     this.putPagesAway();
     this.input.release();
     this.input.enabled = false;
@@ -1840,7 +1841,7 @@ export class GameApp implements GameCommands {
         this.refuse(event.slot, event.reason);
         break;
       case 'act':
-        if (event.skill === 'rush' && event.stage && event.count) this.explain('follows');
+        if (event.skill === 'thunder' && event.count) this.explain('follows');
         if (event.skill === 'inscribe' && event.stage === STAGES.inscribe.closes) this.explain('burns');
         break;
       case 'blowsFull':
@@ -2354,8 +2355,9 @@ export class GameApp implements GameCommands {
       calls: intent.ready && !myriad.active,
       autoSlash: player.autoSlash,
       dash: player.dashCooldown > 0 ? 1 - player.dashCooldownLeft / player.dashCooldown : 1,
-      thrust: 1 - player.thrustLeft / THRUST.rests,
-      thrustRest: secondsLeft(player.thrustLeft),
+      moon: 1 - player.moonLeft / (HUYEN_NGUYET.rests * TICK),
+      moonRest: secondsLeft(player.moonLeft),
+      moonHangs: canShut(player),
       issen,
       last: last && (issen || canEnd(this.sim.state)),
       lords: current.lords.length === guard.lords.length ? current.lords : [...guard.lords],

@@ -206,10 +206,10 @@ export async function agreed(w: World, tail = '', [a, b] = ['a', 'b']) {
   await pair[1].act('vs:accept:crush:' + a);
   return pair;
 }
-/** Both have moved and hit once, so the match counts. */
+/** Both have moved and hit once, so the match counts. The first one stands on the left, and from where they begin nobody reaches the other. */
 export async function warmed(w: World, a: { hold: Function }, b: { hold: Function }) {
-  a.hold(0, 0.2);
-  b.hold(0, 0.2);
+  a.hold(0.4, 0);
+  b.hold(-0.4, 0);
   await w.step(5 * HZ + 30);
   a.hold(0, 0, key.cast);
   b.hold(0, 0, key.cast);

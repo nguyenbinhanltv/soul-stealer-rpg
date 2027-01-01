@@ -332,11 +332,11 @@ describe('the words of the pages', () => {
     // There he has no guard, so nothing may tell him of one.
     expect(page.body.textContent).not.toMatch(/có thể đỡ|you can guard/i);
     expect(named(page)).toHaveLength(7);
-    expect(named(page)[0]).toEqual(['vi', 'display', 'Song Kình', 'page-soft', 'twin strike']);
+    expect(named(page)[0]).toEqual(['vi', 'display', 'Thốn Lôi', 'page-soft', 'inch thunder']);
     await page.leave();
     const vietnamese = await inVietnamese(() => open('arts', { hand: HANDS.fist }));
-    expect(vietnamese).toContain('Song Kình');
-    expect(vietnamese).not.toMatch(/twin strike|\(/);
+    expect(vietnamese).toContain('Thốn Lôi');
+    expect(vietnamese).not.toMatch(/inch thunder|\(/);
   });
 
   it('tell nobody without a sword that the lightning seeks his', async () => {

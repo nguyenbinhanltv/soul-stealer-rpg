@@ -102,12 +102,12 @@ describe('what his buttons say', () => {
   it('is what each of them still rests or lacks', () => {
     const field = ring();
     const told = () => Object.fromEntries(skillsIn(field.state, craftIn(field.state)).map(({ slot, id, ready, lacks }) => [slot, [id, ready === 1, lacks]]));
-    expect(told()).toMatchObject({ q: ['rush', true, undefined], e: ['ward', true, undefined], r: ['quake', false, 'blows'], f: [expect.stringMatching(/^chain_/), false, 'hit'] });
+    expect(told()).toMatchObject({ q: ['thunder', true, undefined], e: ['ward', true, undefined], r: ['quake', false, 'blows'], f: [expect.stringMatching(/^chain_/), false, 'hit'] });
     field.dummy('husk', 0, 3);
     field.tap({ thrust: true });
-    field.run(FIST.rush.lasts * TICK);
+    field.run(FIST.thunder.lasts * TICK);
     expect(refusalOf(field.state, 'q')).toBe('rest');
-    expect(told()).toMatchObject({ q: ['rush', false, undefined], f: ['chain_thrust', true, undefined] });
+    expect(told()).toMatchObject({ q: ['thunder', false, undefined], f: ['chain_thrust', true, undefined] });
     field.state.fist!.blows = FIST.full;
     expect(told()).toMatchObject({ r: ['quake', true, undefined] });
     field.tap({ volley: true });
@@ -201,9 +201,9 @@ describe('his words', () => {
     const marks = index.marks.filter(({ category }) => category === 'Input').map((mark) => ('act' in mark ? mark.act : ''));
     expect(marks).toEqual(asked);
     const words = (locale: 'en' | 'vi') => asked.map((act) => voiced(speakers[locale], fighting(core.state.calling))(`run.${act}`));
-    expect(words('en')).toEqual(['Song Kình', 'Hộ Thể', 'Địa Chấn', 'Liên Hoàn', 'punch']);
-    expect(words('vi')).toEqual(['Song Kình', 'Hộ Thể', 'Địa Chấn', 'Liên Hoàn', 'đấm']);
-    expect(speakers.vi('run.thrust')).toBe('Xuyên Vân');
+    expect(words('en')).toEqual(['Thốn Lôi', 'Hộ Thể', 'Địa Chấn', 'Liên Hoàn', 'punch']);
+    expect(words('vi')).toEqual(['Thốn Lôi', 'Hộ Thể', 'Địa Chấn', 'Liên Hoàn', 'đấm']);
+    expect(speakers.vi('run.thrust')).toBe('Huyền Nguyệt');
   });
 
   it('come apart into a name and what it means', () => {

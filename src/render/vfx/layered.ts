@@ -8,7 +8,7 @@
  */
 import { CALLINGS } from '../../game/callings';
 import type { Blow } from '../../game/callings/calling';
-import { MYRIAD, THRUST, TICK } from '../../game/config';
+import { MYRIAD, TICK } from '../../game/config';
 import type { DamageSource, GameEvent, SimState } from '../../game/types';
 import { stages } from '../../world/crafts/sword';
 import type { Effect } from '../../world/protocol';
@@ -40,7 +40,7 @@ type Event<T extends GameEvent['type']> = Extract<GameEvent, { type: T }>;
 type Told = Swing & { drawn?: true };
 
 /** What he strikes with his own hands. Everything else that is his flies. */
-const HANDS: ReadonlySet<DamageSource> = new Set<DamageSource>(['katana', 'thrust', 'issen', 'wheel', 'myriad', 'rush', 'burst', 'quake', 'chain', 'grand', 'unseal', 'circle']);
+const HANDS: ReadonlySet<DamageSource> = new Set<DamageSource>(['katana', 'halfmoon', 'issen', 'wheel', 'myriad', 'rumble', 'burst', 'quake', 'chain', 'star', 'grand', 'unseal', 'circle']);
 /** Seconds before a blow lands in which it is told of: ink and dust set off ahead of it. */
 const AHEAD = 4.5 * TICK;
 /** So many of those whom one blow strikes are marked at all, the nearest first. A floor has many more foes than a camp. */
@@ -230,7 +230,7 @@ export class Layered {
   }
 }
 
-/** What the swordsman does himself. His cuts and skills keep the main shape that slashes.ts, lunge.ts, issen.ts, wheel.ts and myriad.ts
+/** What the swordsman does himself. His cuts and skills keep the main shape that slashes.ts, moon.ts, issen.ts, wheel.ts and myriad.ts
  * give them. */
 export function createSwordLayers(kit: Kit, deep: Deep): SceneSystem {
   const { ctx } = kit;
@@ -252,7 +252,7 @@ export function createSwordLayers(kit: Kit, deep: Deep): SceneSystem {
     shaken: () => {},
     ...bendsOf(ctx),
   });
-  const { issen, myriad, thrust, wheel } = stages;
+  const { issen, myriad, wheel } = stages;
   /** Where he set off for Nhất Thiểm. */
   let from: Point = { x: 0, z: 0 };
   /** The wheel goes where he goes. */
@@ -274,12 +274,8 @@ export function createSwordLayers(kit: Kit, deep: Deep): SceneSystem {
   };
   const skill = (e: GameEvent) => {
     switch (e.type) {
-      case 'thrust':
-      case 'thrustLeave':
-        act('thrust', e.type === 'thrust' ? thrust.begins : thrust.leaves, e, { x: e.x + e.dirX * THRUST.length, z: e.z + e.dirZ * THRUST.length }, 'thrust');
-        break;
-      case 'thrustArrive':
-        act('thrust', thrust.arrives, { x: e.fromX, z: e.fromZ }, e, 'thrust');
+      case 'act':
+        act(e.skill, e.stage, e, { x: e.toX, z: e.toZ }, 'halfmoon');
         break;
       case 'issen':
         from = { x: e.x, z: e.z };

@@ -189,9 +189,9 @@ The same keys hold in every mode.
 
 | Class | Q | E | R | F |
 |---|---|---|---|---|
-| Swordsman | *Xuyên Vân*, cloud piercer | *Phi Kiếm*, flying blade | *Kiếm Luân*, blade wheel; *Vạn Kiếm Quy Tông* once sword intent is full | *Nhất Thiểm*, one flash |
-| Brawler | *Song Kình*, twin strike | *Hộ Thể*, body ward | *Địa Chấn*, earthquake | *Liên Hoàn*, chain strike |
-| Seal Master | *Di Trận*, circle swap | *Bày Trận*, lay a circle | *Đại Trận*, great circle | *Khai Trận*, circle burst |
+| Swordsman | *Huyền Nguyệt*, hanging moon | *Phi Kiếm*, flying blade | *Kiếm Luân*, blade wheel; *Vạn Kiếm Quy Tông* once sword intent is full | *Nhất Thiểm*, one flash |
+| Brawler | *Thốn Lôi*, inch thunder | *Hộ Thể*, body ward | *Địa Chấn*, earthquake | *Liên Hoàn*, chain strike |
+| Seal Master | *Điểm Tinh*, star mark | *Bày Trận*, lay a circle | *Đại Trận*, great circle | *Khai Trận*, circle burst |
 
 Only in the Tower, most of it for the Swordsman. He has no F there: *Nhất Thiểm* is a dash through a foe that reels, and the ten thousand swords have a key of their own.
 

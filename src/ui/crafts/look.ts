@@ -10,8 +10,9 @@ import type { IconName } from '../parts/icons';
 export interface Look {
   /** By the name of the move: what it is called with room for a word on it, what it is called under a thumb, its sign, and what the
    * page of techniques says of it. `takes`: what it needs if it has no rest. `outside`: what else holds in the open world, but neither in
-   * a match nor in the Tower. `still`: what it needs and does where his Q keeps his feet where they are. `trial`: only there is it one of his. */
-  skills: Partial<Record<string, { name: PlainKey; short: PlainKey; icon: IconName; says: PlainKey; takes?: PlainKey; outside?: PlainKey; still?: { says: PlainKey; takes: PlainKey }; trial?: true }>>;
+   * a match nor in the Tower. `former`: what a server
+   * without the switch `skills_still` has on Q instead, and `before` what it needs and does on such a server. */
+  skills: Partial<Record<string, { name: PlainKey; short: PlainKey; icon: IconName; says: PlainKey; takes?: PlainKey; outside?: PlainKey; before?: { says: PlainKey; takes: PlainKey }; former?: true }>>;
   /** The name and the sign of a slot for as long as what stands in it lacks something and nobody can say which of several it will be. */
   waits?: Partial<Record<Slot, { name: PlainKey; short: PlainKey; icon: IconName }>>;
   /** What a slot is called in the list of keys. */

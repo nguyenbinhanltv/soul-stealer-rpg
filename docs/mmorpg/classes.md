@@ -107,7 +107,7 @@ Cờ `skills` của máy chủ (đang bật từ 31/12/2026, cùng cờ của c�
 
 ### Q đứng yên
 
-Cờ `skills_still` (đang bật từ 1/1/2027) thay Q của cả ba lớp ở Thế Giới Mở, vì lướt đã lo việc áp sát. Q mới không dời chân người đánh, mà để lại một thứ ở chỗ đánh. E, R, F giữ nguyên. Võ Đài, tỉ thí và Tháp vẫn dùng Q cũ, ghi trong bảng của từng lớp ở dưới.
+Cờ `skills_still` (đang bật từ 1/1/2027) thay Q của cả ba lớp ở Thế Giới Mở và trong Võ Đài, vì lướt đã lo việc áp sát. Q mới không dời chân người đánh, mà để lại một thứ ở chỗ đánh. E, R, F giữ nguyên. Một trận Võ Đài dùng Q mới khi cả hai bên đều có cờ này. Tháp dùng Q mới mà không cần cờ. Q cũ ghi trong bảng của từng lớp ở dưới, chỉ còn khi cờ tắt.
 
 | Lớp | Q | Hồi | Bị ngắt |
 | --- | --- | --- | --- |
@@ -120,7 +120,8 @@ Cờ `skills_still` (đang bật từ 1/1/2027) thay Q của cả ba lớp ở T
 - **Cân bằng:** `node scripts/verify/world-balance.mjs --skills=fist --still --trips=60`, đủ bốn chiêu so với một chiêu, cả ba lớp dưới mức 8%. Võ phu đi nhóm hai săn chậm hơn Q cũ khoảng 3–6%, Trận sư đi nhóm bốn nhanh hơn khoảng 8–12%.
 - **Chơi thử qua máy chủ thật:** `node scripts/verify/world-still.mjs`, không cần CSDL.
 - **Hoạt ảnh** đang mượn clip có sẵn (`thrust`, `inscribe`), chưa có clip riêng.
-- **Đóng lại:** bỏ `skills_still` khỏi `WORLD_FEATURES`, Q cũ trở lại ngay.
+- **Trong Võ Đài** mọi đòn báo trước 40 khung, kể cả lúc trăng khép và lúc sấm nổ. Dấu trên sàn đi theo người bị nhắm, rồi nằm yên trước khi đánh: 7 khung với trăng, 16 khung với sao, 24 khung với sấm. Đỡ được quyền đầu của Thốn Lôi thì Võ phu hở, đỡ sấm thì không.
+- **Đóng lại:** bỏ `skills_still` khỏi `WORLD_FEATURES`, Q cũ trở lại ngay ở Thế Giới Mở và Võ Đài. Tháp giữ Q mới, vì luật của Tháp nằm trong gói của trang.
 
 ### Bốn chiêu của Kiếm Sĩ
 
@@ -144,7 +145,7 @@ Số nằm ở [`crafts/sword.ts`](../../src/world/crafts/sword.ts), luật ở 
 - **Cân bằng:** `node scripts/verify/world-balance.mjs --skills=sword --trips=60` cho người chơi giả lập đi săn 20 phút, một chiêu rồi bốn chiêu, cùng trang bị và cùng hạt ngẫu nhiên. Tu vi hoặc tro mỗi giờ tăng quá 8% là lỗi.
 - **Xem hình:** `node scripts/verify/world-skills.mjs` ghi các khung chính của từng chiêu vào `artifacts/world-skills`. Thêm `--cost` để đo lượt vẽ của bốn người cùng lớp ở Quỷ Môn.
 
-**Trong Tháp,** Xuyên Vân là chiêu mới ở phím Q, hiện khi trang bật cờ `keys`. Luật nằm ở [`src/game/thrust.ts`](../../src/game/thrust.ts), số ở `THRUST` trong `config.ts`, Thế Giới Mở lấy lại các số đó, trừ sức đòn: 1 nhát đầu thay vì 1,4, vì ở đây chiêu còn đỡ được đoạn đi bộ tới con kế tiếp. Năm chiêu cũ của Tháp giữ nguyên luật.
+**Trong Tháp,** Q là Huyền Nguyệt. Luật nằm ở [`src/game/moon.ts`](../../src/game/moon.ts), số ở `HUYEN_NGUYET` trong `config.ts`. Khung và tầm giống Thế Giới Mở, sức đòn là của Tháp. Năm chiêu cũ của Tháp giữ nguyên luật.
 
 ### Bốn chiêu của Võ phu
 
@@ -425,11 +426,13 @@ Mỗi đòn gây sát thương được giữ lại ít nhất **40 khung** trư
 | Đòn | Hình trên sàn |
 | --- | --- |
 | Đòn thường, bung thế Hộ Thể, Đẩy Sơn | Hình quạt trước mặt |
-| Xuyên Vân | Dải thẳng 4,6 m |
+| Huyền Nguyệt | Dải ngang 4,2 m ở chỗ trăng mở, rồi vòng 1,65 m khi trăng khép |
 | Phi Kiếm | Vạch hẹp tới người bị nhắm. Kiếm bay theo người đó |
 | Kiếm Luân | Vòng tròn 3,5 m, báo một lần khi mở. Bấm lần hai thì báo lại vòng phóng kiếm, 40 khung |
 | Nhất Thiểm | Dải theo đường lướt, báo trước 45 khung |
-| Song Kình | Dải 5 m, thêm vòng nhỏ ở cuối đường |
+| Thốn Lôi | Dải 4 m, rồi vòng 1,35 m ở chỗ sấm sẽ nổ |
+| Điểm Tinh | Vòng 1,8 m. Thêm dải từ trận tới sao cho mỗi nhịp đánh dọc đường nối |
+| Q cũ: Xuyên Vân, Song Kình | Dải thẳng 4,6 m. Dải 5 m, thêm vòng nhỏ ở cuối đường |
 | Địa Chấn | Vòng 2,7 m, rồi vòng 3,7 m cho dư chấn |
 | Xuyên Tâm, Toàn Phong | Quạt cho hai nhát đầu, dải hoặc vòng cho nhát cuối |
 | Bày Trận, từng nhịp trận, Khai Trận | Vòng 3 m, hoặc 5 m khi đã thành Đại Trận |
@@ -453,6 +456,18 @@ Số của nhân vật mới, 200 HP, nằm trong bảng `skilled` của [`bouts
 | HP mất vì chiêu khác, khi bảng của lớp ghi 1 nhát | 4,7 | 5,4 | 4,4 |
 | Đòn trúng nạp cho chiêu R, so với ngoài đồng | 3,5 lần | 2,25 lần | 4 lần |
 | Tốc độ đi khi đang ra đòn | 50% | 25% | 25% |
+
+Đó là số đi với Q cũ. Khi cả hai bên đều có `skills_still` thì trận đấu dùng bảng `stilled`, vì Q không còn đưa ai tới gần nữa. HP, nhịp đòn và hồi chiêu giữ nguyên:
+
+| | Võ phu | Kiếm Sĩ | Trận sư |
+| --- | --- | --- | --- |
+| Đòn thường | 8,2 HP, tầm 2,3 m | 10,45 HP, tầm 3 m | 14,4 HP, tầm 4,2 m |
+| Bấm đánh được từ | 3,35 m | 3,95 m | 4,9 m |
+| Chiêu gốc của lớp | Thốn Lôi, trong 4,35 m | Phi Kiếm, tầm 6,3 m | Bày Trận, đặt trong 5,45 m |
+| HP mất vì chiêu gốc | 30,7, 33,5 hoặc 37,7 | 21,6, 23,5 hoặc 26,5 | 15,2, 16,6 hoặc 18,6 |
+| HP mất vì chiêu khác, khi bảng của lớp ghi 1 nhát | 2,6 | 4,3 | 5,9 |
+| Đòn trúng nạp cho chiêu R, so với ngoài đồng | 3,6 lần | 1,6 lần | 4,35 lần |
+| Tốc độ đi khi đang ra đòn | 42,5% | 25% | 25% |
 
 ### Cân bằng trong Võ Đài
 
@@ -496,7 +511,28 @@ Bên yếu hơn thắng bao nhiêu, khi hai người cùng lớp và cùng tay n
 
 ### Cân bằng khi có đủ bốn chiêu
 
-Đo ngày 30/12/2026 bằng `node scripts/verify/world-duels.mjs --skills --games=4500 --gaps=2000 --strict`, cũng giữa hai nhân vật mới và cũng là người chơi giả lập. Họ biết cả bốn phím, và mỗi tay nghề nhận ra hình trên sàn nhanh chậm khác nhau.
+Đo ngày 2/1/2027 với Q mới và bảng `stilled`, bằng `node scripts/verify/world-duels.mjs --skills --games=4500 --gaps=1000 --seed=2100000 --strict`, trên hạt giống chưa dùng để chỉnh số:
+
+| Bên thứ nhất gặp bên thứ hai | Mới | Quen | Giỏi | Một trận dài |
+| --- | ---: | ---: | ---: | --- |
+| Võ phu gặp Kiếm Sĩ | 49% | 53% | 46% | 33, 58 và 78 giây |
+| Trận sư gặp Kiếm Sĩ | 52% | 47% | 50% | 30, 61 và 89 giây |
+| Võ phu gặp Trận sư | 54% | 54% | 48% | 26, 42 và 82 giây |
+
+Bên yếu hơn thắng bao nhiêu, khi hai người cùng lớp và cùng tay nghề, 1.000 trận mỗi ô, trung bình ba mức tay nghề:
+
+| Kém Lực chiến | Võ phu | Kiếm Sĩ | Trận sư | Chung |
+| ---: | ---: | ---: | ---: | ---: |
+| 5% | 43% | 43% | 39% | 42% |
+| 10% | 37% | 38% | 32% | 36% |
+| 20% | 27% | 31% | 18% | 25% |
+
+- **Đạt:** cả chín ô trong 45–55%. Kém 10% thì ô thấp nhất là Trận sư mới gặp Trận sư mới, bên yếu thắng 27%.
+- **Ngắn hơn trước:** Võ phu mới gặp Trận sư mới xong trong 26 giây, dưới mức 30 giây giữ ở bộ trước. Hạ sức đòn cho trận dài tới 30 giây thì Võ phu giỏi chỉ còn thắng Kiếm Sĩ giỏi khoảng 40%.
+- **Chỉ đổi Q thì lệch hẳn:** Võ phu giỏi thắng Kiếm Sĩ giỏi 14%, Võ phu mới thắng Trận sư mới 68%. Đổi riêng hàng của Võ phu không cứu được, nên cả ba hàng đổi cùng lúc.
+- **Bốn số kéo mạnh nhất**, khi tăng 10%: lực Thốn Lôi cho Võ phu thêm 9–18 điểm; tầm Phi Kiếm lấy của Trận sư 23 điểm ở tay mới và 6 điểm ở tay giỏi; tầm đặt trận trả lại 15 điểm ở tay mới; lực Phi Kiếm lấy 5–12 điểm của cả hai lớp kia.
+
+Với Q cũ và bảng `skilled`, đo ngày 30/12/2026 bằng `node scripts/verify/world-duels.mjs --skills --former --games=4500 --gaps=2000 --strict`, cũng giữa hai nhân vật mới và cũng là người chơi giả lập. Họ biết cả bốn phím, và mỗi tay nghề nhận ra hình trên sàn nhanh chậm khác nhau.
 
 | Bên thứ nhất gặp bên thứ hai | Mới | Quen | Giỏi | Một trận dài |
 | --- | ---: | ---: | ---: | --- |
@@ -515,7 +551,7 @@ Bên yếu hơn thắng bao nhiêu, khi hai người cùng lớp và cùng tay n
 - **Đạt:** cả chín ô trong 45–55%. Kém 10% thì ô thấp nhất là Trận sư mới gặp Trận sư mới, bên yếu thắng 26%, vẫn trên mức 25%.
 - **Sát mép:** Võ phu mới gặp Trận sư mới xong trong 30 giây, đúng mức ngắn nhất cho phép.
 - **Sai số:** 1–2 điểm ở 4.500 trận. Cùng một bộ số, ô Trận sư giỏi gặp Kiếm Sĩ giỏi từng đo ra 50% với 1.200 trận, rồi 55, 53 và 54% với 4.500 trận.
-- **Bài thử:** ba bài có đủ bốn chiêu trong `tests/world/arenaBalance.test.ts` cho mỗi cặp đấu 100 trận ở từng tay nghề. Chúng chỉ thấy lệch từ 17 điểm ở một ô, hoặc 9 điểm khi tính chung ba ô. Sau khi đổi số thì chạy lại lệnh đo.
+- **Bài thử:** sáu bài có đủ bốn chiêu trong `tests/world/arenaBalance.test.ts`, ba với Q cũ và ba với Q mới, cho mỗi cặp đấu 100 trận ở từng tay nghề. Chúng chỉ thấy lệch từ 17 điểm ở một ô, hoặc 9 điểm khi tính chung ba ô. Sau khi đổi số thì chạy lại lệnh đo.
 
 Điều rút ra khi tìm số:
 

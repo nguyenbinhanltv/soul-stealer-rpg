@@ -185,7 +185,7 @@ async function lost() {
 const PRESSED = {
   async fist(page, press, refused) {
     await press('KeyF', ['f hit']);
-    await press('KeyQ', ['rush0', 'rush1', 'rush2']);
+    await press('KeyQ', ['thunder0', 'thunder1', 'thunder2']);
     await press('KeyF', ['chain_thrust0', 'chain_thrust3']);
     await press('KeyE', ['ward0', 'ward1']);
     await page.keyboard.press('KeyR');
@@ -205,7 +205,7 @@ const PRESSED = {
   async seal(page, press, refused) {
     await press('KeyF', ['f circle']);
     await press('KeyE', ['inscribe0', 'inscribe1', 'inscribe2']);
-    await press('KeyQ', ['shift0', 'shift1', 'shift2']);
+    await press('KeyQ', ['star0', 'star1', 'star2']);
     await press('KeyR', ['r beats']);
     await refused();
     await page.evaluate(() => (window.__HON_KIEM__.sim.state.seal.charge = 100));
@@ -220,9 +220,8 @@ const PRESSED = {
       const { player, seal } = window.__HON_KIEM__.sim.state;
       Object.assign(player, { x: 6.6, z: 0, px: 6.6, pz: 0 });
       Object.assign(seal.circle, { x: -6.6, z: 0 });
-      seal.shiftLeft = 0;
     });
-    await press('KeyQ', ['q away']);
+    await press('KeyF', ['f away']);
     await page.waitForTimeout(150);
     await shot(page, 'away');
   },
@@ -281,7 +280,7 @@ async function keys() {
 }
 
 /** How far each of his skills has come when a picture is taken of it, with a lord so many metres away. */
-const PICTURED = { sword: { within: 5 }, fist: { within: 5, ward: [2, 3, 4], quake: [1] }, seal: { within: 9, inscribe: [1], shift: [2], grand: [5], unseal: [2] } };
+const PICTURED = { sword: { within: 7, moon: [1, 3] }, fist: { within: 5, thunder: [2], ward: [2, 3, 4], quake: [1] }, seal: { within: 9, star: [1], inscribe: [1], grand: [5], unseal: [2] } };
 /** Each of the lords, met on his own floor and fought by a player made of code. Only the pictures are drawn. */
 async function lords() {
   const page = await open({ 'hon-kiem.calling': calling });
@@ -321,7 +320,6 @@ async function lords() {
           act: (e, s) => (near(s, pictured.within) && pictured[e.skill]?.includes(e.stage) ? once(e.skill) : null),
           kneel: () => once('kneel'),
           lastStroke: () => once('last'),
-          thrustLeave: () => once('skill'),
         };
       },
       { biome: season, calling, kind, pictured: PICTURED[calling] },

@@ -16,7 +16,7 @@ import { cuts } from '../src/render/bladed';
 import type { FrameInfo, RenderContext } from '../src/render/contracts';
 import { LATE_MODELS, Latecomer, modelsOf } from '../src/render/late';
 import { Severed } from '../src/render/severed';
-import { heard, skills } from '../src/world/crafts/fist';
+import { heard } from '../src/world/crafts/fist';
 import type { BodyId } from '../src/world/bodies';
 import type { Heard } from '../src/world/frames';
 import { FistBot } from './bot';
@@ -138,7 +138,7 @@ describe('what is heard of him', () => {
   it('every skill sounds as in the open world, at the same moments', () => {
     expect(new Set(acts.map(({ skill }) => skill)).size).toBeGreaterThan(4);
     for (const act of acts) {
-      const wanted: Heard | null | undefined = act.skill === 'rush' ? skills.rush.marks.sound[act.stage] : heard(act.skill, act.stage);
+      const wanted: Heard | null | undefined = heard(act.skill, act.stage);
       expect(cueFor(act, false, 'fist'), `${act.skill} ${act.stage}`).toEqual(wanted ? { sound: wanted.name, rate: wanted.rate, gain: wanted.gain, x: act.x } : null);
     }
   });
@@ -165,7 +165,7 @@ describe('what is heard of him', () => {
 
 describe('what is felt and seen of him', () => {
   it('his great blows push the view the way they go, harder if they meet somebody', () => {
-    const push = (count: number) => feelOf('fist', { type: 'act', skill: 'rush', stage: 2, x: 0, z: 0, toX: 0, toZ: 2, facing: 0, family: 'crush', count })!;
+    const push = (count: number) => feelOf('fist', { type: 'act', skill: 'thunder', stage: 1, x: 0, z: 0, toX: 0, toZ: 2, facing: 0, family: 'crush', count })!;
     expect(push(1).kick!.slice(0, 2)).toEqual([0, 1]);
     expect(push(1).kick![2]).toBeGreaterThan(push(0).kick![2]);
     expect(push(1).stop).toBeGreaterThan(0);

@@ -12,7 +12,7 @@ import { recorded } from '../src/game/tape';
 import type { BlessingId, FistSkill, GameEvent, PlayerInput } from '../src/game/types';
 import { strikePlayer } from '../src/game/vitals';
 import type { World } from '../src/game/world';
-import { chain, full, lastsFor, more, out, quake, skills, stages, ward } from '../src/world/crafts/fist';
+import { chain, full, lastsFor, more, out, quake, skills, stages, thunder, ward } from '../src/world/crafts/fist';
 import { findViolation, FistBot, IDLE } from './bot';
 import { Field, only } from './field';
 
@@ -41,9 +41,10 @@ const refusals = (events: readonly GameEvent[]) => only(events, 'refused').map((
 
 describe('the fist fighter', () => {
   it('has the lengths, the frames and the reaches of the open world', () => {
-    const { rush, ward: arms, out: letGo, quake: ground, chain: links } = FIST;
+    const { thunder: blow, ward: arms, out: letGo, quake: ground, chain: links } = FIST;
     const lasts = ({ startup, active, recovery }: { startup: number; active: number; recovery: number }) => startup + active + recovery;
-    expect([rush.lasts, rush.hits, rush.rests]).toEqual([lasts(skills.rush), skills.rush.marks.hits, skills.rush.cooldown]);
+    expect([blow.lasts, [blow.strikes], blow.echo, blow.rests]).toEqual([lasts(skills.thunder), skills.thunder.marks.hits, skills.thunder.echo, skills.thunder.cooldown]);
+    expect([blow.reach, blow.half, blow.radius]).toEqual([thunder.reach, thunder.half, thunder.radius]);
     expect([arms.stands, arms.rests, arms.keeps, arms.longest, arms.more, arms.most]).toEqual([skills.ward.startup, skills.ward.cooldown, skills.ward.lasts, skills.ward.holds[1], ward.more, ward.most]);
     expect([letGo.lasts, letGo.lands, letGo.frees, letGo.reach, letGo.half]).toEqual([lasts(skills.ward_out), skills.ward_out.startup, skills.ward_out.cancelFrom, out.reach, out.half]);
     expect([ground.lasts, ground.lands, ground.frees, ground.answers, ground.reach, ground.again]).toEqual([lasts(skills.quake), skills.quake.startup, skills.quake.cancelFrom, skills.quake.echo, quake.reach, quake.again]);
@@ -108,15 +109,21 @@ describe('the fist fighter', () => {
   });
 });
 
-describe('Song Kình', () => {
-  it('takes him up to five metres to a foe, and two palms land in the 12th and the 22nd frame', () => {
+describe('Thốn Lôi', () => {
+  it('goes through everybody in the line in the 12th frame, and it thunders on the first of them 30 later, wherever that one is by then', () => {
     const field = ring();
-    const foe = field.dummy('brute', 0, 5);
-    expect(told(field, { thrust: true }, 'rush', 40)).toEqual([[0, 0], [1, 12], [2, 22]]);
-    const { player } = field.state;
-    expect(player.z).toBeGreaterThan(5 - foe.radius - FIST.rush.reach);
-    expect(foe.hp).toBeLessThan(foe.maxHp);
-    expect(has(field)).toMatchObject({ link: { by: 'rush' }, blows: 2 * FIST.gains.skill });
+    const [first, second, aside, later] = [field.dummy('brute', 0, 2), field.dummy('brute', 0, 3.8), field.dummy('brute', 2.6, 2), field.dummy('brute', -5, 2)];
+    const struck = () => [first, second, aside, later].map(({ hp, maxHp }) => hp < maxHp);
+    expect(told(field, { thrust: true }, 'thunder', 13)).toEqual([[0, 0], [1, 12]]);
+    expect(struck()).toEqual([true, true, false, false]);
+    expect([field.state.player.x, field.state.player.z]).toEqual([0, 0]);
+    expect(has(field)).toMatchObject({ link: { by: 'thunder' }, rolls: [{ foe: first.id, age: 0 }] });
+    Object.assign(first, { x: -4, z: 2, px: -4, pz: 2 });
+    const { hp } = second;
+    expect(told(field, {}, 'thunder', 40)).toEqual([[2, 29]]);
+    expect(struck()).toEqual([true, true, false, true]);
+    expect(second.hp).toBe(hp);
+    expect(has(field).rolls).toEqual([]);
   });
 
   it('goes for the one he has picked, and for nobody he steers away from', () => {
@@ -126,18 +133,18 @@ describe('Song Kình', () => {
     expect([near.hp < near.maxHp, far.hp < far.maxHp]).toEqual([false, true]);
   });
 
-  it('rests for three and a half seconds, is not broken off on the way, and leaps ahead if nobody is there', () => {
+  it('rests for three and a half seconds, and comes down where its line ends if nobody is there', () => {
     const field = ring();
-    field.tap({ thrust: true });
-    expect(has(field).rushLeft).toBeCloseTo(FIST.rush.rests * TICK, 6);
-    frames(field, 29);
-    expect(field.state.player.z).toBeCloseTo(FIST.rush.length, 1);
+    const events = field.tap({ thrust: true });
+    expect(has(field).thunderLeft).toBeCloseTo(FIST.thunder.rests * TICK, 6);
+    events.push(...frames(field, 45));
+    expect(only(events, 'act').map(({ stage, toX, toZ }) => [stage, toX, toZ])).toEqual([0, 1, 2].map((stage) => [stage, expect.closeTo(0), expect.closeTo(FIST.thunder.reach)]));
     expect(has(field).link).toBeNull();
-    frames(field, 60, { thrust: true });
-    expect(field.state.player.z).toBeCloseTo(FIST.rush.length, 1);
-    frames(field, 130);
-    field.tap({ thrust: true });
-    expect(field.state.player.action).toBe('rush');
+    frames(field, 150);
+    expect(field.state.player.action).not.toBe('thunder');
+    expect(only(field.tap({ thrust: true }), 'act')).toHaveLength(0);
+    frames(field, 20);
+    expect(only(field.tap({ thrust: true }), 'act')).toMatchObject([{ skill: 'thunder', stage: 0 }]);
   });
 });
 
@@ -218,7 +225,7 @@ describe('Hộ Thể', () => {
   it('keeps him from every other skill, and says so', () => {
     const field = ring();
     has(field).blows = FIST.full;
-    has(field).link = { by: 'rush', left: 200 };
+    has(field).link = { by: 'thunder', left: 200 };
     field.tap({ volley: true });
     expect([{ thrust: true }, { wheel: true }, { chain: true }].map((input) => refusals(field.tap(input)))).toEqual([['q held'], ['r held'], ['f held']]);
     expect(field.state.player.action).toBe('ward');
@@ -279,7 +286,7 @@ describe('Liên Hoàn', () => {
   });
 
   it.each([
-    ['rush', 'chain_thrust'],
+    ['thunder', 'chain_thrust'],
     ['ward_out', 'chain_push'],
     ['quake', 'chain_whirl'],
   ] as const)('ends after %s with %s, in the 10th, the 18th and the 26th frame', (by, skill) => {
@@ -294,7 +301,7 @@ describe('Liên Hoàn', () => {
 
   it('is open for four seconds', () => {
     const field = ring();
-    has(field).link = { by: 'rush', left: FIST.chain.window };
+    has(field).link = { by: 'thunder', left: FIST.chain.window };
     frames(field, FIST.chain.window - 1);
     expect(has(field).link).not.toBeNull();
     field.tap();
@@ -307,7 +314,7 @@ describe('Liên Hoàn', () => {
     Object.assign(lord, { kneels: 4, maxHp: 5000, hp: 1 });
     field.state.player.x = 0;
     const events = frames(field, 40, { chain: true });
-    expect(field.state.player.z).toBeGreaterThan(7 - lord.radius - FIST.rush.reach);
+    expect(field.state.player.z).toBeGreaterThan(7 - lord.radius - FIST.chain.gap - 0.1);
     expect(only(events, 'lastStroke')).toHaveLength(1);
     expect(LAST.reach).toBeGreaterThan(7);
   });
@@ -362,23 +369,23 @@ describe('his own gifts', () => {
     expect([quaked(), quaked('aftershock'), quaked('aftershock', 'aftershock')]).toEqual([1, 2, 3]);
   });
 
-  it('give Song Kình back at once when it fells somebody', () => {
+  it('give Thốn Lôi back at once when it fells somebody', () => {
     const rests = (hp: number, ...gifts: BlessingId[]) => {
       const field = ring(...gifts);
       Object.assign(field.dummy('husk', 0, 3), { hp });
       field.tap({ thrust: true });
       frames(field, 23);
-      return has(field).rushLeft > 0;
+      return has(field).thunderLeft > 0;
     };
     expect([rests(1), rests(1, 'twinforce'), rests(1e6, 'twinforce')]).toEqual([true, false, true]);
   });
 
-  it('break the ground under the second palm when he has both in full bloom, at no cost', () => {
+  it('break the ground where the thunder comes down when he has both in full bloom, at no cost', () => {
     const palmed = (...gifts: BlessingId[]) => {
       const field = ring(...gifts);
       field.dummy('gate', 0, 3);
-      const beside = field.dummy('gate', 1.9, 3);
-      const events = frames(field, 30, { thrust: true });
+      const beside = field.dummy('gate', 3, 3);
+      const events = frames(field, 50, { thrust: true });
       return [only(events, 'groundImpact').length, beside.hp < beside.maxHp, has(field).blows];
     };
     expect(palmed('aftershock', 'aftershock', 'twinforce')).toEqual([0, false, 2 * FIST.gains.skill]);

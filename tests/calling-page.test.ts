@@ -23,7 +23,7 @@ import { Record as Book } from '../src/ui/screens/Record';
 import { PAGES } from '../src/ui/screens/pages';
 import { hud, INITIAL_HUD, type GameCommands, type HudState } from '../src/ui/store';
 import { bodies } from '../src/world/bodies';
-import { FistBot } from './bot';
+import { FistBot, IDLE } from './bot';
 import { stage } from './world/stage';
 
 class Drawer {
@@ -266,7 +266,11 @@ describe('what is the swordsman\'s alone', () => {
   });
 
   it('leaves the runs of the others in the journal, which only the very same rules play again', async () => {
-    const entry = (calling: CallingId, rules: string) => ({ at: 1, seed: 1, rules, ticks: 60, taken: 0, downfall: null, tape: 'AA==', wave: 4, points: 10, kills: 1, time: 1, details: { calling, season: 'autumn', omen: null, bosses: 0, blades: [], blessings: {} } });
+    const sim = recorded(createSim());
+    sim.startRun({ seed: 1 });
+    for (let i = 0; i < 60; i++) sim.step(IDLE);
+    const tape = btoa(String.fromCharCode(...sim.takeTape()!));
+    const entry = (calling: CallingId, rules: string) => ({ at: 1, seed: 1, rules, ticks: 60, taken: 0, downfall: null, tape, wave: 4, points: 10, kills: 1, time: 1, details: { calling, season: 'autumn', omen: null, bosses: 0, blades: [], blessings: {} } });
     // From before the numbers of the two others were what they are now.
     localStorage.setItem('hon-kiem.history.v1', JSON.stringify({ entries: [entry('sword', '35b9a53319686d38'), entry('fist', '35b9a53319686d38')] }));
     const { game } = told();

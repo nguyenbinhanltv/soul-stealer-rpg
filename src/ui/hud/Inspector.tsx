@@ -1,5 +1,5 @@
 /** What a frame costs, pass by pass, and what goes on in the fight. For whoever works on the game. */
-import { THRUST } from '../../game/config';
+import { HUYEN_NGUYET } from '../../game/config';
 import type { DamageSource } from '../../game/types';
 import { t } from '../../i18n';
 import { memoryNote } from '../../render/gpuMemory';
@@ -23,13 +23,13 @@ const FIGURES: readonly [label: string, read: (perf: PerfSample) => string][] = 
 const PASS_NAMES: Record<PassName, string> = { mirror: 'Reflection', shadow: 'Shadows', scene: 'Scene', bloom: 'Bloom', grade: 'Grading' };
 const PASSES = Object.keys(PASS_NAMES) as PassName[];
 
-type Named = 'sky' | 'army' | 'rush' | 'burst' | 'quake' | 'chain' | 'circle' | 'grand' | 'unseal';
+type Named = 'sky' | 'army' | 'rumble' | 'star' | 'burst' | 'quake' | 'chain' | 'circle' | 'grand' | 'unseal';
 const SOURCES: Record<Exclude<DamageSource, Named>, string> = {
   katana: 'Katana',
   parry: 'Answering blade',
   turned: 'Turned fire',
   hurl: 'Foes sent flying',
-  thrust: THRUST.name,
+  halfmoon: HUYEN_NGUYET.name,
   issen: 'Nhất Thiểm',
   ride: 'Riding',
   crane: 'Crane',

@@ -12,7 +12,6 @@ import { cutBySteel } from './grove';
 import { covers, erase, paint } from './hazards';
 import { countDown, EPSILON, length, turnBetween } from './math';
 import { releaseSouls } from './orbs';
-import { isUnderWay } from './passing';
 import { healPlayer, strikePlayer } from './vitals';
 import { emit, nextId, type Ferry, type World } from './world';
 
@@ -98,20 +97,20 @@ function eachLamp(ferry: Ferry, cut: (lamp: number, x: number, z: number) => voi
 }
 
 /** One stroke of his katana takes down one lantern, the closest in its arc. */
-export function cutLamps(w: World, facing: number, arc: Arc): void {
-  const { ferry, player } = w.state;
+export function cutLamps(w: World, facing: number, arc: Arc, from: Readonly<{ x: number; z: number }> = w.state.player): void {
+  const { ferry } = w.state;
   if (!ferry) return;
   let closest = -1;
   let nearest = Infinity;
   eachLamp(ferry, (lamp, x, z) => {
-    const distance = length(x - player.x, z - player.z);
-    if (distance >= nearest || !within(arc, distance, turnBetween(facing, Math.atan2(x - player.x, z - player.z)), FERRY.girth)) return;
+    const distance = length(x - from.x, z - from.z);
+    if (distance >= nearest || !within(arc, distance, turnBetween(facing, Math.atan2(x - from.x, z - from.z)), FERRY.girth)) return;
     closest = lamp;
     nearest = distance;
   });
   if (closest < 0) return;
   const { x, z } = lampAt(ferry, closest);
-  free(w, ferry, closest, x - player.x, z - player.z);
+  free(w, ferry, closest, x - from.x, z - from.z);
 }
 
 /** One Flash takes down whatever hung along its way. */
@@ -200,7 +199,7 @@ function shove(ferry: Ferry, body: { x: number; z: number; vx: number; vz: numbe
 
 function clearTheWay(w: World, ferry: Ferry): void {
   const { enemies, player } = w.state;
-  if (player.action !== 'dash' && player.action !== 'issen' && player.action !== 'ride' && !isUnderWay(player)) shove(ferry, player, PLAYER.radius);
+  if (player.action !== 'dash' && player.action !== 'issen' && player.action !== 'ride') shove(ferry, player, PLAYER.radius);
   for (const enemy of enemies) if (enemy.anim !== 'death' && Math.abs(enemy.y) < OVER_IT) shove(ferry, enemy, enemy.radius);
 }
 

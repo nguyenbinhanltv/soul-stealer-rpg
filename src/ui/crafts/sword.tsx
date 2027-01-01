@@ -27,15 +27,15 @@ function Meters({ craft, t }: { craft: Seen; t: Say }) {
 export const sword: Look = {
   skills: {
     cast: { name: 'keys.swordSkill', short: 'world.cast', icon: 'volley', says: 'world.saysCast' },
-    thrust: { name: 'keys.thrust', short: 'world.thrust', icon: 'pierce', says: 'world.saysThrust' },
-    moon: { name: 'keys.moon', short: 'world.moon', icon: 'moon', says: 'world.saysMoon', trial: true },
-    moon_shut: { name: 'keys.moonShut', short: 'world.moonShut', icon: 'moon', says: 'world.saysMoonShut', takes: 'world.takesMoon', trial: true },
+    thrust: { name: 'keys.thrust', short: 'world.thrust', icon: 'pierce', says: 'world.saysThrust', former: true },
+    moon: { name: 'keys.moon', short: 'world.moon', icon: 'moon', says: 'world.saysMoon' },
+    moon_shut: { name: 'keys.moonShut', short: 'world.moonShut', icon: 'moon', says: 'world.saysMoonShut', takes: 'world.takesMoon' },
     wheel: { name: 'keys.swordWheel', short: 'world.wheel', icon: 'whirl', says: 'world.saysWheel', takes: 'world.takesHeat' },
     myriad: { name: 'keys.swordRain', short: 'world.myriad', icon: 'rain', says: 'world.saysMyriad', takes: 'world.takesIntent' },
     issen: { name: 'keys.issen', short: 'world.issen', icon: 'flash', says: 'world.saysIssen', takes: 'world.takesOpening' },
   },
   // Both of them stand on R.
-  slots: { q: 'keys.thrust', e: 'keys.swordSkill', r: 'keys.swordRing', f: 'keys.issen' },
+  slots: { q: 'keys.moon', e: 'keys.swordSkill', r: 'keys.swordRing', f: 'keys.issen' },
   reasons: { heat: 'world.noHeat', opening: 'world.noOpening', blades: 'world.noBlades' },
   around: ({ craft }, self, actors) => {
     const open = new Set(craft?.open?.map(([id]) => id));
