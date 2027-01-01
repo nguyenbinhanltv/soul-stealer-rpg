@@ -333,6 +333,13 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 | Whoever shields the others, and nobody else, carries it, and it goes down with him | `tests/banners.test.ts` |
 | It stands over the heads of a crowd and beside his bar, on every kind that can bear a shield | pictures of `node scripts/verify/tower-banner.mjs` |
 
+**`moonlit`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| Only in a storm and in an eclipse, only in a fight, and always around him | `tests/moonlit.test.ts` |
+| His outline is whole on dark stone, for all three callings, and warnings are as clear in that light as outside of it | pictures of `node scripts/verify/tower-moonlit.mjs`, with `--try=-moonlit` beside them |
+
 **`layers`**
 
 | What has to hold | What shows it |
