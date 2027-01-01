@@ -424,4 +424,6 @@ Lords and frequent foes first, then the lowest score.
 
 **Numbers.** Wave of twelve, with and without, in turns: 126 and 125 draw calls, 1,297,476 triangles, 156 programs both, P50 12.9 and 12.4 ms with, 12.9 and 13.5 ms without (RTX 3060 Ti at 30 % load by others, so these say only that nothing is slower). On the card +0.05 MB.
 
+**Mended after the full tests.** The clefts held a copy of the colour of warnings and would have stayed red for a player who has chosen yellow; they follow it now. The record of the desktop build knows of the new argument in `growths.ts`.
+
 **Not seen.** A brute that strikes on open water in the rain season.

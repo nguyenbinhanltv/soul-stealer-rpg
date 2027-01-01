@@ -49,7 +49,9 @@ export const fistsOf = ({ x, z }: Readonly<{ x: number; z: number }>, facing: nu
 export function createSlabs(kit: Kit): SceneSystem {
   const { clock, ctx, shards, sparks, uniforms } = kit;
   const { env } = ctx;
-  const crags = new Growths(ctx, uniforms, 'peak', 72, ctx.assets.parts('props', 'stone_peak')[0].geometry.clone(), COLORS.hostile.clone().multiplyScalar(EMBERS));
+  /** Of the colour that warns, which a player may have changed. */
+  const embers = new Color();
+  const crags = new Growths(ctx, uniforms, 'peak', 72, ctx.assets.parts('props', 'stone_peak')[0].geometry.clone(), embers);
   let hopped = 0;
 
   const tintAt = (x: number, z: number) => (groundAt(x, z, env.biome, env.uniforms.uWaterLevel.value > 0) === 'ice' ? ICE : STONE);
@@ -116,6 +118,7 @@ export function createSlabs(kit: Kit): SceneSystem {
     },
     update(_, sim) {
       tremble(sim);
+      embers.copy(COLORS.hostile).multiplyScalar(EMBERS);
       crags.flush(clock.now);
     },
     dispose: () => crags.dispose(),
