@@ -37,6 +37,7 @@ import { createWinded } from './winded';
 import { createLotuses } from './lotuses';
 import { createMotions } from './motions';
 import { createMyriad } from './myriad';
+import { createJaws } from './jaws';
 import { createMaples } from './maples';
 import { createMends } from './mends';
 import { createNumbers } from './numbers';
@@ -139,7 +140,7 @@ export function createVfxSystems(ctx: RenderContext) {
     createBeacon(kit),
     createSouls(kit),
     createBolts(kit),
-    ...(flags.savage ? [createSpits(kit), createPounces(kit), createSlabs(kit), createRakes(kit), createLanterns(kit), createHandprints(kit), createFangs(kit), createMaples(kit), createCrafts(kit)] : []),
+    ...(flags.savage ? [createSpits(kit), createPounces(kit), createSlabs(kit), createRakes(kit), createLanterns(kit), createHandprints(kit), createFangs(kit), createMaples(kit), createJaws(kit), createCrafts(kit)] : []),
     createDipper(kit),
     createParry(kit),
     createFlourishes(kit),

@@ -3,8 +3,9 @@
  * sides, how it is struck, reels and dies, and a dense wave with what that costs. Needs a build of the page.
  *   node scripts/verify/tower-foes.mjs --kinds husk,brute [--what attacks,body,falls,elites,crafts,duel,wave,leaks] [--web dist] [--name before-] [--try=-flag] [--season winter] [--quality high] [--attacks slam]
  * `crafts` takes the foes of the four workshops by their role, as in --kinds marten,painter,jester-elite --what crafts.
- * There --stand 0,6 says where the ronin is, and --then 0,-5.5 where they go as soon as the blow has fallen.
+ * There, for `attacks` and for `duel`, --stand 0,6 says where the ronin is, and --then 0,-5.5 where they go as soon as the blow has fallen.
  * --halt 18 stops the first blow so many ticks after it was let go, as a sword does.
+ * `duel` tells which blows fell in its --seconds: ten of them in the second phase hold little more than a roar and an art.
  * With --after 2,5,9 an attack is shown that many ticks after it was let go, and larger; --yaw turns the near view.
  * Contact sheets and numbers are left in artifacts/tower-foes. */
 import assert from 'node:assert/strict';
@@ -163,10 +164,12 @@ const SCENES = {
   attacks: (page, options) =>
     page.evaluate(async (o) => {
       const { sim } = window.__HON_KIEM__, t = window.tools, runs = [], wanted = o.attacks ? o.attacks.split(',') : null;
+      const stays = () => o.stand && ([sim.state.player.x, sim.state.player.z] = o.stand.split(',').map(Number));
       // First only the rules, without a picture: when does what begin?
       await t.begin(o);
       for (let last = ''; sim.state.tick < o.seconds * 60; ) {
         sim.state.player.autoSlash = false;
+        stays();
         sim.step(t.idle);
         sim.drainEvents();
         const foe = t.foe(o.kind), { tick } = sim.state;
@@ -203,6 +206,7 @@ const SCENES = {
       await t.begin(o);
       const last = Math.max(...moments.map(({ tick }) => tick));
       for (let before = -1; sim.state.tick <= last; ) {
+        stays();
         await t.step(moments.some((m) => m.tick === sim.state.tick + 1));
         const { tick } = sim.state;
         if (tick === before) continue;
@@ -431,8 +435,10 @@ const SCENES = {
     page.evaluate(async (o) => {
       const t = window.tools, { app, sim } = window.__HON_KIEM__, { renderer } = app, gl = renderer.getContext(), pixel = new Uint8Array(4);
       await t.begin(o);
-      const ms = [], calls = [], triangles = [];
-      for (let i = 0; i < 600 && t.foe(o.kind); i++) {
+      const ms = [], calls = [], triangles = [], blows = new Set();
+      for (let i = 0; i < o.seconds * 60 && t.foe(o.kind); i++) {
+        if (t.foe(o.kind).anim === 'attack') blows.add(t.foe(o.kind).attack);
+        if (o.stand) [sim.state.player.x, sim.state.player.z] = o.stand.split(',').map(Number);
         renderer.info.reset();
         const from = performance.now();
         app.frame(1 / 60, true);
@@ -444,7 +450,7 @@ const SCENES = {
       }
       const at = (list, share) => list.toSorted((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * share))];
       const foe = t.foe(o.kind);
-      return { costs: { frames: ms.length, p50: +at(ms, 0.5).toFixed(2), p95: +at(ms, 0.95).toFixed(2), calls: at(calls, 0.5), callsP95: at(calls, 0.95), most: Math.max(...calls), triangles: at(triangles, 0.5), trianglesMost: Math.max(...triangles), programs: renderer.info.programs.length, mb: +(app.memory.report().total / 1e6).toFixed(1) }, sheet: t.sheet([{ tiles: [{ picture: t.look(), words: foe ? `${foe.anim} ${foe.attack}` : 'gone' }] }], [1280, 720], `${o.kind} · ${o.season} · ${o.quality} ${o.try}`) };
+      return { costs: { frames: ms.length, blows: [...blows].join(' '), p50: +at(ms, 0.5).toFixed(2), p95: +at(ms, 0.95).toFixed(2), calls: at(calls, 0.5), callsP95: at(calls, 0.95), most: Math.max(...calls), triangles: at(triangles, 0.5), trianglesMost: Math.max(...triangles), programs: renderer.info.programs.length, mb: +(app.memory.report().total / 1e6).toFixed(1) }, sheet: t.sheet([{ tiles: [{ picture: t.look(), words: foe ? `${foe.anim} ${foe.attack}` : 'gone' }] }], [1280, 720], `${o.kind} · ${o.season} · ${o.quality} ${o.try}`) };
     }, options),
 
   /** A full field of one kind and a mixed one: what a frame costs. */

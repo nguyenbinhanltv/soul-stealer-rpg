@@ -77,7 +77,7 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | warden | 8.5 | 9 | 8.9 | 9 | 8.5 | 7.8 | **8.8** | Arts of all four seasons judged; autumn now leaves ink, foam and leaves |
 | rival | 9 | 8.5 | 8.5 | 9 | 8.5 | 7.3 | **8.7** | Lining of the coat still a little pale from one side; all blows of both phases seen |
 | dragon | 9 | 8.5 | 8.9 | 9 | 8 | 7.9 | **8.7** | Bow waves and teeth of foam at the bite; coil and jets judged and left |
-| giant | 9 | 8.5 | 8.9 | 8.9 | 8 | 8.3 | **8.7** | Seal of the hand, seam of the palms; gnaw not seen yet |
+| giant | 9 | 8.5 | 9 | 8.9 | 8 | 8.3 | **8.7** | Every blow on film now; the gnaw leaves two bows of teeth |
 | fox | 9 | 8.5 | 8.7 | 9 | 8 | 7.8 | **8.6** | Fires and maze judged in round 24 and left |
 | paper mill: marten, brush, painter | 9 | 8.6 | 8.7 | 9 | 9 | 7.9 | **8.9** | The brush of the painter still passes through the sleeve at the lowest point |
 | kiln: fan, beetle, potter | 9 | 8.5 | 8.8 | 9 | 9 | 7.9 | **8.9** | The fan bearer is small beside the flames |
@@ -88,7 +88,7 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 
 Lords and frequent foes first, then the lowest score.
 
-1. giant: gnaw has not been seen yet
+1. measure every lord again with all their blows, then all checks and the release of rounds 21 to 26
 
 ## Notes for whoever goes on
 
@@ -487,7 +487,7 @@ Lords and frequent foes first, then the lowest score.
 
 **Seen.** Bite and second bite in spring high and winter low.
 
-**Numbers.** Ten seconds of a fight, second phase, high: 95 draw calls (P95 98, most 111), 1,136,600 triangles, 156 programs, 178.8 MB, the same as without it. P50 12.0 ms against 13.2. Low: 60 calls, 482,670 triangles, 115 MB; P50 in four turns 9.1, 4.5, 8.1, 11.9 ms against 5.3, 5.8, 8.2, 8.0 without it, with the processor at 100 % from other programs: not told apart from noise.
+**Numbers.** Measured again in round 26, because the ten seconds taken first held only a roar and the art, no bite. Thirty seconds of the second phase with all six blows in them, high: 95 draw calls (P95 99, most 111) as before, 1,148,692 triangles against 1,147,247, 156 programs, 178.9 MB; P50 8.7 ms, P95 14.1, against 7.1 and 10.6 without it. Low: 60 calls, 485,049 triangles, 115 MB, as before; P50 5.7 ms against 5.0. Other programs kept the processor busy, so these times are one pair each and no proof of a difference or of none.
 
 **Not seen.** A bite over bare stone: there are no bow waves there, and the teeth are written on the stone.
 
@@ -506,3 +506,21 @@ Lords and frequent foes first, then the lowest score.
 **Numbers.** Ten seconds of a fight, second phase, autumn, high: 94 draw calls (P95 99, most 116) as before, 1,125,825 triangles against 1,123,577, 156 programs, 182.4 MB as before. P50 in turns 8.5 and 6.7 ms against 11.3 and 7.7 without it. Low: 58 calls, 498,313 triangles, 118.6 MB, P50 5.2 ms.
 
 **Not seen.** The art while the ronin stands at the rim, where cuts are short.
+
+### 26 · giant: the gnaw closes two jaws (effect), and a fault in the measuring
+
+**Weakness.** This blow had never been on film, because he only tries it when the ronin stands within 6.8 m of him. The skull falls eight metres in half a second, and where it landed there were a little dust and a few chips; on the pond, three rings. Score of this blow before: 7.6.
+
+**Research.** His are the jaws of a man: two bows of broad teeth, one inside the other, not the wedges of an animal (round 24). What makes a large thing heavy is what gives way under it, and how long that takes to settle. The print has to stay for as long as the head lies there and can be struck, which is the reward of the blow: 1.45 s.
+
+**What changed.** `jaws.ts`. Two bows of nine and six broad teeth, open towards him, foam on the pond and ink on stone, the lower jaw a twentieth of a second after the upper. On water a crown of 3 m and fifteen sheets stand up round them, on stone eleven sprays of ink, blocks, dust and a crack. Chips of bone in both cases, and the light of a blow.
+
+**Files.** `src/render/vfx/jaws.ts` (new), `index.ts`, `scripts/verify/tower-foes.mjs` (`--stand` for `attacks` and `duel`, `--seconds` for `duel`, which now tells its blows). Behind `savage`.
+
+**Seen.** Gnaw in spring high on stone and on water, winter low on stone.
+
+**Numbers.** Thirty seconds of the second phase with roar, art, palm, gnaw and clap in them, high: 97 draw calls (P95 101, most 110) against 96, 1,209,471 triangles, 156 programs, 178.9 MB, the same as without it; P50 7.5 ms, P95 12.1, against 7.9 and 15.6.
+
+**A fault found.** Until now `duel` always took ten seconds. In the second phase these hold only a roar and an art. The numbers of rounds 21 to 24 taken in that phase therefore say little about the blow that had changed. Dragon and giant have been measured again; the other lords follow before the release.
+
+**Not seen.** The gnaw on ice in winter, and the giant's first phase.
