@@ -168,6 +168,8 @@ export default areaLike<typeof english>()({
   lampsName: 'Hoa Đăng',
   lamps: 'Mỗi trùm ngã xuống để lại một ngọn đèn trên mặt hồ',
   heat: 'Hồn làm đầy vòng quanh chân dung: đòn mạnh và nhanh hơn',
+  swellsName: 'Vòng Nước',
+  swells: 'Vòng nước chạy tới vạch đứt: lướt xuyên qua nó',
   chainName: 'Phản Kiếm Liên Hoàn',
   formationsName: 'Kiếm Trận',
   schoolName: 'Kiếm Đường',

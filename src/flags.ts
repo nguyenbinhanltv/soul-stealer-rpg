@@ -82,6 +82,8 @@ export const DEFAULTS = {
   amounts: true,
   /** In the Tower a ring round his face says how high his fervor is, and he is told once what it does for him. */
   heat: true,
+  /** In the Tower the sign of a blow that sends out a ring shows how far the ring will run. */
+  swells: true,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;
