@@ -144,9 +144,13 @@ describe('the course of a run', () => {
     expect(state.wave).toMatchObject({ number: 6, phase: 'intermission' });
 
     field.enter();
-    const start = field.until(() => state.enemies.length > 0);
+    // The specialist comes first, followed by the pond reinforcements at the normal spawn interval.
+    const start = field.until(() => state.enemies.some((enemy) => enemy.kind === 'husk' && !enemy.workshopRole));
     expect(only(start, 'waveStart')).toMatchObject([{ number: 6, boss: false }]);
-    const husk = state.enemies.find((enemy) => enemy.kind === 'husk' && !enemy.trait);
+    expect(state.workshop?.site).toBeTruthy();
+    expect(state.enemies.some((enemy) => enemy.workshopRole)).toBe(true);
+    // A specialist can share the husk's combat rig, but has its own health multiplier.
+    const husk = state.enemies.find((enemy) => enemy.kind === 'husk' && !enemy.trait && !enemy.workshopRole);
     expect(husk?.maxHp).toBe(Math.round(ENEMIES.husk.hp * WAVE_GROWTH.hp ** 5));
   });
 

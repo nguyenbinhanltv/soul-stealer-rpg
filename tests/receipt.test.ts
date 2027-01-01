@@ -16,6 +16,7 @@ import { Shelf } from '../server/shelf.ts';
 import { disguise, Store } from '../server/store.ts';
 import { replay } from '../src/game/replay';
 import { receiptKeys } from './receiptKeys';
+import { climb, journeys } from './towerClimb';
 import { cutShort, otherwise, playUntil } from './tapes';
 
 /** What chance deals next, before it goes on by itself. */
@@ -59,7 +60,8 @@ async function board(secret: string | null, rules = RULES) {
   const call = async (path: string, player?: number, body?: object, method = body ? 'POST' : 'GET') => {
     const response = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/${path}`, {
       method,
-      headers: { 'Content-Type': 'application/json', ...(player && { [PLAYER_HEADER]: keyOf(player) }) },
+      // A full simulated climb can block this test's event loop longer than the local server's keep-alive.
+      headers: { 'Content-Type': 'application/json', Connection: 'close', ...(player && { [PLAYER_HEADER]: keyOf(player) }) },
       body: body && JSON.stringify(body),
     });
     return { status: response.status, answer: await response.json() };
@@ -167,6 +169,82 @@ describe('a receipt', () => {
     expect((await call('player', 1, undefined, 'DELETE')).status).toBe(200);
     expect((await receipt(run, 1)).status).toBe(409);
   });
+});
+
+describe('the Four Crafts on the same board as every ordinary run', () => {
+  it('judges a real tape for each workshop, ranks it overall and by calling, and signs it', async () => {
+    const { secret, known } = receiptKeys();
+    const { ticket, handIn, receipt, clock, call } = await board(secret, (await bundleRules()).code);
+    const reader = new Reader(known);
+    for (const [i, trip] of journeys.entries()) {
+      const player = i + 1;
+      dealt.push(trip.seed.toString(16).padStart(8, '0') + keyOf(player).slice(8));
+      const run = await ticket();
+      expect(seedOf(run)).toBe(trip.seed);
+      const { site, outcome, tape } = climb(trip);
+      expect(site).toBe(trip.site);
+      const { details, ...result } = outcome;
+      expect(result.wave).toBe(11);
+      clock.now += HOUR;
+      const calling = details.calling;
+      expect(await handIn(run, player, result, tape, { prove: true, calling })).toMatchObject({ status: 200, asked: true });
+      for (const span of ['all', 'week']) {
+        for (const filter of ['', '&calling=' + calling]) {
+          const scores = await call(`scores?span=${span}${filter}`, player);
+          expect(scores.status).toBe(200);
+          expect(scores.answer.you).toMatchObject({ wave: 11, points: result.points });
+        }
+      }
+      const paid = await receipt(run, player);
+      expect(paid.status).toBe(200);
+      expect(reader.open(paid.answer.receipt)).toMatchObject({ ...result, run, calling, account: ACCOUNT });
+    }
+  }, 240_000);
+
+  it.skipIf(!process.env.WORLD_TEST_DB).each([
+    { trip: journeys[1], stop: 11, wave: 11, paid: 30, expected: ['puppet'] },
+    // A complete run with ordinary inputs, played until the character falls after the fourth workshop.
+    {
+      trip: { seed: 100368, calling: 'sword', biome: 'spring' } as const,
+      stop: Infinity,
+      wave: 42,
+      paid: 123,
+      expected: ['kiln', 'paper', 'puppet', 'drum'],
+    },
+  ])('credits the same replay once on a real fighter account through floor $wave', async ({ trip, stop, wave, paid, expected }) => {
+    const { fighter, lodge } = await import('./world/household');
+    const { checkWallets } = await import('../server/world/books');
+    const { secret, known } = receiptKeys();
+    const { ticket, handIn, receipt, clock } = await board(secret, (await bundleRules()).code);
+    await lodge(async (town, db, store) => {
+      const b = town.browser();
+      await b.signIn('tower-workshops', fighter);
+      const { account } = await b.tower();
+      const ash = async () => (await store().lookup(b.token))!.hero.ash;
+      const before = await ash();
+      clock.now = Date.now() - HOUR;
+      dealt.push(trip.seed.toString(16).padStart(8, '0') + keyOf(1).slice(8));
+      const run = await ticket();
+      const { tape, outcome, sites, ended } = climb({ ...trip, seed: seedOf(run) }, stop);
+      expect(sites).toEqual(expected);
+      expect(ended).toBe(stop === Infinity);
+      expect(outcome.wave).toBe(wave);
+      expect(outcome.details.bosses).toBe(expected.length * 2);
+      const { details, ...result } = outcome;
+      clock.now = Date.now();
+      expect(await handIn(run, 1, result, tape, { prove: true, calling: details.calling })).toMatchObject({ status: 200, asked: true });
+      const signed = await receipt(run, 1, account);
+      expect(signed.status).toBe(200);
+      const proven = { proven: { wave } };
+      const profile = trip.calling === 'sword' ? proven : { callings: { [trip.calling]: proven } };
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const answer = await b.tower({ action: 'receipt', receipt: signed.answer.receipt });
+        expect(answer).toMatchObject({ status: 200, today: { paid }, profile });
+        expect(await ash()).toBe(before + paid);
+      }
+      expect(await checkWallets(db)).toMatchObject({ unbalanced: false, wrongReceipts: 0, unexplainedAsh: 0, rewardAsh: paid });
+    }, { features: 'all,account,tower', receipts: new Reader(known) });
+  }, 240_000);
 });
 
 describe('a tape of somebody else', () => {

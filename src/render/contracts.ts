@@ -185,6 +185,8 @@ export interface RenderContext {
   readonly assets: AssetLibrary;
   readonly env: Environment;
   readonly anchors: PlayerAnchors;
+  /** Optional point shared by the craft demonstration and its camera. */
+  curtain?: Vector3;
   readonly dragon: DragonAnchors;
   readonly giant: GiantAnchors;
   readonly fox: FoxAnchors;

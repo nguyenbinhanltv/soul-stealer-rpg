@@ -27,6 +27,7 @@ import { updateToad } from './toad';
 import { maySlip, slip, slipOut, updateTraits } from './traits';
 import { crownWarden, tickWarden, updateWarden } from './warden';
 import { hover, updateWisp } from './wisp';
+import { actWorkshop } from '../workshops/minds';
 
 /** Who flies glides on over the water; anyone else digs in. */
 const PUSH_DECAY = share(9);
@@ -59,6 +60,10 @@ export function raise(w: World, kind: EnemyKind, x: number, z: number, trait: El
 }
 
 function act(w: World, enemy: Enemy): void {
+  if (enemy.workshopRole && w.state.workshop?.site) {
+    actWorkshop(w, enemy, w.state.workshop, enemy.workshopRole);
+    return;
+  }
   const lure = w.state.decoy;
   if (lure && !enemy.mind && enemy.kind !== 'gate' && (enemy.anim === 'move' || enemy.anim === 'idle')) {
     const x = lure.x - enemy.x, z = lure.z - enemy.z;

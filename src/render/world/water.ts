@@ -28,6 +28,7 @@ import {
 } from 'three';
 import { GIANT, ICE, ISSEN } from '../../game/config';
 import { openness } from '../../game/ice';
+import { channelWidth, paperX } from '../../game/workshops/route';
 import type { GameEvent, SimState } from '../../game/types';
 import { LAYER_REFLECT, type FrameInfo, type RenderContext, type SceneSystem } from '../contracts';
 import { HEAVEN_GLSL, SEASON_GLSL, WATER_LEVEL } from '../environment';
@@ -91,6 +92,8 @@ ${OTHER_SHADOW_GLSL}
 #endif
 ${HEAVEN_GLSL}
 uniform float uFlood;
+uniform vec4 uWorkshopWater; // absorption RGB, strength. The papermill also has running water.
+uniform float uMill;
 uniform float uStill;     // the maze of the fox, and partly an ordeal: nothing stirs, and the pond is all mirror
 uniform vec4 uHole;       // x, z, radius, how far it is open
 uniform vec4 uHoles[HOLES]; // the same for those that blows have broken
@@ -159,6 +162,10 @@ float cellEdge(vec2 p) {
 
 void main() {
   vec2 p = vWorld.xz;
+  // Only show the upper sheet between the wooden banks. A circular seam
+  // beyond them would be visible in the reflection at the north landing.
+  if (uMill > 0.0 && vWorld.y > 0.0 &&
+      (abs(abs(p.x) - ${paperX[1].toFixed(3)}) > ${(channelWidth+.035).toFixed(3)} || abs(p.y) > 10.03)) discard;
   float come = season(p);
   vec3 deep = mix(uDeep[0], uDeep[1], come);
   vec3 shallow = mix(uShallow[0], uShallow[1], come);
@@ -238,6 +245,7 @@ void main() {
   float fresnel = mix(0.3 + 0.7 * pow(1.0 - facing, 3.0), 0.92, uStill * 0.85);
 
   vec3 body = mix(shallow, deep, smoothstep(0.05, 0.85, depth));
+  body *= mix(vec3(1.), uWorkshopWater.rgb, uWorkshopWater.a);
   body *= 0.72 + 0.28 * shadow;
   body += body * uKey * 0.10 * shadow;
   vec3 lamp = localLight(vWorld, n);
@@ -269,6 +277,21 @@ void main() {
   vec3 foamLight = (shallow * 1.6 + 0.10) * (0.55 + 0.45 * shadow) + lamp * 0.12;
   c = mix(c, foamLight, foam * 0.55 * (1.0 - ice) * (1.0 - glass));
   c += (shallow * 0.9 + 0.05 + lamp * 0.1) * crest * 0.55;
+
+  if (uMill > 0.0) {
+    // The wash can only clear a mark between these same rails. Ripples,
+    // reflection, broken ice and movement are still those of this pond.
+    float edge = ${channelWidth.toFixed(3)} - abs(abs(p.x) - ${paperX[1].toFixed(3)});
+    float run = min(edge, 10.0 - abs(p.y));
+    float mask = smoothstep(-0.05,0.04,run);
+    float bank = 1.0-smoothstep(.0,.42,abs(run));
+    vec2 flow = vec2(p.x*.53,(p.y-uTime*.86)*.145);
+    vec4 streak = texture2D(uNoise,flow+vec2(fine*.097,.035*grit));
+    float pulp = smoothstep(.61,.78,streak.r*.66+texture2D(uNoise,flow*vec2(3.,1.2)).r*.34);
+    c = mix(c,c*vec3(.69,1.12,1.1)+vec3(.002,.033,.04),mask);
+    c *= 1. - .54*bank;
+    c += (vec3(.19,.32,.29)+lamp*.13)*(pulp*(.23+.77*bank)+.11*bank*grit)*mask*(1.-ice);
+  }
 
   if (glass > 0.0) {
     float veil = texture2D(uNoise, p * 0.11 + 0.37).r;
@@ -364,6 +387,8 @@ export function createPond(ctx: PondContext, arena?: Pick<RenderContext, 'anchor
     uKeyDir: { value: palette.keyDirection },
     uSkyTint: { value: palette.skyMid },
     uFlood: { value: 0 },
+    uWorkshopWater: { value: new Vector4(1,1,1,0) },
+    uMill: { value: 0 },
     uStill: { value: 0 },
     uHole: { value: new Vector4(GIANT.home.x, GIANT.home.z + 2.4, HOLE.radius, 0) },
     uRippleCount: { value: 0 },
@@ -711,6 +736,20 @@ export function createPond(ctx: PondContext, arena?: Pick<RenderContext, 'anchor
       // In the maze the mirror goes from bank to bank, so that no stone lies where somebody ought to be seen in it.
       const tried = sim.ordeal !== null && sim.ordeal.phase !== 'passes';
       swell(frame.simDt, sim.dragon !== null || still > 0 || tried, sim.fox ? HUSHED : sim.ordeal ? TRIED : FLOOD);
+      const site = sim.workshop?.site;
+      const tint = material.uniforms.uWorkshopWater.value as Vector4;
+      if (site === 'paper') tint.set(.52,.59,1.08,.92);
+      else if (site === 'kiln') tint.set(1.08,.46,.43,.88);
+      else if (site === 'puppet') tint.set(.34,.65,.94,.96);
+      else if (site === 'drum') tint.set(.81,.63,.45,.93);
+      else tint.set(1,1,1,0);
+      material.uniforms.uMill.value = Number(site === 'paper');
+      sheet.scale.set(site === 'paper' ? .91 : site === 'puppet' ? .61 : 1, 1, site === 'paper' ? 1.48 : site === 'puppet' ? .61 : 1);
+      if (site === 'paper' || site === 'puppet') {
+        // Just the hole above the old dais. Leave the tide and actors alone.
+        sheet.visible = true;
+        sheet.position.y = .012;
+      }
       breakIce(frame.simDt, sim.giant !== null);
       env.uniforms.uHoles.value.forEach((value, i) => {
         const broken = sim.holes[i];

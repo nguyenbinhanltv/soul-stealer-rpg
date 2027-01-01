@@ -1,8 +1,11 @@
 /** The name of the rules of this version (scripts/rules.ts). A test holds it against what comes out of src/game. */
-export const TODAY = '8e16d7ad11f40890';
+export const TODAY = '5ac469612e8e0991';
+export const SEAL_COVER = '8759124fc18bcfa1';
+export const BEFORE_SEAL_COVER = '7a7915834d36fda6';
+const BEFORE_WORKSHOPS = '8e16d7ad11f40890';
 
 /**
- * Rules from before with which a tape of the swordsman comes to the same as with those of today, to the last digit. An unfinished
+ * Rules with which a tape of the swordsman plays identically on the pre-expansion pond. An unfinished
  * run, a replay in the journal and a file with his saves go on working after a release only if the version that wrote them is in here.
  *
  * Whoever changes the rules puts the name from before in here, once scripts/verify/rules-same.mjs has found no difference. If
@@ -27,12 +30,23 @@ export const SAME: ReadonlySet<string> = new Set([
   'd5badad1fdf97854',
   // From before the rules of Tầng Kiếp.
   'f3ea2280a1eac9da',
+  BEFORE_WORKSHOPS,
 ]);
 
 /** Those with which the tapes of the two others come to the same as well. Since they are open to everybody it is their saves too. */
-const SAME_FOR_ALL: ReadonlySet<string> = new Set(['f3ea2280a1eac9da']);
+const SAME_FOR_ALL: ReadonlySet<string> = new Set(['f3ea2280a1eac9da', BEFORE_WORKSHOPS]);
+
+/** Local recordings have their rules alongside the bytes. The board has its own versioned rules bundle.
+ * Never turn a journal entry or a resumed checkpoint from before the mixed course into a new run. */
+export const pondRoute = (rules: string) =>
+  rules === SEAL_COVER || rules === BEFORE_SEAL_COVER || SAME.has(rules) ? 'pond' : undefined;
 
 /** `calling`: what the run was played as. Whatever does not say it is the swordsman's. `vows`: what he had sworn before he set out (Tầng
  * Kiếp). That is weighed anew like the two others, so then he is held to the very same rules as they are. */
 export const compatible = (saved: string, rules: string, calling = 'sword', vows: readonly unknown[] = []): boolean =>
-  saved === rules || (!vows.length && (calling === 'sword' ? SAME : SAME_FOR_ALL).has(saved) && rules.length === 16);
+  saved === rules ||
+  // Previous ordinary runs and sworn runs are read on the pond using their original rules ID.
+  (rules === TODAY && (saved === SEAL_COVER || saved === BEFORE_SEAL_COVER || saved === BEFORE_WORKSHOPS)) ||
+  (saved === BEFORE_WORKSHOPS && rules === BEFORE_SEAL_COVER) ||
+  ((saved === BEFORE_SEAL_COVER || saved === BEFORE_WORKSHOPS) && rules === SEAL_COVER) ||
+  (!vows.length && (calling === 'sword' ? SAME : SAME_FOR_ALL).has(saved) && rules.length === 16);

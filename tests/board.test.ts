@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApi } from '../server/api.ts';
 import { Judge } from '../server/judge.ts';
 import { isLevel, isPossible, Turnstile } from '../server/limits.ts';
-import { DAILY, isDailyRun, PLAYER_HEADER, seedOf, tidyCode, tidyName, type Board, type Calling, type ExportLine, type Fate, type Pass, type RunDetails, type RunResult, type Standing, type Ticket } from '../server/protocol.ts';
+import { CALLINGS, DAILY, isDailyRun, PLAYER_HEADER, seedOf, tidyCode, tidyName, type Board, type Calling, type ExportLine, type Fate, type Pass, type RunDetails, type RunResult, type Standing, type Ticket } from '../server/protocol.ts';
 import { Shelf } from '../server/shelf.ts';
 import { dealt, disguise, Store, weekOf } from '../server/store.ts';
 import { SAME, TODAY } from '../src/storage/compat';
@@ -667,7 +667,7 @@ describe('the boards of those who have sworn', () => {
   });
 });
 
-describe('whoever is not the swordsman', () => {
+describe('one version of the course for all three callings', () => {
   /** One file and one folder of rules, as the servers of one release after the other have them. */
   function house() {
     const [file, place] = [join(folder(), 'board.sqlite'), join(folder(), 'rules')];
@@ -697,7 +697,7 @@ describe('whoever is not the swordsman', () => {
     const { release, hand, names } = house();
     const first = await release(1),
       old = first.shelf.own!;
-    const [across, late] = [await first.ticket(), await first.ticket()];
+    const [across, late, started] = [await first.ticket(), await first.ticket(), await first.ticket()];
     first.clock.now += HOUR;
     const second = await release(2);
     // The old rules give out tickets as before, however often somebody asks, and that changes nothing.
@@ -717,8 +717,9 @@ describe('whoever is not the swordsman', () => {
     expect(await hand(1, await again.ticket(old), 'seal')).toBe('rules');
     expect(await hand(3, late, 'fist')).toBe('placed');
     expect((await names()).sort()).toEqual(['Player 2', 'Player 3']);
-    // By the rules of today he is welcome, and the swordsman is by those of any day.
-    expect(await hand(4, asked[2], 'sword', 12)).toBe('placed');
+    // The old pond omits four zones. Only a ticket that began while it was current may finish there.
+    expect(await hand(4, asked[2], 'sword', 12)).toBe('rules');
+    expect(await hand(4, started, 'sword', 12)).toBe('placed');
     expect(await names('&calling=sword')).toEqual(['Player 4']);
   }, 30_000);
 
@@ -765,17 +766,16 @@ describe('whoever is not the swordsman', () => {
     const [sly, fair] = [await second.ticket(old), await second.ticket()];
     second.clock.now += HOUR;
     await release(3);
-    expect([await hand(1, sly, 'seal'), await hand(2, fair, 'seal'), await hand(3, sly, 'sword')]).toEqual(['rules', 'placed', 'placed']);
+    expect([await hand(1, sly, 'seal'), await hand(2, fair, 'seal'), await hand(3, sly, 'sword')]).toEqual(['rules', 'placed', 'rules']);
     expect(await names('&calling=seal')).toEqual(['Player 2']);
   }, 30_000);
 
-  it('is the only one who is asked for them: the swordsman comes to the same by all that are kept', () => {
+  it('keeps old tapes readable locally without accepting a new run on an old course', () => {
     expect(SAME.size).toBeGreaterThan(6);
     for (const rules of SAME) {
       // From a server that came with these, with others, or that did not say.
       const tickets = [rules, 'another', null].map((own) => ({ rules, own }));
-      expect(tickets.map((ticket) => isLevel('sword', ticket, TODAY)), rules).toEqual([true, true, true]);
-      for (const calling of ['fist', 'seal'] as const) expect(tickets.map((ticket) => isLevel(calling, ticket, TODAY)), rules).toEqual([true, false, false]);
+      for (const calling of CALLINGS) expect(tickets.map((ticket) => isLevel(calling, ticket, TODAY)), rules).toEqual([true, false, false]);
     }
     expect(isLevel('fist', { rules: null, own: null }, TODAY)).toBe(false);
   });
@@ -987,8 +987,11 @@ describe('the replay', () => {
     const old = shelf.put(rulesOf(2));
     const { clock, ticket, enter, heard, call } = await open(undefined, { shelf });
     expect(shelf.own).not.toBe(old);
-    // A page from before the release: twice the points for the same deeds.
-    const before = await ticket(old);
+    // Twice the points under the old rules. Its ticket must have been issued while those rules were current.
+    const current = shelf.own;
+    shelf.own = old;
+    const before = await ticket();
+    shelf.own = current;
     const after = await ticket();
     clock.now += HOUR;
     const claim = { ...reached(5), points: 2 * reached(5).points };

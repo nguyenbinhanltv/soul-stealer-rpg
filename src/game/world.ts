@@ -133,6 +133,7 @@ export interface Tongue extends TongueState {
 }
 
 export interface Enemy extends EnemyState {
+  workshopTurn?: number;
   tongue: Tongue | null;
   vx: number;
   vz: number;
@@ -327,6 +328,8 @@ export interface State extends SimState {
 }
 
 export interface Recruit {
+  workshopRole?: import('./workshops/types').Role;
+  workshopElite?: boolean;
   kind: EnemyKind;
   trait: EliteTrait | null;
 }
@@ -344,6 +347,8 @@ export interface World {
   lastId: number;
   /** The last id before this run began. */
   before: number;
+  /** Regular Tower. The first five floors are the original pond, then the workshops join the rotation. */
+  mainTower: boolean;
   /** Debug switch: attacks connect but do nothing. */
   invulnerable: boolean;
   /** Sandbox only. Capture a requested direction until the dash leaves its buffer. */
@@ -583,6 +588,7 @@ export function createWorld(): World {
     events: [],
     lastId: 0,
     before: 0,
+    mainTower: false,
     invulnerable: false,
     fan: { yaw: 0, yawSpeed: 0, fold: 0, before: 'peacock' },
     bell: null,
