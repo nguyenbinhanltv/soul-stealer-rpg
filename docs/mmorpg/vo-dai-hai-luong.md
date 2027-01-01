@@ -277,6 +277,7 @@ Mỗi chặng là một PR, phát hành được ngay cả khi chưa mở cờ. 
 - **Xong khi:** mọi bài thử cũ vẫn đạt mà không sửa. Bản đang phát hành mở được CSDL 13. Xóa nhân vật thì bảng mới cũng sạch.
 - **Kiểm tra:** `tests/world/ranked.test.ts`, `tests/world/seasons.test.ts`, `tests/world/erase.test.ts` với `WORLD_TEST_DB`. `pnpm verify:world:restore`.
 - **Rủi ro:** cao nhất về dữ liệu. **Tắt:** lùi bản, bảng mới nằm yên.
+- **Trạng thái, 1/1/2027:** xong. Ba bài thử cũ có danh sách số phiên bản viết tay, nên phải thêm số 13 vào đó, ngoài ra không sửa gì. Khóa chung khi rời trận (mục 5) làm luôn ở đây, vì cùng một câu hỏi.
 
 ### Chặng 2. Vào Võ Đài chỉ với tài khoản
 

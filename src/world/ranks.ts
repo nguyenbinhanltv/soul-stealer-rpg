@@ -24,6 +24,12 @@ export const ashFor = { won: 20, drawn: 15, lost: 10 } as const;
 /** How many lines of a board come at once. */
 export const boardPage = 25;
 
+/** The arena has two rankings that never mix: with the strength that somebody has earned, and with equal numbers
+ * (docs/mmorpg/vo-dai-hai-luong.md). */
+export const ladders = ['own', 'even'] as const;
+export type Ladder = (typeof ladders)[number];
+export const ladderOf = ({ even }: Pick<Match, 'even'>): Ladder => (even ? 'even' : 'own');
+
 /** The general board, and one for each calling. */
 export const boards = ['all', 'sword', 'fist', 'seal'] as const satisfies readonly ('all' | Calling)[];
 export type BoardId = (typeof boards)[number];

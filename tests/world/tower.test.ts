@@ -7,6 +7,7 @@ import WebSocket from 'ws';
 import { accountMark, importDays } from '../../server/world/tower';
 import { boardsVersion } from '../../server/world/boards';
 import { tasksVersion } from '../../server/world/tasks';
+import { evenVersion } from '../../server/world/ranked';
 import { termsVersion } from '../../server/world/terms';
 import { checkWallets } from '../../server/world/books';
 import { longestOrder } from '../../server/world/towerRoute';
@@ -753,7 +754,7 @@ it.skipIf(!url)('comes into a database of version 6 without touching anything th
     }
     expect((await store().lookup(guest))!.hero.name).toBe('Khách');
     expect((await store().towerOf(owner.token))!.view.version).toBe(0);
-    expect((await rows(pg, 'SELECT version AS v FROM world_migration ORDER BY 1')).map((r) => r.v)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, boardsVersion, tasksVersion, termsVersion]);
+    expect((await rows(pg, 'SELECT version AS v FROM world_migration ORDER BY 1')).map((r) => r.v)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, boardsVersion, tasksVersion, termsVersion, evenVersion]);
   }), 60_000);
 
 it.skipIf(!url)('balances to the last bit of ash after five hundred runs, imports and orders in any order', () =>

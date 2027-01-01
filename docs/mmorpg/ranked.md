@@ -72,10 +72,21 @@ CSDL lên **phiên bản 9** ở lần khởi động đầu tiên sau khi phát
 | `world_rank` | Mỗi kiếm sĩ một dòng cho mỗi mùa và mỗi bảng: điểm, số trận, số trận thắng, số trận hòa |
 | `world_rank_match` | Mỗi bên của mỗi trận hạng một dòng: điểm trước và sau, lý do không tính, ai rời trận |
 
+**Phiên bản 13** thêm bậc điểm thứ hai, cho [luồng cân bằng](vo-dai-hai-luong.md). Cũng chỉ thêm, và cũng lên ở lần khởi động đầu tiên dù cờ tắt hay bật.
+
+| Bảng | Giữ gì |
+| --- | --- |
+| `world_rank_even`, `world_rank_even_match` | Cùng cột với hai bảng trên, cho trận cân bằng. Tách riêng vì bản trước đọc và ghi `world_rank` mà không biết có hai luồng |
+| `world_arena_guest` | Ai vào bằng tài khoản mà không có mã mời |
+| `world_browser` | Kiếm sĩ nào từng đăng nhập trong trình duyệt nào. Chỉ giữ mã băm |
+| `world_term_honour` | Nhận thêm danh hiệu của luồng cân bằng (`even`) |
+
+Hai bảng `world_arena_guest` và `world_browser` còn trống cho tới khi có chặng dùng tới.
+
 - **Một trận tính đúng một lần.** Điểm, thành tích và tro được ghi trong cùng giao dịch với trận trong `world_match`. Trận đã có trong bảng đó thì không gì thay đổi nữa.
 - **Tro** vào sổ với nguồn `arena/<mã trận>`. Sổ đối soát và mức 210 tro mỗi ngày đọc từ đó, kể cả khi CSDL chưa có các bảng của Tháp.
 - **Trận bị hủy** thì không ghi gì. Điều đó chỉ xảy ra khi máy chủ hoặc Võ Đài dừng, khi hỗ trợ khóa một trong hai người giữa trận, khi hai người chặn nhau cùng lúc, hoặc khi cả hai không làm gì suốt hiệp một.
-- **Xóa kiếm sĩ** thì mất dòng trên mọi bảng hạng và các trận của người đó. Đối thủ giữ nguyên điểm và dòng của mình, với tên *Nhân vật đã rời*. Nếu bản trước đã xóa kiếm sĩ trong lúc quay lại, bản mới tự dọn phần còn sót trong vài phút, dù bản trước đã ghi là dọn xong.
+- **Xóa kiếm sĩ** thì mất dòng trên mọi bảng hạng của cả hai luồng và các trận của người đó. Đối thủ giữ nguyên điểm và dòng của mình, với tên *Nhân vật đã rời*. Nếu bản trước đã xóa kiếm sĩ trong lúc quay lại, bản mới tự dọn phần còn sót trong vài phút, dù bản trước đã ghi là dọn xong.
 - `GET /world/ranks?board=all|sword|fist|seal&page=<số>|mine` trả về một trang của bảng. Có cờ `season` thì thêm `&term=<số>` để xem một mùa trước. Chỉ có tên, lớp và thành tích, không có mã nhân vật. Tắt cờ thì máy chủ trả 404.
 
 ## Mở và rút lại

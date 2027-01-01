@@ -14,6 +14,7 @@
 import type pg from 'pg';
 import { termDays } from '../../src/world/ranks';
 import { termAt, type Term, type TermName } from '../terms';
+import { onTrial } from './ranked';
 import { switchesOf } from './switches';
 import { calendarOf } from './terms';
 
@@ -49,9 +50,6 @@ const lines = (term: Term, now: number) => [
 ];
 
 type Plan = { said: string[]; write: () => Promise<unknown> };
-/** How many stand in the ranking of the trial, which the first season wipes. */
-const onTrial = async (db: pg.Client) =>
-  (await db.query<{ n: number }>('SELECT count(DISTINCT fighter)::int AS n FROM world_rank WHERE term=0')).rows[0].n;
 
 async function begin(db: pg.Client, terms: Term[], now: number, [when, weeks = String(termDays / 7)]: string[]): Promise<Plan> {
   const begins = moment(when),
