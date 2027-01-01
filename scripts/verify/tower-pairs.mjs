@@ -22,8 +22,8 @@ const GIFTS = {
   seal: ['gale', 'thunder', 'gather', 'eye', 'mirror', 'ember', 'lotus', 'bones'],
 };
 
-async function look(size, language, calling) {
-  const [width, height] = size.split('x').map(Number), touch = Math.min(width, height) < 500, name = `${size}-${language}-${calling}`;
+async function look(size, language, calling, level = 2) {
+  const [width, height] = size.split('x').map(Number), touch = Math.min(width, height) < 500, name = `${size}-${language}-${calling}${level > 1 ? '' : '-first'}`;
   const page = await (await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, locale: 'en-GB' })).newPage();
   page.setDefaultTimeout(60000);
   page.on('pageerror', (e) => broken.push(e.message));
@@ -53,11 +53,11 @@ async function look(size, language, calling) {
   let met = 0, cut = 0;
   for (let turn = 0; turn < mine.length; turn++) {
     const three = [0, 3, 5].map((i) => mine[(turn + i) % mine.length]);
-    const labels = await page.evaluate(async ([three, mine]) => {
+    const labels = await page.evaluate(async ([three, mine, level]) => {
       const { app, sim, hud } = window.__HON_KIEM__;
-      // Once each: whatever is offered is the third step to its pair.
-      for (const id of mine) sim.state.blessings[id] = 1;
-      sim.state.offer = { ...sim.state.offer, lotuses: sim.state.offer.lotuses.map((lotus, i) => ({ ...lotus, held: 0, blessing: three[i], level: 2 })) };
+      // Once each: whatever is offered is the third step to its pair. Or none yet, and no step to anything.
+      for (const id of mine) sim.state.blessings[id] = level - 1;
+      sim.state.offer = { ...sim.state.offer, lotuses: sim.state.offer.lotuses.map((lotus, i) => ({ ...lotus, held: 0, blessing: three[i], level })) };
       // It stays open, and nobody stands in one.
       for (let i = 0; i < 24; i++) {
         sim.state.offer.time = 1;
@@ -69,7 +69,7 @@ async function look(size, language, calling) {
       window.__rest = rest;
       return [...document.querySelectorAll('.offer li .offer__label')].map((label) => {
         const pair = label.querySelector('.offer__pair');
-        const lines = [...label.querySelectorAll('p')].filter((p) => p.offsetParent).flatMap((p) => {
+        const lines = [...label.querySelectorAll('p, li')].filter((p) => p.offsetParent).flatMap((p) => {
           const range = document.createRange();
           range.selectNodeContents(p);
           // The writing itself, without the room above and below it.
@@ -77,10 +77,10 @@ async function look(size, language, calling) {
         });
         return { lines, says: pair?.getAttribute('aria-label') ?? null, steps: pair && [...pair.querySelectorAll('[data-step]')].map((dot) => dot.dataset.step).join() };
       });
-    }, [three, mine]);
+    }, [three, mine, level]);
     assert.equal(labels.length, 3, `${name}: three lotuses`);
     for (const { says, steps } of labels) {
-      if (shut) assert.equal(says, null, `${name}: the switch is shut`);
+      if (shut || level === 1) assert.equal(says, null, `${name}: no pair`);
       else assert.deepEqual([/3 (?:of|trong) 4/.test(says), steps], [true, 'made,made,this,left'], `${name}: ${says}`);
     }
     const meet = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
@@ -98,6 +98,7 @@ async function look(size, language, calling) {
 }
 
 await Promise.all([look('1280x720', 'en', 'sword'), look('844x390', 'vi', 'sword'), look('844x390', 'en', 'fist'), look('568x320', 'vi', 'seal'), look('568x320', 'en', 'sword'), look('390x844', 'vi', 'sword')]);
+await Promise.all([look('1280x720', 'vi', 'seal', 1), look('844x390', 'en', 'sword', 1), look('844x390', 'vi', 'fist', 1), look('568x320', 'vi', 'sword', 1), look('667x375', 'en', 'seal', 1), look('667x375', 'vi', 'sword'), look('568x320', 'en', 'seal', 1), look('390x844', 'en', 'fist', 1)]);
 await browser.close();
 await new Promise((done) => server.httpServer.close(done));
 assert.deepEqual(broken, []);
