@@ -54,6 +54,7 @@ The groups from `arena_skills` on opened one after the other from 31 December 20
 | page | `tells` | A heavy blow in the Tower is heard by what is drawn on the ground for it, and is loudest as it lands | open | 1 January 2027 |
 | page | `winded` | In the Tower whoever is out of breath after his blow has a mark around him that runs down with his opening | open | 1 January 2027 |
 | page | `banner` | In the Tower whoever shields the others carries a banner of gold on his back | open | 1 January 2027 |
+| page | `moonlit` | In the Tower the moon lights the stones around whoever plays, in a storm and in an eclipse | open | 1 January 2027 |
 | page | `pseudo` | Longer words with more accents, to see what does not fit. Does nothing in a build | closed | never: it is a tool |
 | server | `realm` | Ten realms and the three doors between them | open | 28 December 2026 |
 | server | `classes` | The three callings of the Open World | open | 28 December 2026 |
