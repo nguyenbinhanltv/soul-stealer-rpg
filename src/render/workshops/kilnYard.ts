@@ -1,15 +1,21 @@
-import type {Texture} from 'three';
+import {Color,type Texture} from 'three';
+import {flags} from '../../flags';
 import {LANTERNS} from '../../game/config';
 import {kilnMouths,wheels} from '../../game/workshops/route';
 import type {RenderContext} from '../contracts';
 import {brass,ceramic,enamel,finishYard,sampler,stone,tau,Yard} from './yard';
 
 const clay=[0x985238,0xaa6242,0x8a4938,0xac6c4c,0x9c5c46,0x794035];
+/** What comes out of the three mouths settles on the bricks. Warnings are red: in CIE Lab they are 29 away from
+ * bare clay and 45 from this, in the other yards it is 44 to 61. */
+const ash=new Color(0x5a5852), lies=0.62;
+const dusted=clay.map(c=>new Color(c).lerp(ash,lies).getHex());
 const patina=0x694c43, soot=0x392930, trim=0xdca45d, blue=0x2c4365;
 
 /** Radial courses of terracotta, scarred at the mouths and cooler around the
  * lotus. The game still owns each wheel and its 1.8 m interception radius. */
 export function kilnDeck(){
+  const bricks=flags.ashen?dusted:clay;
   const g=new Yard(),rand=sampler(0xb474a);
   g.arc(stone,soot,0,0,0,13.86,0,tau,.015,104);
   let r=3.2;
@@ -25,7 +31,7 @@ export function kilnDeck(){
       const x=Math.cos(mid)*r,z=Math.sin(mid)*r;
       const scald=kilnMouths.some(m=>Math.hypot(m.x-x,m.z-z)<3.41);
       const collar=row===0||row===5||row===12;
-      const tint=scald?soot:collar?(i%4===1?blue:patina):clay[Math.floor(rand()*clay.length)];
+      const tint=scald?soot:collar?(i%4===1?blue:patina):bricks[Math.floor(rand()*bricks.length)];
       g.wedge(collar?stone:ceramic,tint,0,0,r+.009,outer-.012,a+.008/r,b-.012/r,.026+.006*rand(),.73+.36*rand(),.041+rand()*.02);
       if(collar&&i%4===1)g.pin(x*.5*(1+edge/r),z*.5*(1+edge/r),.064,.032,trim);
       a=b;

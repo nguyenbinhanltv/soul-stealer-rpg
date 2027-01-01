@@ -51,6 +51,7 @@ Object.assign(tower, {
   'tower-flood': { season: 'spring', at: [0, 1], flood: true },
   'tower-flood-fight': { season: 'spring', at: [1.2, 0.6], flood: true, fight: true },
   ...Object.fromEntries(['paper', 'kiln', 'puppet', 'drum'].map((site) => ['tower-craft-' + site, { season: 'summer', site, at: [0, 3] }])),
+  ...Object.fromEntries(['paper', 'kiln', 'puppet', 'drum'].map((site) => ['tower-work-' + site, { season: 'summer', site, at: [0, 3], fight: true }])),
 });
 const shore = (p, more = {}) => ({ area: 'shore', at: p, ...more });
 const lake = (p, more = {}) => ({ area: 'lake', winter: true, at: p, ...more });
@@ -143,14 +144,23 @@ const inTower = async ({ season, from, omen = null, at, fight, blend, wave, titl
   sim.debug.setInvulnerable(true);
   const { state } = sim;
   const stand = () => Object.assign(state.player, { x: at[0], px: at[0], z: at[1], pz: at[1], autoSlash: false });
+  const sign = { ownerId: -5, halfAngle: 0.7, width: 1.6, duration: 1, time: 0.5 };
+  const warnings = [
+    { ...sign, id: 900001, shape: 'circle', x: -2.4, z: 2.2, facing: 0, radius: 1.7 },
+    { ...sign, id: 900002, shape: 'line', x: 4.4, z: -3.2, facing: 0.1, radius: 5 },
+    { ...sign, id: 900003, shape: 'cone', x: -1, z: -3, facing: 0.4, radius: 3 },
+  ];
   if (wave || site) {
     if (wave) sim.debug.gotoWave(wave);
-    await turn(site ? 200 : 420, stand);
+    await turn(site ? 200 : 420, () => {
+      stand();
+      // Those of its foes are gone, so that these lie on the same ground every time.
+      if (fight) state.telegraphs.splice(0, 99, ...warnings);
+    });
     return;
   }
   sim.debug.gotoWave(8);
   await turn(4);
-  const sign = { ownerId: -5, halfAngle: 0.7, width: 1.6, duration: 1, time: 0.5 };
   const foes = [];
   const stay = (i) => {
     // A wave that is over opens lotuses, and one that goes on brings foes of its own.
@@ -173,11 +183,7 @@ const inTower = async ({ season, from, omen = null, at, fight, blend, wave, titl
     state.holes.splice(0, 9, ...holes.map(([x, z, radius, age], i) => ({ id: 900010 + i, x, z, radius, age })));
     state.whirls.splice(0, 9, ...whirls.map(([x, z, runs], i) => ({ id: 900020 + i, x, z, px: x, pz: z, heading: 0.6, sways: i, age: 3, left: 6, runs, caught: [] })));
     if (flood) state.dragon = { enemyId: foes[0].foe.id, coilX: 0, coilZ: 40, grip: 0 };
-    if (fight) state.telegraphs.push(
-      { ...sign, id: 900001, shape: 'circle', x: -2.4, z: 2.2, facing: 0, radius: 1.7 },
-      { ...sign, id: 900002, shape: 'line', x: 4.4, z: -3.2, facing: 0.1, radius: 5 },
-      { ...sign, id: 900003, shape: 'cone', x: -1, z: -3, facing: 0.4, radius: 3 },
-    );
+    if (fight) state.telegraphs.push(...warnings);
   };
   app.env.setBiome(from ?? season, 0, 0, false, from ? null : omen);
   await turn(260, stay);
