@@ -106,6 +106,7 @@ The groups from `arena_skills` on opened one after the other from 31 December 20
 | server | `tower_gate` | A gate at Bến Đèn into the Tower and back | open | 31 December 2026 |
 | server | `ranked` | Matches for a rank | closed | not yet: opens as a trial, together with the ladder of equal numbers |
 | server | `arena_even` | The Arena for whoever has nothing but an account, and equal numbers for both in a match without gear | closed | not yet: opens with the owner's word |
+| server | `ranked_even` | Matches with equal numbers for a rank on a ladder of their own | closed | not yet: opens on the day of `ranked` |
 | server | `season` | Seasons and their titles | closed | not yet: follows `ranked`, eight weeks long |
 | server | `guild` | Guilds and what they build | closed | not yet: wants somebody on duty |
 | server | `market` | The market and trading by hand | closed | not yet: wants somebody on duty |

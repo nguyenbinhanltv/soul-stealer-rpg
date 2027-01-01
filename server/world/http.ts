@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage } from 'node:http';
 import { WebSocketServer } from 'ws';
 import { isBody } from '../../src/world/bodies';
@@ -13,7 +14,8 @@ import { accountName, carried, readCode, same, settling, summary, taken, type Ho
 import type { Purpose, SignIn } from './identity';
 import { refusal, RuleError } from '../../src/world/rules';
 import type { WorldGame } from './game';
-import { guestDays, type WorldStore } from './store';
+import { browserDays } from './ranked';
+import { guestDays, type Account, type WorldStore } from './store';
 import { percentile } from './host';
 import { address as addressOf, Budget, Slots } from './limits';
 import { Reader } from '../receipt';
@@ -22,7 +24,7 @@ import { accountMark } from './tower';
 import { answerTower, longestOrder } from './towerRoute';
 import { type PlainCode, say, textOf } from '../../src/world/say';
 
-const boardRoute = new RegExp(`^/world/ranks\\?board=(${boards.join('|')})&page=(mine|\\d{1,5})(?:&term=([1-9]\\d{0,5}))?$`);
+const boardRoute = new RegExp(`^/world/ranks\\?board=(${boards.join('|')})&page=(mine|\\d{1,5})(?:&term=([1-9]\\d{0,5}))?(?:&of=(even))?$`);
 /** The body of an order, or null if it is longer than `most` bytes. */
 async function bodyOf(req: IncomingMessage, most: number) {
   const parts: Buffer[] = [];
@@ -57,6 +59,10 @@ export function answer({
 }) {
   const online = new WebSocketServer({ noServer: true, maxPayload: 1024, perMessageDeflate: false });
   const cookie = (r: IncomingMessage) => r.headers.cookie?.match(/(?:^|; *)hk_world=([a-f0-9]{64})(?:;|$)/)?.[1] ?? '';
+  const browserOf = (r: IncomingMessage) => r.headers.cookie?.match(/(?:^|; *)hk_browser=([a-f0-9]{64})(?:;|$)/)?.[1];
+  /** Two accounts that are played in one browser are not two people who fight for a place. So while there are places each browser
+   * has a number that says nothing about anybody, and stays when somebody signs out. */
+  const watched = (a: Account) => store.watchful && a.hero.linked && !a.leaving;
   // Changes, then everything that asks who a cookie belongs to. A journal left open asks again after every reward.
   const changes = new Budget(100),
     visits = new Budget(600),
@@ -142,6 +148,12 @@ export function answer({
           '; Path=/world; HttpOnly; SameSite=Strict' +
           (origin.startsWith('https:') ? '; Secure' : ''),
       );
+    const setBrowser = (number: string) =>
+      res.appendHeader(
+        'Set-Cookie',
+        `hk_browser=${number}; Max-Age=${browserDays * 86400}; Path=/world; HttpOnly; SameSite=Strict` +
+          (origin.startsWith('https:') ? '; Secure' : ''),
+      );
     const wrong = (why: PlainCode) => {
       guesses.take('');
       return reply(refusal(why), 403);
@@ -204,9 +216,10 @@ export function answer({
       if (ranks) {
         const a = cookie(req) && (await reads.run(() => store.lookup(cookie(req))));
         if (!a || a.leaving) return reply({}, 401);
-        if (!store.ranked(a.id) || (ranks[3] && !store.season)) return reply({}, 404);
+        const of = ranks[4] ? 'even' : 'own';
+        if (!store.ranked(a.id, of) || (ranks[3] && !store.season)) return reply({}, 404);
         const page = ranks[2] === 'mine' ? 'mine' : Number(ranks[2]);
-        return reply(await reads.run(() => store.ranking(ranks[1] as BoardId, page, a.id, Number(ranks[3]) || undefined)));
+        return reply(await reads.run(() => store.ranking(ranks[1] as BoardId, page, a.id, Number(ranks[3]) || undefined, of)));
       }
       const board = store.boards && req.method === 'GET' && lookOf(/^\/world\/boards\?of=([a-z0-9-]{1,20})$/.exec(req.url ?? '')?.[1] ?? '');
       if (board) {
@@ -236,6 +249,11 @@ export function answer({
         const me = await holding(token);
         // The browser counts from the day it got the cookie, however often somebody comes back.
         if ((a && a.renewed) || me?.renewed) setCookie(token);
+        if (a && watched(a)) {
+          const number = browserOf(req) ?? randomBytes(32).toString('hex');
+          setBrowser(number);
+          await reads.run(() => store.seen(a.id, number));
+        }
         const moved = store.accounts && token && !a ? await reads.run(() => store.moved(token)) : undefined;
         const proof = signIn.proof(loginKey, token);
         let pending, note: PlainCode | undefined;
@@ -276,6 +294,7 @@ export function answer({
           proof.undo = !!target.undo;
           pending = { target: target.hero, current: a ? summary(a.hero, a.place) : undefined, undo: target.undo };
         }
+        const places = a && !a.leaving && store.watchful ? await store.standings(a.id) : undefined;
         return reply({
           name: a ? a.hero.name : null,
           invite: !!invited,
@@ -283,7 +302,8 @@ export function answer({
           arena: store.arena(a ? a.id : undefined) || undefined,
           even: (store.even(a ? a.id : undefined) && !!store.callings.length) || undefined,
           arenaOnly: (a && a.arenaOnly) || undefined,
-          ranked: a && !a.leaving && store.ranked(a.id) ? await store.standing(a.id) : undefined,
+          ranked: places?.own,
+          fair: places?.even,
           boards: store.accounts && a && enabled(a.hero, 'boards') ? (enabled(a.hero, 'runs') ? doorsOf(a.hero) : []) : undefined,
           tower: store.tower && me ? { account: accountMark(me.id), record: await reads.run(() => store.farthest(me)) } : undefined,
           season: store.season ? await reads.run(() => store.seasons(me)) : undefined,
@@ -546,6 +566,8 @@ export function answer({
         return socket.destroy();
       if (!visits.take(addressOf(req, header))) return socket.destroy();
       const a = await reads.run(() => store.lookup(cookie(req)));
+      const number = browserOf(req);
+      if (a && number && watched(a)) await reads.run(() => store.seen(a.id, number));
       if (ending() || !a || a.leaving || socket.destroyed) return socket.destroy();
       online.handleUpgrade(req, socket, head, (ws) => {
         ws.on('error', () => ws.terminate());

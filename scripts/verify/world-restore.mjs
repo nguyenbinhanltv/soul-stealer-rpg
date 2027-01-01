@@ -390,8 +390,10 @@ try {
   assert.equal((await server.session({ action: 'invite' }, player.cookie)).status, 200);
   const next = await server.connect(player);
   const after = await snapshot(copy.connection);
+  // Every visit from a browser that has no number yet gets one, and this check brings none along.
+  const old = after.world_browser.filter((row) => before.world_browser.includes(row));
   for (const k of [...accounts, ...towers, ...ranks, ...terms])
-    assert.deepEqual(after[k], k === 'world_arena_guest' ? [] : before[k], 'Changed rows in ' + k);
+    assert.deepEqual(k === 'world_browser' ? old : after[k], k === 'world_arena_guest' ? [] : before[k], 'Changed rows in ' + k);
   // Where they stand is read from what came back, and both limits still know of the matches.
   const place = await (await fetch(server.api + '/world/ranks?board=all&page=mine', { headers: { Cookie: player.cookie } })).json();
   assert.deepEqual([place.term, place.total, place.you.place, place.you.rating], [2, 1, 1, 1032]);

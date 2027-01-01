@@ -11,6 +11,9 @@ export const cultivation = 480;
 export const rating = { first: 1000, lowest: 100, most: 32 };
 /** The first matches count more, so that nobody is far from their place for long. */
 export const early = { matches: 5, counts: 2 };
+/** A match with equal numbers against somebody who is still in those first ones counts for this share. Nothing has to be earned
+ * before the first of them, so fresh accounts to win against would cost nobody anything. */
+export const unproven = 0.5;
 /** What the same two can play for in a day, under whatever name. */
 export const perOpponent = 3;
 /** Minutes without a match for a place after leaving one, by how often that has happened within a day. */
@@ -28,7 +31,9 @@ export const boardPage = 25;
  * (docs/mmorpg/vo-dai-hai-luong.md). */
 export const ladders = ['own', 'even'] as const;
 export type Ladder = (typeof ladders)[number];
-export const ladderOf = ({ even }: Pick<Match, 'even'>): Ladder => (even ? 'even' : 'own');
+/** The feature that opens each. */
+export const ladderFlag = { own: 'ranked', even: 'ranked_even' } as const satisfies Record<Ladder, string>;
+export const ladderOf = ({ even }: { even?: boolean }): Ladder => (even ? 'even' : 'own');
 
 /** The general board, and one for each calling. */
 export const boards = ['all', 'sword', 'fist', 'seal'] as const satisfies readonly ('all' | Calling)[];
@@ -83,13 +88,15 @@ export type Contest = {
   score: 0 | 0.5 | 1;
   /** How many matches of this side have counted before. */
   played: number;
+  /** The share that the match counts for, if it is not all of it. */
+  share?: number;
 };
 /** What is to be expected of the first side, between 0 and 1. */
 export const expected = ({ mine, theirs, gap }: Pick<Contest, 'mine' | 'theirs' | 'gap'>) =>
   1 / (1 + 10 ** ((theirs - mine - headStart(gap)) / 400));
 /** The points of the first side after a match. A match with a winner always moves both by one point at least. */
 export function after(c: Contest): number {
-  const weight = rating.most * (c.played < early.matches ? early.counts : 1),
+  const weight = rating.most * (c.played < early.matches ? early.counts : 1) * (c.share ?? 1),
     raw = Math.round(weight * (c.score - expected(c))),
     moved = c.score === 1 ? Math.max(1, raw) : c.score === 0 ? Math.min(-1, raw) : raw;
   return Math.max(rating.lowest, c.mine + moved);
@@ -118,7 +125,7 @@ export const lockedUntil = (times: number, last: number) =>
 export type Why =
   /** These two have played for all that they can in a day. */
   | 'often'
-  /** Both play in one browser, or under one account. */
+  /** Both have played in one browser, or under one account. */
   | 'same'
   /** One of the two has no account any more. */
   | 'unlinked'
@@ -155,6 +162,8 @@ export type Standing = Place & {
   /** The points at the end of the last term, for whoever had a title then. */
   former?: number;
 };
+/** Where somebody stands on each of the ladders that are open to them. */
+export type Standings = Partial<Record<Ladder, Standing>>;
 /** Whether matches count at this moment. A page or the arena can still hold what was true before the end. */
 export const running = ({ term, ends }: Pick<Standing, 'term' | 'ends'>, now: number) => term !== null && !(ends && ends <= now);
 /** Nobody has a title before it is known what they can do. */

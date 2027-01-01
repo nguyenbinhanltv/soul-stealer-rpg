@@ -22,7 +22,7 @@ import { gateRank, type Fighter } from '../../src/world/hits';
 import { joined, type PlainCode, type Said, type Saying, say, spoken, spot } from '../../src/world/say';
 import { truce } from '../../src/world/versus';
 import type { Calling } from '../../src/world/callings';
-import type { Standing } from '../../src/world/ranks';
+import type { Ladder, Standings } from '../../src/world/ranks';
 import { Interest } from './interest';
 import { encodeFrame } from '../../src/world/wire';
 import type { Arms } from './referee';
@@ -67,8 +67,8 @@ export type Instruction =
   | { op: 'limit'; value: boolean }
   /** The gear that was asked for. Without any there is nobody else. */
   | { op: 'shade'; id: string; shade?: Fielded }
-  /** Where they stand in the ranking, which the arena has asked for. */
-  | { op: 'standing'; id: string; standing: Standing }
+  /** Where they stand on the ladders, which the arena has asked for. */
+  | { op: 'standing'; id: string; standings: Standings }
   /** Whom they are in a party with from now on. Only the arena is told, for its search. */
   | { op: 'party'; id: string; party: string[] }
   | { op: 'settled' };
@@ -116,7 +116,7 @@ export type RegionEvent =
   | { op: 'shade'; id: string }
   | { op: 'standing'; id: string }
   /** Has left a match for the place before it began. */
-  | { op: 'desert'; id: string; match: string; opponent: string; calling: Calling }
+  | { op: 'desert'; id: string; match: string; opponent: string; calling: Calling; of: Ladder }
   | {
       op: 'command';
       id: string;

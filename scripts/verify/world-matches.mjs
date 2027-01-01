@@ -47,6 +47,8 @@ function pairs(rows) {
       ids: ids.map((id) => id.slice(0, 8)),
       war: all[0].war,
       matches: all.length,
+      // For a place, where the same two count only so often a day on each ladder.
+      ranked: { own: all.filter((m) => m.ranked && !m.even).length, even: all.filter((m) => m.ranked && m.even).length },
       week,
       wins: ids.map((id) => winners.filter((w) => w === id).length),
       // Two who take turns at winning change the winner almost every time.

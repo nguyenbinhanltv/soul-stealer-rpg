@@ -10,17 +10,19 @@ export type Arms = { blade: Family; touch?: boolean; calling?: Calling };
 /** Nothing but the arms, of an offer or a flag that keeps more beside them. */
 export const bare = ({ blade, touch, calling }: Arms): Arms => ({ blade, touch, ...(calling && { calling }) });
 const order =
-  /^vs:(open|war|sub|invite|accept):(slash|crush|pierce)(?::([a-f0-9-]{1,36}))?(?::(?:(even)(?::(sword|fist|seal))?|(ranked)))?(?::(touch|desk))?$/;
+  /^vs:(open|war|sub|invite|accept):(slash|crush|pierce)(?::([a-f0-9-]{1,36}))?(?::(even|fair|ranked)(?::(sword|fist|seal))?(?::(both))?)?(?::(touch|desk))?$/;
 /** The words of a challenge are the same at the ring and in the arena. Whoever accepts says `even` only to name a class: the terms
- * are those of whoever has asked. */
+ * are those of whoever has asked. `ranked` is a match for a place at one's own strength and `fair` one with equal numbers. Whoever
+ * looks for one of them takes the other as well with `both`, and a class is only that of the matches with equal numbers. */
 export function parseOrder(arg: string) {
   const m = order.exec(arg);
-  requireRule(m, 'refusals.chooseArms');
+  // For a place at one's own strength alone there is no other class.
+  requireRule(m && !(m[4] === 'ranked' && m[5] && !m[6]), 'refusals.chooseArms');
   const arms: Arms = { blade: m[2] as Family, touch: m[7] ? m[7] === 'touch' : undefined, ...(m[5] && { calling: m[5] as Calling }) };
   return {
     what: m[1] as 'open' | 'war' | 'sub' | 'invite' | 'accept',
     who: m[3],
-    ...{ even: !!m[4], ranked: !!m[6] },
+    ...{ even: m[4] === 'even' || m[4] === 'fair', ranked: m[4] === 'fair' || m[4] === 'ranked', both: !!m[6] },
     arms,
   };
 }

@@ -3,9 +3,9 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { onTrial } from '../../server/world/ranked';
 import type { WorldStore } from '../../server/world/store';
-import { locks, perOpponent } from '../../src/world/ranks';
+import { early, locks, perOpponent } from '../../src/world/ranks';
 import { isolated } from './isolated';
-import { count, earlier, linked, match, write, type Somebody } from './ladder';
+import { codesIn, count, earlier, linked, match, round, write, type Somebody } from './ladder';
 
 const all = 'all,account',
   even = { even: true } as const;
@@ -19,16 +19,42 @@ describe.skipIf(!process.env.WORLD_TEST_DB)('the two ladders of the arena', () =
       await write(store(), fought);
       await reopen();
       await write(store(), fought);
-      expect(await points(store(), a)).toEqual([1000, 1032]);
-      expect((await store().standing(a.id, 'even')).own).toEqual({ seal: { rating: 1032, played: 1 } });
+      expect(await points(store(), a)).toEqual([1000, 1016]);
+      const { rows } = await pg.query("SELECT detail FROM world_receipt WHERE character_id=$1 AND source LIKE 'battle/%'", [a.id]);
+      expect(rows.flatMap((r) => codesIn(r.detail.said))).toEqual(['receipts.match', 'things.fairArena', 'things.won', 'receipts.rated', 'receipts.medal']);
+      expect((await store().standing(a.id, 'even')).own).toEqual({ seal: { rating: 1016, played: 1 } });
       expect(await store().ranking('all', 0, a.id)).toMatchObject({ total: 0, rows: [] });
-      expect(await store().ranking('fist', 0, a.id, undefined, 'even')).toMatchObject({ total: 1, rows: [{ name: 'Sương', rating: 968 }] });
+      expect(await store().ranking('fist', 0, a.id, undefined, 'even')).toMatchObject({ total: 1, rows: [{ name: 'Sương', rating: 984 }] });
       await write(store(), match(b, a, { callings: ['fist', 'sword'] }));
       expect([await points(store(), a), await points(store(), b)]).toEqual([
-        [968, 1032],
-        [1032, 968],
+        [968, 1016],
+        [1032, 984],
       ]);
       expect([await count(pg, 'world_rank_match'), await count(pg, 'world_rank_even_match')]).toEqual([2, 2]);
+    }, all));
+
+  it('of equal numbers ask nobody how strong they are, and count half against somebody who is new to it', () =>
+    isolated(async (store) => {
+      const [a, b, c] = await Promise.all(['Miên', 'Sương', 'Lam'].map((name) => linked(store(), name)));
+      // What both are worth outside, which the first round still shows, is not what they have fought with.
+      const apart = { ...even, might: [1900, 1000] as [number, number], rounds: [round(0, [1900, 1000]), round(0, [1900, 1000])] };
+      const points = async (who: Somebody) => (await store().standing(who.id, 'even')).rating;
+      await write(store(), match(a, b, apart));
+      expect([await points(a), await points(b)]).toEqual([1016, 984]);
+      // On the other ladder it counts, and nobody is spared for being new.
+      await write(store(), match(a, b, { ...apart, even: undefined }));
+      const own = await Promise.all([a, b].map(async ({ id }) => (await store().standing(id)).rating));
+      expect(own).toEqual([1009, 991]);
+      for (let i = 0; i < early.matches - 1; i++) await write(store(), match(a, (await linked(store(), 'Khách ' + i)), { ...even, winner: null, score: [1, 1] }));
+      expect(await store().standing(a.id, 'even')).toMatchObject({ played: early.matches });
+      const before = [await points(a), await points(c)];
+      await write(store(), match(a, c, even));
+      // Eight at most for whoever has settled, and the whole of the double for the one who is new and has met one who is not.
+      const [won, lost] = [(await points(a)) - before[0], (await points(c)) - before[1]];
+      expect([won, lost]).toEqual([expect.any(Number), expect.any(Number)]);
+      expect(won).toBeGreaterThan(5);
+      expect(won).toBeLessThanOrEqual(8);
+      expect(lost).toBeLessThanOrEqual(-28);
     }, all));
 
   it('let the same two play for each of them so many times a day', () =>
@@ -44,9 +70,9 @@ describe.skipIf(!process.env.WORLD_TEST_DB)('the two ladders of the arena', () =
       const wait = async (of: 'own' | 'even') => Math.round(((await store().standing(a.id, of)).until! - Date.now()) / 60000);
       await write(store(), match(a, b, { ...even, winner: 1, score: [0, 0], rounds: [], forfeited: a.id }));
       expect([await wait('own'), await wait('even')]).toEqual([locks[0], locks[0]]);
-      expect(await points(store(), a)).toEqual([1000, 968]);
+      expect(await points(store(), a)).toEqual([1000, 984]);
       // Before it had begun, and on the other one: the second time within a day.
-      expect(await store().desert(randomUUID(), a.id, b.id, 'sword')).toMatchObject({ rating: 1000, costs: locks[2] });
+      expect(await store().desert(randomUUID(), a.id, b.id, 'sword')).toMatchObject({ own: { rating: 1000, costs: locks[2] }, even: { rating: 984 } });
       expect([await wait('own'), await wait('even')]).toEqual([locks[1], locks[1]]);
       await store().desert(randomUUID(), b.id, a.id, 'sword', 'even');
       expect(await count(pg, 'world_rank_even_match WHERE left_it')).toBe(2);
@@ -65,7 +91,7 @@ describe.skipIf(!process.env.WORLD_TEST_DB)('the two ladders of the arena', () =
       await store().maintain();
       expect([await count(pg, 'world_rank'), await count(pg, 'world_rank_even')]).toEqual([0, 0]);
       await write(store(), match(a, b, even));
-      expect(await store().standing(a.id, 'even')).toMatchObject({ term: 1, rating: 1032, played: 1 });
+      expect(await store().standing(a.id, 'even')).toMatchObject({ term: 1, rating: 1016, played: 1 });
       expect(await store().ranking('all', 0, a.id, undefined, 'even')).toMatchObject({ term: 1, total: 2 });
     }, all));
 

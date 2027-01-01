@@ -602,7 +602,7 @@ it.skipIf(!url)('fills the accounts of a database from before without touching a
         ...all,
         world_migration: all.world_migration.filter((r) => !/"version": ([6789]|1[0-3])\b/.test(r)),
         // What of the arena needs an account opens together with them.
-        world_opening: all.world_opening.filter((r) => !/"feature": "(ranked|arena_even)"/.test(r)),
+        world_opening: all.world_opening.filter((r) => !/"feature": "(ranked|arena_even|ranked_even)"/.test(r)),
       };
     };
     // Once without the feature, once with it, and again and again: always the same.
@@ -675,8 +675,9 @@ it.skipIf(!url)('asks for accounts by name, and never by everything', () =>
     await reopen('account,all');
     expect(current().accounts).toBe(true);
     // Nobody plays for a place without an account, and nobody comes to the arena with nothing else, so these come with them.
-    for (const own of ['ranked', 'arena_even']) expect(every).not.toContain(own);
-    expect(current().flags).toEqual([...every, 'ranked', 'arena_even']);
+    const own = ['ranked', 'arena_even', 'ranked_even'];
+    for (const flag of own) expect(every).not.toContain(flag);
+    expect(current().flags).toEqual([...every, ...own]);
     await reopen(' account ');
     expect([current().accounts, current().flags]).toEqual([true, []]);
     await reopen('realm,classes');

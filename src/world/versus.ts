@@ -90,6 +90,8 @@ export type RecordBook = {
     callings?: [Calling, Calling];
     /** What a match for the place has changed, or why it has not. */
     ranked?: Verdict;
+    /** That place is one on the ladder of equal numbers. */
+    even?: true;
   }[];
   pairs: { id: string; at: number }[];
   protection: number;
@@ -152,13 +154,22 @@ export type ArenaView = {
   search?: Search;
   /** How many others are looking for one as well. */
   others?: number;
+  /** The same for each kind of match, where there are any. Whoever takes two kinds is counted in both. */
+  waiting?: Partial<Record<Kind, number>>;
   /** `set` is the own one in this round, or in the next one as chosen so far. */
   match?: Pairing & { rounds: Round[]; set: number };
   /** The last match, until the next one begins. */
   last?: Outcome;
   /** Where somebody stands who may play for a place. Missing until the server has looked it up. */
   standing?: Standing;
+  /** The same on the ladder of equal numbers. */
+  fair?: Standing;
 };
+/** What somebody can look for, by the word of the order: at one's own strength or with equal numbers, and either of them for
+ * nothing or for a place. */
+export type Kind = 'open' | 'even' | 'ranked' | 'fair';
+export const kindOf = ({ even, ranked }: { even?: boolean; ranked?: boolean }): Kind =>
+  even ? (ranked ? 'fair' : 'even') : ranked ? 'ranked' : 'open';
 export type Search = {
   since: number;
   /** Both with the plain numbers of their calling. Then it does not matter how strong anybody is. */
@@ -167,6 +178,8 @@ export type Search = {
   calling?: Calling;
   /** For a place, and so only among those who want that too. */
   ranked?: true;
+  /** Would also take a match for a place on the other ladder. */
+  both?: true;
   /** What the search goes by: that of the strongest of the own sets, because sets can be changed between two rounds. */
   might: number;
   /** By how many hundredths the stronger of two may be ahead. */
@@ -256,6 +269,7 @@ function judged({ why, from, to }: Verdict): Saying {
   if (why === 'often') return say('receipts.unratedOften', { most: perOpponent });
   return say(why === 'same' ? 'receipts.unratedSame' : why === 'unlinked' ? 'receipts.unratedUnlinked' : 'receipts.unratedClosed');
 }
+const arenaThings = { open: 'arena', even: 'evenArena', ranked: 'rankedArena', fair: 'fairArena' } as const satisfies Record<Kind, string>;
 /** `verdict` is what the match has done to the place of this one, if it was fought for that. */
 export function battleReceipt(h: Hero, id: string, b: Match, now: number, verdict?: Verdict): Saying[] {
   const book = h.journey?.record;
@@ -269,7 +283,7 @@ export function battleReceipt(h: Hero, id: string, b: Match, now: number, verdic
   const [opponent, ...others] = met.map(({ id, name }) => ({ id, name }));
   const won = b.winner === side,
     quit = b.forfeited === id || !!b.lost?.includes(id);
-  const contest = thing(b.war ? 'war' : !b.arena ? 'duel' : b.even ? 'evenArena' : verdict ? 'rankedArena' : 'arena'),
+  const contest = thing(b.war ? 'war' : !b.arena ? 'duel' : arenaThings[kindOf({ even: b.even, ranked: !!verdict })]),
     outcome = thing(quit ? 'withdrew' : b.winner === null ? 'drawn' : won ? 'won' : 'lost'),
     [mine, theirs] = [b.score[side], b.score[1 - side]];
   // In the arena what is one's own comes first: the rounds, or in a match that had only one the share that was taken. How
@@ -285,7 +299,7 @@ export function battleReceipt(h: Hero, id: string, b: Match, now: number, verdic
   book.last.unshift({
     ...{ id: b.id, opponent, ...(others.length && { others }), at: now, summary: textOf(said), said },
     ...(b.even && picksClass(h) && { callings: [side, 1 - side].map((at) => b.callings?.[at] ?? 'sword') as [Calling, Calling] }),
-    ...(verdict && { ranked: verdict }),
+    ...(verdict && { ranked: verdict, ...(b.even && { even: true as const }) }),
   });
   book.last.length = Math.min(12, book.last.length);
   book.pairs = book.pairs.filter((p) => p.at > now - 86400000);

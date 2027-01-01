@@ -260,6 +260,10 @@ Cờ `arena` trong `WORLD_FEATURES` mở Võ Đài. Đã mở trên bản công 
   - Mỗi địa chỉ mạng tạo được tối đa 20 nhân vật loại này trong một giờ, đếm lại từ đầu khi máy chủ khởi động lại. Quá mức thì trang báo thử lại sau. Nhân vật tạo bằng mã mời không bị tính.
   - **Rút lại:** bỏ tên này rồi khởi động lại. Không ai tạo mới được nữa. Ai đã có nhân vật thì vẫn đấu thường được, và trận cân bằng trở về cách tính cũ.
   - **Đừng lùi về bản phát hành cũ hơn khi cờ này đang mở.** Bản cũ không biết bảng chặn, nên người chưa có mã mời vào được Thế Giới Mở. Tắt cờ không đủ: trong lúc chạy bản cũ, hãy chấp nhận chỗ hở này hoặc đóng `arena`. Không mất dữ liệu.
+- **Đấu hạng cân bằng.** Tên `ranked_even`, đang tắt trên bản công khai, cần `arena_even` cùng mọi thứ cờ đó cần. Không cần `ranked`, nhưng hai cờ này nên mở cùng ngày để không luồng nào có bảng hạng trước. Bật thì:
+  - Trận cân bằng có hạng riêng, ghi vào `world_rank_even` và `world_rank_even_match`. Điểm hai luồng không bao giờ đổi lẫn nhau. Rời trận thì bị khóa ở **cả hai** luồng. Mức 210 tro mỗi ngày cũng dùng chung.
+  - Khi `ranked` hoặc `ranked_even` mở, mỗi trình duyệt của người đã đăng nhập nhận cookie `hk_browser`, một số ngẫu nhiên dùng 90 ngày và ở lại sau khi đăng xuất. CSDL chỉ giữ bản băm trong `world_browser`, xóa sau 90 ngày không dùng hoặc khi xóa nhân vật. Hai tài khoản từng mở trong cùng một trình duyệt thì trận giữa họ không tính điểm. Người nhà dùng chung một máy cũng vậy.
+  - **Rút lại:** bỏ tên này rồi khởi động lại. Điểm ở lại trong bảng, không ai tìm được trận hạng cân bằng nữa. Trận cân bằng thường vẫn chạy.
 - **Tên xấu.** Người vận hành đổi tên được mà không cần khởi động lại. Lệnh đầu chỉ xem, ghi tám ký tự của từng người trùng tên. Lệnh sau mới đổi:
 
   ```sh

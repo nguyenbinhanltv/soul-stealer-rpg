@@ -10,6 +10,8 @@ export type Wait = {
   even: boolean;
   /** For a place in the ranking, and so only against somebody who wants that too. */
   ranked?: true;
+  /** Takes a match of the other kind too, with equal numbers or without. */
+  both?: true;
   /** Who is in the same party at this moment, and so never the stranger that is looked for. */
   party: string[];
   /** Whom this one did not want, or who did not want them. Until the end of this search they are not brought together again. */
@@ -23,6 +25,8 @@ export type Wait = {
 /** What the queue has to know about somebody at this moment. */
 export type Seeker = {
   rating: number;
+  /** The same on the ladder of equal numbers. */
+  fair: number;
   might: number;
   /** Has a connection. Without one nobody is matched, and after a while they are not looking any more. */
   session: boolean;
@@ -42,6 +46,15 @@ export const reach = ({ since }: Pick<Wait, 'since'>, t: number) =>
   t - since >= searching.widens * HZ ? searching.far : searching.near;
 const gap = (a: number, b: number) => (100 * Math.abs(a - b)) / Math.min(a, b);
 
+/** Whether two who look would fight with equal numbers: as both want it, or as the one does who takes only that. Where both take
+ * either it goes by who has waited longer. Nothing if it is never a match. */
+export function evenFor(x: Wait, y: Wait): boolean | undefined {
+  if (x.ranked !== y.ranked) return;
+  if (x.even === y.even) return x.even;
+  if (x.both && y.both) return (y.since < x.since ? y : x).even;
+  return x.both ? y.even : y.both ? x.even : undefined;
+}
+
 /** Who looks for an opponent in the arena, and who is brought together. It only decides. The arena begins the matches, and
  * whoever begins one is taken out of here. */
 export class Queue {
@@ -52,7 +65,7 @@ export class Queue {
     private readonly look: (id: string) => Seeker | undefined,
     private readonly fits: (a: string, b: string) => boolean,
   ) {}
-  seek(id: string, wait: Pick<Wait, 'arms' | 'even' | 'ranked' | 'party'>, t: number) {
+  seek(id: string, wait: Pick<Wait, 'arms' | 'even' | 'ranked' | 'both' | 'party'>, t: number) {
     this.stop(id);
     this.waits.set(id, { ...wait, since: t, refused: new Set(), missed: new Map() });
   }
@@ -99,8 +112,7 @@ export class Queue {
     const x = this.waits.get(a)!,
       y = this.waits.get(b)!;
     return (
-      x.even === y.even &&
-      x.ranked === y.ranked &&
+      evenFor(x, y) !== undefined &&
       !x.refused.has(b) &&
       !y.refused.has(a) &&
       !x.party.includes(b) &&
@@ -148,8 +160,9 @@ export class Queue {
       for (let i = from; i < seekers.length; i++) {
         const b = seekers[i];
         if (taken.has(b.id)) continue;
-        const apart = a.wait.even ? 0 : gap(a.might, b.might),
-          far = Math.abs(a.rating - b.rating);
+        const even = evenFor(a.wait, b.wait),
+          apart = even ? 0 : gap(a.might, b.might),
+          far = even ? Math.abs(a.fair - b.fair) : Math.abs(a.rating - b.rating);
         if (far > rated || (far === rated && apart >= near) || !open(b, apart) || !this.suits(a.id, b.id)) continue;
         [best, rated, near] = [b, far, apart];
       }

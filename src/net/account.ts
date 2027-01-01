@@ -75,6 +75,8 @@ export type Session = {
   arenaOnly?: boolean;
   /** Where the fighter here stands in it. Missing while there is no playing for a place. */
   ranked?: Standing;
+  /** The same on the ladder of equal numbers. */
+  fair?: Standing;
   /** The boards of the open world are open, and beside that of the realms there is one for each of these dungeons. */
   boards?: Dungeon[];
   /** Whoever is signed in where the server keeps the Tower: the mark of the account (`TowerView`), and the farthest run in it. */
