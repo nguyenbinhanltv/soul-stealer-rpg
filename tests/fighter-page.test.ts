@@ -2,7 +2,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readCalling, writeCalling } from '../src/engine/calling';
 import { HANDS, codesOf, keymapOf, TOWER } from '../src/engine/commands';
-import { canEnd, craftIn, isResting, skillsIn } from '../src/engine/fighters';
+import { canEnd, craftIn, refusalOf, skillsIn } from '../src/engine/fighters';
 import { InputController, type InputHandlers } from '../src/engine/input';
 import { ReplayIndex } from '../src/engine/replayIndex';
 import { DEFAULTS, flags } from '../src/flags';
@@ -96,7 +96,7 @@ describe('what his buttons say', () => {
     const { state } = new Field();
     expect(craftIn(state)).toBeNull();
     expect(skillsIn(state, null)).toEqual([]);
-    expect(isResting(state, 'q')).toBe(false);
+    expect(refusalOf(state, 'q')).toBeNull();
   });
 
   it('is what each of them still rests or lacks', () => {
@@ -106,7 +106,7 @@ describe('what his buttons say', () => {
     field.dummy('husk', 0, 3);
     field.tap({ thrust: true });
     field.run(FIST.rush.lasts * TICK);
-    expect(isResting(field.state, 'q')).toBe(true);
+    expect(refusalOf(field.state, 'q')).toBe('rest');
     expect(told()).toMatchObject({ q: ['rush', false, undefined], f: ['chain_thrust', true, undefined] });
     field.state.fist!.blows = FIST.full;
     expect(told()).toMatchObject({ r: ['quake', true, undefined] });
