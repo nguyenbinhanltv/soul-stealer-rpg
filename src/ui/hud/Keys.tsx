@@ -15,7 +15,7 @@ import { useHud, type GameCommands } from '../store';
 import type { TouchInput } from '../touch/TouchControls';
 import { useVoice } from '../voice';
 import { dashOf, VOLLEYS } from './Arsenal';
-import { SkillKeys, useBlow, useLook } from './Skills';
+import { Refusal, SkillKeys, useBlow, useLook } from './Skills';
 
 /** Outside runs fervor, with a notch from where on the wheel turns; inside sword intent, in the colour of souls. */
 export function Rings() {
@@ -178,6 +178,7 @@ export function Keys({ input }: { input: TouchInput }) {
           {flags.keys && <Thrust input={input} />}
           <Volley input={input} />
           <Wheel input={input} />
+          <Refusal touch={false} />
         </>
       )}
     </nav>

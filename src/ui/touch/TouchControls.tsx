@@ -7,7 +7,7 @@ import { useT } from '../../i18n/useT';
 import type { Slot } from '../../slots';
 import { VOLLEYS } from '../hud/Arsenal';
 import { Rings, ThrustRest, VolleyRest } from '../hud/Keys';
-import { SkillThumbs, useBlow, useLook } from '../hud/Skills';
+import { Refusal, SkillThumbs, useBlow, useLook } from '../hud/Skills';
 import { Icon, type IconName } from '../parts/icons';
 import { Lords } from '../parts/Lords';
 import { hold } from '../parts/tap';
@@ -187,7 +187,7 @@ export function TouchControls({ input }: { input: TouchInput }) {
         <SlashButton input={input} />
         {!look && <VolleyButton input={input} />}
         {!look && flags.keys && <ThrustButton input={input} />}
-        {look && <SkillThumbs input={input} brushed={flags.hub} />}
+        {look ? <SkillThumbs input={input} brushed={flags.hub} /> : flags.hub && <Refusal touch />}
         <DashButton input={input} />
       </div>
     </div>
