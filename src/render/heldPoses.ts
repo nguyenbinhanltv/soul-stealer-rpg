@@ -18,6 +18,8 @@ export const HELD: Partial<Record<Calling, Record<string, Held>>> = {
   seal: {
     slash_1: held(8, 4, 2, 3, 4), slash_2: held(8, 4, 2, 3, 4), slash_3: held(11, 6, 3, 4, 8), thrust: held(11, 6, 2, 4, 4), whirl: held(11, 7, 2, 3, 6),
     inscribe: held(24, 19, 3, 4, 3), unseal: held(14, 10, 4, 3, 11),
+    // Until the last stroke of the drum she goes with it. Then it is quiet, and so is she.
+    grand: held(32, 23, 4, 4, 10, 21),
   },
 };
 /** Nobody stands as still as a stone: so many frames of the clip go by meanwhile. */

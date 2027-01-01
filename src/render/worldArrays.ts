@@ -190,6 +190,7 @@ export class CarvedHand extends Layers {
       return;
     }
     if (skill === 'grand') {
+      this.shine?.grand(e, stage, now);
       if (stage !== seals.grand.strikes) return;
       // All of the stones go home at once, and a ring runs through the air itself, out of the array and over everybody.
       this.known.field.gives?.('ring', e, e, 1, 0);

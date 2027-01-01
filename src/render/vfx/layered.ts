@@ -18,6 +18,7 @@ import type { RenderContext, SceneSystem } from '../contracts';
 import { WorldBlows, type Told as Swing } from '../worldBlows';
 import { WorldDepths } from '../worldDepths';
 import { frames, Glare, LOOKS, type Kit as Pieces } from '../worldLayers';
+import type { Shine } from '../worldShine';
 import type { Field } from '../worldSword';
 import { Arcs } from './arcs';
 import type { Strip } from './cuts';
@@ -108,6 +109,8 @@ export const bendsOf = ({ lens }: Pick<RenderContext, 'lens'>): Pick<Field, 'hus
 export class Layered {
   readonly blows: WorldBlows;
   readonly depths: WorldDepths;
+  /** What his calling has of light, see worldShine.ts. */
+  readonly shine?: Shine;
   /** The blow that is on its way, until it is told of. */
   private slash?: Event<'slash'> & { lands: number; blow: Blow };
   private contact = -1;
@@ -116,18 +119,21 @@ export class Layered {
   /** They are reported before the blow that they come from, so they wait until everything of a frame has been told. */
   private readonly hits: Event<'hit'>[] = [];
 
-  /** `meets`: how far a blow really goes that ends on the first one in its way. */
+  /** `meets`: how far a blow really goes that ends on the first one in its way. `Lit`: with the flag `shine`, brought along by the code of a
+   * calling, so that nobody else has to fetch it. */
   constructor(
     private readonly kit: Kit,
     private readonly pieces: Pieces,
     light: { readonly flash: number },
     field: Field,
     private readonly meets = (_sim: Readonly<SimState>, _at: Point, _facing: number, blow: Blow) => blow.range,
+    Lit?: typeof Shine,
   ) {
     const { ctx } = kit;
     const glare = new Glare();
-    this.blows = new WorldBlows(pieces, light, ctx, { field }, glare);
-    this.depths = new WorldDepths(pieces, light, ctx, { field }, glare);
+    const shine = (this.shine = Lit && new Lit(pieces, light, ctx, { field }, glare));
+    this.blows = new WorldBlows(pieces, light, ctx, { field, shine }, glare);
+    this.depths = new WorldDepths(pieces, light, ctx, { field, shine }, glare);
   }
 
   /** Every event goes through here first. */
@@ -145,6 +151,7 @@ export class Layered {
       this.by.clear();
       this.blows.clear();
       this.depths.clear();
+      this.shine?.clear();
       this.kit.ctx.lens?.clear();
     }
   }
@@ -191,8 +198,9 @@ export class Layered {
   /** After everything of this frame has been told. */
   land(): void {
     const { by, hits, kit, pieces } = this;
-    if (!hits.length) return;
     const { now } = pieces;
+    this.shine?.draw(now);
+    if (!hits.length) return;
     const { root } = kit.ctx.anchors;
     const struck = new Map<Told | undefined, number>();
     hits.sort((a, b) => distance(a, root) - distance(b, root));
