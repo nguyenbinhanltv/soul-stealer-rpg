@@ -7,6 +7,7 @@ import { effectsOf, ofCalling } from '../callings';
 import { createArts } from './arts';
 import { createBars } from './bars';
 import { createBeacon } from './beacon';
+import { createBeckons } from './beckons';
 import { createBell } from './bell';
 import { createBeyond } from './beyond';
 import { createBolts } from './bolts';
@@ -30,6 +31,7 @@ import { createLunge } from './lunge';
 import { createLightning } from './lightning';
 import { createLockOn } from './lockon';
 import { createMoonlit } from './moonlit';
+import { createSwells } from './swells';
 import { createWinded } from './winded';
 import { createLotuses } from './lotuses';
 import { createMotions } from './motions';
@@ -71,6 +73,7 @@ export function createVfxSystems(ctx: RenderContext) {
     createOpening(kit),
     createSchoolMarks(kit),
     createTelegraphs(kit),
+    ...(flags.swells ? [createSwells(kit)] : []),
     createLockOn(kit),
     ...(flags.winded ? [createWinded(kit)] : []),
     ...(flags.moonlit ? [createMoonlit(kit)] : []),
@@ -134,6 +137,7 @@ export function createVfxSystems(ctx: RenderContext) {
     createBars(kit),
     createNumbers(kit),
     createBeyond(kit),
+    ...(flags.beckons ? [createBeckons(kit)] : []),
     ...effectsOf(kit),
     createClosing(kit),
   ];

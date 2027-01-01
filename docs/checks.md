@@ -403,6 +403,29 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 | In the real page, for each calling and in both languages: three levels of two blessings are taken, each does what its label has said, and his page says what they have come to | `node scripts/verify/tower-amounts.mjs`, and with `--try=-amounts` that the switch takes all of it away |
 | The words and the numbers have their place over three lotuses, at a first level as well, at five sizes | `node scripts/verify/tower-pairs.mjs` |
 
+**`heat`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| What his page says of his fervor is what the rules make of it, for each calling | `tests/heat.test.ts` |
+| One ring for every calling, on a desk and under two thumbs, which screen readers are told of once. He is told once in a run what it is | `tests/heat.test.ts` |
+| In the real page, for each calling: it goes up with the souls of a crowd and down at rest, always within a hundredth of the rules | `node scripts/verify/tower-heat.mjs`, and with `--try=-heat` that the switch takes all of it away |
+**`swells`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| Every ring that a brute, a toad, a warden, a giant or a dragon sends was told of, from the right place and as far as it then runs, and none is told of that does not come | `tests/swells.test.ts` |
+| The hop of a warden, a brute before floor 6 and all other blows of theirs say nothing | `tests/swells.test.ts` |
+| In the real page, for each calling and in both languages: the line stands around the sign and stays until the ring has come there, and the note comes once | `node scripts/verify/tower-swells.mjs`, and with `--try=-swells` that the switch takes all of it away |
+
+**`beckons`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| A sign stands for the bell and for the closest lantern of the boat only while they are out of the picture and worth going to | `tests/beckons.test.ts` |
+| It stands inside the picture on the right side, and a lane further in where an arrow points that way | `tests/beckons.test.ts` |
+| In the real page, for each calling: it is there, goes when the bell comes into the picture, and steps back before a blow | `node scripts/verify/tower-beckons.mjs`, with `--try=-beckons` as well |
+
 **`layers`**
 
 | What has to hold | What shows it |

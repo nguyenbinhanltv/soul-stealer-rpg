@@ -47,7 +47,8 @@ function Gauges() {
   return (
     <div className="sr-only">
       <Meter label={t('fight.edge')} value={edge} text={edge === 1 ? t('fight.full') : percent(edge)} />
-      <Meter label={t('glossary.fervor')} value={fervor} text={percent(fervor)} />
+      {/* Otherwise it stands beside his health, for every calling. */}
+      {!flags.heat && <Meter label={t('glossary.fervor')} value={fervor} text={percent(fervor)} />}
       <Meter label={t('glossary.intent')} value={intent} text={intent === 1 ? t('fight.full') : percent(intent)} />
     </div>
   );

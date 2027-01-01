@@ -4,6 +4,7 @@ import { flags } from '../../flags';
 import { useT } from '../../i18n/useT';
 import { rankAt, rankIn } from '../format';
 import { ActionHint, KeyHint } from '../parts/Button';
+import { Heat } from '../parts/Heat';
 import { Icon } from '../parts/icons';
 import { tap } from '../parts/tap';
 import { Coin, Vital } from '../parts/Vital';
@@ -98,9 +99,12 @@ export function Self({ game, touch }: SelfProps) {
         label={t('fight.ronin')}
         low={hp < max * LOW_HEALTH}
         coin={
-          <button type="button" className="rank__name" title={title} aria-label={t('hub.character') + ' · ' + title} {...tap(() => game.enterGroup('character'))}>
-            <Coin face={face} />
-          </button>
+          <>
+            <button type="button" className="rank__name" title={title} aria-label={t('hub.character') + ' · ' + title} {...tap(() => game.enterGroup('character'))}>
+              <Coin face={face} />
+            </button>
+            {flags.heat && <Heat />}
+          </>
         }
         seals={<Auto game={game} touch={touch} />}
         health={{
