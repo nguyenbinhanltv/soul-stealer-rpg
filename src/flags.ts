@@ -93,6 +93,9 @@ export const DEFAULTS = {
   refusals: true,
   /** In the open world the ground is turf with an edge of ink, bare soil, and trails that are seen as trails. It needs `scenery`. */
   terrain: true,
+  /** The floor of the arena has a border of pale stone that is seen from afar, signs cut into it, and the light of the moon between the two
+   * who fight. It needs `scenery`. */
+  ring: true,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;

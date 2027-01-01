@@ -1,10 +1,11 @@
 /** Where the matches of the arena are held and where one waits for them: a round floor of stone in the middle of a frozen
  * water at night. It is as wide as the ring, so its rim is the border. */
 import * as T from 'three';
+import { flags } from '../../flags';
 import { ringCenter, ringRadius } from '../../world/versus';
 import { offset, pt, type Point } from '../../world/shore';
 import { LAYER_REFLECT, type QualitySettings } from '../contracts';
-import { WATER_LEVEL } from '../environment';
+import { LANTERN_LIGHTS, WATER_LEVEL } from '../environment';
 import type { Shore } from '../shore';
 import type { Shot } from '../shot';
 import { rng, tau } from '../shore/ground';
@@ -13,7 +14,8 @@ import { Land } from '../shore/land';
 import { Surfaces } from '../shore/surfaces';
 import { stylize } from '../stylized';
 import { createPond, type PondContext } from '../world/water';
-import { banner, frozen } from './shapes';
+import { carve } from './floor';
+import { banner, bed, frozen } from './shapes';
 
 /** What the view asks of whatever lies under a fight. */
 export type Place = Pick<
@@ -32,6 +34,11 @@ const FAR = { lamps: 14.7, poles: 17, gate: 20, bell: 19.4 };
 const STONE = 0x9aa7ba;
 /** The haze there, per metre. In the air of the lake the dark of the stone and of the clothes becomes the same grey. */
 export const AIR = 0.01;
+/**
+ * A light of the stage that stays between the two who fight, a little behind them as the camera sees it: the moon, with some of the
+ * warmth of the lamps around. The cold stone takes little of it, so they stand out without a change to what they are made of.
+ */
+const MOON = { high: 3.6, back: 1.7, reach: 10, power: 1.7, floor: 0.06, warm: 0.5, follows: 3.2 };
 /** From where one looks at whoever has just fought here: near and low, with the gate and the bell behind him. */
 export const ENDED: Shot = { distance: 11, pitch: 0.24, yaw: 0, lift: 1.7, aside: 0, fov: 32 };
 
@@ -47,6 +54,9 @@ export class ArenaStage implements Place {
   private readonly view = new T.Frustum();
   private readonly lens = new T.Matrix4();
   private elapsed = 0;
+  /** Where the light of the stage is, and where it is going. */
+  private readonly moon = pt(ringCenter.x, ringCenter.z);
+  private readonly middle = pt(ringCenter.x, ringCenter.z);
   constructor(
     private readonly context: PondContext,
     glow: T.Texture,
@@ -84,8 +94,17 @@ export class ArenaStage implements Place {
     const { env } = this.context,
       floor = this.surfaces.prop('diorama', 'ground'),
       stone = this.keep(new T.MeshStandardMaterial({ color: STONE, vertexColors: true, roughness: 0.86 }));
-    this.surfaces.wear(floor, stylize(stone, env, { rim: 0.25, detail: 0.75, grain: 'stone', wet: true }), true);
+    stylize(stone, env, { rim: 0.25, detail: 0.75, grain: 'stone', wet: true, lamp: this.cut ? MOON.floor : 1 });
+    if (this.cut) carve(stone);
+    this.surfaces.wear(floor, stone, true);
     this.land.add(floor, ringCenter, 0, SIZE);
+    if (!this.cut) return;
+    // What the outer stones lie on. Between them one would see the bright ice otherwise.
+    const ground = new T.Mesh(this.keep(bed(ringRadius)), stone);
+    ground.name = 'ground';
+    ground.receiveShadow = true;
+    ground.position.set(ringCenter.x, WATER_LEVEL + 0.02, ringCenter.z);
+    this.root.add(ground);
   }
   /** What stands around it. */
   private raise() {
@@ -128,6 +147,14 @@ export class ArenaStage implements Place {
   set apart(apart: boolean) {
     this.land.copies.apart = apart;
   }
+  /** Whether the floor is cut and lit as it is now. */
+  private get cut() {
+    return flags.ring && !!this.context.env.season;
+  }
+  /** The place between the two who fight, which the camera looks at too. */
+  aim(middle: Point) {
+    Object.assign(this.middle, { x: middle.x, z: middle.z });
+  }
   lent() {
     return undefined;
   }
@@ -139,6 +166,15 @@ export class ArenaStage implements Place {
     this.surfaces.kindle(env.palette);
     this.land.update(p, camera, false);
     this.lamps.update(p, [], env, (this.elapsed += dt));
+    if (!this.cut) return;
+    const near = 1 - Math.exp(-MOON.follows * dt),
+      { uLightPosition, uLightColor } = env.uniforms,
+      // The place of the last lamp, which stands in the south, behind whoever looks.
+      slot = LANTERN_LIGHTS - 1;
+    this.moon.x += (this.middle.x - this.moon.x) * near;
+    this.moon.z += (this.middle.z - this.moon.z) * near;
+    uLightPosition.value[slot].set(this.moon.x, MOON.high, this.moon.z - MOON.back, MOON.reach);
+    uLightColor.value[slot].copy(env.palette.key).lerp(env.palette.lantern, MOON.warm).multiplyScalar(MOON.power * env.palette.keyIntensity);
   }
   splash() {
     // It is frozen.

@@ -37,6 +37,13 @@ export function frozen(radius: number, sides = 72) {
   return sheet;
 }
 
+/** A flat ring under the joints of the outer stones, as dark as the depth of a joint. */
+export function bed(radius: number) {
+  const ring = new T.RingGeometry(radius * 0.7, radius + 0.16, 96, 1).rotateX(-Math.PI / 2),
+    dark = new Float32Array(ring.getAttribute('position').count * 3).fill(0.21);
+  return ring.setAttribute('color', new T.BufferAttribute(dark, 3));
+}
+
 const timber = 0x33262a,
   dark = 0x1d1a22,
   bronze = 0x8d6c3e;

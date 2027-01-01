@@ -1,9 +1,10 @@
 import * as T from 'three';
 import { expect, it, vi } from 'vitest';
-import { banner, frozen } from '../../src/render/arena/shapes';
+import { CUT } from '../../src/render/arena/floor';
+import { banner, bed, frozen } from '../../src/render/arena/shapes';
 import { ArenaStage } from '../../src/render/arena/stage';
 import { LAYER_REFLECT, type AssetName } from '../../src/render/contracts';
-import { Environment, WATER_LEVEL } from '../../src/render/environment';
+import { Environment, LANTERN_LIGHTS, WATER_LEVEL } from '../../src/render/environment';
 import { KeptShadow, LAYER_KEPT } from '../../src/render/keptShadow';
 import { Copies } from '../../src/render/shore/copies';
 import type { PondContext } from '../../src/render/world/water';
@@ -159,4 +160,35 @@ it('hangs a cloth that is still at the pole and moves at its end', () => {
   expect(rows.at(-1)![1]).toBe(1);
   pole.computeBoundingBox();
   expect(pole.boundingBox!.max.y).toBeGreaterThan(rows[0][0]);
+});
+
+it('has its border within the ring, on a bed between the ice and the stones', () => {
+  const [from, to] = CUT.band;
+  // Whoever is held stands on the band, and not past it.
+  expect(from).toBeGreaterThan(ringRadius - 1);
+  expect(to).toBeLessThan(ringRadius);
+  const under = bed(ringRadius);
+  under.computeBoundingBox();
+  expect(under.boundingBox!.max.x).toBeLessThan(ringRadius + 0.3);
+  // It faces up, or nobody would see it.
+  expect(under.getAttribute('normal').getY(0)).toBeCloseTo(1);
+  under.dispose();
+});
+
+it('lets the light of the stage follow the middle between the two, without a jump', () => {
+  const made = stage(),
+    { env } = made['context'],
+    slot = env.uniforms.uLightPosition.value[LANTERN_LIGHTS - 1],
+    step = () => made.update(ringCenter, undefined, 1 / 60, false, new T.Vector3());
+  step();
+  const before = slot.x;
+  expect(before).toBeCloseTo(ringCenter.x);
+  made.aim(pt(ringCenter.x + 8, ringCenter.z));
+  step();
+  expect(slot.x - before).toBeGreaterThan(0);
+  expect(slot.x - before).toBeLessThan(0.6);
+  for (let i = 0; i < 240; i++) step();
+  expect(slot.x).toBeCloseTo(ringCenter.x + 8, 1);
+  expect(env.uniforms.uLightColor.value[LANTERN_LIGHTS - 1].r).toBeGreaterThan(0);
+  made.dispose();
 });

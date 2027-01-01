@@ -72,9 +72,9 @@ Một sàn đá tròn bán kính 12 m trên mặt hồ đóng băng ban đêm. M
 
 | Mã | Hạng mục | Khối | Liệu | Sáng | Đọc | Máy | TB gốc | TB nay |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| A1 | Mặt sàn | 7 | 6 | 5 | 7,5 | 9 | 6,9 | 6,9 |
-| A2 | Vành ranh giới | 5 | 5,5 | 5 | 5 | 9 | 5,9 | 5,9 |
-| A3 | Ánh sáng cho hai đấu thủ | 5 | 6 | 4,5 | 6 | 9 | 6,1 | 6,1 |
+| A1 | Mặt sàn | 7 | 6 | 5 | 7,5 | 9 | 6,9 | 8,0 |
+| A2 | Vành ranh giới | 5 | 5,5 | 5 | 5 | 9 | 5,9 | **8,6** |
+| A3 | Ánh sáng cho hai đấu thủ | 5 | 6 | 4,5 | 6 | 9 | 6,1 | 8,0 |
 | A4 | Cảnh quanh sàn: cổng, chuông, cờ, đèn | 8 | 7,5 | 7 | 8 | 8,5 | 7,8 | 7,8 |
 | A5 | Vết chém, vết nứt còn lại trên sàn | | | | | | chưa chấm | chưa chấm |
 
@@ -94,7 +94,7 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 Điểm thấp và ảnh hưởng nhiều đến lúc chơi thì đứng trước, xen kẽ ba chế độ.
 
 1. ~~W1 và W2: mặt đất, đường mòn.~~ Xong ở vòng 1.
-2. A1 và A2: mặt sàn và vành Lôi Đài.
+2. ~~A2: vành Lôi Đài.~~ Xong ở vòng 2. A1 còn 8,0, làm tiếp cùng A3.
 3. T2: nước và độ sâu của hồ.
 4. W5: cầu băng, bờ hồ.
 5. A3: ánh sáng cho hai đấu thủ, lấy từ sân chứ không sửa chất liệu nhân vật.
@@ -115,7 +115,8 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 | Vòng | Chế độ, hạng mục | Trước → sau | Commit |
 | --- | --- | --- | --- |
 | 0 | Kiểm kê, thang điểm, bộ chụp `scripts/verify/map-gfx.mjs` | mốc gốc | cùng commit với vòng 1 |
-| 1 | Thế Giới Mở: mặt đất và đường mòn (W1, W2), kéo theo W4 | W1 6,0 → 8,5 · W2 4,7 → 8,6 · W4 6,0 → 8,1 | `feat(map-gfx): turf and trails…` |
+| 1 | Thế Giới Mở: mặt đất và đường mòn (W1, W2), kéo theo W4 | W1 6,0 → 8,5 · W2 4,7 → 8,6 · W4 6,0 → 8,1 | `0af4b592` |
+| 2 | Lôi Đài: vành ranh giới (A2), kéo theo A1 và A3 | A2 5,9 → 8,6 · A1 6,9 → 8,0 · A3 6,1 → 8,0 | `feat(map-gfx): a border…` |
 
 ### Vòng 0 · mốc gốc
 
@@ -136,6 +137,19 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 - **Kiểm tra:** typecheck, assets:check, build đạt. Chạy trọn bộ test lúc máy bận 100 %: 32 bài hỏng. Một lỗi thật (chưa khai `terrain` trong `tests/flags.test.ts`), hai bài của `tests/switches.test.ts` vướng lúc tôi đang sửa công tắc, số còn lại hết giờ 5 giây hoặc hỏng theo. Chạy lại riêng 14 file đó thì đạt hết, 8 file trong số đó với hạn 40 giây. `verify:web`: 7 mục hỏng lúc máy bận, chạy lại riêng với `--patience 4` thì đạt hết.
 - **Lỗi có sẵn, không do vòng này:** `world-memory.mjs` dừng ở dòng 92 (người chơi khác rời đi mà card không nhả đủ 40 MB). Bản gốc `deb17f5c` cũng dừng đúng ở đó. Các ngân sách trước dòng đó đều đạt.
 - **Chưa kiểm tra:** Apple Silicon, điện thoại thật.
+
+### Vòng 2 · vành ranh giới của Lôi Đài
+
+- **Yếu ở đâu:** mép sàn là mấy phiến đá xám lẫn vào băng, chạy tới nơi mới biết là hết sàn. Khe giữa các phiến ngoài để lộ băng trắng, nhìn như vệt chiêu. Hai đấu thủ chìm vào đá.
+- **Tìm hiểu:** sàn và cảnh quanh sàn phải khác nhau rõ về độ sáng ([80.lv về Lawbreakers](https://80.lv/articles/key-factors-in-environment-design-of-lawbreakers/)); chi tiết trên sàn sáng ngang đấu thủ thì gây rối ([diễn đàn Ultra Combo](https://forums.ultra-combo.com/t/i-think-the-lighting-isnt-enough-to-keep-this-game-from-being-visually-confusing/8135)).
+- **Làm gì:** vành đá nhạt khắc hồi văn, tám quẻ ở tám hướng, hai đường đồng. Trong vành để trơn, rêu xanh chìm thành vệt tối. Khe đá ngoài có nền tối. Một ánh đèn của sân đi theo khoảng giữa hai đấu thủ; chất liệu nhân vật không đổi.
+- **Đã thử rồi bỏ:** quẻ khắc giữa sàn và sương giá loang (rối); sàn tối hẳn ra mép (vòng mực của trận pháp bị chìm); hai nửa âm dương (gần như không thấy, lại làm ánh chiêu kém đi).
+- **File:** `src/render/arena/floor.ts` (mới), `stage.ts`, `shapes.ts`, `worldView.ts`; công tắc `ring`; `tests/world/arenaStage.test.ts`; cảnh `arena-fight`, `arena-quiet` trong bộ chụp.
+- **Điểm** (khối, liệu, sáng, đọc, máy): A2 8,5 / 8,5 / 8 / 9 / 9. A1 8 / 7,5 / 7,5 / 8 / 9. A3 7,5 / 7,5 / 8 / 8 / 9.
+- **Chiêu trên nền sàn** (ΔE, hai lần chụp lệch nhau 0,3): vết mực giữa sàn 13,3 → 14,4, ở mép 20,0 → 21,8. Ánh chiêu giữa sàn 38,0 → 36,8, ở mép 37,8 → 36,4, tức kém đi khoảng 3 %.
+- **Số:** thêm 2 lệnh vẽ, không thêm MB. Mức cao 1920×1080, đo xen kẽ với bản gốc (mới / gốc, ms): đứng ở mép P50 7,0 / 7,2, P95 9,4 / 10,1; đang ra chiêu P50 6,5 / 6,4, P95 7,9 / 8,0. Mức vừa 158 MB, mức thấp 49 MB, đều như trước.
+
+- **Kiểm tra:** build, `assets:check`, typecheck, toàn bộ test, `verify:web`, `world-arena` đều qua. Trong `verify:web` hai phần `iaido` và `forms` báo lỗi khi máy bận; chạy riêng thì đạt. `world-memory` dừng ở dòng 92 như bản gốc `deb17f5c`, lỗi có từ trước vòng lặp này. Kho không có lệnh lint.
 
 ## Cách đo lại
 

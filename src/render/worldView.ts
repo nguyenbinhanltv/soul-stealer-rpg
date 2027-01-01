@@ -1047,6 +1047,7 @@ export class WorldView {
       this.camera.updateProjectionMatrix();
     }
     this.camera.updateMatrixWorld();
+    if (this.map instanceof ArenaStage) this.map.aim(this.look);
     this.map.update(p, frame, dt, !!link.hero?.owned.includes('shrine'), this.camera.position, link.hero);
     const palette = this.cast.env.palette;
     // The giant stands farther off than anybody else, and has to be seen.

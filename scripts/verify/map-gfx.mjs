@@ -74,6 +74,12 @@ const world = {
   arena: lake(near(ringCenter, -2.5, 0), { arena: true }),
   'arena-rim': lake(near(ringCenter, -9.5, -5), { arena: true }),
   'arena-south': lake(near(ringCenter, 0, 9), { arena: true }),
+  // Both of them in the middle of their skills: what the floor has to carry at its fullest.
+  'arena-fight': lake(near(ringCenter, -2.5, 1), { arena: true, blows: true }),
+  'arena-fight-rim': lake(near(ringCenter, 4.5, 7.5), { arena: true, blows: true }),
+  // The same two places without a skill, so that one can tell what the skills change.
+  'arena-quiet': lake(near(ringCenter, -2.5, 1), { arena: true }),
+  'arena-quiet-rim': lake(near(ringCenter, 4.5, 7.5), { arena: true }),
 };
 
 /** What is counted in a page: every call that draws, in the whole of a frame. */
@@ -170,7 +176,7 @@ const inTower = async ({ season, from, omen = null, at, fight, blend, wave, titl
   }
 };
 
-const inWorld = async ({ area, at, arena = false, winter = false, foes = false, warn = false }) => {
+const inWorld = async ({ area, at, arena = false, winter = false, foes = false, warn = false, blows = false }) => {
   const view = window.__HON_KIEM__.world;
   if (!window.really) {
     const draw = view.draw.bind(view);
@@ -202,6 +208,9 @@ const inWorld = async ({ area, at, arena = false, winter = false, foes = false, 
   }
   const staged = Object.assign(Object.create(link), { frame, actors });
   Object.defineProperty(staged, 'staged', { value: false });
+  // Sparks and threads are thrown by chance. Both builds get the same chance.
+  let seed = 4321;
+  Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   view.resume(staged);
   view.restart();
   const step = () => {
@@ -213,7 +222,20 @@ const inWorld = async ({ area, at, arena = false, winter = false, foes = false, 
   };
   view.eye.set(at.x, 0, at.z);
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+  const him = { x: at.x + 5, z: at.z - 0.4 };
+  const says = !blows ? {} : {
+    60: [],
+    96: [{ type: 'cast', by: 'seal', x: him.x, z: him.z, to: { x: at.x + 1.6, z: at.z + 1.6 }, remote: true, hostile: true, family: 'pierce' }],
+    128: [{ type: 'pulse', by: 'seal', x: at.x + 1.6, z: at.z + 1.6, remote: true, hostile: true, family: 'pierce', radius: 3 }],
+    134: [{ type: 'rush', by: 'fist', x: him.x, z: him.z, to: { x: at.x + 2, z: at.z }, remote: true, hostile: true }],
+    138: [{ type: 'swing', x: at.x, z: at.z, to: him, amount: 3 }],
+    141: [{ type: 'cast', x: at.x, z: at.z, to: him, family: 'slash' }],
+    144: [{ type: 'parry', x: at.x + 1.4, z: at.z }, { type: 'hit', x: him.x, z: him.z, amount: 12 }],
+  };
   for (let i = 0; i < 150; i++) {
+    frame.events = says[i] ?? [];
+    if (i === 90) seed = 99;
+    if (says[i]) Object.getPrototypeOf(view).receive.call(view, frame, mine, [...actors.values()]);
     step();
     // A new season takes three seconds to arrive, and nothing here waits for it.
     if (view.cast.env.turning) view.cast.env.update(60);
