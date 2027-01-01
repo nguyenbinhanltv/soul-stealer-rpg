@@ -6,6 +6,7 @@ import { createFlora } from './flora';
 import { createFoliage } from './foliage';
 import { createGale } from './gale';
 import { createGreatBell } from './greatBell';
+import { createHush } from './hush';
 import { createLamps } from './lamps';
 import { createLanterns } from './lanterns';
 import { createLights } from './lights';
@@ -23,6 +24,7 @@ export function createWorldSystems(ctx: RenderContext): SceneSystem[] {
     sky,
     createReflections(ctx, sky.dome),
     createLights(ctx),
+    ...(flags.nightfall ? [createHush(ctx)] : []),
     createDiorama(ctx),
     createLanterns(ctx),
     ...(flags.lamps ? [createLamps(ctx)] : []),

@@ -4,7 +4,7 @@
  * of water.ts.
  */
 import { Color } from 'three';
-import type { BiomeId } from '../../game/types';
+import type { BiomeId } from '../game/types';
 
 /** Metres of water where the data of the surface says 1, how fast it takes the sight of the bed, and how strong the web of light is. */
 export const BED = { metres: 1.5, hides: 3.4, web: 0.55, clears: 0.5 } as const;

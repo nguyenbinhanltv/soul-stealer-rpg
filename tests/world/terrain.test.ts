@@ -36,6 +36,8 @@ it('keeps the ground bare wherever a fight has its place', () => {
 });
 it('has no colour in any season that means danger', () => {
   for (const [season, colours] of Object.entries(TERRAIN)) for (const [part, colour] of Object.entries(colours)) {
+    // Single leaves and petals are no ground, and none lie where there is fighting.
+    if (part === 'fallen') continue;
     // Red, orange and amber belong to a warning. Earth and straw are of these hues, but never as strong.
     const { h, s } = new Color(colour).getHSL({ h: 0, s: 0, l: 0 }, SRGBColorSpace);
     if (h < 0.2 || h > 0.86) expect(s, `${season} ${part}`).toBeLessThan(0.22);

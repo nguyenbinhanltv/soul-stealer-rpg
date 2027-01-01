@@ -3,7 +3,7 @@
  * eight signs in the eight directions, so that it is seen where the ring ends before one runs into it. Inside of it the floor
  * stays plain and dark: nothing there may look like a warning or draw the eye from the two who fight.
  */
-import { Vector2, Vector3, type MeshStandardMaterial } from 'three';
+import { Vector2, Vector3, type Color, type MeshStandardMaterial } from 'three';
 import { ringCenter, ringRadius } from '../../world/versus';
 import { extendShader, rewrite } from '../actors/patch';
 
@@ -26,6 +26,9 @@ const PARS = /* glsl */ `
 #define SIGN ${n(CUT.sign)}
 #define SQUARE ${n(SQUARE)}
 uniform vec2 uRing;
+uniform vec3 uLit;
+uniform float uLampsAt;
+uniform vec3 uLampLight;
 uniform vec3 uLaid;
 uniform vec3 uMetal;
 /** 1 inside of a stripe of this half width around v, with edges as soft as a pixel. */
@@ -77,16 +80,27 @@ const CARVED = /* glsl */ `
   roughnessFactor = mix(roughnessFactor, 0.5, max(fRail, 0.5 * fLay));
   metalnessFactor = mix(metalnessFactor, 0.6, fRail);
 
+  // Like a stage: light where the two fight, and dusk far from them. The border stays what one can see from everywhere.
+  float fFar = smoothstep(4.0, 11.0, length(vStWorld.xz - uLit.xy)) * uLit.z;
+  diffuseColor.rgb *= mix(1.0, mix(0.56, 0.86, fIn), fFar);
+  // The eight lamps beyond the border throw their warmth over it, in between the eight signs.
+  float fOff = (fract(atan(fAt.x, fAt.y) * 1.2732395) - 0.5) * 0.7853982;
+  float fLamp = length(fR * vec2(cos(fOff), sin(fOff)) - vec2(uLampsAt, 0.0));
+  diffuseColor.rgb *= 1.0 + uLampLight * (1.5 * exp(-fLamp * fLamp * 0.075) * fUp * uLit.z);
+
   // A breath of rime lies along the band, thinner the further in.
   float fRime = smoothstep(9.4, 11.4, fR + (fWorn - 0.5) * 3.0) * (0.35 + 0.65 * smoothstep(0.35, 0.75, fFine));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.52, 0.66), fRime * 0.16 * fUp * (1.0 - fIn));
 }
 `;
 
-/** Goes over the stone of the floor after stylize(). */
-export function carve(stone: MeshStandardMaterial) {
+/**
+ * Goes over the stone of the floor after stylize(). `lit`: where the light of the stage falls, x and z, and 1 if it is dark away from it. `lamps`: how far from the middle the eight
+ * lamps stand, and the colour of their light.
+ */
+export function carve(stone: MeshStandardMaterial, lit: Vector3, lamps: number, light: Color) {
   return extendShader(stone, 'arena floor', (shader) => {
-    Object.assign(shader.uniforms, { uRing: { value: new Vector2(ringCenter.x, ringCenter.z) }, uLaid: { value: LAID }, uMetal: { value: METAL } });
+    Object.assign(shader.uniforms, { uRing: { value: new Vector2(ringCenter.x, ringCenter.z) }, uLaid: { value: LAID }, uMetal: { value: METAL }, uLit: { value: lit }, uLampsAt: { value: lamps }, uLampLight: { value: light } });
     rewrite(shader, 'fragmentShader', 'uniform float uStLamp;', `uniform float uStLamp;\n${PARS}`);
     // After the stone has its own tone and before water darkens it.
     rewrite(shader, 'fragmentShader', '#ifdef ST_WET\n{', `${CARVED}\n#ifdef ST_WET\n{`);

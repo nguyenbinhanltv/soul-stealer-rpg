@@ -97,6 +97,9 @@ export const DEFAULTS = {
   /** The floor of the arena has a border of pale stone that is seen from afar, signs cut into it, and the light of the moon between the two
    * who fight. It needs `scenery`. */
   ring: true,
+  /** Beyond the border of the arena it is night, and around a fight with a lord of the Tower it grows dark, so that the two who fight are
+   * what one sees. In the arena it needs `ring`. */
+  nightfall: true,
   /** Shallow water shows what lies under it, and that of autumn is cool under its red sky. It needs `scenery`. */
   shallows: true,
   /** The way over the frozen water is made of plates of broken ice, and along its banks lie those that the ice has pushed up. It needs

@@ -57,6 +57,16 @@ vec3 slate(vec3 light) {
 }
 `;
 
+/** Metres on which the light around a fight that is set apart from its surroundings goes out. */
+export const HUSH_FADES = 5;
+
+/** For shaders with the uniforms of the environment. */
+export const HUSH_GLSL = /* glsl */ `
+uniform vec4 uHush; // a fight: x, z, metres from there that stay as they are, and how much of the light is gone beyond
+/** What is left of the light of sun, moon and sky at a place. Lamps burn on. */
+float hushAt(vec2 p) { return 1.0 - uHush.w * smoothstep(0.0, 1.0, (length(p - uHush.xy) - uHush.z) * ${(1 / HUSH_FADES).toFixed(4)}); }
+`;
+
 /** For shaders with `uNoise` and the uniforms of the environment. Everything on the ground tells the season from here. */
 export const SEASON_GLSL = /* glsl */ `
 uniform vec4 uFront; // centre, radius, strength of the gust
@@ -182,6 +192,8 @@ export class Environment {
       uRimColor: { value: this.palette.rim },
       uGlare: { value: 0 },
       uHeaven: { value: 0 },
+      // three's Vector4 begins with w = 1, and that would be night everywhere.
+      uHush: { value: new Vector4(0, 0, 0, 0) },
       uWind: { value: new Vector3() },
       uBlown: { value: new Vector2() },
       uWaterLevel: { value: WATER_LEVEL },

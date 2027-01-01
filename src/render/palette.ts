@@ -3,7 +3,7 @@ import { Color, Vector3 } from 'three';
 import { flags } from '../flags';
 import { BLADES, RIDE, TIER_SCALE } from '../game/config';
 import type { BiomeId, BladeArchetype, BladeState, BladeTier, BlessingId, EliteTrait, OmenId } from '../game/types';
-import { COOL } from './world/bed';
+import { COOL } from './bed';
 
 export interface BiomePalette {
   skyTop: Color;

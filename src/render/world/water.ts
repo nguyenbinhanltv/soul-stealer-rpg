@@ -1,6 +1,6 @@
 import { steadyMirror } from './reflectionHistory';
 import { iceSites } from './iceLut';
-import { BED, BED_GLSL } from './bed';
+import { BED, BED_GLSL } from '../bed';
 import { flags } from '../../flags';
 import { reflectionScale } from '../quality';
 import { KEPT_SHADOW_GLSL, OTHER_SHADOW_GLSL } from '../keptShadow';
@@ -33,7 +33,7 @@ import { openness } from '../../game/ice';
 import { channelWidth, paperX } from '../../game/workshops/route';
 import type { GameEvent, SimState } from '../../game/types';
 import { LAYER_REFLECT, type FrameInfo, type RenderContext, type SceneSystem } from '../contracts';
-import { HEAVEN_GLSL, SEASON_GLSL, WATER_LEVEL } from '../environment';
+import { HEAVEN_GLSL, HUSH_GLSL, SEASON_GLSL, WATER_LEVEL } from '../environment';
 import { LOCAL_LIGHT_GLSL } from '../stylized';
 
 const RIPPLES = 14;
@@ -100,6 +100,7 @@ uniform float uStill;     // the maze of the fox, and partly an ordeal: nothing 
 uniform vec4 uHole;       // x, z, radius, how far it is open
 uniform vec4 uHoles[HOLES]; // the same for those that blows have broken
 ${SEASON_GLSL}
+${HUSH_GLSL}
 uniform int uRippleCount;
 uniform int uBrushes;
 uniform vec4 uStrokes[8];
@@ -339,6 +340,8 @@ ${BED_GLSL}  body *= mix(vec3(1.), uWorkshopWater.rgb, uWorkshopWater.a);
     float ink = (1.0-smoothstep(0.02,1.0,dot(uv,uv))) * (1.0-t);
     c = mix(c, vec3(0.009,0.018,0.026), ink * (0.48 + 0.32*fine));
   }
+  // Where more of the light is that of a lamp, less of it goes out.
+  if (uHush.w > 0.0) c *= mix(hushAt(p), 1.0, smoothstep(0.12, 0.8, lamp.g / (lamp.g + 0.6)));
   gl_FragColor = vec4(c, 1.0);
   #include <fog_fragment>
 }

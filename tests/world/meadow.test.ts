@@ -4,6 +4,7 @@ import type { AssetLibrary, QualityLevel } from '../../src/render/contracts';
 import { Environment } from '../../src/render/environment';
 import { DENSITY } from '../../src/render/plants';
 import { pitch } from '../../src/render/shore/camps';
+import { CRAGS } from '../../src/render/shore/crags';
 import { Dock } from '../../src/render/shore/dock';
 import { rng } from '../../src/render/shore/ground';
 import { Lake } from '../../src/render/shore/lake';
@@ -49,6 +50,8 @@ const FIGHTS = {
 };
 /** Sees all of it. */
 const everything = new T.Frustum().setFromProjectionMatrix(new T.OrthographicCamera(-400, 400, 400, -400, -400, 400).projectionMatrix);
+/** The shapes that a rock can have. */
+const crags = (surfaces: Surfaces) => [...new Set(Array.from({ length: CRAGS }, (_, k) => (surfaces.rock(k) as T.Mesh<T.BufferGeometry>).geometry))];
 /** Where every copy stands, by the shape it has. */
 function standing({ land }: ReturnType<typeof area>, level: QualityLevel) {
   land.drawAt(level);
@@ -98,7 +101,7 @@ it('shows the same places at every level, and leaves out only what nobody can ru
   expect(thinned).toBeGreaterThan(2);
   // What the rules know of stands where they say, whatever the level.
   const shapeOf = (o: T.Object3D) => (o as T.Mesh<T.BufferGeometry>).geometry;
-  const rocks = low.get(shapeOf(surfaces.prop('props', 'stone_peak')))!,
+  const rocks = crags(surfaces).flatMap((shape) => low.get(shape)!),
     stalks = low.get(shapeOf(surfaces.prop('grove', 'bamboo_stalk')))!;
   for (const p of stones) expect(near(rocks, p)).toBe(true);
   for (const p of trees) expect(near(stalks, p)).toBe(true);
@@ -108,8 +111,17 @@ it('deals the same row of chance as without the scenery, so nothing else moves',
   for (const lake of [false, true]) {
     const [plain, wild] = [false, true].map((scenery) => area(lake, scenery));
     expect(wild.next).toBe(plain.next);
-    const rocks = (of: ReturnType<typeof area>) => standing(of, 'high').get((of.surfaces.prop('props', 'stone_peak') as T.Mesh<T.BufferGeometry>).geometry)!;
-    expect(rocks(wild)).toEqual(rocks(plain));
+    const rocks = (of: ReturnType<typeof area>) => {
+      const all = standing(of, 'high');
+      return crags(of.surfaces).flatMap((shape) => all.get(shape)!).sort();
+    };
+    const [now, before] = [rocks(wild), rocks(plain)];
+    // Along the way over the ice most of them have given way to plates of it. Every other one stands where it stood.
+    const left = new Set(now),
+      gone = before.filter((m) => !left.has(m));
+    if (!lake) expect(gone).toEqual([]);
+    expect(gone.map(placeOf).filter((p) => Math.abs(Math.abs(p.z + 15) - 6.5) > 0.6)).toEqual([]);
+    expect(now.length).toBe(before.length - gone.length);
   }
 });
 

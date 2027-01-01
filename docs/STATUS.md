@@ -76,6 +76,7 @@ The groups from `arena_skills` on opened one after the other from 31 December 20
 | page | `banks` | Wet ground with stones in it and a line of foam lies over the edge of every water of the Open World | open | 1 January 2027 |
 | page | `dusk` | In autumn what the low sun does not reach is blue instead of orange, and leaves and petals lie on the ground of the Open World | open | 1 January 2027 |
 | page | `crags` | Rocks of the Open World and around the Arena are split blocks that lean on each other | open | 1 January 2027 |
+| page | `nightfall` | Beyond the border of the Arena it is night, and around a fight with a lord of the Tower it grows dark, so that the two who fight are what one sees | open | 1 January 2027 |
 | page | `pseudo` | Longer words with more accents, to see what does not fit. Does nothing in a build | closed | never: it is a tool |
 | server | `realm` | Ten realms and the three doors between them | open | 28 December 2026 |
 | server | `classes` | The three callings of the Open World | open | 28 December 2026 |

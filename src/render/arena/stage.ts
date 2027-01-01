@@ -39,6 +39,8 @@ export const AIR = 0.01;
  * warmth of the lamps around. The cold stone takes little of it, so they stand out without a change to what they are made of.
  */
 const MOON = { high: 3.6, back: 1.7, reach: 10, power: 1.7, floor: 0.06, warm: 0.5, follows: 3.2 };
+/** How much of the light of the moon is gone beyond the border. Snow in it is brighter than anything on the floor, and the eye would go there. */
+const NIGHT = 0.86;
 /** From where one looks at whoever has just fought here: near and low, with the gate and the bell behind him. */
 export const ENDED: Shot = { distance: 11, pitch: 0.24, yaw: 0, lift: 1.7, aside: 0, fov: 32 };
 
@@ -57,6 +59,8 @@ export class ArenaStage implements Place {
   /** Where the light of the stage is, and where it is going. */
   private readonly moon = pt(ringCenter.x, ringCenter.z);
   private readonly middle = pt(ringCenter.x, ringCenter.z);
+  /** The same for the floor: x, z, and how much darker it is far from them. */
+  private readonly lit = new T.Vector3(ringCenter.x, ringCenter.z, 0);
   constructor(
     private readonly context: PondContext,
     glow: T.Texture,
@@ -94,8 +98,8 @@ export class ArenaStage implements Place {
     const { env } = this.context,
       floor = this.surfaces.prop('diorama', 'ground'),
       stone = this.keep(new T.MeshStandardMaterial({ color: STONE, vertexColors: true, roughness: 0.86 }));
-    stylize(stone, env, { rim: 0.25, detail: 0.75, grain: 'stone', wet: true, lamp: this.cut ? MOON.floor : 1 });
-    if (this.cut) carve(stone);
+    stylize(stone, env, { rim: 0.25, detail: 0.75, grain: 'stone', wet: true, lamp: this.cut ? MOON.floor : 1, stage: true });
+    if (this.cut) carve(stone, this.lit, FAR.lamps, this.context.env.palette.lantern);
     this.surfaces.wear(floor, stone, true);
     this.land.add(floor, ringCenter, 0, SIZE);
     if (!this.cut) return;
@@ -134,7 +138,7 @@ export class ArenaStage implements Place {
       }
     for (let i = 0; i < 26; i++) {
       const p = north((land.rand() - 0.5) * 3, 24 + land.rand() * 16);
-      land.rock(p, 1.6 + land.rand() * 2.6, 0.5 + land.rand() * 0.6, i % 3 ? surfaces.basalt : surfaces.snow);
+      land.rock(p, 1.6 + land.rand() * 2.6, 0.5 + land.rand() * 0.6, i % 3 ? surfaces.basalt : surfaces.snow, i % 3 ? 0 : 1);
     }
   }
   private keep<D extends { dispose(): void }>(own: D): D {
@@ -150,6 +154,10 @@ export class ArenaStage implements Place {
   /** Whether the floor is cut and lit as it is now. */
   private get cut() {
     return flags.ring && !!this.context.env.season;
+  }
+  /** Whether it is night beyond the border. */
+  private get dim() {
+    return flags.nightfall && this.cut;
   }
   /** The place between the two who fight, which the camera looks at too. */
   aim(middle: Point) {
@@ -173,6 +181,8 @@ export class ArenaStage implements Place {
       slot = LANTERN_LIGHTS - 1;
     this.moon.x += (this.middle.x - this.moon.x) * near;
     this.moon.z += (this.middle.z - this.moon.z) * near;
+    this.lit.set(this.moon.x, this.moon.z, this.dim ? 1 : 0);
+    env.uniforms.uHush.value.set(ringCenter.x, ringCenter.z, ringRadius - 2.4, this.dim ? NIGHT : 0);
     uLightPosition.value[slot].set(this.moon.x, MOON.high, this.moon.z - MOON.back, MOON.reach);
     uLightColor.value[slot].copy(env.palette.key).lerp(env.palette.lantern, MOON.warm).multiplyScalar(MOON.power * env.palette.keyIntensity);
   }
@@ -201,6 +211,7 @@ export class ArenaStage implements Place {
   }
   dispose() {
     this.context.selectReflection = undefined;
+    this.context.env.uniforms.uHush.value.w = 0;
     this.context.env.kept?.restart();
     this.root.removeFromParent();
     this.land.dispose();

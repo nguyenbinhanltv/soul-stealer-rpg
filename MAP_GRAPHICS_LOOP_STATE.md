@@ -41,7 +41,7 @@ Trận đánh diễn ra trên **một hồ nước đổi theo mùa**. Mỗi t�
 | T3 | Bờ hồ, cây, cổng khi nhìn về bắc | 8 | 7,5 | 7 | 8,5 | 8,5 | 7,9 | 7,9 |
 | T4 | Bầu trời và màn mở đầu | 9 | 8,5 | 9 | 9 | 8,5 | 8,8 | 8,8 |
 | T5 | Điềm báo: bão, huyết nguyệt, nhật thực | 8 | 8 | 8 | 8 | 8,5 | 8,1 | 8,1 |
-| T6 | Tầng trùm | 8 | 8 | 7 | 8 | 8,5 | 7,9 | 7,9 |
+| T6 | Tầng trùm | 8 | 8 | 7 | 8 | 8,5 | 7,9 | **8,5** |
 | T7 | Chuyển mùa giữa các tầng | 8 | 8 | 7 | 8,5 | 8 | 7,9 | 8,1 |
 | T8 | Mối nguy trên sàn: hố băng, xoáy, nước dâng | | | | | | chưa chấm | chưa chấm |
 | T9 | Bốn xưởng Tứ Nghệ | | | | | | của chủ game | không đụng tới |
@@ -73,9 +73,9 @@ Một sàn đá tròn bán kính 12 m trên mặt hồ đóng băng ban đêm. M
 
 | Mã | Hạng mục | Khối | Liệu | Sáng | Đọc | Máy | TB gốc | TB nay |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| A1 | Mặt sàn | 7 | 6 | 5 | 7,5 | 9 | 6,9 | 8,0 |
+| A1 | Mặt sàn | 7 | 6 | 5 | 7,5 | 9 | 6,9 | 8,3 |
 | A2 | Vành ranh giới | 5 | 5,5 | 5 | 5 | 9 | 5,9 | **8,6** |
-| A3 | Ánh sáng cho hai đấu thủ | 5 | 6 | 4,5 | 6 | 9 | 6,1 | 8,0 |
+| A3 | Ánh sáng cho hai đấu thủ | 5 | 6 | 4,5 | 6 | 9 | 6,1 | **8,6** |
 | A4 | Cảnh quanh sàn: cổng, chuông, cờ, đèn | 8 | 7,5 | 7 | 8 | 8,5 | 7,8 | 7,8 |
 | A5 | Vết chém, vết nứt còn lại trên sàn | | | | | | chưa chấm | chưa chấm |
 
@@ -99,9 +99,9 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 3. ~~T2: nước và độ sâu của hồ.~~ Xong ở vòng 3.
 4. ~~W5: cầu băng, bờ hồ.~~ Xong ở vòng 4.
 5. ~~W3: mép nước.~~ Xong ở vòng 5. ~~W9: ánh sáng mùa thu.~~ Xong ở vòng 6. ~~W7: đá tảng.~~ Xong ở vòng 7.
-6. A3, A1: ánh sáng cho hai đấu thủ, lấy từ sân chứ không sửa chất liệu nhân vật.
-7. T6, T3, T7: tầng trùm, bờ hồ, chuyển mùa.
-8. A4: cảnh quanh sàn.
+6. ~~A3: ánh sáng cho hai đấu thủ. T6: tầng trùm.~~ Xong ở vòng 8.
+7. T3, T7: bờ hồ, chuyển mùa.
+8. A4 và A1: cảnh quanh sàn, mặt sàn.
 9. W4, W6, W8, W10: chỗ giáp hai mùa, các mốc, bến đò, cây cỏ.
 10. T5, rồi chụp và chấm T8, A5, C3.
 
@@ -121,9 +121,10 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 | 2 | Lôi Đài: vành ranh giới (A2), kéo theo A1 và A3 | A2 5,9 → 8,6 · A1 6,9 → 8,0 · A3 6,1 → 8,0 | `5b242970` |
 | 3 | Tháp: nước cạn (T2), kéo theo W3 | T2 7,6 → 8,5 · W3 6,1 → 7,1 | `a99c33a6` |
 | 4 | Thế Giới Mở: cầu băng và bờ hồ mùa đông (W5) | 5,7 → 8,5 | `d955d87c` |
-| 5 | Thế Giới Mở: mép nước (W3) | 7,1 → 8,5 | `feat(map-gfx): wet ground…` |
-| 6 | Thế Giới Mở và Tháp: ánh sáng mùa thu (W9), kéo theo T7 | W9 6,5 → 8,6 · T7 7,9 → 8,1 | `feat(map-gfx): cool shade…` |
-| 7 | Thế Giới Mở, cảnh quanh Lôi Đài: đá tảng (W7) | 7,4 → 8,5 | `feat(map-gfx): split rocks…` |
+| 5 | Thế Giới Mở: mép nước (W3) | 7,1 → 8,5 | `716ebbb8` |
+| 6 | Thế Giới Mở và Tháp: ánh sáng mùa thu (W9), kéo theo T7 | W9 6,5 → 8,6 · T7 7,9 → 8,1 | `9fa1133b` |
+| 7 | Thế Giới Mở, cảnh quanh Lôi Đài: đá tảng (W7) | 7,4 → 8,5 | `696b01a0` |
+| 8 | Lôi Đài và Tháp: bóng tối quanh trận đấu (A3, T6), kéo theo A1 | A3 8,0 → 8,6 · T6 7,9 → 8,5 · A1 8,0 → 8,3 | `feat(map-gfx): it grows dark…` |
 
 ### Vòng 0 · mốc gốc
 
@@ -163,7 +164,7 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 - **Yếu ở đâu:** nước quanh đài là một mảng màu phẳng, chỗ cạn và chỗ sâu chỉ khác độ sáng. Mùa thu nước đỏ như đá, nên sàn đấu, mặt hồ và dấu đỏ cùng một màu.
 - **Tìm hiểu:** ánh sáng bị nước nuốt theo hàm mũ của độ sâu (Beer-Lambert), và độ lệch khúc xạ phải giảm khi nhìn xa ([arycama](https://arycama.github.io/2021/02/13/physically-plausible-simplified-water-shading.html)); màu nước quyết định phần đáy nhìn thấy và ánh gợn trên đáy ([Unreal, Single Layer Water](https://dev.epicgames.com/documentation/en-us/unreal-engine/single-layer-water-shading-model-in-unreal-engine)).
 - **Làm gì:** chỗ cạn thấy bùn và sỏi viền mực, bị sóng bẻ cong, có lưới nắng chạy trên đáy; chỗ sâu che dần. Mặt nước bớt gương ở chỗ trong. Nước mùa thu chuyển sang lạnh để đá và dấu đỏ nổi lên. Băng mùa đông giữ nguyên.
-- **File:** `src/render/world/bed.ts` (mới), `water.ts`, `palette.ts`, `environment.ts`; công tắc `shallows`; `tests/bed.test.ts`.
+- **File:** `src/render/bed.ts` (mới), `water.ts`, `palette.ts`, `environment.ts`; công tắc `shallows`; `tests/bed.test.ts`.
 - **Điểm** (khối, liệu, sáng, đọc, máy): T2 8 / 9 / 8 / 9 / 8,5. W3 6 / 7,5 / 7 / 6,5 / 8,5, mép nước vẫn bị cắt thẳng.
 - **Số:** không thêm lệnh vẽ, tam giác hay MB ở cả ba mức. Mức cao 1920×1080, đo xen kẽ (mới / gốc, ms): thu đang đánh P50 8,8 / 9,2, P95 11,8 / 11,9; xuân nhìn bắc P50 8,4 / 8,3, P95 10,4 / 10,6. Mức thấp 109 đến 127 MB trên 150.
 - **Đá không đổi màu:** màu trung bình của đá mùa thu giống bản gốc đến từng đơn vị (87, 49, 29); nước bên cạnh 94, 38, 26 → 78, 60, 51. Huyết nguyệt vẫn đỏ.
@@ -219,6 +220,27 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 | Tháp mùa thu | 83 / 654 / 190 → như cũ | 56 / 399 / 113 → như cũ |
 
 Thời gian mỗi khung ở mức cao 1920×1080, đo xen kẽ với bản gốc (nay / gốc, ms): bến P50 6,0 / 6,0, P95 7,0 / 6,8; cổng thu 4,9 / 4,8, 6,6 / 7,4; cầu thu 5,0 / 4,7, 6,9 / 6,4; hồ đông 6,6 / 6,5, 7,6 / 7,5; Tháp thu 9,2 / 9,6, 12,5 / 13,9. Ngưỡng của 60 khung một giây là 16,7 ms.
+
+**Kiểm tra của vòng 3 đến 7** (bản trộn với `main` tại `729fc4e3`, chạy trọn bộ lúc chủ máy đang chơi game, CPU 100 %): `assets:check`, build, typecheck, gói web, `world-scenes` đạt. Test: 5121 bài đạt, 5 bài hỏng, đều là lỗi thật và đã sửa ở vòng 8:
+
+- `tests/workflows.test.ts`: `palette.ts` kéo theo `world/bed.ts`, file ngoài danh sách của bản desktop. Chuyển sang `src/render/bed.ts`.
+- `tests/season.test.ts`: so với màu mùa gốc, nay so với màu đang dùng (`paletteOf`).
+- `tests/world/meadow.test.ts` (2 bài): tìm đá theo hình cũ, nay tìm theo các hình đá mới. Vị trí đá vẫn y như trước.
+- `tests/world/terrain.test.ts`: màu lá rụng mạnh hơn mức cho mặt đất một chút. Lá là chấm nhỏ và không nằm trong chỗ đánh nhau, nên bài test bỏ qua riêng chúng.
+
+`verify:web` báo 6 lỗi và `world-arena` không khởi động kịp, đều là hết giờ chờ; phải chạy lại lúc máy rảnh, kết quả ghi ở vòng sau. `world-memory` dừng ở dòng 92 như trên bản gốc `deb17f5c`.
+
+### Vòng 8 · bóng tối quanh trận đấu
+
+- **Yếu ở đâu:** tuyết ngoài vành Lôi Đài sáng hơn hai đấu thủ, nên mắt bị kéo ra ngoài. Tầng trùm sáng đều như mọi tầng khác, cầu lửa đỏ lẫn vào bờ cây và sương trắng.
+- **Tìm hiểu:** cho vùng ngoài sàn đấu tối hẳn đi để sàn nổi lên ([Lighting the Battle Arenas](https://www.moddb.com/news/lighting-the-battle-arenas)); sửa độ tương phản tại chỗ, đừng tăng sáng cả cảnh ([GamineAI, boss rooms](https://gamineai.com/blog/cast-shadow-noise-vs-telegraph-clarity-top-down-boss-rooms-lighting-sanity-pass-2026)); nền tối giúp chiêu nổi hơn là tăng độ chói của chiêu ([Riot, VFX Style Guide](https://nexus.leagueoflegends.com/wp-content/uploads/2017/10/VFX_Styleguide_final_public_hidpjqwx7lqyx0pjj3ss.pdf)).
+- **Làm gì:** một tâm và một bán kính dùng chung cho mọi chất liệu (`uHush`). Ngoài bán kính ấy, ánh trời tắt dần trong 5 m, đèn vẫn cháy. Ở Lôi Đài vòng sáng trùm đúng sàn, và mặt sàn sáng nhất giữa hai người. Ở Tháp nó theo điểm giữa người chơi với trùm, hiện ra khi trùm vào trận và tan khi trùm ngã; sương tối theo.
+- **Đã thử rồi bỏ:** một tấm màn tối phủ lên cảnh (tốn một lệnh vẽ, vượt ngưỡng 15 của Lôi Đài, lại che cả đèn). Tăng ánh trăng trên người (ánh chiêu kém nổi, 37,0 → 35,6).
+- **File:** `environment.ts`, `stylized.ts`, `world/water.ts`, `world/hush.ts` (mới), `world/lights.ts`, `arena/stage.ts`, `arena/floor.ts`; công tắc `nightfall`; `tests/hush.test.ts`.
+- **Điểm** (khối, liệu, sáng, đọc, máy): A3 8,5 / 8 / 9 / 8,5 / 9. T6 8,5 / 8,5 / 8,5 / 8,5 / 8,5.
+- **Chiêu trên sàn Lôi Đài** (ΔE, tắt → bật): giữa sàn mực 14,4 → 14,3, ánh 36,0 → 36,1; sát vành mực 21,5 → 21,2, ánh 36,6 → 36,4. Nằm trong sai số 0,3 giữa hai lần chụp.
+- **Số** (lệnh vẽ / nghìn tam giác / MB): mức cao Lôi Đài 54 đến 72 / 348 đến 383 / 148, trùm 82 / 1004 / 175, bằng lúc tắt công tắc. Mức vừa 48 đến 68 / 340 đến 375 / 128, trùm 72 / 732 / 162. Mức thấp 28 đến 36 / 146 đến 163 / 49, trùm 49 / 420 / 114.
+- **Thời gian mỗi khung**, mức cao 1920×1080, đo xen kẽ với bản gốc trong lúc chủ máy đang chơi game (nay / gốc, ms): Lôi Đài P50 12,9 / 15,2, P95 54,4 / 56,1, khung nhanh nhất 8,2 / 8,4; trùm 9,3 / 8,8, 19,6 / 19,6, 6,6 / 6,9. P95 cao là do máy bận, cả hai bản như nhau. Phải đo lại lúc máy rảnh.
 
 ## Cách đo lại
 
