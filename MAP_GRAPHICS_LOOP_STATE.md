@@ -60,7 +60,7 @@ Một bờ sông ba mùa (xuân, hạ, thu) và một mặt hồ mùa đông. M�
 | W1 | Mặt đất theo mùa | 4 | 4,5 | 5,5 | 7 | 9 | 6,0 | **8,5** |
 | W2 | Đường mòn | 3 | 3,5 | 5 | 3 | 9 | 4,7 | **8,6** |
 | W3 | Mép nước ở bến và trước Tháp | 5 | 5 | 6 | 6 | 8,5 | 6,1 | **8,5** |
-| W4 | Chỗ giáp hai mùa | 5 | 5 | 5 | 6 | 9 | 6,0 | 8,1 |
+| W4 | Chỗ giáp hai mùa | 5 | 5 | 5 | 6 | 9 | 6,0 | **8,5** |
 | W5 | Cầu băng và bờ hồ mùa đông | 4 | 4 | 6 | 6 | 8,5 | 5,7 | **8,5** |
 | W6 | Các mốc: đền, rừng trúc, cổng, cầu, chuông | 8 | 7,5 | 7,5 | 8 | 9 | 8,0 | **8,5** |
 | W7 | Đá tảng (tách khỏi cây cỏ ở vòng 7) | 7 | 7 | 7 | 7,5 | 8,5 | 7,4 | **8,5** |
@@ -105,7 +105,7 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 6. ~~A3: ánh sáng cho hai đấu thủ. T6: tầng trùm.~~ Xong ở vòng 8.
 7. T3, T7: bờ hồ, chuyển mùa.
 8. ~~A4: cảnh quanh sàn.~~ Xong ở vòng 10. Còn A1: mặt sàn.
-9. W4: chỗ giáp hai mùa. ~~W8: bến đò.~~ Xong ở vòng 17. ~~W10: cây cỏ.~~ Xong ở vòng 11. ~~W6: các mốc.~~ Xong ở vòng 12.
+9. ~~W4: chỗ giáp hai mùa.~~ Xong ở vòng 18. ~~W8: bến đò.~~ Xong ở vòng 17. ~~W10: cây cỏ.~~ Xong ở vòng 11. ~~W6: các mốc.~~ Xong ở vòng 12.
 10. ~~T5: điềm báo.~~ Xong ở vòng 9. ~~T8: mối nguy trên sàn.~~ Xong ở vòng 13. ~~T9: bốn xưởng.~~ Xong ở vòng 14. ~~A5: vết còn lại trên sàn.~~ Xong ở vòng 15. ~~C3: la bàn.~~ Xong ở vòng 16.
 
 ## Giới hạn
@@ -136,7 +136,8 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 | 14 | Tháp: nền bốn xưởng Tứ Nghệ (T9) | T9a 8,1 → 8,5 · T9b 7,9 → 8,5 · T9c 7,9 → 8,5 · T9d 8,4 → 8,7 | `b2205c56` |
 | 15 | Lôi Đài: vết chém và vết nứt ở lại trên sàn (A5) | A5 5,7 → 8,6 | `26a98d82` |
 | 16 | La bàn của Thế giới mở có đất, nước và hướng nhìn (C3) | C3 6,3 → 8,6 | `a7d89e2e` |
-| 17 | Thế giới mở: trời và trăng trên mặt nước (W8) | W8 8,3 → 8,6 | cùng commit với mục này |
+| 17 | Thế giới mở: trời và trăng trên mặt nước (W8) | W8 8,3 → 8,6 | `7a168bde` |
+| 18 | Thế giới mở: chỗ giáp hai mùa (W4) | W4 8,1 → 8,5 | cùng commit với mục này |
 
 ### Vòng 0 · mốc gốc
 
@@ -382,6 +383,17 @@ Từ đây bộ kiểm của mỗi lần phát hành chạy thêm ba mục này.
 - **Số** (lệnh vẽ / nghìn tam giác / MB): thêm một lệnh vẽ trong gương, không thêm ở mức thấp. Bến: cao 88 / 514 / 163, vừa 85 / 503 / 128, thấp 41 / 226 / 68.
 - **Thời gian mỗi khung**, mức cao 1920×1080, máy gần rảnh, đo xen kẽ (nay / gốc, ms): bến P50 5,8 / 5,7, P95 7,5 / 7,5; lò rèn 5,4 / 5,5, 6,6 / 7,4; cầu đá trên hồ 4,6 / 4,3, 5,6 / 6,2; đường mòn 4,5 / 4,2, 5,7 / 5,5. Số này gồm cả 17 vòng.
 - **Chưa kiểm:** điện thoại thật; đi từ bến ra trận để xem trăng trượt khi máy quay đổi độ cao (chỉ mới so từng ảnh đứng yên).
+
+### Vòng 18 · chỗ giáp hai mùa
+
+- **Yếu ở đâu:** đất hai bên hòa vào nhau từ vòng 1, nhưng cây thì chia đôi đúng theo một đường thẳng: bên này toàn anh đào, bên kia toàn phong.
+- **Làm gì:** trong 9 m quanh ranh giới, cây và cỏ của hai mùa đứng lẫn nhau. Mỗi cây lấy mùa của một điểm gần nó, tính từ chỗ nó đứng, nên không tốn số ngẫu nhiên nào và cảnh khác không xê dịch. Trên đất, lá và cánh hoa của hai bên dồn lại thành một thảm dọc ranh giới, tránh các bãi đánh nhau.
+- **Đã thử rồi bỏ:** cho nắng thu lấn sang bên xuân. Vùng đỏ kém nổi đi (47,2 còn 43,8).
+- **File:** `src/render/shore/land.ts`, `src/render/terrain.ts`, `tests/world/mingled.test.ts`; công tắc `drifts`.
+- **Điểm** W4 (khối, liệu, sáng, đọc, máy): 8,6 / 8,6 / 8,0 / 8,4 / 9. Ánh sáng vẫn là chỗ yếu nhất.
+- **Vùng đỏ** ở trại sát ranh giới, ΔE so với đất (trước / nay): trong bãi đánh nhau 36,0 / 36,0 và 37,9 / 37,9; ngoài bãi, quá 12 m, 42,9 / 42,2.
+- **Số** (lệnh vẽ / nghìn tam giác / MB): cao 49 / 238 / 165 → 50 / 233 / 165, vừa 47 / 221 / 129, thấp 32 đến 39 / 139 đến 272 / 70 đến 73.
+- **Thời gian mỗi khung**, mức cao 1920×1080, máy rảnh, đo xen kẽ (nay / gốc, ms): P50 4,0 / 4,1, P95 4,9 / 5,0; ngã ba 3,5 / 3,2, 4,1 / 3,8; trại 3,9 / 3,8, 4,5 / 4,7. Số này gồm cả 18 vòng.
 
 ## Cách đo lại
 

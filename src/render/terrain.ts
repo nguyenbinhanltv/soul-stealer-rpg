@@ -7,6 +7,7 @@
  */
 import { Color, type IUniform, type Texture } from 'three';
 import type { BiomeId } from '../game/types';
+import { flags } from '../flags';
 
 /** Metres that one step of the plan stands for: a trail from its middle outwards, and how far that is told at all. */
 export const PLAN = { reach: 12 };
@@ -49,6 +50,18 @@ float stPath = 0.0;
 #endif
 `;
 
+/**
+ * Where two seasons meet the wind has swept together what falls on either side: petals and leaves lie in one bed along the line, the thicker
+ * the nearer.
+ */
+const MEETS = /* glsl */ `
+  vec2 stOff = vec2(stAt.x + 28.0, stAt.y - 20.0);
+  vec2 stNigh = exp(-stOff * stOff * 0.035) * vec2(1.0, smoothstep(-2.0, 4.0, stOff.x));
+  // It keeps away from where there is fighting, as everything does that is as warm as a warning.
+  float stOpen = smoothstep(0.16, 0.50, stPlan.g);
+  float stMeet = max(stNigh.x, stNigh.y) * stOpen;
+  vec3 stAcross = stNigh.x > stNigh.y ? (stOff.x > 0.0 ? uGround_fallen[1] : stOff.y > 0.0 ? uGround_fallen[0] : uGround_fallen[2]) : (stOff.y > 0.0 ? uGround_fallen[2] : uGround_fallen[0]);
+`;
 /** Comes after the soil of grain.ts has found its tone, and lays turf and trails over it. */
 export const TERRAIN_SURFACE = /* glsl */ `
 #ifdef ST_TERRAIN
@@ -106,11 +119,16 @@ export const TERRAIN_SURFACE = /* glsl */ `
   stDamp *= 1.0 - max(stTurf, stPath);
   #ifdef ST_FALLEN
   // Petals in spring and leaves in autumn lie in drifts, and never where somebody is warned of a blow.
-  float stDrifts = smoothstep(0.50, 0.64, stClods.g * 0.55 + stBroad.b * 0.45) * smoothstep(0.02, 0.30, stPlan.g) * stSeasonFall;
+  ${flags.drifts ? MEETS : 'const float stMeet = 0.0;'}
+  float stDrifts = smoothstep(0.50, 0.64, stClods.g * 0.55 + stBroad.b * 0.45 + 0.13 * stMeet) * smoothstep(0.02, 0.30, stPlan.g) * max(stSeasonFall, stMeet);
   if (stDrifts > 0.0) {
     vec4 stLeaf = texture2D(uNoise, stWay.yx * 0.72 + 0.57 + (stClods.ba - 0.5) * 0.11);
     float stLying = (1.0 - smoothstep(0.16, 0.20, stLeaf.g)) * step(0.62 - 0.30 * stDrifts, stLeaf.r + 0.1 * stDrifts);
-    diffuseColor.rgb = mix(diffuseColor.rgb, ST_OF(uGround_fallen) * (0.45 + 1.0 * stLeaf.r), stLying * 0.9);
+    vec3 stLitter = ST_OF(uGround_fallen);
+    ${flags.drifts ? `stLitter = mix(stLitter, stAcross, step(0.5, stLeaf.b + 0.1 * (stMeet - 1.0)) * step(0.02, stMeet));
+    // What lies below it has lost its colour, or so much gold at dusk would be as red as a warning.
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(dot(stLitter, vec3(0.34))), stLitter, 0.6) * 0.30, 0.6 * stMeet * stDrifts);` : ''}
+    diffuseColor.rgb = mix(diffuseColor.rgb, stLitter * (0.45 + 1.0 * stLeaf.r), stLying * 0.9);
     diffuseColor.rgb *= 1.0 - 0.35 * (smoothstep(0.30, 0.20, stLeaf.g) - stLying) * stDrifts;
   }
   // The low sun comes in between the trunks: long streaks of it on the ground, and cool shade beside them. Never as bright
