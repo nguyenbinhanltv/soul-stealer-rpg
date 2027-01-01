@@ -5,7 +5,9 @@
  * and which of its leaves moves when (uv.y), as stylize() wants it.
  */
 import { BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, MathUtils, Matrix4, Vector3 } from 'three';
+import { flags } from '../flags';
 import type { BiomeId } from '../game/types';
+import { blossoms } from './blossoms';
 import type { AssetLibrary, AssetName, QualityLevel, RenderContext } from './contracts';
 
 /** What covers the ground, no higher than a knee, and what stands up to the chest. */
@@ -382,6 +384,10 @@ export const ochre = (shape: BufferGeometry): BufferGeometry =>
     const k = Math.floor(light);
     c.lerpColors(OCHRE[k], OCHRE[k + 1], light - k);
   });
+
+/** A crown in the colours it has here, by the name of its model. */
+export const crownOf = (shape: BufferGeometry, name: string): BufferGeometry =>
+  name.includes('autumn') ? ochre(shape) : name.includes('spring') && flags.blossoms ? blossoms(shape) : shape;
 
 /** A leaf that comes off its tree and is carried by the wind. */
 export function leafOf({ assets, env }: Pick<RenderContext, 'assets' | 'env'>, node: string): BufferGeometry {

@@ -3,12 +3,13 @@ import { flags } from '../../flags';
 import type { BiomeId } from '../../game/types';
 import type { AssetName } from '../contracts';
 import { fewerLeaves, recedes, receding } from '../farShape';
-import { calmer, ochre, plantOf, PLANT_WIND, type Growth } from '../plants';
+import { calmer, crownOf, plantOf, PLANT_WIND, type Growth } from '../plants';
 import { stylize } from '../stylized';
 import { UNDER } from '../worldQuality';
 import { stageSurface } from '../world/diorama';
 import { plainerLantern } from '../world/lanterns';
 import type { PondContext } from '../world/water';
+import { blooming } from '../blossoms';
 import { billboards } from './billboards';
 import { crag, CRAGS } from './crags';
 import { icy } from './floes';
@@ -164,7 +165,7 @@ export class Surfaces {
     if (n === 'bamboo_stalk') shape = bending(plain);
     else if (n === 'lotus_flower') shape = calmer(plain);
     else {
-      const near = n.includes('autumn') ? ochre(plain) : plain,
+      const near = crownOf(plain, n),
         both = n === 'lantern_stone' ? plainerLantern(this.context.assets, near) : receding(near, fewerLeaves(near));
       shape = both.shape;
       shape.userData.simple = both.simple;
@@ -191,7 +192,10 @@ export class Surfaces {
   private dress(source: T.MeshStandardMaterial, a: AssetName, n: string) {
     const { env } = this.context;
     if (env.air) {
-      if (n.startsWith('foliage')) return recedes(stylize(source.clone(), env, { wind: 0.2, rim: 0.3, softNormals: true }));
+      if (n.startsWith('foliage')) {
+        const leaves = recedes(stylize(source.clone(), env, { wind: 0.2, rim: 0.3, softNormals: true }));
+        return flags.blossoms ? blooming(leaves) : leaves;
+      }
       if (a === 'grove') return stylize(source.clone(), env, { wind: 1, rim: 0.34, softNormals: true });
     }
     if (a === 'trees')

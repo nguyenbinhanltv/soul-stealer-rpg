@@ -113,6 +113,8 @@ export const DEFAULTS = {
   moonpath: true,
   /** Around the arena: banners with a sign on them, bare ice along the border, and ridges and a moon once the camera comes down. It needs `ring`. */
   outskirts: true,
+  /** The inside of a cherry is its shade and no longer as pink as its flowers, which are paler towards the sky. It needs `scenery`. */
+  blossoms: true,
   /** Rocks of the open world and around the arena are split blocks that lean on each other. It needs `scenery`. */
   crags: true,
   /** In the Tower the blows of foes and lords leave their own stroke in the air and their own mark on the ground. */

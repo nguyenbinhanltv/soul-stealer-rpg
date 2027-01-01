@@ -6,7 +6,9 @@ import { BIOME_ORDER } from '../../game/config';
 import type { BiomeId } from '../../game/types';
 import { LAYER_REFLECT, type Anchor, type AssetLibrary, type RenderContext, type SceneSystem } from '../contracts';
 import { farShadow, fewerLeaves, recedes, receding } from '../farShape';
-import { ochre } from '../plants';
+import { flags } from '../../flags';
+import { blooming } from '../blossoms';
+import { crownOf } from '../plants';
 import { fxOf, stylize, turnOf } from '../stylized';
 
 const SEASONS: readonly BiomeId[] = BIOME_ORDER;
@@ -94,7 +96,7 @@ export function createFoliage(ctx: RenderContext): SceneSystem {
   const crown = (material: MeshStandardMaterial, places: Anchor[], name: string, tint: number) => {
     const plain = assets.parts('trees', name)[0].geometry;
     if (!env.air) return plant(plain, material, places, name, tint);
-    const leaves = name.includes('autumn') ? ochre(plain) : plain;
+    const leaves = crownOf(plain, name);
     const both = receding(leaves, fewerLeaves(leaves));
     own.push(both.shape);
     const mesh = plant(both.shape, material, places, name, tint);
@@ -108,6 +110,7 @@ export function createFoliage(ctx: RenderContext): SceneSystem {
     const material = stylize(template.clone(), env, { rim: 0.3, wind: SWAY[season], fx: true, turns: true, softNormals: true });
     material.side = DoubleSide;
     if (env.air) recedes(material);
+    if (env.air && flags.blossoms && season === 'spring') blooming(material);
     materials.push(material);
     crowns[season] = {
       material,

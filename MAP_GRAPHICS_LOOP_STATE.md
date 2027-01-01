@@ -38,7 +38,7 @@ Trận đánh diễn ra trên **một hồ nước đổi theo mùa**. Mỗi t�
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | T1 | Đài đá giữa hồ | 9 | 8,5 | 8 | 9 | 8,5 | 8,6 | 8,6 |
 | T2 | Mặt nước và độ sâu | 7 | 7,5 | 6,5 | 8,5 | 8,5 | 7,6 | **8,6** |
-| T3 | Bờ hồ, cây, cổng khi nhìn về bắc | 8 | 7,5 | 7 | 8,5 | 8,5 | 7,9 | 8,2 |
+| T3 | Bờ hồ, cây, cổng khi nhìn về bắc | 8 | 7,5 | 7 | 8,5 | 8,5 | 7,9 | 8,3 |
 | T4 | Bầu trời và màn mở đầu | 9 | 8,5 | 9 | 9 | 8,5 | 8,8 | 8,8 |
 | T5 | Điềm báo: bão, huyết nguyệt, nhật thực | 8 | 8 | 8 | 8 | 8,5 | 8,1 | **8,5** |
 | T6 | Tầng trùm | 8 | 8 | 7 | 8 | 8,5 | 7,9 | **8,5** |
@@ -61,7 +61,7 @@ Một bờ sông ba mùa (xuân, hạ, thu) và một mặt hồ mùa đông. M�
 | W5 | Cầu băng và bờ hồ mùa đông | 4 | 4 | 6 | 6 | 8,5 | 5,7 | **8,5** |
 | W6 | Các mốc: đền, rừng trúc, cổng, cầu, chuông | 8 | 7,5 | 7,5 | 8 | 9 | 8,0 | 8,0 |
 | W7 | Đá tảng (tách khỏi cây cỏ ở vòng 7) | 7 | 7 | 7 | 7,5 | 8,5 | 7,4 | **8,5** |
-| W10 | Cây và cỏ | 8 | 8 | 7,5 | 8 | 8,5 | 8,0 | 8,0 |
+| W10 | Cây và cỏ | 8 | 8 | 7,5 | 8 | 8,5 | 8,0 | **8,5** |
 | W8 | Bến đò | 8,5 | 8,5 | 8 | 8,5 | 8 | 8,3 | 8,3 |
 | W9 | Ánh sáng mùa thu | 6 | 6 | 5 | 6,5 | 9 | 6,5 | **8,6** |
 
@@ -102,7 +102,7 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 6. ~~A3: ánh sáng cho hai đấu thủ. T6: tầng trùm.~~ Xong ở vòng 8.
 7. T3, T7: bờ hồ, chuyển mùa.
 8. ~~A4: cảnh quanh sàn.~~ Xong ở vòng 10. Còn A1: mặt sàn.
-9. W4, W6, W8, W10: chỗ giáp hai mùa, các mốc, bến đò, cây cỏ.
+9. W4, W6, W8: chỗ giáp hai mùa, các mốc, bến đò. ~~W10: cây cỏ.~~ Xong ở vòng 11.
 10. ~~T5: điềm báo.~~ Xong ở vòng 9. Còn chụp và chấm T8, A5, C3.
 
 ## Giới hạn
@@ -127,6 +127,7 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 | 8 | Lôi Đài và Tháp: bóng tối quanh trận đấu (A3, T6), kéo theo A1 | A3 8,0 → 8,6 · T6 7,9 → 8,5 · A1 8,0 → 8,3 | `718de009` |
 | 9 | Tháp: trăng trên mặt hồ (T5), kéo theo T2 và T3 | T5 8,1 → 8,5 · T2 8,5 → 8,6 · T3 7,9 → 8,2 | `0c243c23` |
 | 10 | Lôi Đài: cảnh quanh sàn (A4) | A4 7,8 → 8,6 | `60dd1044` |
+| 11 | Thế Giới Mở và Tháp: cây anh đào (W10, kéo theo T3) | W10 8,0 → 8,5 · T3 8,2 → 8,3 | `feat(map-gfx): the inside of a cherry…` |
 
 ### Vòng 0 · mốc gốc
 
@@ -274,6 +275,17 @@ Chạy trên cây `38614296` (vòng 8 cộng `main` a3bf7ffc). Kiểu, build, t�
 - **Ranh giới so với băng ngay ngoài nó** (độ sáng L): trước 38 so với 47, băng sáng hơn. Nay 38 so với 29, ranh giới sáng hơn.
 - **Số** (lệnh vẽ / nghìn tam giác / MB): mức cao 54 đến 74 / 349 đến 384 / 148, trong trận không thêm lệnh vẽ nào, lúc hết trận thêm một. Mức vừa 68 đến 71 / 371 đến 376 / 128. Mức thấp 36 đến 38 / 159 đến 164 / 49.
 - **Thời gian mỗi khung**, mức cao 1920×1080, máy rảnh (nay / gốc, ms): P50 6,4 / 6,0, P95 7,3 đến 7,7 / 6,9 đến 7,0.
+
+### Vòng 11 · cây anh đào
+
+- **Yếu ở đâu:** nhìn từ trên xuống, tán anh đào lộ ra những khối cầu hồng. Đó là các tam giác lớn lấp bên trong tán, cùng màu với hoa.
+- **Làm gì:** lúc nạp, tô lại các tam giác ấy thành bóng râm màu mận, rồi shader vẽ hoa chìm trong bóng lên chúng. Hoa bên ngoài nhạt dần về phía trời, tím dần ở mặt dưới. Không thêm tam giác, không thêm file.
+- **Đã thử rồi bỏ:** chỉ tô sẫm, không vẽ hoa. Tán có chiều sâu nhưng vẫn thấy hình cầu.
+- **Dùng chung:** Thế Giới Mở, bờ hồ Tháp và màn mở đầu cùng một tán cây, nên được cả ba. Tán thu, hạ, đông không có lỗi này và giữ nguyên.
+- **File:** `src/render/blossoms.ts` (mới), `plants.ts`, `world/foliage.ts`, `shore/surfaces.ts`; công tắc `blossoms`; `tests/blossoms.test.ts`.
+- **Điểm** W10 (khối, liệu, sáng, đọc, máy): 8,6 / 8,5 / 8,5 / 8,5 / 8,5.
+- **Số** (lệnh vẽ / nghìn tam giác / MB): mức cao 49 đến 87 / 238 đến 933 / 163 đến 170, như trước. Mức vừa 46 đến 64 / 224 đến 623 / 145 đến 157. Mức thấp 35 đến 46 / 166 đến 357 / 70 đến 109.
+- **Thời gian mỗi khung**, mức cao 1920×1080 (nay / gốc, ms): Thế Giới Mở P50 5,5 / 5,6, P95 7,4 / 7,9; màn mở đầu 7,3 / 7,5 và 10,1 / 10,1; bờ bắc hồ 8,5 / 8,3 và 11,8 / 11,3.
 
 ## Cách đo lại
 
