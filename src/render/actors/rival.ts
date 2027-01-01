@@ -6,6 +6,7 @@
 import { Color, MathUtils, Vector3, type Object3D } from 'three';
 import { ENEMIES, RIVAL } from '../../game/config';
 import type { EnemyState, SimState } from '../../game/types';
+import { flags } from '../../flags';
 import { cuts } from '../bladed';
 import type { FrameInfo, RenderContext, SceneSystem } from '../contracts';
 import type { Figure } from '../figures';
@@ -20,6 +21,7 @@ import { Halves } from './halves';
 import { HAT, outfitOf, scarfOf } from './outfit';
 import { RoninMotion, SLASHES, type Act, type Clip } from './roninMotion';
 import { dampAngle, turnBetween } from './turns';
+import { inked } from './weld';
 
 /** What is left of his colours: blue-black cloth, straw like charcoal, and steel that still catches the light. */
 const INKED = new Color(0.12, 0.1, 0.14);
@@ -132,9 +134,10 @@ export function createRival(ctx: RenderContext, shape: Shape, figure: Figure): S
   const body = new Body(ctx, shape);
   const { model, mesh } = body;
   mesh.material.color.copy(INKED);
+  if (flags.savage) inked(mesh.material);
   const halves = new Halves(ctx, shape, (material) => {
     material.color.copy(INKED);
-    return material;
+    return flags.savage ? inked(material) : material;
   });
   const severed = new Severed();
   const motion = new RoninMotion(body, assets.clips(figure));

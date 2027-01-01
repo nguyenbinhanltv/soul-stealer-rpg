@@ -3,7 +3,7 @@
  * per pass however many materials it came with. What tells the materials apart
  * fits into one more vertex attribute, and a model has at most one picture.
  */
-import { BufferAttribute, BufferGeometry, DoubleSide, FrontSide, Matrix3, Matrix4, MeshStandardMaterial, SkinnedMesh, Vector3, type Mesh, type Object3D, type Skeleton, type Texture } from 'three';
+import { BufferAttribute, BufferGeometry, DoubleSide, FrontSide, Matrix3, Matrix4, MeshStandardMaterial, SkinnedMesh, Vector3, type IUniform, type Mesh, type Object3D, type Skeleton, type Texture } from 'three';
 import type { Environment } from '../environment';
 import { stylize } from '../stylized';
 import { addAfter, extendShader, rewrite } from './patch';
@@ -118,22 +118,57 @@ const EMBERS = /* glsl */ `{
 /** Where stylize() adds the rim light. */
 const RIM_LINE = 'stLit += uRimColor * (stRim * uStRim);';
 /** The aura also veils the surface it lies on, or its colour would drown in pale stone and snow light. */
-const RIM_AND_VEIL = /* glsl */ `stLit += uRimColor * (stRim * uStRim * vSurface.z);
-  stLit *= 1.0 - 0.9 * saturate(1.6 * max(uStAura.r, max(uStAura.g, uStAura.b)) * pow(1.0 - stFacing, 2.5));`;
+const RIM_AND_VEIL = /* glsl */ `stLit += uRimColor * (stRim * uStRim * vSurface.z * (1.0 - 0.8 * uInk));
+  stLit *= 1.0 - 0.9 * saturate(1.6 * max(uStAura.r, max(uStAura.g, uStAura.b)) * stEdge);`;
+
+/** Where stylize() lights the silhouette, and where it begins to add light at all. */
+const AURA = 'uStAura * pow(1.0 - stFacing, 2.5)';
+const FACING = 'float stFacing = saturate(dot(normal, normalize(vViewPosition)));';
+/**
+ * Light that follows the angle alone lies on a wide skirt like the shine on plastic. Who is made of ink burns as paper
+ * does instead: in a thin line where he ends, torn by the grain, and in threads that climb his folds from the hem.
+ */
+const INK_EDGE = /* glsl */ `float stEdge = pow(1.0 - stFacing, 2.5);
+if (uInk > 0.0) {
+  // Cloth whose inside is seen looks away from the eye all over: that is no edge, and no light gets there.
+  float inkOut = smoothstep(-0.05, 0.05, dot(normal, normalize(vViewPosition)));
+  stLit *= 1.0 - 0.85 * uInk * (1.0 - inkOut);
+  float inkHair = texture2D(uNoise, vec2(vRest.x * 2.6 + vRest.z * 2.1, vRest.y * 0.34 - uTime * 0.03)).r;
+  float inkPatch = texture2D(uNoise, vec2(vRest.x * 0.37 - vRest.z * 0.43, vRest.y * 0.31 - uTime * 0.05) + 0.3).r;
+  float inkLine = pow(1.0 - stFacing, 6.0) * (0.35 + 1.1 * smoothstep(0.42, 0.62, inkHair)) * inkOut
+    // At an edge the angle turns within a few pixels; a wide piece of cloth seen from the side only looks like one.
+    * smoothstep(0.015, 0.06, fwidth(stFacing));
+  // Where the grain passes through its middle lies a thread, and only some patches are hot.
+  float inkThread = (1.0 - smoothstep(0.008, 0.03, abs(inkHair - 0.5))) * smoothstep(0.46, 0.62, inkPatch);
+  stEdge = mix(stEdge, inkLine + inkThread * (0.35 + 0.9 * (1.0 - stFacing)), uInk);
+}`;
 
 /** The house material for welded parts. `emissive` lights only those that glow. */
 export function weldedMaterial(env: Environment, { picture, thin }: Look = { picture: null, thin: false }): MeshStandardMaterial {
   const plain = new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, map: picture, side: thin ? DoubleSide : FrontSide });
   const material = stylize(plain, env, { rim: RIM, fx: true });
+  const ink: IUniform<number> = { value: 0 };
+  material.userData.ink = ink;
   return extendShader(material, 'welded', (shader) => {
-    addAfter(shader, 'vertexShader', '#include <common>', 'attribute vec4 surface;\nvarying vec4 vSurface;');
-    addAfter(shader, 'vertexShader', '#include <begin_vertex>', 'vSurface = surface;');
-    addAfter(shader, 'fragmentShader', '#include <common>', '// Roughness, metalness, share of the rim light, and 1 for what glows or half of it where lightning runs.\nvarying vec4 vSurface;');
+    shader.uniforms.uInk = ink;
+    addAfter(shader, 'vertexShader', '#include <common>', 'attribute vec4 surface;\nvarying vec4 vSurface;\nvarying vec3 vRest;');
+    addAfter(shader, 'vertexShader', '#include <begin_vertex>', 'vSurface = surface;\nvRest = position;');
+    addAfter(shader, 'fragmentShader', '#include <common>', '// Roughness, metalness, share of the rim light, and 1 for what glows or half of it where lightning runs.\nvarying vec4 vSurface;\n// The place on the model at rest, which does not swim when he moves.\nvarying vec3 vRest;\nuniform float uInk;\nuniform float uTime;');
     addAfter(shader, 'fragmentShader', '#include <roughnessmap_fragment>', 'roughnessFactor *= vSurface.x;');
     addAfter(shader, 'fragmentShader', '#include <metalnessmap_fragment>', 'metalnessFactor *= vSurface.y;');
     addAfter(shader, 'fragmentShader', '#include <emissivemap_fragment>', EMBERS);
+    // Soot has no gloss at flat angles; the steel in his hand keeps it.
+    addAfter(shader, 'fragmentShader', '#include <lights_physical_fragment>', '{ float inkSoot = 1.0 - 0.9 * uInk * step(metalnessFactor, 0.5); material.specularF90 *= inkSoot; material.specularColor *= inkSoot; }');
     rewrite(shader, 'fragmentShader', RIM_LINE, RIM_AND_VEIL);
+    addAfter(shader, 'fragmentShader', FACING, INK_EDGE);
+    rewrite(shader, 'fragmentShader', AURA, 'uStAura * stEdge');
   });
+}
+
+/** Turns a welded body to ink, see INK_EDGE: 0 is cloth and skin, 1 is ink through and through. */
+export function inked(material: MeshStandardMaterial, share = 1): MeshStandardMaterial {
+  (material.userData.ink as IUniform<number>).value = share;
+  return material;
 }
 
 /** The bone a rigid part hangs from. `toRest` receives the way from the part's space to the model's at rest. */

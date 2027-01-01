@@ -75,7 +75,7 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | gate | 9 | 8 | 6.5 | 8.5 | 8 | 8.0 | 8.0 | The wind can hardly be seen |
 | elites | – | – | – | – | – | – | – | Not judged yet |
 | warden | 8.5 | 9 | 8.5 | 8.5 | 8.5 | 7.8 | **8.6** | Cleave done; barrage, leap and summon not looked at in the second phase |
-| rival | 7 | 8.5 | 8.5 | 8.5 | 7.5 | 7.3 | 8.0 | Coat shines like rose plastic |
+| rival | 9 | 8.5 | 8.5 | 9 | 8.5 | 7.3 | **8.7** | Lining of the coat still a little pale from one side; swarm and art not judged yet |
 | dragon | 7.5 | 8 | 7 | 8.5 | 8.5 | 7.9 | 7.9 | Bite without a mark, mane of flat slabs |
 | giant | 9 | 8.5 | 8 | 8.5 | 7.5 | 8.3 | 8.3 | Dust of the sweep thin |
 | fox | 6.5 | 8 | 8 | 8.5 | 8 | 7.8 | 7.8 | Paws are blobs, body smooth |
@@ -85,17 +85,17 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 
 Lords and frequent foes first, then the lowest score.
 
-1. rival: the sheen of the coat
-2. mada: hair
-3. wisp: muzzle and hit of the ball
-4. fox: paws
-5. toad: eyes and skin
-6. dragon: bite
-7. kasa: trace of the rush
-8. gate: wind
-9. elites: judge, then the weakest
-10. workshop foes: judge, then the weakest
-11. warden: barrage, leap, summon in the second phase
+1. mada: hair
+2. wisp: muzzle and hit of the ball
+3. fox: paws
+4. toad: eyes and skin
+5. dragon: bite
+6. kasa: trace of the rush
+7. gate: wind
+8. elites: judge, then the weakest
+9. workshop foes: judge, then the weakest
+10. warden: barrage, leap, summon in the second phase
+11. rival: swarm and art
 12. giant, brute, spider: the last tenths
 
 ## Notes for whoever goes on
@@ -155,3 +155,19 @@ Lords and frequent foes first, then the lowest score.
 **Numbers.** No new program, batch or texture: one instance in `arcs`, one in `scars`, 14 to 19 particles for each cut.
 
 **Seen in** spring at high, summer at high and winter at low in the second phase with the whole chain of three. Not seen: yellow warnings, a real phone.
+
+### 4 · rival, his coat (model, material)
+
+**Weakness.** The heat on his silhouette followed the angle alone, as `pow(1 - facing, 2.5)`. On the wide skirt and the flat brim that is no edge but half of the surface, so he shone like rose plastic.
+
+**Research.** A Fresnel term cannot tell an edge from a flat piece seen from the side; how fast the angle turns on the screen can (`fwidth(facing)` is about 0.16 a pixel at a true edge and below 0.02 on the cloth). What burns in ink painting is the torn edge of the paper, so the light belongs to a thin line and to threads where a slow noise passes through its middle. The noise is read at the place on the model at rest, or it would swim over him when he moves. A program of his own would break the budget of 156, so the code sits in the shader of all welded bodies behind a uniform that is 0 for everybody else.
+
+**Change.** `inked()` in `actors/weld.ts`: thin torn edge, threads of embers that climb from the hem, no gloss on cloth, a fifth of the season's rim light. The demon and his two halves use it. At rest he is black with a few embers, in the second phase and before a blow the threads flare.
+
+**Files.** `src/render/actors/{weld,rival}.ts`.
+
+**Scores of the layer.** S 6 → 9, A 8 → 8.5, V 6 → 9, I 7 → 9, P 8.5 → 8.5; average 7.1 → **8.8**.
+
+**Numbers.** 156 programs as before, 96 (98) calls with nobody, 149 (152) with 20 mixed, 178.9 MB, the same over six climbs. One noise texture is read twice more for his pixels only.
+
+**Seen in** spring at high from six sides, winter at low in the second phase, summer at high from rising to falling. Not seen: the body of the Nữ Kiếm Sĩ as the demon, autumn, a real phone.
