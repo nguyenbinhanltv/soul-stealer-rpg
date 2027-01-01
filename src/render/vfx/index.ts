@@ -7,6 +7,7 @@ import { effectsOf, ofCalling } from '../callings';
 import { createArts } from './arts';
 import { createBars } from './bars';
 import { createBeacon } from './beacon';
+import { createBeckons } from './beckons';
 import { createBell } from './bell';
 import { createBeyond } from './beyond';
 import { createBolts } from './bolts';
@@ -136,6 +137,7 @@ export function createVfxSystems(ctx: RenderContext) {
     createBars(kit),
     createNumbers(kit),
     createBeyond(kit),
+    ...(flags.beckons ? [createBeckons(kit)] : []),
     ...effectsOf(kit),
     createClosing(kit),
   ];

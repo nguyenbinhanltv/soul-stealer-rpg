@@ -46,6 +46,7 @@ import { fetchCalling } from '../render/callings';
 import { callingIn, figureOf, FIGURES, isFigure, learnsLate, STAND_IN, type Figure } from '../render/figures';
 import { Latecomer } from '../render/late';
 import { bodyOf, type BodyId } from '../world/bodies';
+import { callsBell } from '../render/beckons';
 import { Sight, threatsOf, waysTo } from '../render/beyond';
 import { CameraRig } from '../render/camera';
 import { foxAnchors } from '../render/actors/tails';
@@ -113,8 +114,6 @@ const WARM = 0.35;
 const REFUSED = 1.2;
 /** From this shake of the camera on, a gamepad shakes as well. */
 const FELT = 0.18;
-/** With so many foes about, it is time to tell him of the bell. */
-const CROWD = 5;
 /** Radians a second with the right stick all the way over. */
 const LOOK = { turns: 2.4, tilts: 1.3 };
 /** A picture is taken larger than the screen, up to this many pixels along its longer side and in all. */
@@ -122,7 +121,9 @@ const PICTURE = { longest: 2560, pixels: 3.7e6 };
 /** The share of a blow's flash that stays in a picture. */
 const FLINCH = 0.2;
 /** What only tells how the fight stands. */
-const NOT_PAINTED = ['vfx.bars', 'vfx.numbers', 'vfx.lockon', 'vfx.pointing', 'vfx.beyond'];
+const NOT_PAINTED = ['vfx.bars', 'vfx.numbers', 'vfx.lockon', 'vfx.pointing', 'vfx.beyond', 'vfx.beckons'];
+/** And what of that says where things are from where he stands. */
+const AT_THE_EDGE = ['vfx.beyond', 'vfx.beckons'];
 const IDLE: PlayerInput = { moveX: 0, moveZ: 0, slash: false, dash: false, dashHeld: false, volley: false, volleyHeld: false, wheel: false, myriad: false, formation: false, cycleTarget: false, toggleAuto: false, thrust: false };
 
 /** The old one if nothing in it has changed, so that nobody is told for nothing. */
@@ -1703,9 +1704,9 @@ export class GameApp implements GameCommands {
     if(this.updateStart) this.cpuUpdateMs+=(performance.now()-this.updateStart-this.cpuUpdateMs)*0.08;
     this.meter.startFrame();
     for (const system of this.systems) system.beforeRender?.(frame);
-    if (this.painting) for (const name of NOT_PAINTED) this.scene.getObjectByName(name)!.visible = false;
+    if (this.painting) this.hide(NOT_PAINTED);
     // While the camera is elsewhere its edge says nothing about him.
-    else if (this.rig.presenting) this.scene.getObjectByName('vfx.beyond')!.visible = false;
+    else if (this.rig.presenting) this.hide(AT_THE_EDGE);
     const weather=this.env.weather && !this.motion.matches && this.settings.flashes!=='off' && state.phase==='playing';
     const lord=weather && state.boss ? state.enemies.find(e=>e.id===state.boss!.enemyId) : undefined;
     this.post.weather(lord?.kind,state.boss?.phase??0,dt,weather);
@@ -2047,6 +2048,14 @@ export class GameApp implements GameCommands {
     this.hud.set({ banner: { id: ++this.bannerId, ...notice } });
   }
 
+  /** Leaves these systems out of the picture that is about to be drawn. One whose switch is shut is not there. */
+  private hide(names: readonly string[]): void {
+    for (const name of names) {
+      const drawn = this.scene.getObjectByName(name);
+      if (drawn) drawn.visible = false;
+    }
+  }
+
   /** Announces something that needs saying only once in a run. */
   private explain(...hint: Parameters<Hints['give']>): void {
     const notice = this.hints.give(...hint);
@@ -2170,13 +2179,13 @@ export class GameApp implements GameCommands {
       this.ctx.panels = readPanels();
       this.rig.panels = this.ctx.panels;
     }
-    const { player, soul, volley, wheel, formation, wave, offer, blessings, rank, boss, blades, enemies, stats, omen, intent, myriad, duel, toll, grove, guard, ordeal, laden } = this.sim.state;
+    const { player, soul, volley, wheel, formation, wave, offer, blessings, rank, boss, blades, enemies, stats, omen, intent, myriad, duel, grove, guard, ordeal, laden } = this.sim.state;
     const host = boss && enemies.find(({ id }) => id === boss.enemyId);
     const drawing = boss && (host?.attack === 'art' || host?.attack === 'veil' || host?.attack === 'maze') && host.anim !== 'recover';
     const craft = craftIn(this.sim.state);
     // Only the sword goes through somebody who reels.
     const issen = !craft && isCutReady(player, enemies);
-    if (toll.charge >= 1 && enemies.length >= CROWD && !boss && !duel) this.explain('toll');
+    if (callsBell(this.sim.state)) this.explain('toll');
     // Once it stands, and the call of the wave has been read.
     if (grove.fades < 0 && grove.stalks.some(({ age, cut }) => cut < 0 && age > GROVE.grows + 1.5)) this.explain('grove');
     const last = (host?.kneels ?? 0) > 0;

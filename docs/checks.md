@@ -418,6 +418,14 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 | The hop of a warden, a brute before floor 6 and all other blows of theirs say nothing | `tests/swells.test.ts` |
 | In the real page, for each calling and in both languages: the line stands around the sign and stays until the ring has come there, and the note comes once | `node scripts/verify/tower-swells.mjs`, and with `--try=-swells` that the switch takes all of it away |
 
+**`beckons`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| A sign stands for the bell and for the closest lantern of the boat only while they are out of the picture and worth going to | `tests/beckons.test.ts` |
+| It stands inside the picture on the right side, and a lane further in where an arrow points that way | `tests/beckons.test.ts` |
+| In the real page, for each calling: it is there, goes when the bell comes into the picture, and steps back before a blow | `node scripts/verify/tower-beckons.mjs`, with `--try=-beckons` as well |
+
 **`layers`**
 
 | What has to hold | What shows it |
