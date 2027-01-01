@@ -93,6 +93,8 @@ Một sàn đá tròn bán kính 12 m trên mặt hồ đóng băng ban đêm. M
 
 Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới Mở 6,5 · Lôi Đài 6,7.
 
+Trung bình sau vòng 21: Tháp 8,6 · Thế Giới Mở 8,5 · Lôi Đài 8,6 · lớp chung 8,6. Thấp nhất là 8,5. Năm cột điểm trong bảng là điểm gốc; điểm từng cột sau khi sửa nằm trong nhật ký của vòng đã sửa. Điểm là tôi tự chấm.
+
 ## Hàng đợi
 
 Điểm thấp và ảnh hưởng nhiều đến lúc chơi thì đứng trước, xen kẽ ba chế độ.
@@ -140,7 +142,7 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 | 18 | Thế giới mở: chỗ giáp hai mùa (W4) | W4 8,1 → 8,5 | `4d955132` |
 | 19 | Tháp: chuyển mùa (T7) | T7 8,1 → 8,6, chấm lại, không đổi mã | không giữ thay đổi |
 | 20 | Tháp: đá quanh hồ (T3) | T3 8,3 → 8,5 | `aaa3a4d5` |
-| 21 | Lôi Đài: mặt sàn (A1) | A1 8,3 → 8,5 | cùng commit với mục này |
+| 21 | Lôi Đài: mặt sàn (A1) | A1 8,3 → 8,5 | `6a514b23` |
 
 ### Vòng 0 · mốc gốc
 
