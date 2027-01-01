@@ -4,6 +4,7 @@
  * stays plain and dark: nothing there may look like a warning or draw the eye from the two who fight.
  */
 import { Vector2, Vector3, type Color, type MeshStandardMaterial } from 'three';
+import { flags } from '../../flags';
 import { ringCenter, ringRadius } from '../../world/versus';
 import { extendShader, rewrite } from '../actors/patch';
 
@@ -57,6 +58,27 @@ float fBand(vec2 at, float r, float soft) {
 }
 `;
 
+/**
+ * The stones show that they were cut by hand: short strokes of a chisel that run round the middle, and edges that feet have worn pale,
+ * with rime on them. It is all of the tone of the stone itself, so that nothing of it is looked at before the two who fight.
+ */
+const HEWN = /* glsl */ `
+  {
+    vec3 hN = inverseTransformDirection(normalize(vNormal), viewMatrix);
+    vec3 hU = dFdx(vStWorld), hV = dFdy(vStWorld);
+    float hBend = (dot(dFdx(hN), hU) + dot(dFdy(hN), hV)) / max(dot(hU, hU) + dot(hV, hV), 1e-7);
+    float hTurn = atan(fAt.x, fAt.y);
+    // Three rings of strokes, each a little against the next, so that they never line up into a record.
+    float hRow = fR * 1.15 + 0.35 * sin(hTurn * 3.0) + 0.6 * (fWorn - 0.5);
+    float hStroke = texture2D(uNoise, vec2(hTurn * 1.909859, hRow)).r * 0.6 + texture2D(uNoise, vec2(hTurn * 3.819719 + 0.37, hRow * 2.3 + 0.2)).r * 0.4;
+    float hCut = smoothstep(0.50, 0.60, hStroke) - 0.55 * smoothstep(0.46, 0.38, hStroke);
+    float hTop = smoothstep(0.90, 0.98, hN.y) * (1.0 - fIn) * smoothstep(2.7, 3.2, fR);
+    diffuseColor.rgb *= 1.0 + (0.19 * hCut - 0.045) * hTop;
+    float hEdge = smoothstep(0.7, 3.0, hBend) * smoothstep(0.30, 0.50, fFine) * (1.0 - fIn) * (1.0 - fMoss);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.38, 0.46, 0.56), 0.32 * hEdge);
+  }
+`;
+
 const CARVED = /* glsl */ `
 {
   vec2 fAt = vStWorld.xz - uRing;
@@ -73,6 +95,7 @@ const CARVED = /* glsl */ `
   // Feet have worn the middle pale. Before the band it is a little darker, and never as dark as the ink that a skill leaves on it.
   diffuseColor.rgb *= (0.95 - 0.08 * smoothstep(2.0, 11.0, fR + (fWorn - 0.5) * 3.0) * (1.0 - fIn)) * (0.90 + 0.20 * fFine);
 
+  ${flags.hewn ? HEWN : ''}
   float fLay = fIn * fUp;
   vec3 fPale = uLaid * (0.72 + 0.5 * fFine) * (1.0 - 0.55 * fBand(fAt, fR, fSoft) * smoothstep(0.24, 0.40, fWorn));
   diffuseColor.rgb = mix(diffuseColor.rgb, fPale, fLay * (0.66 + 0.24 * smoothstep(0.3, 0.6, fFine)));

@@ -76,7 +76,7 @@ Một sàn đá tròn bán kính 12 m trên mặt hồ đóng băng ban đêm. M
 
 | Mã | Hạng mục | Khối | Liệu | Sáng | Đọc | Máy | TB gốc | TB nay |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| A1 | Mặt sàn | 7 | 6 | 5 | 7,5 | 9 | 6,9 | 8,3 |
+| A1 | Mặt sàn | 7 | 6 | 5 | 7,5 | 9 | 6,9 | **8,5** |
 | A2 | Vành ranh giới | 5 | 5,5 | 5 | 5 | 9 | 5,9 | **8,6** |
 | A3 | Ánh sáng cho hai đấu thủ | 5 | 6 | 4,5 | 6 | 9 | 6,1 | **8,6** |
 | A4 | Cảnh quanh sàn: cổng, chuông, cờ, đèn | 8 | 7,5 | 7 | 8 | 8,5 | 7,8 | **8,6** |
@@ -104,7 +104,7 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 5. ~~W3: mép nước.~~ Xong ở vòng 5. ~~W9: ánh sáng mùa thu.~~ Xong ở vòng 6. ~~W7: đá tảng.~~ Xong ở vòng 7.
 6. ~~A3: ánh sáng cho hai đấu thủ. T6: tầng trùm.~~ Xong ở vòng 8.
 7. ~~T3, T7: bờ hồ, chuyển mùa.~~ Xong ở vòng 19 và 20.
-8. ~~A4: cảnh quanh sàn.~~ Xong ở vòng 10. Còn A1: mặt sàn.
+8. ~~A4: cảnh quanh sàn.~~ Xong ở vòng 10. ~~A1: mặt sàn.~~ Xong ở vòng 21.
 9. ~~W4: chỗ giáp hai mùa.~~ Xong ở vòng 18. ~~W8: bến đò.~~ Xong ở vòng 17. ~~W10: cây cỏ.~~ Xong ở vòng 11. ~~W6: các mốc.~~ Xong ở vòng 12.
 10. ~~T5: điềm báo.~~ Xong ở vòng 9. ~~T8: mối nguy trên sàn.~~ Xong ở vòng 13. ~~T9: bốn xưởng.~~ Xong ở vòng 14. ~~A5: vết còn lại trên sàn.~~ Xong ở vòng 15. ~~C3: la bàn.~~ Xong ở vòng 16.
 
@@ -139,7 +139,8 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 | 17 | Thế giới mở: trời và trăng trên mặt nước (W8) | W8 8,3 → 8,6 | `7a168bde` |
 | 18 | Thế giới mở: chỗ giáp hai mùa (W4) | W4 8,1 → 8,5 | `4d955132` |
 | 19 | Tháp: chuyển mùa (T7) | T7 8,1 → 8,6, chấm lại, không đổi mã | không giữ thay đổi |
-| 20 | Tháp: đá quanh hồ (T3) | T3 8,3 → 8,5 | cùng commit với mục này |
+| 20 | Tháp: đá quanh hồ (T3) | T3 8,3 → 8,5 | `aaa3a4d5` |
+| 21 | Lôi Đài: mặt sàn (A1) | A1 8,3 → 8,5 | cùng commit với mục này |
 
 ### Vòng 0 · mốc gốc
 
@@ -416,6 +417,18 @@ Từ đây bộ kiểm của mỗi lần phát hành chạy thêm ba mục này.
 - **Điểm** T3 (khối, liệu, sáng, đọc, máy): 8,6 / 8,6 / 8,3 / 8,6 / 8,5.
 - **Số** (lệnh vẽ / nghìn tam giác / MB): cao 79 / 939 / 172, vừa 69 / 669 / 143, thấp 48 / 364 / 111. Không đổi.
 - **Thời gian mỗi khung**, mức cao 1920×1080, máy gần rảnh, đo xen kẽ (nay / gốc, ms): bờ bắc P50 5,6 / 5,3, P95 6,7 / 6,2; màn hình tựa 4,6 / 4,6, 5,3 / 5,7. Số này gồm cả 20 vòng.
+
+### Vòng 21 · mặt sàn Lôi Đài
+
+- **Yếu ở đâu:** các phiến đá cùng một màu xanh xám, mặt phẳng như xi măng. Chất liệu là chỗ thấp nhất (7,5).
+- **Làm gì:** mặt đá có vết đục ngắn chạy vòng quanh tâm; mép đá mòn nhạt và bám sương. Hoa sen ở giữa và vành chữ giữ nguyên. Không dùng nguồn nào mới: lấy lại cách đọc độ cong của vòng 20.
+- **Giữ kỷ luật:** vết đục chỉ đổi độ sáng của đá, không đổi sắc, để không thành thứ gọi mắt.
+- **File:** `src/render/arena/floor.ts`, `tests/world/arenaStage.test.ts`; công tắc `hewn` (cần `arenaline`).
+- **Điểm** A1 (khối, liệu, sáng, đọc, máy): 8,5 / 8,4 / 8,2 / 8,6 / 9.
+- **Hai đấu thủ so với sàn**, ΔE trước / nay: 9,9 / 9,8 và 8,3 / 8,3. Độ sáng trung bình của sàn 25,5 / 25,7. Độ lăn tăn của sàn 3,4 / 3,7.
+- **Số** (lệnh vẽ / nghìn tam giác / MB): cao 62 / 368 / 148, vừa 59 / 361 / 113, thấp 29 / 146 / 49. Không đổi ở mức cao.
+- **Thời gian mỗi khung**, mức cao 1920×1080, đo xen kẽ (nay / gốc, ms): lúc đứng yên P50 4,1 / 3,8, P95 4,9 / 6,0; lúc đánh 4,4 / 3,9, 5,0 / 6,1. Số này gồm cả 21 vòng.
+- **Đổi chế độ có rò bộ nhớ không:** thêm `scripts/verify/world-modes.mjs`. Một trang đi từ Tháp sang Thế giới mở, rồi vào và ra Lôi Đài bốn lần, đếm thẳng những gì card đồ họa còn giữ. Rời Tháp thì khung vẽ của Tháp được trả hết (84 ảnh, 533 vùng nhớ, 151 shader). Lôi Đài lần nào cũng 28 / 219 / 61. Thế giới mở 28 / 173 / 43 lúc mới vào, 28 / 203 / 46 sau lần đầu, rồi không tăng nữa.
 
 ## Cách đo lại
 

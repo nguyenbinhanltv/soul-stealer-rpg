@@ -1,12 +1,13 @@
 import * as T from 'three';
 import { expect, it, vi } from 'vitest';
-import { CUT } from '../../src/render/arena/floor';
+import { carve, CUT } from '../../src/render/arena/floor';
 import { banner, bed, frozen } from '../../src/render/arena/shapes';
 import { ArenaStage } from '../../src/render/arena/stage';
 import { LAYER_REFLECT, type AssetName } from '../../src/render/contracts';
 import { Environment, LANTERN_LIGHTS, WATER_LEVEL } from '../../src/render/environment';
 import { KeptShadow, LAYER_KEPT } from '../../src/render/keptShadow';
 import { Copies } from '../../src/render/shore/copies';
+import { stylize } from '../../src/render/stylized';
 import type { PondContext } from '../../src/render/world/water';
 import { distance, offset, pt } from '../../src/world/shore';
 import { ringCenter, ringRadius } from '../../src/world/versus';
@@ -173,6 +174,17 @@ it('has its border within the ring, on a bed between the ice and the stones', ()
   // It faces up, or nobody would see it.
   expect(under.getAttribute('normal').getY(0)).toBeCloseTo(1);
   under.dispose();
+});
+
+it('shows the strokes of the chisel on its stones, and none on the flower and the band', () => {
+  const stone = stylize(new T.MeshStandardMaterial(), new Environment('winter'), { detail: 0.75, grain: 'stone', wet: true, stage: true }),
+    shader = { uniforms: {}, vertexShader: T.ShaderLib.physical.vertexShader, fragmentShader: T.ShaderLib.physical.fragmentShader };
+  carve(stone, new T.Vector3(), 14, new T.Color(), true);
+  stone.onBeforeCompile(shader as unknown as T.WebGLProgramParametersWithUniforms, undefined as never);
+  const text = shader.fragmentShader;
+  expect(text).toMatch(/float hTop = .*\(1\.0 - fIn\) \* smoothstep\(2\.7, 3\.2, fR\);/);
+  // Lighter and darker, never another colour: that is for what one has to look at.
+  expect(text).toMatch(/diffuseColor\.rgb \*= 1\.0 \+ \(.*hCut.*\) \* hTop;/);
 });
 
 it('lets the light of the stage follow the middle between the two, without a jump', () => {
