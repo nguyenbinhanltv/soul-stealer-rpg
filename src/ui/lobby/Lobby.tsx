@@ -305,14 +305,16 @@ export function Lobby({ game, open, touch, join, entry }: LobbyProps) {
     return () => clearTimeout(go);
   }, [usable, doors.world]);
 
+  const sworn = useHud((s) => s.vowsOpen && s.vows.length > 0);
+  const towerLine = t(sworn ? 'lobby.towerLine' : 'workshops.arrival');
   const lines: Record<ModeId, ReactNode> = {
     tower: best ? (
       <>
-        <span className="lobby__what">{t('lobby.towerLine')}. </span>
+        <span className="lobby__what">{towerLine}. </span>
         <span className="lobby__best">{t('lobby.towerBest', { floor: best.wave })}</span>
       </>
     ) : (
-      t('lobby.towerLine')
+      towerLine
     ),
     world: lineOf(t, doors.world, false, session),
     arena: lineOf(t, doors.arena, true, session),

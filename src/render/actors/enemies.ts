@@ -79,7 +79,8 @@ export function createEnemies(ctx: RenderContext, kinds: readonly CrowdKind[], w
   /** Bodies whose enemy has left the simulation go back to the pool, and out of the scene to save the walk over their bones. */
   const collect = (enemies: readonly EnemyState[]) => {
     stamp++;
-    for (const { id } of enemies) {
+    for (const { id, workshopRole } of enemies) {
+      if (workshopRole) continue;
       const view = views.get(id);
       if (view) view.seen = stamp;
     }
@@ -121,7 +122,7 @@ export function createEnemies(ctx: RenderContext, kinds: readonly CrowdKind[], w
       rage += ((sim.boss?.phase === 2 ? 1 : 0) - rage) * (1 - Math.exp(-3 * frame.simDt));
       lantern.copy(AMBER).lerp(env.palette.lantern, 0.22).lerp(RAGE, rage * 0.97);
       for (const enemy of sim.enemies) {
-        if (!isMine(enemy.kind)) continue;
+        if (enemy.workshopRole || !isMine(enemy.kind)) continue;
         const view = views.get(enemy.id) ?? take(enemy, enemy.kind);
         const { camera, quality } = ctx;
         let cadence = 0;

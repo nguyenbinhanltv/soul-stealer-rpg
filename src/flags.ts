@@ -90,6 +90,8 @@ export const DEFAULTS = {
   beckons: true,
   /** In the Tower the middle of a lord's bar lights up before he roars and changes, and it is told that nothing touches him meanwhile. */
   midway: true,
+  /** In the Tower the swordsman too is told why E and R do nothing yet, and for every calling a skill that is not ready answers with a dull knock. */
+  refusals: true,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;

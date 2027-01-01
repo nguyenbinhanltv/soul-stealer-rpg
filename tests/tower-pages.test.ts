@@ -20,7 +20,8 @@ import { towerBook, type TowerPage } from '../src/ui/towerPages';
 import { stage } from './world/stage';
 
 beforeAll(async () => void (await load('en')));
-beforeEach(() => hud.set(INITIAL_HUD));
+// The store applies partial patches. Clear the optional route between map tests.
+beforeEach(() => hud.set({ ...INITIAL_HUD, workshop: null }));
 afterEach(() => vi.unstubAllGlobals());
 
 /** Nobody is signed in, and nothing here asks for a server. */
@@ -278,6 +279,27 @@ describe('the words of the pages', () => {
     expect(await again({ practice })).toBe('RestartThe same practice once more, from its beginning');
     expect(await again({ practice, rivalDelta: '+20' })).toBe('RestartThe same race once more, from its first floor');
     expect(await again({ duel: 'dragon' })).toBe('RestartThe same foe once more');
+  });
+
+  it('keeps the workshop route and its omen names in both languages after returning to floor 16', async () => {
+    const floor: Partial<HudState> = {
+      wave: 16,
+      workshop: { start: { site: null, step: 1, seed: 321, biome: 'summer', calling: 'seal' }, site: 'paper' },
+      course: [
+        { site: null, season: 'summer', omen: null, lord: 'warden' },
+        { site: 'drum', season: 'autumn', omen: null, lord: 'warden' },
+        { site: null, season: 'winter', omen: 'blood', lord: 'dragon' },
+        { site: 'paper', season: 'spring', omen: 'storm', lord: null },
+      ],
+    };
+    const page = await open('map', floor);
+    expect(page.text()).toContain('Huyết Nguyệt (Blood Moon)');
+    expect(page.text()).toContain('Lôi Vũ (Thunder Rain)');
+    await page.leave();
+    const text = await inVietnamese(() => open('map', floor));
+    for (const line of ['Xuân · Lôi Vũ', 'Đông · Huyết Nguyệt', 'Người Giữ Tiếng Cuối', 'Giao Long']) expect(text).toContain(line);
+    expect(text).not.toContain('Lôi Vũ (Lôi Vũ)');
+    expect(text).not.toContain('Bà Chúa Lò');
   });
 
   it('say in English what the names of omens and lords mean', async () => {

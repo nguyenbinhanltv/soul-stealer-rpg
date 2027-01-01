@@ -20,9 +20,9 @@ export class Field {
   readonly sim = createSim();
   readonly state = this.sim.state as State;
 
-  constructor(options: { seed?: number; biome?: BiomeId; waves?: boolean } = {}) {
+  constructor(options: { seed?: number; biome?: BiomeId; waves?: boolean; pondOnly?: boolean } = {}) {
     const { seed = 1, biome = 'spring', waves = false } = options;
-    this.sim.startRun({ seed, biome });
+    this.sim.startRun({ seed, biome, pondOnly: options.pondOnly });
     if (!waves) this.state.wave.timer = Number.MAX_SAFE_INTEGER;
     this.sim.drainEvents();
   }

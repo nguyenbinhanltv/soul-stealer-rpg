@@ -180,6 +180,7 @@ export default area({
   reels: 'Heavy blows fill the line below its health, until it reels',
   midwayName: 'Half its health',
   midway: 'At the mark it roars, and the line below empties',
+  workshopMidway: 'At half health the lower bar empties. The attack continues.',
   lampsName: 'Lights on the pond',
   lamps: 'Every lord who falls leaves one',
   heat: 'Souls fill the ring round your face: you strike harder and faster',

@@ -9,6 +9,7 @@ import { rushRests, wardRests } from '../game/fist';
 import { FIST } from '../game/fistTable';
 import { drawRests, lackOf as lacksIn, shiftRests, strokesOf } from '../game/seal';
 import type { CallingId, SimState } from '../game/types';
+import { flags } from '../flags';
 import type { Slot } from '../slots';
 import { lackOf, type Reason, type Seen } from '../world/crafts/craft';
 import { felt, skills, stages } from '../world/crafts/fist';
@@ -116,8 +117,21 @@ export function skillsIn(state: Readonly<SimState>, craft: Seen | null): readonl
   });
 }
 
-/** Why a press of this slot does nothing yet. The rules say the rest: see the event `refused`. */
-export const isResting = (state: Readonly<SimState>, slot: Slot): boolean => (FIGHTERS[state.calling]?.rests[slot]?.(state)[0] ?? 0) > PATIENT;
+/**
+ * What the skills of the swordsman lack. The rules let a press of his that comes to nothing pass without a word, so this reads it from where they
+ * stand (src/game/volley.ts). His Q is left out. While the blades are out a press brings them home, or waits for them.
+ */
+function swordLacks({ volley, wheel, school }: Readonly<SimState>, slot: Slot): Reason | null {
+  if (!flags.refusals || school || (slot !== 'e' && slot !== 'r') || volley.phase === 'wheel') return null;
+  if (slot === 'r') return wheel.ready ? null : 'heat';
+  return volley.phase === 'cooldown' && volley.cooldownLeft > PATIENT ? 'rest' : null;
+}
+
+/** Why a press of this slot does nothing yet. What else the skills of the other callings lack, the rules say: see the event `refused`. */
+export function refusalOf(state: Readonly<SimState>, slot: Slot): Reason | null {
+  if (state.calling === 'sword') return swordLacks(state, slot);
+  return (FIGHTERS[state.calling]?.rests[slot]?.(state)[0] ?? 0) > PATIENT ? 'rest' : null;
+}
 /** So many seconds before its rest is over a press still counts. */
 const PATIENT = 0.3;
 

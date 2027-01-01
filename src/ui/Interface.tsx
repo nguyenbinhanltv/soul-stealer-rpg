@@ -22,6 +22,7 @@ import { Vows } from './screens/Vows';
 import { remember } from './remember';
 import { useHud, type GameCommands } from './store';
 import { TouchControls, type TouchInput } from './touch/TouchControls';
+import { WorkshopCue, WorkshopEnd } from './tower/WorkshopFight';
 
 type PlayableGame = GameCommands & { readonly input: TouchInput };
 
@@ -58,7 +59,10 @@ export function Interface({ game, direct, joinWorld }: { game: PlayableGame | nu
   const pad = useHud((s) => s.pad);
   // Whoever has a gamepad in hand needs no buttons on the glass.
   const touch = useMediaQuery('(pointer: coarse)') && !pad;
-  const playing = screen === 'playing';
+  const finish = useHud((s) =>
+    !s.workshop?.main && (s.screen === 'dead' || (s.screen === 'playing' && s.workshop?.complete)) ? s.workshop : null,
+  );
+  const playing = screen === 'playing' && !finish;
   const menu = { touch, open: true };
   // The lobby opens on it the next time, whichever way the run began.
   useEffect(() => {
@@ -71,6 +75,8 @@ export function Interface({ game, direct, joinWorld }: { game: PlayableGame | nu
         <>
           <Fading when={playing || screen === 'paused' || screen === 'dead' || screen === 'verdict'}>{() => <Hud game={game} active={playing} touch={touch} />}</Fading>
           {playing && touch && <TouchControls input={game.input} />}
+          {playing && <WorkshopCue />}
+          {finish && !settings && <WorkshopEnd game={game} state={finish} />}
           {screen === 'replay' && <Replay game={game} />}
           <PerfPanel game={game} active={playing || screen === 'title'} />
           <Fading when={screen === 'title'}>{(open) => <Title {...menu} direct={direct} joinWorld={joinWorld} game={game} open={open} />}</Fading>
@@ -78,7 +84,7 @@ export function Interface({ game, direct, joinWorld }: { game: PlayableGame | nu
           {/* With the pages in their frame the pause is one of them. */}
           <Fading when={screen === 'paused' && !flags.hub}>{(open) => <Paused {...menu} game={game} open={open} />}</Fading>
           <Fading when={screen === 'picture'}>{(open) => <Picture {...menu} game={game} open={open} />}</Fading>
-          <Fading when={screen === 'dead'}>{(open) => <Fallen {...menu} game={game} open={open} />}</Fading>
+          <Fading when={screen === 'dead' && !finish}>{(open) => <Fallen {...menu} game={game} open={open} />}</Fading>
           <Fading when={screen === 'verdict'}>{(open) => <Verdict {...menu} game={game} open={open} />}</Fading>
           <Fading when={ladder}>{(open) => <Ladder {...menu} game={game} open={open} />}</Fading>
           <Fading when={vows}>{(open) => <Vows {...menu} game={game} open={open} />}</Fading>

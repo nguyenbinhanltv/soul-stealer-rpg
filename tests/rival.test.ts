@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { isBossWave, RIVAL } from '../src/game/config';
 import { interrupt, isHittable } from '../src/game/enemies/common';
 import type { AttackId, GameEvent, TelegraphState } from '../src/game/types';
-import { lordOf } from '../src/game/signs';
+import { pondLord } from '../src/game/workshops/route';
 import type { World } from '../src/game/world';
 import { Field, only } from './field';
 
@@ -38,13 +38,13 @@ function isOn({ shape, x, z, facing, radius, width }: TelegraphState, point: { x
 
 describe('the rival', () => {
   it('takes turns with the other lords', () => {
-    const lords = [5, 10, 15, 20, 25, 30].map((wave) => {
+    const lords = [5, 15, 25, 35, 45, 50].map((wave) => {
       const field = new Field({ waves: true });
       field.sim.debug.gotoWave(wave);
       field.run(0.1);
       expect(isBossWave(wave)).toBe(true);
       expect(field.state.enemies).toHaveLength(1);
-      expect(field.state.rival !== null).toBe(lordOf(1, wave) === 'rival');
+      expect(field.state.rival !== null).toBe(pondLord(1, wave) === 'rival');
       return field.state.enemies[0].kind;
     });
     expect(lords).toEqual(['warden', 'dragon', 'rival', 'giant', 'fox', 'warden']);

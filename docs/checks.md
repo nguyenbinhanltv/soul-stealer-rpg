@@ -433,6 +433,13 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 | The mark stands where every lord changes, and the roar empties his balance and lets no blow through, as the words say | `tests/midway.test.ts`, which also plays a run of every calling |
 | In the real page, at four sizes, with a note over the fight and without: the mark and the cracks lie on the bar and on no word, the mark lights up, and goes once he has changed | `node scripts/verify/tower-midway.mjs`, with `--try=-midway` as well |
 
+**`refusals`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| The reason is the one the rules have: where a press of E or R is told off nothing comes of it, and where it is not one comes | `tests/refusals.test.ts`, in a run of the swordsman |
+| In the real page, at four sizes: each reason is read and heard, goes by itself, lies on no button, and a key that is hammered knocks once | `node scripts/verify/tower-refusals.mjs`, with `--try=-refusals` as well |
+
 **`layers`**
 
 | What has to hold | What shows it |

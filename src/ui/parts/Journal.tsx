@@ -198,7 +198,10 @@ export function Runs({ game, free = true }: Commands & { free?: boolean }) {
           </summary>
           {!!run.details.vows?.length && <p className="oath__takes">{`${t('glossary.vowed')}: ${vowNames(run.details.vows)}`}</p>}
           <p>{t('journal.figures', { seconds: run.time, kills: run.kills, taken: Math.round(run.taken) })}</p>
-          <p>{run.downfall ? t('journal.fell', { by: t(`short.${run.downfall.by}`), worst: t(`short.${run.downfall.worst}`) }) : t('journal.retired')}</p>
+          <p>{run.downfall ? t('journal.fell', {
+            by: run.downfall.byCraft ? t(`workshops.${run.downfall.byCraft}`) : t(`short.${run.downfall.by}`),
+            worst: run.downfall.worstCraft ? t(`workshops.${run.downfall.worstCraft}`) : t(`short.${run.downfall.worst}`),
+          }) : t('journal.retired')}</p>
           <p>{run.details.blades.map(([family, tier]) => `${t(`short.${family}`)} ${tier}`).join(' · ')}</p>
           {!!run.details.force && <p>{`${voiced(t, fighting(run.details.calling))('fight.force')} ${roman(run.details.force)}`}</p>}
           <p>
