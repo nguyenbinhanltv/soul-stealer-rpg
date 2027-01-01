@@ -65,6 +65,8 @@ export const DEFAULTS = {
   overhead: true,
   /** In the Tower a fight that was stopped goes on once there is a hand on the controls again, or after a second and a half. */
   regrip: true,
+  /** In the Tower a lotus says which pair of blessings it is a step towards, and how far he has come with it. Without it only the last step is told. */
+  pairs: true,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;

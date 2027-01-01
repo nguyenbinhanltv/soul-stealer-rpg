@@ -13,6 +13,7 @@ import type { RunRecord } from '../engine/record';
 import { settingsOf, type Chosen, type Settings } from '../engine/settings';
 import type { Leg } from '../engine/course';
 import { BLANK, type SoulRecord } from '../engine/souls';
+import type { Step } from '../engine/pairs';
 import type { ArmsId, Bane, BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, BondId, CallingId, DamageSource, EnemyKind, Exhibit, FormationId, LordKind, OathId, OmenId, VolleyState, WavePhase } from '../game/types';
 import type { BoardView, DailyTrial, Entry, Own } from '../net/ladder';
 import type { TowerLink, TowerState } from '../net/tower';
@@ -45,6 +46,8 @@ export interface HudGift {
   level: number;
   /** The bond it is part of, once that is awake, or would wake. */
   bond: BondId | null;
+  /** Of one that is offered: the pair it is a step towards. */
+  pair?: Step | null;
 }
 
 export interface HudBanner {

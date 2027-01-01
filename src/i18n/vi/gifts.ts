@@ -71,6 +71,8 @@ export default areaLike<typeof english>()({
   frailTakes: `Mất một phần ba ${names.health}`,
   frailVowed: `${names.health} chỉ còn một nửa, mỗi lần tăng cũng chỉ được một nửa`,
   hunted: 'Gọi ma tới',
+  pair: 'Cặp',
+  pairStep: 'Cặp {bond}: bước {step} trong {steps}',
   huntedGives: 'Hồn tính gấp đôi cho phi kiếm',
   huntedGives_fist: 'Hồn tính gấp đôi cho Nội Lực',
   huntedGives_seal: 'Hồn tính gấp đôi cho Pháp Lực',

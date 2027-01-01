@@ -355,6 +355,13 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 | A fight that was stopped goes on as soon as he walks or presses something, and without that after 1.5 seconds | `tests/regrip.test.ts` |
 | In the real page, with a finger and with keys: it starts within 0.15 seconds of the touch, nothing waits while nobody is about, and the ring is gone once it goes on | `node scripts/verify/tower-regrip.mjs` |
 
+**`pairs`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| A lotus names the pair it is a step towards once the pair is begun, and only if it brings him closer. The last step is left to the words of what it wakes | `tests/pairs.test.ts` |
+| In the real page, in both languages, at four sizes and with all eight blessings in turn: every label says the right step, no words of two labels meet, and none is cut off. The places of the labels on a phone held sideways do not hang on the switch | `node scripts/verify/tower-pairs.mjs` |
+
 **`layers`**
 
 | What has to hold | What shows it |

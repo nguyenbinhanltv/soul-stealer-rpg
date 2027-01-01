@@ -5,6 +5,7 @@
 import { useCallback } from 'react';
 import { BLESSINGS, BOND, BONDS, OATH, OATHS } from '../../game/config';
 import { useT } from '../../i18n/useT';
+import { STEPS, type Step } from '../../engine/pairs';
 import { roman } from '../format';
 import { useLinger } from '../hooks';
 import type { OathId } from '../../game/types';
@@ -23,19 +24,39 @@ const usePin = (game: GameCommands, index: number) =>
     [game, index],
   );
 
-function Label({ gift: { blessing, level, bond }, index, game }: { gift: HudGift; index: number; game: GameCommands }) {
+/** The pair that it is a step towards, and a dot for each step: those he has made, this one, and what is left. */
+function Toward({ bond, step }: Step) {
+  const t = useVoice();
+  const name = BONDS[bond].name;
+  return (
+    <p className="offer__pair" aria-label={t('gifts.pairStep', { bond: name, step, steps: STEPS })}>
+      <span aria-hidden="true">
+        <span className="offer__song">{t('gifts.pair')} </span>
+        <span lang="vi">{name}</span>
+      </span>
+      <span className="offer__steps" aria-hidden="true">
+        {Array.from({ length: STEPS }, (_, i) => (
+          <i key={i} data-step={i + 1 < step ? 'made' : i + 1 === step ? 'this' : 'left'} />
+        ))}
+      </span>
+    </p>
+  );
+}
+
+function Label({ gift: { blessing, level, bond, pair }, index, game }: { gift: HudGift; index: number; game: GameCommands }) {
   const t = useVoice();
   const near = useHud((s) => s.near === index);
   const pin = usePin(game, index);
   return (
     <li ref={pin} className="offer__pin" data-near={near}>
-      <div className="offer__label" data-bond={bond ?? undefined}>
+      <div className="offer__label" data-bond={bond ?? undefined} data-pair={pair?.bond}>
         <p className="offer__name display">
           <span lang="vi">{BLESSINGS[blessing].name}</span>
           {level > 1 && ` ${roman(level)}`}
         </p>
         <p className="offer__meaning display-italic">{t(`gifts.${blessing}`)}</p>
         <p className="offer__effect">{t(level > 1 ? `gifts.${blessing}Again` : `gifts.${blessing}First`)}</p>
+        {pair && <Toward {...pair} />}
         {bond && (
           <p className="offer__bond">
             <span className="offer__twins display" lang="vi">
