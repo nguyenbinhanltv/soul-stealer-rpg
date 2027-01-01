@@ -14,9 +14,11 @@ interface MeterProps {
   className?: string;
   /** Leaves recently lost value visible for a moment. */
   trail?: boolean;
+  /** Lights up whatever it gains at one stroke. */
+  gains?: boolean;
 }
 
-export function Meter({ label, value, text, className = '', trail = false }: MeterProps) {
+export function Meter({ label, value, text, className = '', trail = false, gains = false }: MeterProps) {
   return (
     <div
       className={`meter ${className}`}
@@ -29,6 +31,7 @@ export function Meter({ label, value, text, className = '', trail = false }: Met
     >
       {trail && <Trail value={value} />}
       <span className="meter__fill" style={{ transform: slide(value) }} />
+      {gains && <Gain value={value} />}
     </div>
   );
 }
@@ -70,4 +73,23 @@ function Trail({ value }: { value: number }) {
   }, [value]);
 
   return <span ref={bar} className="meter__trail" />;
+}
+
+/** Less than this share of a bar at one stroke is a trickle, and lights nothing. */
+const STROKE = 0.03;
+
+/** The part just won. It is there at once, glows, and becomes like the rest. */
+function Gain({ value }: { value: number }) {
+  const bar = useRef<HTMLSpanElement>(null);
+  const previous = useRef(value);
+
+  useLayoutEffect(() => {
+    const before = previous.current;
+    previous.current = value;
+    if (!bar.current || value - before < STROKE) return;
+    const transform = `translateX(${clamp01(before) * 100}%) scaleX(${clamp01(value) - clamp01(before)})`;
+    bar.current.animate([{ transform, opacity: 1 }, { transform, opacity: 1, offset: 0.35 }, { transform, opacity: 0 }], { duration: 1100, easing: 'ease-out' });
+  }, [value]);
+
+  return <span ref={bar} className="meter__gain" />;
 }

@@ -73,6 +73,8 @@ export const DEFAULTS = {
   foils: true,
   /** In the Tower every lord he has felled in this run leaves a light on the pond. */
   lamps: true,
+  /** In the Tower health that comes back to him is seen on him and on his bar, and heard. */
+  mends: true,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;

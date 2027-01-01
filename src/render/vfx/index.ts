@@ -34,6 +34,7 @@ import { createWinded } from './winded';
 import { createLotuses } from './lotuses';
 import { createMotions } from './motions';
 import { createMyriad } from './myriad';
+import { createMends } from './mends';
 import { createNumbers } from './numbers';
 import { createParry } from './parry';
 import { createPages } from './pages';
@@ -129,6 +130,7 @@ export function createVfxSystems(ctx: RenderContext) {
     createDipper(kit),
     createParry(kit),
     createFlourishes(kit),
+    ...(flags.mends ? [createMends(kit)] : []),
     createBars(kit),
     createNumbers(kit),
     createBeyond(kit),

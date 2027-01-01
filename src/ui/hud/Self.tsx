@@ -106,6 +106,7 @@ export function Self({ game, touch }: SelfProps) {
           label: t('fight.health'),
           value: hp / max,
           text: mail > 0 ? t('fight.healthMail', { now: hp, most: max, mail }) : t('fight.healthNow', { now: hp, most: max }),
+          gains: flags.mends,
           shown: hp + ' / ' + max + (mail > 0 ? ' +' + mail : ''),
         }}
         rank={

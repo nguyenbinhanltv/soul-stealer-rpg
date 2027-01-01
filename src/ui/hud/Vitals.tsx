@@ -1,5 +1,6 @@
 /** Health, and the souls gathered towards the next blade. */
 import type { CSSProperties } from 'react';
+import { flags } from '../../flags';
 import { BOUND, WHEEL } from '../../game/config';
 import { useT } from '../../i18n/useT';
 import { clamp01, percent } from '../format';
@@ -30,7 +31,7 @@ function HealthBar({ hp, max, mail = 0 }: { hp: number; max: number; mail?: numb
         </span>
         <span className="health__max">{max}</span>
       </p>
-      <Meter label={t('fight.health')} value={hp / max} text={mail > 0 ? t('fight.healthMail', { now: hp, most: max, mail }) : t('fight.healthNow', { now: hp, most: max })} className="meter--health" trail />
+      <Meter label={t('fight.health')} value={hp / max} text={mail > 0 ? t('fight.healthMail', { now: hp, most: max, mail }) : t('fight.healthNow', { now: hp, most: max })} className="meter--health" trail gains={flags.mends} />
       <div className="health__petals" data-worn={mail > 0} style={{ '--mail': mail / (max * BOUND.mail.most) } as CSSProperties} />
     </div>
   );
