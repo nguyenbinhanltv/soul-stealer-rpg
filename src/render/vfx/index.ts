@@ -48,6 +48,7 @@ import { createRideEffects } from './ride';
 import { createRivalry } from './rivalry';
 import { createRushes } from './rushes';
 import { createScars } from './scars';
+import { createSlabs } from './slabs';
 import { createSevered } from './severed';
 import { createLastStroke } from './last';
 import { createShockwaves } from './shockwaves';
@@ -133,7 +134,7 @@ export function createVfxSystems(ctx: RenderContext) {
     createBeacon(kit),
     createSouls(kit),
     createBolts(kit),
-    ...(flags.savage ? [createSpits(kit), createPounces(kit), createCrafts(kit)] : []),
+    ...(flags.savage ? [createSpits(kit), createPounces(kit), createSlabs(kit), createCrafts(kit)] : []),
     createDipper(kit),
     createParry(kit),
     createFlourishes(kit),

@@ -1,5 +1,6 @@
 /** What happens where something is struck: sparks and ink, crossed flashes, cracked ground, and the end of an enemy. */
 import { Color } from 'three';
+import { flags } from '../../flags';
 import { BLADES, ENEMIES, isBoss } from '../../game/config';
 import type { GameEvent } from '../../game/types';
 import { cuts } from '../bladed';
@@ -11,6 +12,7 @@ import { isDeep } from './layered';
 import { rand } from './math';
 import { COLORS, INK } from './shading';
 import type { ShardRecipe } from './shards';
+import { slammerAt } from './slabs';
 import type { SparkRecipe } from './sparks';
 
 type Event<T extends GameEvent['type']> = Extract<GameEvent, { type: T }>;
@@ -295,12 +297,12 @@ export function createImpacts(kit: Kit): SceneSystem {
   const sweepStart = (e: Event<'recallCleave'>) => (e.x * 3.1 + e.z * 1.7) % (Math.PI * 2);
 
   /** The simulation reports a landing crush blade as ground impact too; `landed` has already seen to that one. */
-  const strikeGround = (e: Event<'groundImpact'>, armed: boolean) => {
+  const strikeGround = (e: Event<'groundImpact'>, armed: boolean, pounded: boolean) => {
     if (!e.hostile && crushedAt === clock.now) return;
     // In layers a fist and a drum give hardly any light of their own.
     const dark = !!kit.deep && !e.hostile && !armed;
     // The cracks of Địa Chấn have a shape of their own, and stay.
-    quake(e.x, e.z, e.radius, e.hostile ? COLORS.hostile : COLORS.soul, 1.4, Math.min(2, 0.7 + e.radius * 0.22), !e.hostile && !armed, dark);
+    quake(e.x, e.z, e.radius, e.hostile ? COLORS.hostile : COLORS.soul, 1.4, Math.min(2, 0.7 + e.radius * 0.22), (!e.hostile && !armed) || pounded, dark);
     env.flash(e.x, 0.8, e.z, e.hostile ? COLORS.hostile : COLORS.soul, dark ? 0.6 : 1.6, 0.4, 3 + e.radius);
   };
 
@@ -317,7 +319,8 @@ export function createImpacts(kit: Kit): SceneSystem {
         case 'recallCleave':
           return cleave(event);
         case 'groundImpact':
-          return strikeGround(event, cuts(sim));
+          // What the fists of a brute leave is raised in slabs.ts.
+          return strikeGround(event, cuts(sim), flags.savage && event.hostile && groundAt(event.x, event.z, env.biome, env.uniforms.uWaterLevel.value > 0) !== 'water' && !!slammerAt(event, sim));
         default:
       }
     },

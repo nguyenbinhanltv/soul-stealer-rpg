@@ -68,7 +68,7 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | husk | 8 | 8.5 | 8.5 | 8.5 | 9 | 7.0 | **8.5** | Was: hardly any stroke, and it ran against the hand |
 | wisp | 8.5 | 8.5 | 8.5 | 8.5 | 9 | 7.4 | **8.6** | Done; drift and idle are plain |
 | kasa | 8.5 | 8 | 8.5 | 8.5 | 9 | 7.7 | **8.5** | Paper without fibre; the leg is a plain tube |
-| brute | 8.5 | 8.5 | 8.5 | 7.5 | 8.5 | 8.3 | 8.3 | Ring and cracks like those of others |
+| brute | 8.5 | 8.5 | 8.8 | 8.7 | 8.5 | 8.3 | **8.6** | Seen from above its moss hides the face |
 | toad | 9 | 8 | 8.6 | 8.5 | 8.5 | 7.4 | **8.5** | Done; the crouch could be deeper |
 | spider | 9 | 8.5 | 8.5 | 8.5 | 8 | 8.4 | **8.5** | Done; twenty-two bones for each of a dozen |
 | mada | 8.5 | 8.5 | 8.5 | 9 | 9 | 7.4 | **8.7** | Done; linen on her shoulders still takes much of the spring's pink |
@@ -88,11 +88,10 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 
 Lords and frequent foes first, then the lowest score.
 
-1. brute: ring and cracks of its own
-2. warden: barrage, leap, summon in the second phase
-3. rival: swarm and art
-4. dragon: the coil
-5. giant: dust of the sweep, and what it costs
+1. warden: barrage, leap, summon in the second phase
+2. rival: swarm and art
+3. dragon: the coil
+4. giant: dust of the sweep, and what it costs
 
 ## Notes for whoever goes on
 
@@ -410,3 +409,19 @@ Lords and frequent foes first, then the lowest score.
 **Numbers.** 22,996 triangles (22,756 before, 23,000 allowed), 3 draw calls, 68 bones, file +10 kB. Draw calls and programs of the scene unchanged. Frame time is measured after round 20.
 
 **Not seen.** A shadow in the maze at the moment of its leap from close by.
+
+### 20 · brute: the floor answers its fists (effect)
+
+**Weakness.** The heaviest of the common foes left the ring, the web of cracks and the chips that everybody leaves. Only the model told who had struck.
+
+**Research.** Stone that is pressed down comes up beside it: round a fist in wet clay stands a crown that leans outwards. Solid pieces with faces read as weight where flat marks read as light. The game already has such a thing: the crags of a relic, one draw call for all of them, whose shader takes the colour of its heat as a uniform. A second batch of it needs no new program, and the budget of 156 leaves no room for one.
+
+**What changed.** `slabs.ts`: nine crags lean away from the blow in an arc ahead of the brute, the highest in the middle, stand for a second, glow faintly in their clefts and sink back. From wave 6 on, where a ring runs out, lower ones come up 0.05 s behind its front, so they are never taken for the ring. Small stones jump on the spot during the second half of the windup. Two fists leave two pits with a furrow each, in place of one web. The plain ring and crack of the impact are left out for the brute. No crag comes up within a metre of the ronin.
+
+**Files.** `src/render/vfx/slabs.ts` (new), `growths.ts` (colour of the heat), `scars.ts`, `impacts.ts`, `index.ts`. All of it behind `savage`.
+
+**Seen.** The slam from 6 ticks before it to 50 after, from the camera of the fight and from close by, spring high and winter low; twelve brutes at once and a mixed wave.
+
+**Numbers.** Wave of twelve, with and without, in turns: 126 and 125 draw calls, 1,297,476 triangles, 156 programs both, P50 12.9 and 12.4 ms with, 12.9 and 13.5 ms without (RTX 3060 Ti at 30 % load by others, so these say only that nothing is slower). On the card +0.05 MB.
+
+**Not seen.** A brute that strikes on open water in the rain season.

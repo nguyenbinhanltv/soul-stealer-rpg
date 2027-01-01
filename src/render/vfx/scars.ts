@@ -17,6 +17,7 @@ import type { Kit } from './kit';
 import { CRACKS_GLSL } from './marks';
 import { leaperAt, legsOf } from './pounces';
 import { COLORS, effectMaterial, ORDER } from './shading';
+import { fistsOf, slammerAt } from './slabs';
 import { swingOf } from './swings';
 import { flags } from '../../flags';
 
@@ -350,6 +351,19 @@ export function createScars(kit: Kit): SceneSystem {
     return true;
   };
 
+  /** Two fists leave two pits, and from each the stone splits on ahead. Whether it was they. */
+  const pounded = (e: Event<'groundImpact'>, sim: Readonly<SimState>): boolean => {
+    const foe = slammerAt(e, sim);
+    if (!foe) return false;
+    fistsOf(e, foe.facing, (x, z, side) => {
+      leave({ kind: 'web', x, z, yaw: foe.facing + side, size: e.radius * 0.46, wide: 0.06, tint: COLORS.hostile, glow: 1.1 });
+      const way = foe.facing + side * 0.55;
+      const size = e.radius * 0.34;
+      leave({ kind: 'cut', x: x + Math.sin(way) * (size + 0.35), z: z + Math.cos(way) * (size + 0.35), yaw: way, size, angle: side * 0.2, wide: 0.08, drawn: 0.06, tint: COLORS.hostile, glow: 1 });
+    });
+    return true;
+  };
+
   /** A tail that comes down like a whip: one long furrow, and none of them is straight. */
   const whipped = ({ x, z, facing, length }: Event<'lash'>) => {
     const size = length * 0.42;
@@ -385,7 +399,7 @@ export function createScars(kit: Kit): SceneSystem {
           return;
         case 'groundImpact':
           // Those of his own breakers are told by `bladeImpact`.
-          if (flags.savage && event.hostile && pounced(event, sim)) return;
+          if (flags.savage && event.hostile && (pounced(event, sim) || pounded(event, sim))) return;
           if (event.hostile) leave({ kind: 'web', x: event.x, z: event.z, size: Math.min(3.2, event.radius * 0.8), wide: 0.055, tint: COLORS.hostile, glow: 1 });
           return;
         case 'lash':

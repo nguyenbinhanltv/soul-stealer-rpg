@@ -197,11 +197,11 @@ export class Growths {
 
   constructor(ctx: RenderContext, uniforms: Record<string, IUniform>, kind: 'crystal' | 'petal', capacity: number);
   /** These take the shape given. A stalk is painted; in the colours of a peak red is how pale the stone is, green how much it glows. */
-  constructor(ctx: RenderContext, uniforms: Record<string, IUniform>, kind: 'stalk' | 'peak', capacity: number, shape: BufferGeometry);
-  constructor(ctx: RenderContext, uniforms: Record<string, IUniform>, kind: GrowthKind, capacity: number, shape?: BufferGeometry) {
+  constructor(ctx: RenderContext, uniforms: Record<string, IUniform>, kind: 'stalk' | 'peak', capacity: number, shape: BufferGeometry, heat?: Color);
+  constructor(ctx: RenderContext, uniforms: Record<string, IUniform>, kind: GrowthKind, capacity: number, shape?: BufferGeometry, heat = HEAT[kind]) {
     const material = new ShaderMaterial({
       name: `vfx.${kind}`,
-      uniforms: { ...uniforms, uHeat: { value: HEAT[kind] } },
+      uniforms: { ...uniforms, uHeat: { value: heat } },
       vertexShader: VERTEX.replace('__MOTION__', MOTION[kind]),
       fragmentShader: FRAGMENT,
       side: DoubleSide,
