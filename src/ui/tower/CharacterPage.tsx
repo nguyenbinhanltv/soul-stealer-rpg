@@ -9,6 +9,7 @@ import type { OathId } from '../../game/types';
 import { useT } from '../../i18n/useT';
 import { clock, countIn, glossOf, pointed, rankAt, rankIn, roman, times } from '../format';
 import { useSession } from '../lobby/useSession';
+import { Amounts } from '../parts/Amounts';
 import { Character } from '../parts/Carried';
 import { Emblem } from '../parts/Emblem';
 import { Meter } from '../parts/Meter';
@@ -65,7 +66,7 @@ function Strength() {
 }
 
 /** One blessing with what it does, and what it wakes together with its twin. */
-function Gift({ blessing, level, bond }: HudGift) {
+function Gift({ blessing, level, bond, worth = [] }: HudGift) {
   const t = useVoice();
   const { name } = BLESSINGS[blessing];
   const meaning = glossOf(name, t(`gifts.${blessing}`));
@@ -80,7 +81,8 @@ function Gift({ blessing, level, bond }: HudGift) {
           </span>{' '}
           <span className="display">{roman(level)}</span> <span className="page-soft">{meaning}</span>
         </p>
-        <p>{t(level > 1 ? `gifts.${blessing}Again` : `gifts.${blessing}First`)}</p>
+        <p>{t(level > 1 && !worth.length ? `gifts.${blessing}Again` : `gifts.${blessing}First`)}</p>
+        {worth.length > 0 && <Amounts worth={worth} className="page-gift__worth" />}
         {bond ? (
           <p className="page-gift__bond">
             <b lang="vi">{BONDS[bond].name}</b> {t(`gifts.${bond}`)}

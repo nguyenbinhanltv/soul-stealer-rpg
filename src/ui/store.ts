@@ -15,6 +15,7 @@ import type { Leg } from '../engine/course';
 import { BLANK, type SoulRecord } from '../engine/souls';
 import type { Balance } from '../engine/reels';
 import type { Step } from '../engine/pairs';
+import type { Worth } from '../engine/worth';
 import type { ArmsId, Bane, BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, BondId, CallingId, DamageSource, EnemyKind, Exhibit, FormationId, LordKind, OathId, OmenId, VolleyState, WavePhase } from '../game/types';
 import type { BoardView, DailyTrial, Entry, Own } from '../net/ladder';
 import type { TowerLink, TowerState } from '../net/tower';
@@ -49,6 +50,8 @@ export interface HudGift {
   bond: BondId | null;
   /** Of one that is offered: the pair it is a step towards. */
   pair?: Step | null;
+  /** What this level of it would change, or of one that he has, what it comes to. Missing without the switch. */
+  worth?: readonly Worth[];
 }
 
 export interface HudBanner {
