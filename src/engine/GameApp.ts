@@ -86,6 +86,7 @@ import { Ledger, Recent, windupsOf } from './ledger';
 import { opensVows, readVows, writeVows } from './vows';
 import { readRecords, surpasses, writeRecord, type Records, type RunRecord } from './record';
 import { balanceOf } from './reels';
+import { swellOf } from './swells';
 import { Regrip } from './regrip';
 import { pairStep } from './pairs';
 import { heldOf, worthOf } from './worth';
@@ -1829,6 +1830,7 @@ export class GameApp implements GameCommands {
         break;
       case 'enemyWindup':
         if (event.attack === 'claw' && ++this.claws >= 5) this.explain('turned');
+        if (flags.swells && this.sendsRing(event.enemyId)) this.explain('swells');
         break;
       case 'edgeFull':
         this.explain('edge');
@@ -2047,6 +2049,13 @@ export class GameApp implements GameCommands {
   private explain(...hint: Parameters<Hints['give']>): void {
     const notice = this.hints.give(...hint);
     if (notice) this.announce(notice);
+  }
+
+  /** Whether the blow this one is winding up sends a ring across the pond. */
+  private sendsRing(enemyId: number): boolean {
+    const { enemies, telegraphs, wave } = this.sim.state;
+    const owner = enemies.find(({ id }) => id === enemyId);
+    return telegraphs.some((sign) => sign.ownerId === enemyId && swellOf(sign, owner, wave.number) !== null);
   }
 
   /** What the run has come to so far. */

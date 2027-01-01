@@ -180,6 +180,8 @@ export default area({
   reels: 'Heavy blows fill the line below its health, until it reels',
   lampsName: 'Lights on the pond',
   lamps: 'Every lord who falls leaves one',
+  swellsName: 'A ring follows',
+  swells: 'It runs as far as the broken line: dash through it',
   chainName: 'Phản Kiếm Liên Hoàn',
   formationsName: 'Kiếm Trận',
   schoolName: 'Kiếm Đường',

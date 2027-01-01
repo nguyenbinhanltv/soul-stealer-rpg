@@ -77,6 +77,8 @@ export const DEFAULTS = {
   mends: true,
   /** In the Tower a lotus says how much its blessing gives, and his page how much those he has do. */
   amounts: true,
+  /** In the Tower the sign of a blow that sends out a ring shows how far the ring will run. */
+  swells: true,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;

@@ -30,6 +30,7 @@ import { createLunge } from './lunge';
 import { createLightning } from './lightning';
 import { createLockOn } from './lockon';
 import { createMoonlit } from './moonlit';
+import { createSwells } from './swells';
 import { createWinded } from './winded';
 import { createLotuses } from './lotuses';
 import { createMotions } from './motions';
@@ -71,6 +72,7 @@ export function createVfxSystems(ctx: RenderContext) {
     createOpening(kit),
     createSchoolMarks(kit),
     createTelegraphs(kit),
+    ...(flags.swells ? [createSwells(kit)] : []),
     createLockOn(kit),
     ...(flags.winded ? [createWinded(kit)] : []),
     ...(flags.moonlit ? [createMoonlit(kit)] : []),

@@ -403,6 +403,14 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 | In the real page, for each calling and in both languages: three levels of two blessings are taken, each does what its label has said, and his page says what they have come to | `node scripts/verify/tower-amounts.mjs`, and with `--try=-amounts` that the switch takes all of it away |
 | The words and the numbers have their place over three lotuses, at a first level as well, at five sizes | `node scripts/verify/tower-pairs.mjs` |
 
+**`swells`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| Every ring that a brute, a toad, a warden, a giant or a dragon sends was told of, from the right place and as far as it then runs, and none is told of that does not come | `tests/swells.test.ts` |
+| The hop of a warden, a brute before floor 6 and all other blows of theirs say nothing | `tests/swells.test.ts` |
+| In the real page, for each calling and in both languages: the line stands around the sign and stays until the ring has come there, and the note comes once | `node scripts/verify/tower-swells.mjs`, and with `--try=-swells` that the switch takes all of it away |
+
 **`layers`**
 
 | What has to hold | What shows it |

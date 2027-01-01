@@ -167,6 +167,8 @@ export default areaLike<typeof english>()({
   reels: 'Đòn nặng lấp vạch dưới máu nó: đầy vạch là nó loạng choạng',
   lampsName: 'Hoa Đăng',
   lamps: 'Mỗi trùm ngã xuống để lại một ngọn đèn trên mặt hồ',
+  swellsName: 'Vòng Nước',
+  swells: 'Vòng nước chạy tới vạch đứt: lướt xuyên qua nó',
   chainName: 'Phản Kiếm Liên Hoàn',
   formationsName: 'Kiếm Trận',
   schoolName: 'Kiếm Đường',
