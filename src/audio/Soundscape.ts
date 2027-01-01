@@ -5,7 +5,8 @@
  * exists until then. Later calls are safe at any time, with or without sound.
  */
 import type { BiomeId, GameEvent, SimState } from '../game/types';
-import { cueFor, pitchOf, type Cue } from './cues';
+import { flags } from '../flags';
+import { cueFor, cueForMark, pitchOf, type Cue } from './cues';
 import { noiseSource, RATE } from './dsp';
 import type { Flute } from './flute';
 import { Composer, sceneOf, type Scene } from './music';
@@ -41,6 +42,9 @@ const AHEAD = 0.25;
 /** Seconds without a soul before their scale starts again from the bottom. */
 const SOUL_CHAIN = 0.9;
 const SOUL_TOP = 12;
+
+/** A mark that has been there for longer than this many seconds was drawn before anybody listened. */
+const FRESH = 0.2;
 
 /** Milliseconds of work before the page gets a turn. */
 const STINT = 12;
@@ -118,6 +122,9 @@ export class Soundscape {
   private asleep = false;
   private soulStep = 0;
   private lastSoul = 0;
+  /** The last mark on the ground that it has looked at, and the moment of the run it did. */
+  private mark = 0;
+  private tick = 0;
 
   constructor(private volume: SoundLevel = 'full') {
     for (const type of GESTURES) window.addEventListener(type, this.wake, { signal: this.abort.signal, passive: true });
@@ -177,7 +184,8 @@ export class Soundscape {
     if (!mixer || mixer.context.state !== 'running') return;
     if (event.type === 'biome') this.gust(mixer, event.biome, event.passage, mixer.context.currentTime + delay);
     if (event.type === 'windRise' || event.type === 'windBlow') this.blow(mixer, sim.biome, event.type === 'windBlow', event.duration, mixer.context.currentTime + delay);
-    const cue = cueFor(event, unseen, sim.calling);
+    const lands = flags.overhead && event.type === 'enemyWindup' ? sim.telegraphs.findLast(({ ownerId, time }) => ownerId === event.enemyId && time < FRESH)?.duration : undefined;
+    const cue = cueFor(event, unseen, sim.calling, lands);
     if (cue) this.effect(cue, sim.player.x, sim.biome, delay);
   }
 
@@ -207,9 +215,25 @@ export class Soundscape {
   update(sim: Readonly<SimState>): void {
     const { mixer } = this;
     if (!mixer || mixer.context.state !== 'running') return;
+    if (flags.overhead) this.listen(sim);
     const scene = sceneOf(sim);
     if (this.paused) Object.assign(scene, { mood: 'calm', ending: null });
     this.playScene(mixer, scene, sim.omen?.id === 'storm', sim.still.left > 0);
+  }
+
+  /** Lightning, spears and the figures of a lord are announced by nothing but what is drawn on the ground. */
+  private listen(sim: Readonly<SimState>): void {
+    const { telegraphs, tick, phase } = sim;
+    // Another run counts from the start.
+    const seen = tick < this.tick ? 0 : this.mark;
+    this.tick = tick;
+    this.mark = seen;
+    for (const mark of telegraphs) {
+      if (mark.id <= seen) continue;
+      this.mark = Math.max(this.mark, mark.id);
+      const cue = phase === 'playing' && mark.time < FRESH ? cueForMark(mark, sim) : null;
+      if (cue) this.effect(cue, sim.player.x, sim.biome, cue.after);
+    }
   }
 
   /** The open world shares the existing composer, context and effects bus.

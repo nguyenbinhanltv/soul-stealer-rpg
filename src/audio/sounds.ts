@@ -155,7 +155,7 @@ export const SOUNDS = {
     build: () => make(0.62, (o) => tone(o, { gain: 1, attack: 0.3, decay: 0.08, from: 92, to: 165, glide: 0.25, grit: 0.7 }), (o) => air(o, { seed: 43, gain: 0.5, attack: 0.34, decay: 0.06, from: 300, to: 1500, sweep: 0.5, focus: 1.6 })),
     gain: 0.3, rest: 0.12, vary: 0.04, echo: 0.15, vital: true,
   },
-  // Four that say what is drawn on the ground. Each is loudest at `STRUCK` seconds, which is when the blow lands.
+  // Five that say what is drawn on the ground. Each is loudest at `STRUCK` seconds, which is when the blow lands.
   /** A ring to get out of: stone that grinds its way up. The grinding is for small speakers, which leave out the rest. */
   quake: {
     build: () => make(1.08, (o) => tone(o, { gain: 0.4, attack: STRUCK, decay: 0.035, from: 58, to: 118, glide: 0.8, grit: 0.9 }), (o) => tone(o, { at: 0.45, gain: 0.35, attack: STRUCK - 0.45, decay: 0.035, from: 174, to: 330, glide: 0.4, grit: 0.8 }), (o) => air(o, { seed: 47, gain: 5, attack: STRUCK, decay: 0.035, from: 200, to: 560, sweep: STRUCK, focus: 1.4 })),
@@ -175,6 +175,11 @@ export const SOUNDS = {
   embers: {
     build: () => make(1.08, (o) => tone(o, { gain: 0.03, attack: STRUCK, decay: 0.035, from: 240, to: 460, glide: 0.8, grit: 0.25 }), ...Array.from({ length: 34 }, (_, i) => (o: Buffer) => air(o, { seed: 60 + i, at: STRUCK * (1 - (1 - (i + 1) / 34) ** 1.7), gain: 0.3 + (0.7 * i) / 33, attack: 0.001, decay: 0.012, from: 1900 + (i % 3) * 1300, to: 900, sweep: 0.05, focus: 0.9 }))),
     gain: 0.7, rest: 0.12, vary: 0.02, echo: 0.12, vital: true,
+  },
+  /** A ring that lightning will come down in: the air hums, two notes that rub against each other, and hisses. */
+  charge: {
+    build: () => make(1.08, (o) => tone(o, { gain: 0.5, attack: STRUCK, decay: 0.035, from: 190, to: 760, glide: 0.7, grit: 0.8 }), (o) => tone(o, { gain: 0.5, attack: STRUCK, decay: 0.035, from: 203, to: 777, glide: 0.7, grit: 0.8 }), (o) => air(o, { seed: 51, gain: 0.9, attack: STRUCK, decay: 0.035, from: 5200, to: 9000, sweep: STRUCK, focus: 1.6 })),
+    gain: 0.24, rest: 0.12, vary: 0.02, echo: 0.2, vital: true,
   },
   roar: {
     build: () =>

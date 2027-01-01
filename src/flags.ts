@@ -59,6 +59,10 @@ export const DEFAULTS = {
   winded: true,
   /** In the Tower whoever shields the others carries a banner of gold on his back, which stands over the crowd. */
   banner: true,
+  /** In the Tower the moon lights the stones around whoever plays when a storm or an eclipse has made the ground as dark as he is. */
+  moonlit: true,
+  /** In the Tower lightning, spears, bursting cores and the figures of the lords are heard coming, and a leap is loudest as it lands and not as it starts. */
+  overhead: true,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;

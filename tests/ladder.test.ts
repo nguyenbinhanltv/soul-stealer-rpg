@@ -21,6 +21,7 @@ import { IDLE } from './bot';
 /** The page waits a hundred times as fast here, but the judge, who gives a run minutes, keeps his patience. */
 const HASTE = 100;
 const A_MINUTE = 60_000;
+const A_DAY = 24 * 60 * A_MINUTE;
 const wait = globalThis.setTimeout;
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const closing: (() => void)[] = [];
@@ -66,7 +67,8 @@ afterEach(() => {
 
 /** A board of its own, whose clock runs on while a run is played. */
 async function openBoard(shelved = rules) {
-  const clock = { now: Date.now() };
+  // From noon on, so that no run reaches into the trial of the next day.
+  const clock = { now: Math.floor(Date.now() / A_DAY) * A_DAY + A_DAY / 2 };
   const store = new Store(':memory:');
   const shelf = new Shelf();
   shelf.own = shelf.put(shelved);
