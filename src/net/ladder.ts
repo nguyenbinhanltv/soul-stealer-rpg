@@ -236,9 +236,17 @@ export class Ladder {
 
   /** Ends early when the page goes away. */
   private rest(ms: number): Promise<void> {
+    const { signal } = this.abort;
+    if (signal.aborted) return Promise.resolve();
     return new Promise((done) => {
-      const timer = setTimeout(done, ms);
-      this.abort.signal.addEventListener('abort', () => (clearTimeout(timer), done()), { once: true });
+      // A long replay can be polled many times. Keep only the outstanding pause until the page closes.
+      const finish = () => {
+        clearTimeout(timer);
+        signal.removeEventListener('abort', finish);
+        done();
+      };
+      const timer = setTimeout(finish, ms);
+      signal.addEventListener('abort', finish, { once: true });
     });
   }
 

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, expect, it, onTestFinished, vi } from 'vitest';
 import { distances, hands, Mind, uneven } from '../../server/world/shadow';
 import { WorldLink } from '../../src/net/world';
 import { bouts } from '../../src/world/bouts';
@@ -28,6 +28,7 @@ function page(w: World, id: string, calling: Calling, arts: boolean) {
     ),
     at = w.join(id, { hero, arena: true }),
     { send } = at.ws;
+  onTestFinished(() => link.dispose());
   let lost = 0;
   const hear = (m: string | Uint8Array) => {
     (send as (m: string | Uint8Array) => void)(m);

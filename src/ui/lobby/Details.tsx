@@ -99,6 +99,7 @@ export function TowerDetails({ game, primary, hint, start, daily, back, busy, ow
             {t('glossary.daily')} <small>{t('lobby.dailyNote')}</small>
           </span>
         </Button>
+        {game.startWorkshop && <Button onClick={() => game.openPage('practice', 'workshops')}>{t('workshops.short')}</Button>}
       </div>
     </div>
   );

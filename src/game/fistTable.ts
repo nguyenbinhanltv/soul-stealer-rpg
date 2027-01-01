@@ -68,7 +68,7 @@ export const FIST = {
   gains: { cut: 5, last: 8, skill: 10, more: 0.35, bow: 40 },
   /** Nội Lực: by this share every full gauge of souls makes his blows and his skills stronger than they were, and so much health it adds.
    * He grows by health more than by strength: whoever stands among them all the way up is hit more often than the two others. */
-  force: { gains: 0.145, health: 37 },
+  force: { gains: 0.145, health: 37, towerHealth: 40 },
   /** Beyond this, in radians, nobody draws him off the way he steers. The one he has picked himself is worth so many metres. */
   cone: 0.7,
   picked: 3,

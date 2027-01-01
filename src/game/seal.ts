@@ -49,7 +49,9 @@ export function isRooted({ state: { player } }: World): boolean {
 const isFree = ({ action, slashLanded }: World['state']['player']) => action === 'idle' || action === 'run' || (action === 'slash' && slashLanded);
 const steers = ({ moveX, moveZ }: PlayerInput) => length(moveX, moveZ) > 0.1;
 /** What the souls have made of her strength. */
-export const inward = (w: World) => Math.pow(1 + SEAL.force.gains, w.state.seal?.force ?? 0);
+export function inward(w: World): number {
+  return Math.pow(1 + SEAL.force.gains, w.state.seal?.force ?? 0);
+}
 
 /** Seconds from one Bày Trận to the next, and from one Di Trận to the next. */
 const swift = (w: Shown) => (isSworn(w, 'frail') ? SWORN.frail.cooldown : 1);
@@ -77,8 +79,12 @@ function isInside({ state: { player, seal } }: World): boolean {
   return !!circle && length(circle.x - player.x, circle.z - player.z) <= circle.radius;
 }
 /** Trận Nhãn: how much faster she writes, and how much of a blow she feels. */
-export const haste = (w: World) => (isInside(w) ? 1 + GIFTS.eye.haste * w.state.blessings.eye : 1);
-export const bears = (w: World) => (isInside(w) ? 1 - GIFTS.eye.armour * w.state.blessings.eye : 1);
+export function haste(w: World): number {
+  return isInside(w) ? 1 + GIFTS.eye.haste * w.state.blessings.eye : 1;
+}
+export function bears(w: World): number {
+  return isInside(w) ? 1 - GIFTS.eye.armour * w.state.blessings.eye : 1;
+}
 
 // --- Every tick -------------------------------------------------------------------------
 
@@ -476,7 +482,8 @@ export function forsake(w: World): void {
 export function deepen(w: World): boolean {
   const { player, seal } = w.state;
   if (!seal) return true;
-  healPlayer(w, strengthen(w, SEAL.force.health));
+  const health = w.mainTower && w.state.workshop ? SEAL.force.towerHealth : SEAL.force.health;
+  healPlayer(w, strengthen(w, health));
   emit(w, { type: 'force', force: ++seal.force, x: player.x, z: player.z });
   return true;
 }

@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { FIRST_MET, GIANT, isBoss, LANTERNS } from '../src/game/config';
 import { lordOf } from '../src/game/signs';
+import { ROLES } from '../src/game/workshops/types';
 import { createSim } from '../src/game/sim';
 import type { EnemyKind } from '../src/game/types';
 import { ENTRANCE, Entrance, hasEntrance, stage, towards } from '../src/render/entrance';
@@ -59,7 +60,8 @@ describe('the entrance of a boss', () => {
       for (let seed = 1; seed <= 24; seed++) {
         if (lordOf(seed, FIRST_MET[kind]) !== kind) continue;
         const sim = createSim();
-        sim.startRun({ seed });
+        // FIRST_MET is the earliest floor on the original pond route, shared by the daily and sworn challenges.
+        sim.startRun({ seed, pondOnly: true });
         sim.debug.gotoWave(FIRST_MET[kind]);
         expect(sim.state.enemies[0].kind).toBe(kind);
         for (let t = 0; t < ENTRANCE.leaves; t += FRAME) {
@@ -71,6 +73,29 @@ describe('the entrance of a boss', () => {
         for (let t = 0; t < ENTRANCE.goes; t += FRAME) sim.step(IDLE);
         expect(sim.state.stats.damageTaken, `${kind} ${seed}`).toBe(0);
         expect(sim.state.enemies[0].anim, `${kind} ${seed}`).not.toBe('attack');
+      }
+    }
+  }, 60_000);
+
+  it('returns the view before any of the nine main Tower bosses can land a hit', () => {
+    for (const seed of [1, 321, 327]) {
+      const sim = createSim();
+      sim.startRun({ seed });
+      const { state } = sim;
+      for (let wave = 5; wave <= 45; wave += 5) {
+        sim.debug.gotoWave(wave);
+        const site = state.workshop?.site;
+        if (site) expect(state.enemies[0].workshopRole).toBe(ROLES[site][2]);
+        const taken = state.stats.damageTaken;
+        for (let t = 0; t < ENTRANCE.leaves; t += FRAME) {
+          sim.step(IDLE);
+          expect(state.telegraphs).toHaveLength(0);
+          expect(state.projectiles).toHaveLength(0);
+          expect(state.workshop?.casts ?? []).toHaveLength(0);
+        }
+        for (let t = 0; t < ENTRANCE.goes; t += FRAME) sim.step(IDLE);
+        expect(state.stats.damageTaken, `seed ${seed}, floor ${wave}`).toBe(taken);
+        expect(state.enemies[0].anim).not.toBe('attack');
       }
     }
   }, 60_000);

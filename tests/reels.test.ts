@@ -38,6 +38,7 @@ it('grows through a fight until he reels, and is empty after that', () => {
     const before = new Map<number, ReturnType<typeof balanceOf>>();
     playRun({
       seed: 207,
+      pondOnly: true, // Keep the original sequence of pond lords in this regression.
       calling,
       skill: { reaction: 0.26, awareness: 0.8 },
       maxSeconds: 420,

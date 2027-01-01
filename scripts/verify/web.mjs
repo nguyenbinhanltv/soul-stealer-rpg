@@ -12,6 +12,7 @@
 //   pnpm verify:web --part speed         plays only this part, or several with commas between them: fight, powers, formations, counters, relics, toads, spiders, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, toll, last, guard, myriad, gate, grove, ferry, ordeal, music, kills, ride, record, duel, crane, entrance, summer, beyond, siege, arms, daily, settings, language, keys, hub, places, late, boss, rival, dragon, giant, fox, omens, screens, ladder, speed or sharp
 //   pnpm verify:web --against <build>    adds `sharp`, which fails if a scene takes 10 % longer than in the other build: a dist folder or an address
 //   pnpm verify:web --software           for machines without a graphics card: a small window, low quality, more patience, no verdict on speed
+//   pnpm verify:web --jobs 2             limit concurrent pages while other checks use the machine
 //   pnpm verify:web --patience 4         waits four times as long for everything, on a machine that is busy with something else
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
 //   pnpm verify:web --try scenery        turns switches of src/flags.ts on for every page, with commas between several
@@ -25,14 +26,15 @@ import { orphaned, pressed } from './finger.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const { values } = parseArgs({
-  options: { url: { type: 'string' }, out: { type: 'string' }, part: { type: 'string' }, against: { type: 'string' }, software: { type: 'boolean' }, patience: { type: 'string' }, width: { type: 'string' }, height: { type: 'string' }, dpr: { type: 'string' }, quality: { type: 'string' }, try: { type: 'string', default: '' } },
+  options: { url: { type: 'string' }, out: { type: 'string' }, part: { type: 'string' }, against: { type: 'string' }, software: { type: 'boolean' }, jobs: { type: 'string' }, patience: { type: 'string' }, width: { type: 'string' }, height: { type: 'string' }, dpr: { type: 'string' }, quality: { type: 'string' }, try: { type: 'string', default: '' } },
 });
 if (values.quality !== undefined && !['low', 'medium', 'high'].includes(values.quality)) throw Error('Expected --quality low, medium or high');
 if (values.software && values.quality && values.quality !== 'low') throw Error('--software requires low quality');
 const OUT = resolve(ROOT, values.out ?? 'artifacts/verify');
 const MAX_DRAW_CALLS = 400;
 /** Pages that play at the same time. With more of them each one crawls, and what depends on the right moment fails. */
-const AT_ONCE = values.software ? 1 : 5;
+const AT_ONCE = Number(values.jobs ?? (values.software ? 1 : 5));
+if (!Number.isInteger(AT_ONCE) || AT_ONCE < 1 || AT_ONCE > 5) throw Error('Expected --jobs from 1 to 5');
 /** Without a graphics card everything takes longer, and so it does on a machine that is busy with something else. */
 const PATIENCE = Number(values.patience ?? (values.software ? 10 : 1));
 const VIEWPORT = values.software ? [800, 450] : [1600, 900];
@@ -256,8 +258,8 @@ async function open({ from = browser, url = base, dpr = Number(values.dpr ?? 1),
   return { page, loadMs, begin, prepare, until, freezeWhen, thaw, shoot, measure, framing };
 }
 
-/** What a key of the fight says that it does now. They stand in this order at the lower right. */
-const keyOf = (page, command) => page.locator('.hub-keys button').nth(['slash', 'dash', 'volley', 'wheel'].indexOf(command));
+/** Thrust can stand between dash and volley. The two blade skills stay at the right end. */
+const keyOf = (page, command) => page.locator('.hub-keys button').nth({ slash: 0, dash: 1, volley: -2, wheel: -1 }[command]);
 const saysOf = (page, command) => keyOf(page, command).getAttribute('aria-label');
 
 /** Tells him nothing but these hints. One piece of news stands there at a time, and in a scene set as thickly as these the one that is asked for would wait too long behind the others and come another day. */
@@ -712,7 +714,11 @@ async function playRelics(game) {
         const { state, debug } = window.__HON_KIEM__.sim;
         state.enemies.length = state.orbs.length = state.telegraphs.length = window.__RELICS__.length = 0;
         Object.assign(state.player, { x: 0, z: 5.5, facing: Math.PI, autoSlash: false, hp: state.player.maxHp });
-        for (const blade of state.blades) blade.archetype = name;
+        // Several breakers fan out to different landing points. Test the rear line with a single centred one.
+        if (name === 'crush') {
+          state.blades.length = 0;
+          debug.grantBlade('crush', 5);
+        } else for (const blade of state.blades) blade.archetype = name;
         for (const [kind, x, z] of given) {
           const id = debug.spawn(kind, x, z);
           Object.assign(state.enemies.find((e) => e.id === id), { anim: 'idle', animDuration: 0, speed: 0, cooldown: 60, hp: 1e6, maxHp: 1e6 });
@@ -915,7 +921,7 @@ async function playIaido(game) {
   await shoot('iaido-runs');
   await page.keyboard.press('Space');
   await page.waitForTimeout(300);
-  await page.keyboard.press('KeyQ');
+  await page.keyboard.press('KeyE');
   await page.waitForTimeout(300);
   await page.keyboard.up('KeyD');
   const kept = await player();
@@ -1426,9 +1432,9 @@ async function playGamepad(game) {
   const auto = await page.evaluate(() => window.__HON_KIEM__.sim.state.player.autoSlash);
   await press('r3');
   await until((state, _, was) => state.player.autoSlash !== was, auto);
-  const formation = await page.evaluate(() => window.__HON_KIEM__.sim.state.formation);
+  const formation = await page.evaluate(() => window.__HON_KIEM__.sim.state.formation.id);
   await press('east');
-  await until((state, _, was) => state.formation !== was, formation);
+  await until((state, _, was) => state.formation.id !== was, formation);
   await page.evaluate(() => {
     const { debug, state } = window.__HON_KIEM__.sim;
     for (const side of [-1, 1]) debug.spawn('brute', state.player.x + side * 1.8, state.player.z - 1.2);
@@ -1471,7 +1477,10 @@ async function playGamepad(game) {
   await press('down');
   await shoot('gamepad-shapes');
   const shapes = await caps();
-  check('a PlayStation gamepad shows its own shapes', ['Cross', 'Square', 'Circle', 'Triangle', 'R1', 'Options'].every((name) => shapes.includes(name)), shapes.join(' '));
+  // The north button commands the fourth slot. The swordsman has three on the current layout.
+  const fourth = await page.evaluate(() => window.__HON_KIEM__.app.input.buttons.has('north'));
+  const expected = ['Cross', 'Square', 'Circle', 'R1', 'Options', ...(fourth ? ['Triangle'] : ['L1', 'R2'])];
+  check('a PlayStation gamepad shows its own shapes', expected.every((name) => shapes.includes(name)), shapes.join(' '));
   await dispose(game, 'the gamepad');
 
   // --- A phone in a gamepad ------------------------------------------------------------------------------
@@ -1751,9 +1760,9 @@ async function playParry(game) {
   await page.evaluate(() => {
     const { sim } = window.__HON_KIEM__;
     sim.state.enemies.length = sim.state.blades.length = 0;
-    // Who comes in wave 10 is up to the seed, and with this one it is his reflection.
+    // Who comes on the second pond visit is up to the seed, and with this one it is his reflection.
     sim.state.seed = 0;
-    sim.debug.gotoWave(10);
+    sim.debug.gotoWave(15);
     sim.debug.omen(null);
   });
   await until((_, api) => api.hud.get().entrance, undefined, 30_000);
@@ -2742,7 +2751,7 @@ async function playBoss(game) {
   await dispose(game, 'the boss');
 }
 
-/** The seed decides who holds the second zone, the third and the fourth. With this one it is the rival, the dragon and the giant. */
+/** On seed zero the second, third and fourth visits to the pond bring the rival, dragon and giant. */
 const holds = (page, wave) =>
   page.evaluate((wave) => {
     const { debug, state } = window.__HON_KIEM__.sim;
@@ -2755,7 +2764,7 @@ const holds = (page, wave) =>
 async function playRival(game) {
   const { page, begin, until, freezeWhen, thaw, shoot, framing } = game;
   await begin();
-  await holds(page, 10);
+  await holds(page, 15);
   await until((state) => state.rival !== null);
   await freezeWhen((state) => state.enemies.some((e) => e.kind === 'rival' && e.anim === 'spawn' && e.animTime > 0.8));
   await shoot('rival-rises');
@@ -2802,7 +2811,7 @@ async function playDragon(game) {
   const { page, begin, until, freezeWhen, thaw, shoot, framing } = game;
   await begin();
   await page.evaluate(() => window.__HON_KIEM__.sim.setBiome('winter'));
-  await holds(page, 15);
+  await holds(page, 25);
   await until((state) => state.dragon !== null);
   const level = () => page.evaluate(() => window.__HON_KIEM__.app.env.uniforms.uWaterLevel.value);
   const dry = await level();
@@ -2850,7 +2859,7 @@ async function playFox(game) {
   const { page, begin, until, freezeWhen, thaw, shoot, framing } = game;
   await begin();
   await page.evaluate(() => window.__HON_KIEM__.sim.setBiome('autumn'));
-  await holds(page, 25);
+  await holds(page, 45);
   await until((state) => state.fox !== null);
   await page.evaluate(() => {
     const { sim } = window.__HON_KIEM__;
@@ -3004,7 +3013,7 @@ async function playFox(game) {
 async function playGiant(game) {
   const { page, begin, until, freezeWhen, thaw, shoot, framing } = game;
   await begin();
-  await holds(page, 20);
+  await holds(page, 35);
   await until((state) => state.giant !== null);
   await page.evaluate(() => {
     const { sim } = window.__HON_KIEM__;
@@ -3514,7 +3523,7 @@ const SCENES = {
   rival: {
     seconds: 3,
     async enter({ page, until }) {
-      await holds(page, 10);
+      await holds(page, 15);
       await page.evaluate(() => window.__HON_KIEM__.sim.debug.hurtBoss(0.55));
       await until((state) => state.enemies.some((e) => e.anim === 'attack' && e.attack === 'art'));
     },
@@ -3523,7 +3532,7 @@ const SCENES = {
   dragon: {
     seconds: 3,
     async enter({ page, until }) {
-      await holds(page, 15);
+      await holds(page, 25);
       await page.evaluate(() => window.__HON_KIEM__.sim.debug.hurtBoss(0.55));
       await until((state) => state.billows.length > 0);
     },
@@ -3532,7 +3541,7 @@ const SCENES = {
   giant: {
     seconds: 3,
     async enter({ page, until }) {
-      await holds(page, 20);
+      await holds(page, 35);
       await page.evaluate(() => window.__HON_KIEM__.sim.debug.hurtBoss(0.55));
       await until((state) => state.giant?.cage);
     },
@@ -3775,7 +3784,7 @@ async function playEntrance(game) {
   check('then the picture and the keys are his again', !after.on && after.panels > 0.9 && after.high > 10);
 
   // --- His reflection, for somebody in a hurry --------------------------------------------------------
-  await call(10);
+  await call(15);
   await risen(0.95);
   await shoot('entrance-rival');
   await thaw();
@@ -3788,8 +3797,17 @@ async function playEntrance(game) {
   check('a dash cuts it short, and is not a dash', cut.left && cut.action !== 'dash', cut.action);
   await back();
 
+  // The Puppeteer uses the warden's combat body but has his own first entrance.
+  await call(20);
+  await risen(1.05);
+  const workshop = await look();
+  await shoot('entrance-puppeteer');
+  await thaw();
+  check('a workshop lord has an entrance distinct from the warden', workshop.on && workshop.name === 'The Puppeteer' && workshop.high < 4, workshop.name);
+  await back();
+
   // --- The dragon, and a pause in the middle -------------------------------------------------------------
-  await call(15);
+  await call(25);
   await risen(1.15);
   await shoot('entrance-dragon');
   await thaw();
@@ -3803,7 +3821,7 @@ async function playEntrance(game) {
   await back();
 
   // --- The giant, who is too tall for any other place than the stones ------------------------------------------------
-  await call(20);
+  await call(35);
   await risen(1.8);
   const tall = await look();
   await shoot('entrance-giant');
@@ -3812,7 +3830,7 @@ async function playEntrance(game) {
   await back();
 
   // --- The fox, whose tails go up behind her --------------------------------------------------------------------------
-  await call(25);
+  await call(45);
   await risen(1.9);
   const sly = await look();
   await shoot('entrance-fox');
@@ -3833,14 +3851,16 @@ async function playEntrance(game) {
     }
     return { on, low, ...(await page.evaluate(() => ({ name: document.querySelector('.headline__title')?.textContent ?? '', brush: document.querySelectorAll('.brush').length, lord: window.__HON_KIEM__.sim.state.boss.name }))) };
   };
-  const again = await calm(20);
+  // The first pond warden returns after all nine zones, including four different workshop lords.
+  const again = await calm(50);
   check('a boss he has met in this run is only named', !again.on && again.low > 8 && again.name === again.lord && again.brush === 1, `${again.name}, camera ${again.low.toFixed(1)} m high`);
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  await until((_, api) => !api.hud.get().settings.looks);
   await page.evaluate(() => window.__HON_KIEM__.app.start());
   await until((state) => state.wave.number === 1);
   await page.waitForTimeout(1200);
   const quiet = await calm(5);
-  check('whoever wants less motion keeps the camera, and reads the name', !quiet.on && quiet.low > 8 && quiet.name === quiet.lord);
+  check('whoever wants less motion keeps the camera, and reads the name', !quiet.on && quiet.low > 8 && quiet.name === quiet.lord, JSON.stringify(quiet));
   await dispose(game, 'the entrances');
 }
 
@@ -3985,7 +4005,7 @@ async function playMusic(game) {
   // --- Four lords, four themes -------------------------------------------------------------
   const paces = [];
   await page.evaluate(() => void (window.__CROWD__ = Infinity));
-  for (const [wave, lord] of [[5, 'warden'], [10, 'rival'], [15, 'dragon'], [20, 'giant']]) {
+  for (const [wave, lord] of [[5, 'warden'], [15, 'rival'], [25, 'dragon'], [35, 'giant']]) {
     await holds(page, wave);
     const { pace } = await listen(4, { mood: 'boss', lord });
     paces.push(pace);
@@ -4341,7 +4361,7 @@ async function playFerry(game) {
   await page.evaluate(() => {
     const { sim } = window.__HON_KIEM__;
     sim.state.seed = 0;
-    sim.debug.gotoWave(6);
+    sim.debug.gotoWave(11);
     sim.state.omen = null;
     sim.debug.setInvulnerable(false);
     // Nobody else comes, and the wave does not end.
@@ -4378,7 +4398,7 @@ async function playFerry(game) {
   await freezeWhen(({ ferry }) => 1.9 - Math.abs(ferry.way) > 0.13, undefined, 30_000);
   await shoot('ferry-gathers');
   await thaw();
-  check('in the sixth wave a boat comes out of the mist, and he is told what hangs from it', (await heard('ferryCome')).length === 1 && (await told));
+  check('in the eleventh wave a boat comes out of the mist, and he is told what hangs from it', (await heard('ferryCome')).length === 1 && (await told));
 
   await abreast(0.12, 3.6);
   await page.waitForTimeout(900);
@@ -4441,7 +4461,7 @@ async function playArmy(game) {
   await page.evaluate(() => {
     const { sim } = window.__HON_KIEM__;
     sim.state.seed = 0;
-    sim.debug.gotoWave(8);
+    sim.debug.gotoWave(13);
     sim.state.omen = null;
     // Nobody else comes, and the wave does not end.
     Object.assign(sim.state.wave, { phase: 'intermission', timer: 1e9 });
@@ -4472,7 +4492,7 @@ async function playArmy(game) {
   await freezeWhen(({ army }) => army.at > -11.5, undefined, 30_000);
   await shoot('army-comes');
   await thaw();
-  check('in the eighth wave soldiers come out of the mist, and he is told to keep out of their way', (await heard('armyCome')).length === 1 && (await named));
+  check('in the thirteenth wave soldiers come out of the mist, and he is told to keep out of their way', (await heard('armyCome')).length === 1 && (await named));
 
   // --- He stands still -----------------------------------------------------------------------------------
   await page.evaluate(() => window.__HON_KIEM__.sim.debug.grantBlade('pierce', 2));
@@ -4564,7 +4584,7 @@ async function playIce(game) {
     const { sim } = window.__HON_KIEM__;
     sim.state.seed = 0;
     sim.debug.setInvulnerable(true);
-    sim.debug.gotoWave(17);
+    sim.debug.gotoWave(22);
     sim.setBiome('winter');
     sim.state.omen = null;
     sim.state.grove.stalks.length = 0;
@@ -4660,7 +4680,7 @@ async function playWind(game) {
     const { state } = sim;
     state.seed = 0;
     sim.debug.setInvulnerable(true);
-    sim.debug.gotoWave(7);
+    sim.debug.gotoWave(12);
     sim.setBiome('autumn');
     Object.assign(state, { omen: null, ferry: null, army: null });
     state.grove.stalks.length = 0;
@@ -5003,7 +5023,8 @@ async function playGuard(game) {
   await until((state) => state.enemies.some((e) => e.kneels > 0));
   await page.keyboard.up('KeyJ');
   await page.evaluate(() => Object.assign(window.__HON_KIEM__.sim.state.player, { x: -3.4, z: 2.4, px: -3.4, pz: 2.4, vx: 0, vz: 0 }));
-  await page.waitForTimeout(300);
+  // A slow frame can leave the sword in its first swing after 300 ms. Wait on the action in the simulation.
+  await until((state) => state.player.action === 'idle' && state.enemies.some((e) => e.kneels > 0));
   await dash('KeyD', 'KeyW');
   await freezeWhen((state) => state.enemies.some((e) => e.kind === 'warden' && e.anim === 'death' && e.animTime > 0.44), undefined, 20_000);
   await shoot('guard-soul');
@@ -5266,7 +5287,13 @@ async function playArms(game) {
       const own = box(document.querySelector('.lobby__arms'));
       const inside = own.left >= 0 && own.top >= 0 && own.right <= innerWidth && own.bottom <= innerHeight;
       const others = [...document.querySelectorAll('.lobby__name, .lobby__mode, .lobby__corner button, .lobby__seasons .choice__option, .lobby__acts .button, .lobby__groups button')].map(box).filter(({ width }) => width > 0);
-      const whole = others.every(({ left, top, right, bottom }) => left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight);
+      const visible = others.every(({ left, top, right, bottom }) => left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight);
+      // A button inside the viewport can still be hidden by the menu along the bottom.
+      const reachable = [...document.querySelectorAll('.lobby__acts button')].every((button) => {
+        const { left, top, width, height } = box(button);
+        return !width || button.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+      });
+      const whole = visible && reachable;
       // The button in the corner is as large as a thumb, and more than what is seen of it.
       return { inside, whole, clear: others.every((other) => own.right <= other.left + 3 || other.right <= own.left + 3 || own.bottom <= other.top + 3 || other.bottom <= own.top + 3) };
     });
@@ -5590,14 +5617,14 @@ async function playKeys(game) {
   const keyStatus = page.locator('.keys__said');
   const row = (name) => keyList.locator('.keys__one', { hasText: name });
   const cap = async (name) => (await row(name).locator('.key').textContent()).trim();
-  const chosen = async () => JSON.stringify(Object.entries(await page.evaluate(() => window.__HON_KIEM__.hud.get().settings.keys)).sort());
+  const chosen = async () => JSON.stringify(Object.entries(await page.evaluate(() => window.__HON_KIEM__.hud.get().settings.binds ?? {})).sort());
   await toSettings(page);
 
   await row('Dash').click();
   await row('Dash').scrollIntoViewIfNeeded();
   await shoot('keys-ask');
   await page.keyboard.press('KeyE');
-  await until((_, api) => api.hud.get().settings.keys.dash === 'KeyE');
+  await until((_, api) => api.hud.get().settings.binds?.dash === 'KeyE');
   check('a key that is in use changes places with the old one', (await cap('Dash')) === 'E' && (await cap('Volley')) === 'Space' && /Volley is on Space/.test(await keyStatus.textContent()), await chosen());
   await row('Formation').click();
   await page.keyboard.press('KeyM');
@@ -5606,16 +5633,16 @@ async function playKeys(game) {
   await page.keyboard.press('Escape');
   check('a key that menus need is refused, and Escape keeps the old one without closing the page', /taken/.test(refused) && quiet === 'full' && (await cap('Formation')) === 'C' && (await page.locator('.hub-page .keys').isVisible()));
   await row('Forward').click();
-  await page.keyboard.press('KeyT');
-  await until((_, api) => api.hud.get().settings.keys.up === 'KeyT');
+  await page.keyboard.press('KeyY');
+  await until((_, api) => api.hud.get().settings.binds?.up === 'KeyY');
   await shoot('keys');
 
   await page.reload();
   await until((_, api) => api.hud.get().screen === 'title');
-  check('his keys are there again after a reload', (await chosen()) === JSON.stringify([['dash', 'KeyE'], ['up', 'KeyT'], ['volley', 'Space']]), await chosen());
+  check('his keys are there again after a reload', (await chosen()) === JSON.stringify([['dash', 'KeyE'], ['e', 'Space'], ['up', 'KeyY']]), await chosen());
   await page.locator('.lobby__groups button', { hasText: 'Menu' }).click();
   const listed = await page.locator('.hub-page:not([inert]) .controls').innerText();
-  check('the list of controls names them', /T\s*A\s*S\s*D/.test(listed), listed.replaceAll('\n', ' ').slice(0, 120));
+  check('the list of controls names them', /Y\s*A\s*S\s*D/.test(listed), listed.replaceAll('\n', ' ').slice(0, 120));
   await page.keyboard.press('Escape');
   await page.locator('.hub-page').waitFor({ state: 'detached' });
   await page.locator('.lobby').focus();
@@ -5627,14 +5654,14 @@ async function playKeys(game) {
     Object.assign(sim.state.player, { x: 0, z: 0, px: 0, pz: 0 });
   });
   check('and so do the hints in the fight', (await keyOf(page, 'dash').locator('.key').textContent()) === 'E' && (await keyOf(page, 'volley').locator('.key').textContent()) === 'Space');
-  await page.keyboard.down('KeyT');
+  await page.keyboard.down('KeyY');
   await until((state) => state.player.z < -0.6);
   check('he runs with the key he has chosen', true);
   await page.keyboard.down('KeyE');
   await until((state) => state.player.action === 'dash' || state.player.action === 'ride');
   check('and dashes', true);
   await page.keyboard.up('KeyE');
-  await page.keyboard.up('KeyT');
+  await page.keyboard.up('KeyY');
   await until((state) => ['idle', 'run'].includes(state.player.action));
   await page.keyboard.press('Space');
   await until((state) => state.volley.phase !== 'ready');
@@ -5992,7 +6019,11 @@ async function playPlaces(game) {
           await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
           return Math.max(0, ...document.querySelector('.hud .note').getAnimations().map(({ effect }) => effect.getComputedTiming().endTime));
         });
-        await page.waitForTimeout(700);
+        // The duration is checked independently below. Measure after the compositor has displayed the final frame.
+        await page.waitForFunction(() => {
+          const note = document.querySelector('.hud .note');
+          return note && getComputedStyle(note).opacity === '1';
+        }, undefined, { timeout: 3000 * PATIENCE });
         const { covered, faults } = await page.evaluate((touch) => {
           const seen = (at) => {
             for (let node = at; node; node = node.parentElement) {

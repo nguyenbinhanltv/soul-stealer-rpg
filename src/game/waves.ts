@@ -2,7 +2,7 @@
 import { releaseShot } from './combatPool';
 import { callArmy } from './army';
 import { beginOffer, updateOffer } from './blessings';
-import { ARENA, BIOME_ORDER, GATE, INTERMISSION, isBossWave, MADA, OFFER, SPIDER, stepOf, TICK, ZONE_PAUSE, zoneOf } from './config';
+import { ARENA, BIOME_ORDER, GATE, INTERMISSION, isBossWave, MADA, OFFER, SPIDER, stepOf, TICK, WAVES_PER_ZONE, ZONE_PAUSE, zoneOf } from './config';
 import { raise } from './enemies';
 import { defeat, isAlive } from './enemies/common';
 import { siteOf } from './enemies/gate';
@@ -19,6 +19,9 @@ import type { BiomeId, EliteTrait, EnemyKind } from './types';
 import { healPlayer } from './vitals';
 import { calmDown } from './wind';
 import { emit, findEnemy, type PendingSpawn, type Recruit, type World } from './world';
+import { castGroups, dress, openFloor, pondLord, pondVisit } from './workshops/route';
+import { ROLES } from './workshops/types';
+import { clearHazards } from './workshops/play';
 
 interface WavePlan {
   husk: number;
@@ -145,20 +148,49 @@ export function startWave(w: World): void {
   director.queue.length = 0;
   director.groupTimer = 0;
   director.groups = boss ? [] : composeWave(wave.number, w.rng);
+  const floor = prepareFloor(w, wave.number);
+  if (floor?.site && !boss) {
+    director.groups = castGroups(director.groups, floor.site, wave.number);
+    // A demonstration shows one situation, without unrelated packs interrupting it.
+    if (floor.options.demo) director.groups = [director.groups[0].filter((r) => r.workshopRole)];
+  }
   emit(w, { type: 'waveStart', number: wave.number, boss });
-  tendGrove(w);
-  callFerry(w);
-  callArmy(w);
+  if (!w.state.workshop?.site) {
+    // Only the side they arrive from alternates per lake visit. Damage, rewards and season use the real floor.
+    const visit = w.mainTower ? pondVisit(wave.number) : zoneOf(wave.number);
+    tendGrove(w);
+    callFerry(w, visit);
+    callArmy(w, visit);
+  }
   if (boss) raiseBoss(w);
   wave.remaining = boss ? 1 : stillToDefeat(w);
+}
+
+/** Mount the next site during the intermission, before the first enemy appears. A direct jump
+ * and a played transition use the very same route. No extra draws from the combat RNG. */
+function prepareFloor(w: World, wave: number) {
+  const { workshop, seed } = w.state;
+  if (w.mainTower && wave <= WAVES_PER_ZONE) {
+    delete w.state.workshop;
+    return;
+  }
+  if (!workshop && !w.mainTower) return;
+  const options = workshop?.options ?? { site: null, step: 1 };
+  return (w.state.workshop = openFloor(options, seed, wave, workshop));
 }
 
 /** Whoever holds the zone rises across the pond from the ronin. The giant has a place of his own. */
 function raiseBoss(w: World): void {
   const { x, z } = w.state.player;
-  const kind = lordOf(w.state.seed, w.state.wave.number);
+  const { workshop, seed, wave } = w.state;
+  const kind = workshop?.site ? 'warden' : (workshop ? pondLord : lordOf)(seed, wave.number);
   const distance = length(x, z);
   const lord = distance > 1.5 ? raise(w, kind, (-x / distance) * 6, (-z / distance) * 6) : raise(w, kind, 0, -7.5);
+  if (workshop?.site) {
+    const role = ROLES[workshop.site][2];
+    dress(lord, role);
+    workshop.role = role;
+  }
   bowBefore(w, lord.x, lord.z);
 }
 
@@ -240,7 +272,8 @@ function riseQueued(w: World): void {
     spawn.delay -= TICK;
     if (!hasRisen(spawn)) continue;
     const side = length(spawn.x - player.x, spawn.z - player.z) < TOO_CLOSE ? -1 : 1;
-    raise(w, spawn.kind, spawn.x * side, spawn.z * side, spawn.trait);
+    const enemy = raise(w, spawn.kind, spawn.x * side, spawn.z * side, spawn.trait);
+    if (spawn.workshopRole) dress(enemy, spawn.workshopRole, spawn.workshopElite);
   }
   removeWhere(queue, hasRisen);
 }
@@ -264,6 +297,7 @@ function give(w: World): void {
 
 /** Every wave survived counts, and leaves him stronger. */
 function survive(w: World): void {
+  if (w.state.workshop) clearHazards(w.state.workshop);
   const { number } = w.state.wave;
   dropStrikes(w);
   emit(w, { type: 'waveClear', number });
@@ -316,6 +350,11 @@ function celebrate(w: World): void {
     changeSeason(w, nextBiome(biome), omenOf(w.state.seed, wave.number + 1), director.grave, true);
   }
   if (wave.timer > 0) return;
+  if (w.state.workshop?.options.site) {
+    w.state.workshop.complete = true;
+    return;
+  }
+  prepareFloor(w, wave.number + 1);
   healPlayer(w, player.maxHp * ZONE_HEAL);
   wave.number++;
   pause(w);

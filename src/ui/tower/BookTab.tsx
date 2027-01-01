@@ -13,6 +13,8 @@ import { nameOf, PAGES } from '../screens/pages';
 import { BladeText, FAMILY, FoeText, Tally, useFound } from '../screens/Record';
 import { useHud, type GameCommands } from '../store';
 import type { Place } from './place';
+import { WorkshopScroll } from './WorkshopScroll';
+import { WorkshopChoices } from './WorkshopChoices';
 
 interface TabProps {
   game: GameCommands;
@@ -117,6 +119,16 @@ export function BookTab({ game, place }: TabProps) {
   const turn = (page: Exhibit) => show(same(open, page) ? null : page);
   return (
     <>
+      {game.startWorkshop && (
+        <details className="settings__part">
+          <summary>{t('workshops.title')} · {t('workshops.seals')}</summary>
+          <WorkshopScroll />
+          {place === 'title' && <details>
+            <summary>{t('workshops.practice')}</summary>
+            <WorkshopChoices game={game} rehearsal />
+          </details>}
+        </details>
+      )}
       <section className="settings__part">
         <p>{t('record.found', { title: RECORD.name, now, all })}</p>
         {place !== 'title' && <p className="settings__hint">{t('pages.readOnly')}</p>}

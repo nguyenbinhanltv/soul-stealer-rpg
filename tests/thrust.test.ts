@@ -5,7 +5,8 @@ import { ARENA, BIOME_ORDER, FORMATION_ORDER, PLAYER, SLASH, THRUST, TICK } from
 import { interrupt } from '../src/game/enemies/common';
 import { outcomeOf, replay } from '../src/game/replay';
 import { createSim } from '../src/game/sim';
-import { recorded } from '../src/game/tape';
+import { openTape, recorded } from '../src/game/tape';
+import { pondRoute } from '../src/storage/compat';
 import type { Bane, PlayerInput } from '../src/game/types';
 import { seizePlayer, strikePlayer } from '../src/game/vitals';
 import { createWorld, type World } from '../src/game/world';
@@ -148,19 +149,27 @@ describe('Xuyên Vân', () => {
 
 it('changes nothing about a run in which nobody uses it', () => {
   // Written down by the rules from before it: the tape, the wave, the points, the kills and the time. Since then a tape also says, in
-  // front of everything else, what he fights as.
+  // front of everything else, what he fights as. These are historical pond runs.
+  const route = pondRoute('9c36874c0c1a41bb');
+  expect(route).toBe('pond');
   for (const [seed, hash, wave, points, kills, time] of [[4, '54c92c74', 18, 16115, 720, 636.4], [10, '04caa7bf', 22, 21390, 876, 784.8]] as const) {
     const sim = recorded(createSim());
-    sim.startRun({ seed, biome: BIOME_ORDER[seed % BIOME_ORDER.length] });
+    sim.startRun({ seed, biome: BIOME_ORDER[seed % BIOME_ORDER.length], pondOnly: true });
     const bot = new Bot(seed, undefined, FORMATION_ORDER[seed % 3]);
     for (let tick = 0; tick < 900 * 60 && sim.state.phase === 'playing'; tick++) {
       sim.step(bot.decide(sim.state));
       if (tick % 3 === 0) sim.drainEvents();
     }
     for (let i = 0; i < 4; i++) sim.step(IDLE);
-    const tape = sim.takeTape();
+    const tape = sim.snapshotTape();
+    expect(sim.takeTape()).toBeNull();
     if (!tape) expect.fail('there is no tape');
     expect(createHash('sha1').update(tape.subarray(1)).digest('hex').slice(0, 8)).toBe(hash);
-    for (const one of [tape, tape.subarray(1)]) expect(replay(one, seed, 1e9)).toMatchObject({ wave, points, kills, time });
+    for (const one of [tape, tape.subarray(1)]) {
+      const viewer = createSim();
+      const next = openTape(viewer, one, seed, undefined, route);
+      while (next()) viewer.drainEvents();
+      expect(outcomeOf(viewer.state)).toMatchObject({ wave, points, kills, time });
+    }
   }
 }, 120_000);

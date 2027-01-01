@@ -298,7 +298,10 @@ export function defeat(w: World, enemy: Enemy): void {
   // Whoever came through a gate would never have been there without it.
   if (enemy.bornOf === 0) stats.kills++;
   if (enemy.mind) stats.bossKills++;
-  emit(w, { type: 'kill', enemyId: enemy.id, kind: enemy.kind, x: enemy.x, y, z: enemy.z, trait: enemy.trait });
+  emit(w, {
+    type: 'kill', enemyId: enemy.id, kind: enemy.kind, x: enemy.x, y, z: enemy.z, trait: enemy.trait,
+    ...(enemy.workshopRole && { workshopRole: enemy.workshopRole }),
+  });
   if (enemy.kind === 'gate') collapse(w, enemy);
   if (enemy.bornOf === 0) releaseSouls(w, enemy.x, y, enemy.z, enemy.souls + loosened(enemy) + (enemy.tolled > 0 ? TOLL.souls : 0));
   else claim(w, enemy);

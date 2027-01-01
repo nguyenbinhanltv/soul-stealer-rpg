@@ -74,10 +74,10 @@ function RunFigures() {
     [t('run.power'), power],
   ];
   if (downfall) {
-    const { by, worst, share } = downfall;
-    figures.push([t('run.felledBy'), calledOf(t, by)]);
+    const { by, worst, byCraft, worstCraft, share } = downfall;
+    figures.push([t('run.felledBy'), byCraft ? t(`workshops.${byCraft}`) : calledOf(t, by)]);
     // Nobody needs to be told twice.
-    if (share < 1) figures.push([t('run.hurtBy'), t('run.hurtShare', { foe: calledOf(t, worst), share: percent(share) })]);
+    if (share < 1) figures.push([t('run.hurtBy'), t('run.hurtShare', { foe: worstCraft ? t(`workshops.${worstCraft}`) : calledOf(t, worst), share: percent(share) })]);
   }
   return (
     <dl className="fallen__figures">
