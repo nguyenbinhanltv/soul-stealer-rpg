@@ -123,6 +123,8 @@ export const DEFAULTS = {
   ashen: true,
   /** The waters of the open world mirror a sky of their season, with the moon on them. It needs `moonpath`. */
   moonwater: true,
+  /** The boulders round the pond of the Tower have bare ridges, dark grooves and wet feet. It needs `scenery`. */
+  ridges: true,
   /** Where two seasons of the open world meet, petals and leaves lie in one bed. It needs `dusk`. */
   drifts: true,
   /** The compass of the open world shows land and water under its trails, and which way one looks. */

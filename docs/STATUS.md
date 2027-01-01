@@ -84,6 +84,7 @@ The groups from `arena_skills` on opened one after the other from 31 December 20
 | page | `ashen` | Ash lies on the bricks of the kiln's yard, and a red warning stands out from them | open | 2 January 2027 |
 | page | `chart` | The compass of the open world shows land and water under its trails, and which way one looks | open | 2 January 2027 |
 | page | `drifts` | Where two seasons of the open world meet, petals and leaves lie in one bed; it needs `dusk` | open | 2 January 2027 |
+| page | `ridges` | The boulders round the pond of the Tower have bare ridges, dark grooves and wet feet; it needs `scenery` | open | 2 January 2027 |
 | page | `moonwater` | The waters of the open world mirror a sky of their season, with the moon on them; it needs `moonpath` | open | 2 January 2027 |
 | page | `gouges` | Third cuts and broken ground stay on the floor of the arena for some seconds | open | 2 January 2027 |
 | page | `nightfall` | Beyond the border of the Arena it is night, and around a fight with a lord of the Tower it grows dark, so that the two who fight are what one sees | open | 1 January 2027 |

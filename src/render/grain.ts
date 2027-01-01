@@ -5,6 +5,7 @@
  */
 import { ShaderChunk, type WebGLProgramParametersWithUniforms } from 'three';
 import { rewrite } from './actors/patch';
+import { flags } from '../flags';
 import { KEPT_SHADOW_GLSL, OTHER_SHADOW_GLSL } from './keptShadow';
 import { SKY_LIGHT_GLSL } from './season';
 import { TERRAIN_PARS, TERRAIN_SNOW, TERRAIN_SURFACE } from './terrain';
@@ -33,6 +34,39 @@ float stDamp = 0.0;
 #define ST_WHITE 0.98
 #endif
 ${TERRAIN_PARS}
+`;
+
+/**
+ * The boulders round the pond as ink draws them: a dry brush leaves their ridges bare, ink gathers in the grooves between them, and they
+ * stand dark and wet in the water. How sharply a face bends is read from its own normals, so there is nothing to paint or to load. What
+ * lies on the stage itself is left alone: there are the warnings.
+ */
+const RIDGES = /* glsl */ `
+  #ifdef ST_BANK
+  {
+    vec3 stU = dFdx(stP), stV = dFdy(stP);
+    // One over the metres of the curve: more than nothing on a ridge, less in a groove.
+    float stBend = (dot(dFdx(stNormal), stU) + dot(dFdy(stNormal), stV)) / max(dot(stU, stU) + dot(stV, stV), 1e-7);
+    float stOff = smoothstep(7.6, 8.6, length(stP.xz)) * (1.0 - stSoil);
+    if (stOff > 0.0) {
+      vec4 stBrush = texture2D(uNoise, stP.xz * 0.83 + stP.y * vec2(0.71, 0.37));
+      float stRidge = smoothstep(0.5, 2.6, stBend) * smoothstep(0.34, 0.46, stBrush.r);
+      // Strokes that run down a face, close together where it turns away from the light: the axe cuts of the old painters.
+      float stAcross = stP.x * stNormal.z - stP.z * stNormal.x;
+      // They come in groups, broad ones and thin ones, with bare rock between.
+      vec4 stGroup = texture2D(uNoise, vec2(stAcross * 0.21 + stP.y * 0.17, stP.y * 0.23 - stAcross * 0.09) + 0.47);
+      float stHair = texture2D(uNoise, vec2(stAcross * 0.46 + stP.y * 0.16, stP.y * 0.21 + stGroup.b * 0.3)).r * 0.78
+                   + texture2D(uNoise, vec2(stAcross * 1.5 + stP.y * 0.5, stP.y * 0.62 + stGroup.a)).r * 0.22;
+      float stCut = smoothstep(0.515, 0.555, stHair + 0.08 * (0.45 - stNormal.y)) * (0.45 + 0.55 * smoothstep(0.40, 0.58, stGroup.r)) * (1.0 - 0.75 * smoothstep(0.5, 0.9, stNormal.y));
+      float stGroove = smoothstep(-0.6, -3.0, stBend);
+      float stFoot = 1.0 - smoothstep(0.04, 0.34, stP.y + (stBrush.g - 0.5) * 0.3);
+      // From above they take the light of the moon, and their sides stay in the dark.
+      float stTop = smoothstep(0.35, 0.95, stNormal.y) - 0.45;
+      stTone += stOff * (1.5 * stRidge - 0.60 * stGroove - 0.60 * stFoot - 0.46 * stCut + 0.45 * stTop);
+      stRough -= stOff * 0.35 * stFoot;
+    }
+  }
+  #endif
 `;
 
 /**
@@ -117,7 +151,8 @@ const SURFACE = /* glsl */ `
     ${TERRAIN_SURFACE}
   }
   #endif
-  diffuseColor.rgb *= 1.0 + stTone * uStDetail;
+${flags.ridges ? RIDGES : ''}
+  diffuseColor.rgb *= max(0.0, 1.0 + stTone * uStDetail);
   roughnessFactor = clamp(roughnessFactor + stRough * uStDetail, 0.05, 1.0);
   #ifdef ST_SOIL
   roughnessFactor = mix(roughnessFactor, 0.42, stDamp);

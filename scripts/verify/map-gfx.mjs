@@ -40,6 +40,9 @@ const tower = Object.fromEntries(
 );
 Object.assign(tower, {
   'tower-passage': { season: 'autumn', from: 'summer', at: [0, 1], blend: 0.5 },
+  'tower-passage-early': { season: 'autumn', from: 'summer', at: [0, 1], blend: 0.3 },
+  'tower-passage-winter': { season: 'winter', from: 'autumn', at: [0, 1], blend: 0.34 },
+  'tower-passage-spring': { season: 'spring', from: 'winter', at: [0, 1], blend: 0.26 },
   'tower-storm': { season: 'spring', omen: 'storm', at: [0, 1], fight: true },
   'tower-eclipse': { season: 'winter', omen: 'eclipse', at: [0, 1], fight: true },
   'tower-blood': { season: 'autumn', omen: 'blood', at: [0, 1], fight: true },
