@@ -23,7 +23,7 @@ const FLESH = 0.45;
 /** Skin with scales wherever it is more blue than red: `rims.scales` is its rim light. */
 const SCALES = 0.65;
 const SKIN = 'M_Skin';
-/** An eye that glows. The model is painted with the place on the iris there, which takes the room of roughness and metal. And a pearl with fire in it. */
+/** An eye that glows, where there is a `rims.eyes`. The model is painted with the place on the iris there, which takes the room of roughness and metal. And a pearl with fire in it. */
 const EYE = 0.9;
 const PEARL = 0.8;
 
@@ -97,7 +97,7 @@ export function weld(parts: readonly Part[], rims: Rims, skeleton?: Skeleton, me
       // Flesh, the red cord and the black of the eyes have none.
       if (rims.hide !== undefined && material.name === SKIN) surface.set([Math.round((rims.hide / RIM) * 255), Math.round((color[to * 3] < 3 * color[to * 3 + 1] && color[to * 3] > 0.003 ? HIDE : FLESH) * 255)], to * 4 + 2);
       if (rims.scales !== undefined && material.name === SKIN) surface.set([Math.round((rims.scales / RIM) * 255), Math.round(SCALES * 255)], to * 4 + 2);
-      if ((rims.hide ?? rims.scales) !== undefined && glows && paint && paint.getZ(i) < 0.5) surface.set([Math.round(paint.getX(i) * 255), Math.round(paint.getY(i) * 255), 0, Math.round((paint.getZ(i) > 0.1 ? PEARL : EYE) * 255)], to * 4);
+      if (rims.eyes !== undefined && glows && paint && paint.getZ(i) < 0.5) surface.set([Math.round(paint.getX(i) * 255), Math.round(paint.getY(i) * 255), 0, Math.round((paint.getZ(i) > 0.1 ? PEARL : EYE) * 255)], to * 4);
       if (pieces) piece[to] = pieces.getX(i);
       for (let k = 0; skeleton && k < JOINTS; k++) {
         skinIndex[to * JOINTS + k] = skinned ? joints.getComponent(i, k) : k === 0 ? carrier : 0;

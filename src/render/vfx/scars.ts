@@ -5,7 +5,7 @@
  * breaks they are gone with it.
  */
 import { PlaneGeometry, type Color } from 'three';
-import { BLADES, ICE } from '../../game/config';
+import { BLADES, ICE, RUSH } from '../../game/config';
 import type { EnemyState, GameEvent, SimState } from '../../game/types';
 import { cuts } from '../bladed';
 import type { SceneSystem } from '../contracts';
@@ -313,11 +313,20 @@ export function createScars(kit: Kit): SceneSystem {
     }
   };
 
+  /** The ends of an umbrella's ribs drag over the ground all the way it has before it. */
+  const scratched = (foe: EnemyState, sim: Readonly<SimState>) => {
+    const strip = sim.telegraphs.find((t) => t.ownerId === foe.id && t.shape === 'line');
+    if (!strip) return;
+    const size = (strip.radius - strip.width / 2) / 2;
+    if (size > 0.4) leave({ kind: 'rake', x: foe.x + Math.sin(foe.facing) * size, z: foe.z + Math.cos(foe.facing) * size, yaw: foe.facing, size, wide: 0.034, drawn: (2 * size) / RUSH.speed, tint: COLORS.hostile, glow: 0.6 });
+  };
+
   /** What a claw takes out of the stone, on the side where the hand comes down. */
   const clawed = (e: Event<'enemyAttack'>, sim: Readonly<SimState>) => {
     const foe = sim.enemies.find(({ id }) => id === e.enemyId);
     if (foe && e.attack === 'cleave') return cleft(foe, sim);
     if (foe && e.attack === 'cut' && sim.rival) return mirrored(foe, sim.rival.combo, sim);
+    if (foe?.kind === 'kasa' && e.attack === 'rush') return scratched(foe, sim);
     if (!foe || e.attack !== 'claw') return;
     const way = foe.facing + CLAW.turn;
     const away = (foe.height / CLAW.tall) * CLAW.away;

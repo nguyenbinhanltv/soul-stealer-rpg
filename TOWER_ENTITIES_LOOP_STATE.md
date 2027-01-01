@@ -67,7 +67,7 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | husk | 8 | 8.5 | 8.5 | 8.5 | 9 | 7.0 | **8.5** | Was: hardly any stroke, and it ran against the hand |
 | wisp | 8.5 | 8.5 | 8.5 | 8.5 | 9 | 7.4 | **8.6** | Done; drift and idle are plain |
-| kasa | 8 | 8 | 6.5 | 7 | 9 | 7.7 | 7.7 | Little trace after the rush |
+| kasa | 8.5 | 8 | 8.5 | 8.5 | 9 | 7.7 | **8.5** | Paper without fibre; the leg is a plain tube |
 | brute | 8.5 | 8.5 | 8.5 | 7.5 | 8.5 | 8.3 | 8.3 | Ring and cracks like those of others |
 | toad | 9 | 8 | 8 | 8.5 | 8.5 | 7.4 | 8.4 | The leap lands in dust only and leaves no mark |
 | spider | 9 | 8.5 | 8 | 8.5 | 8 | 8.4 | 8.4 | Landing leaves little |
@@ -85,15 +85,14 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 
 Lords and frequent foes first, then the lowest score.
 
-1. kasa: trace of the rush
-2. fox, toad: marks of the pounce and the lash
-3. gate: wind
-4. elites: judge, then the weakest
-5. workshop foes: judge, then the weakest
-6. warden: barrage, leap, summon in the second phase
-7. rival: swarm and art
-8. dragon: the coil
-9. giant, brute, spider: the last tenths
+1. fox, toad: marks of the pounce and the lash
+2. gate: wind
+3. elites: judge, then the weakest
+4. workshop foes: judge, then the weakest
+5. warden: barrage, leap, summon in the second phase
+6. rival: swarm and art
+7. dragon: the coil
+8. giant, brute, spider: the last tenths
 
 ## Notes for whoever goes on
 
@@ -248,3 +247,19 @@ Lords and frequent foes first, then the lowest score.
 **Numbers.** 13,236 triangles and 3 draws as before; 156 programs; 179.0 MB high, 118.8 MB low without growth over six climbs; mixed scene 150 (153) calls against 149 (152). P50 11.5 ms empty, 17.2 ms with the dragon, measured while the tests ran and worth little.
 
 **Seen in** spring high, autumn low, all four blows. Not seen: winter (the pond is open for it there too), summer, a real phone.
+
+### 10 · umbrella, trace of the rush (effect) and its eye
+
+**Weakness.** It crosses half the arena as a saw and nothing tells where it went; the eye, its whole face, was a flat orange disc.
+
+**Research.** A trail as one ribbon would say "something flew here"; what flies is a wheel, so the trace has to be made of turns. Strokes laid on the rim, one every 0.07 s (0.9 m) and on either side in turn, overlap like the waves of a painted sea and show speed by their spacing. Each is the brush arc that already exists, so nothing new is compiled; one layer each, since the pool holds eighteen and two umbrellas may rush at once.
+
+**Change.** A chain of curled ink strokes with a hot rim behind it, dust from its foot on stone, four scratches along its way that last five seconds, and where it comes to rest a last turn of the brush and torn paper. Iris with veins around the slit.
+
+**Files.** `src/render/vfx/{rushes,scars}.ts`, `src/render/actors/{weld,enemyView,index}.ts`, `scripts/blender/models/kasa.py`, `public/assets/{kasa.glb,manifest.json}`, the record for the desktop build. Behind `savage`.
+
+**Scores of the layer.** S 8 → 8.5, A 8 → 8.5, V 6 → 8.5, I 7 → 8.5, P 9 → 9; average 7.7 → **8.6**.
+
+**Numbers.** 4,499 triangles as before; summer at high: twelve of them 132 (134) calls, mixed 149 (152), 156 programs, 184.2 MB; winter at low 81 (82) calls, 117.0 MB without growth over six climbs. P50 9.3 ms empty, 12.3 ms with twelve.
+
+**Seen in** spring high, summer high, winter low; both rushes, mixed wave. Not seen: one that is thrown off its way by a parry (the scratches are laid for the whole strip at once and would run on), a real phone.

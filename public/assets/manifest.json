@@ -1380,8 +1380,8 @@
     },
     "kasa": {
       "file": "kasa.glb",
-      "bytes": 399364,
-      "sha256": "7c569f2a6e31dac31bd0cfae9f2101fe3a6a73cbf3de331adae9ae2ef10711f4",
+      "bytes": 399252,
+      "sha256": "9d761bb8d4b0d8f0aa28d0d7cbf7fc29751e28622f29e88cf698760293502ed7",
       "triangles": 4499,
       "vertices": 4310,
       "drawCalls": 6,

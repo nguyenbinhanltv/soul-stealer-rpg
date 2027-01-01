@@ -204,7 +204,9 @@ def add_eye(geo):
     ragged = [1 + 0.13 * math.sin(i * 2.4) * math.cos(i * 1.1) for i in range(26)]
     verts = [Vector((v.x * ragged[i % 26], v.y * ragged[i % 26], v.z)) if i < 52 else v for i, v in enumerate(verts)]
     geo.add(seated((verts, faces), frame), speckle(CHAR, 0.6, 30), "M_Cloth", "eye", closed=False)
-    geo.add(seated(dome(EYE, 0.062, 22), frame), WHITE, "M_Glow", "eye", closed=False)
+    # Where on the iris it lies, along the slit and across it, as on the toad.
+    flat = frame.inverted()
+    geo.add(seated(dome(EYE, 0.062, 22), frame), lambda p: (0.5 + 0.5 * (flat @ p).y / EYE, 0.5 + 0.5 * (flat @ p).x / EYE, 0.0), "M_Glow", "eye", closed=False)
     # A slit that has narrowed with hate, on a bone of its own so that it can roll.
     slit = [(0.0, 0.082), (0.026, 0.046), (0.034, 0.0), (0.026, -0.046), (0.0, -0.082), (-0.026, -0.046), (-0.034, 0.0), (-0.026, 0.046)]
 

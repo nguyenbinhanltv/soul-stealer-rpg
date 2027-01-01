@@ -118,8 +118,12 @@ const KNEELS = 0.72;
 /** Share of a shade that is always smouldering. */
 const TATTERED = 0.16;
 
+/** What is more than plain cloth, skin and light on some of them, see weld.ts. */
+const SAVAGE: Partial<Record<CrowdKind, Partial<Rims>>> = { mada: { hair: 0.14 }, toad: { hide: 0.85, eyes: 1 }, kasa: { eyes: 1 } };
+
 /** The body of a kind, which others may borrow. */
-export const shapeOf = (ctx: Pick<RenderContext, 'assets'>, kind: CrowdKind) => new Shape(ctx.assets, kind, familyOf(kind) === 'pierce' ? { ...RIMS, M_Cloth: PAPER } : kind === 'mada' && flags.savage ? { ...RIMS, hair: 0.14 } : kind === 'toad' && flags.savage ? { ...RIMS, hide: 0.85 } : RIMS);
+export const shapeOf = (ctx: Pick<RenderContext, 'assets'>, kind: CrowdKind) =>
+  new Shape(ctx.assets, kind, { ...RIMS, ...(familyOf(kind) === 'pierce' && { M_Cloth: PAPER }), ...(flags.savage && SAVAGE[kind]) });
 
 /** What all enemies of one kind share. */
 export class Species {

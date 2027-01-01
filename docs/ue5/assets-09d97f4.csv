@@ -14,7 +14,7 @@ giant,giant.glb,771588,25108,10,76,0,0,NODE_SKINNED_MESH_NON_ROOT,/nodes/77,gian
 grove,grove.glb,94664,2547,2,0,0,0,,,,,,0292e481fd1695e8d0ec000ed7d9ccff872fd8b3d7fdd770cafb9253668d19d1
 husk,husk.glb,380292,4964,3,32,8,0,NODE_SKINNED_MESH_NON_ROOT,/nodes/32,husk_rig,Không khai báo,0,41e73e55b4be1325189aaef4b1bc94ec4ad3d78fe1361ac1c8b515a780e2df97
 ice,ice.glb,41112,976,2,0,0,0,,,,,,b2b6097846b4e2b21a14dec9801c0e3619ae47c1b05e1053e50288d19fa08374
-kasa,kasa.glb,399364,4499,6,29,9,0,NODE_SKINNED_MESH_NON_ROOT,/nodes/29,kasa_rig,Không khai báo,0,7c569f2a6e31dac31bd0cfae9f2101fe3a6a73cbf3de331adae9ae2ef10711f4
+kasa,kasa.glb,399252,4499,6,29,9,0,NODE_SKINNED_MESH_NON_ROOT,/nodes/29,kasa_rig,Không khai báo,0,9d761bb8d4b0d8f0aa28d0d7cbf7fc29751e28622f29e88cf698760293502ed7
 mada,mada.glb,606280,6790,3,42,9,0,NODE_SKINNED_MESH_NON_ROOT,/nodes/42,mada_rig,Không khai báo,0,c1588f6463c42fd662cac66cd22d5d2dce606bf77bdb9d62ab0b18a935547775
 onesword,onesword.glb,509440,10272,4,0,0,0,,,,,,db17a6b4557fe6588c510da6d567e602a137b033dda760a4596051ee27d2f219
 props,props.glb,217712,8306,8,0,0,0,,,,,,4768d469a2ff76ba6cbdab39c54979da37dfb163284749fd7de86607319e5f41
