@@ -68,7 +68,7 @@ What the rules call things is English, and stays in `src/game/config.ts`, becaus
 
 `src/flags.ts` lists what is built, and whether it is open to everybody. `?try=pseudo` in the address turns a closed one on for this tab, and `?try=-clips,-scenery` shuts two open ones, to see the game as it was before. The tab keeps what it was asked for across a reload, and an empty `?try=` forgets it. The name of one that has opened since does no harm there. All are read once. `pseudo` only works under `pnpm dev`: it makes every line of the dictionaries a third longer, with more accents and in brackets, so that what does not fit or is still in the code shows.
 
-Open to everybody are `languages`, `hub` (not in the desktop build), `footwork`, `scenery`, `clips`, `tower`, `keys`, `feel`, `layers`, `tower_layers`, `fist_real`, `seal_real`, `figures`, `felled`, `tower_classes`, `ordeal` and `escapes`. Closed is `pseudo`, a tool.
+Open to everybody are `languages`, `hub` (not in the desktop build), `footwork`, `scenery`, `clips`, `tower`, `keys`, `feel`, `layers`, `tower_layers`, `fist_real`, `seal_real`, `figures`, `felled`, `tower_classes`, `ordeal`, `escapes`, `tells`, `winded` and `banner`. Closed is `pseudo`, a tool.
 
 The open world has switches of its own on the server: `WORLD_FEATURES`, read by `server/world/switches.ts`. Most name a feature of the fighter (`src/world/journey.ts`); `account`, `tower` and `season` are switches of the server, the last two need `account`, and `all` leaves all three out. A page shows what the server says is open, and a server that lacks a feature keeps what was saved under it.
 
@@ -800,7 +800,7 @@ Nothing is downloaded. `sounds.ts` builds each sound from the blocks in `dsp.ts`
 - `MATTERS` in `Soundscape` names the sounds for which the music steps aside, and for how long.
 - Everything pitched is tuned to D, and souls climb the scale of the season, so effects and music never clash.
 - `Soundscape` owns the audio context. Browsers allow one only after a touch or a key, so it is created then. It stops while the page is hidden or the sound is off.
-- Heavy attacks swell while they wind up (`enemyWindup`): they can be heard coming from off screen.
+- Heavy attacks swell while they wind up (`enemyWindup`): they can be heard coming from off screen. Four voices say what is drawn on the ground (`TELLS`, switch `tells`): `quake` a ring, `draft` a strip, `steel` a fan, and `embers` shots, which nothing marks. Each is made to be loudest at `STRUCK` seconds and is played as much faster or slower as it takes to be so when the blow lands. An art of a lord, a core that bursts, and a light blow from off screen keep `warn`.
 
 ## The ronin
 

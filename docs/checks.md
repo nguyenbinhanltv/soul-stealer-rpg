@@ -311,6 +311,28 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 | Only the swordsman is offered a duel, and only with somebody who can be called out | `tests/tower-pages.test.ts`, `tower-escapes.mjs --part ways` |
 | The way on stays in sight, and so do the name and the place on 844x390, 667x375 and 390x844 | `tower-escapes.mjs --part room`, `tower-words.mjs --scenes fallen` |
 
+**`tells`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| A blow sounds like the mark that is drawn for it, whoever strikes | `tests/tells.test.ts`, in fights of all three callings |
+| It is loudest within a tenth of a second of the blow, however long that is wound up, and the four voices lie apart | `tests/tells.test.ts` |
+| They can be told apart by ear, on the speaker of a phone as well | nobody but a listener |
+
+**`winded`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| The mark stands around a foe exactly when the rules make a blow do more to him, and he can be struck | `tests/winded.test.ts`, for every kind but the gate, whose doors show it |
+| It reads beside the mark of the blades and over the warnings, on stone and on snow, and runs down with his opening | pictures of `node scripts/verify/tower-winded.mjs`, also with `--season winter` |
+
+**`banner`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| Whoever shields the others, and nobody else, carries it, and it goes down with him | `tests/banners.test.ts` |
+| It stands over the heads of a crowd and beside his bar, on every kind that can bear a shield | pictures of `node scripts/verify/tower-banner.mjs` |
+
 **`layers`**
 
 | What has to hold | What shows it |

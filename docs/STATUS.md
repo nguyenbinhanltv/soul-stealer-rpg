@@ -51,6 +51,9 @@ The groups from `arena_skills` on opened one after the other from 31 December 20
 | page | `felled` | Whoever is felled in the Open World is seen to fall and to burn away. That a small foe flinches when it is struck comes from the server and has no switch | open | 1 January 2027 |
 | page | `ordeal` | Tầng Kiếp: one to three hard rules for a run in the Tower, with boards of their own for everybody and for each calling | open | 31 December 2026 |
 | page | `escapes` | The end of a run in the Tower says how to get away from the blow that felled him, and the swordsman may cross swords with whoever dealt it | open | 1 January 2027 |
+| page | `tells` | A heavy blow in the Tower is heard by what is drawn on the ground for it, and is loudest as it lands | open | 1 January 2027 |
+| page | `winded` | In the Tower whoever is out of breath after his blow has a mark around him that runs down with his opening | open | 1 January 2027 |
+| page | `banner` | In the Tower whoever shields the others carries a banner of gold on his back | open | 1 January 2027 |
 | page | `pseudo` | Longer words with more accents, to see what does not fit. Does nothing in a build | closed | never: it is a tool |
 | server | `realm` | Ten realms and the three doors between them | open | 28 December 2026 |
 | server | `classes` | The three callings of the Open World | open | 28 December 2026 |
