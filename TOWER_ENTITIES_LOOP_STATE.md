@@ -74,8 +74,8 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | mada | 8.5 | 8.5 | 8.5 | 9 | 9 | 7.4 | **8.7** | Done; linen on her shoulders still takes much of the spring's pink |
 | gate | 9 | 8.5 | 8.5 | 8.5 | 8 | 8.0 | **8.5** | Done; eighteen thousand triangles and six draws are much for one foe |
 | elites | 8.7 | 8.5 | 8.7 | 8.8 | 8.5 | 8.3 | **8.6** | Done; the break of a shield is still a plain ring |
-| warden | 8.5 | 9 | 8.5 | 8.5 | 8.5 | 7.8 | **8.6** | Cleave done; barrage, leap and summon not looked at in the second phase |
-| rival | 9 | 8.5 | 8.5 | 9 | 8.5 | 7.3 | **8.7** | Lining of the coat still a little pale from one side; swarm and art not judged yet |
+| warden | 8.5 | 9 | 8.8 | 9 | 8.5 | 7.8 | **8.8** | Roof of a lantern printed where he lands and calls; during the barrage it is half hidden under him |
+| rival | 9 | 8.5 | 8.5 | 9 | 8.5 | 7.3 | **8.7** | Lining of the coat still a little pale from one side; all blows of both phases seen |
 | dragon | 8.5 | 8.5 | 8.5 | 9 | 8 | 7.9 | **8.5** | The coil closes with little more than a ring; mane from behind is a few slabs |
 | giant | 9 | 8.5 | 8.7 | 8.7 | 8 | 8.3 | **8.6** | Ink thinner on snow at low quality; palm, clap and cage keep the effects they had |
 | fox | 8.7 | 8.7 | 8.6 | 8.8 | 8 | 7.8 | **8.6** | Nine simulated tails cost more than any other foe; lash and fires keep their old clips |
@@ -88,7 +88,7 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 
 Lords and frequent foes first, then the lowest score.
 
-1. Blows that no round has looked at yet: warden barrage, leap, summon and art; rival swarm, reap and art; dragon coil, jets and bite; giant palm, clap, gnaw and cage; fox fires and maze; toad tongue and croak. Judge them, mend what is below 8.5
+1. Blows that no round has looked at yet: dragon coil, jets and bite; giant palm, clap, gnaw and cage; fox fires and maze; toad tongue and croak; the warden's arts of the other seasons. Judge them, mend what is below 8.5
 2. dragon: the coil closes with little more than a ring
 
 ## Notes for whoever goes on
@@ -441,3 +441,19 @@ Lords and frequent foes first, then the lowest score.
 **Numbers.** Ten seconds of a fight, high: giant 93 draw calls (P95 101, most 110), 1,216,594 triangles, P50 11.0 and P95 19.8 ms; warden 94, 1,192,892, 9.9; dragon 96, 1,156,590, 9.6; fox 96, 1,191,516, 9.4. Low: giant 58 calls, 488,600 triangles, 7.0 ms, 115 MB. 156 programs. Measured with other programs at work. He is one call and one shadow call like the other lords, which is an 8 by the scale above; the 7.5 had been given for his 76 bones without a measurement.
 
 **Not seen.** The sweep in a rage, where a second one follows at once; on a real parry of the rules, only on a blow stopped by hand.
+
+### 22 · warden: the roof of a lantern (effect)
+
+**Weakness.** In the second phase only his cleave was his own. He came down like a brute, his men rose out of the same white rings as in any wave, and nothing on the ground said that they were his.
+
+**Research.** He is a lantern of stone, and its roof has eight sides. A shape with corners is told from rings at a glance, in any colour and on any ground. First try: the eight sides in one stroke, then in four; the brush runs dry on its way, so half of the sides were missing. What held: eight straight beams, each a stroke of its own, that cross at the corners as in carpentry.
+
+**What changed.** `lanterns.ts`. Landing: the roof with its eight ribs is printed on the floor as wide as the blow was, fire spills through four windows, dust and blocks over the four walls. Two feet and four cracks from corner to corner in place of the common web (`scars.ts`), the plain ring of the impact is left out. Summoning: ink runs from him to each place where somebody rises, and each rises out of a small roof. Barrage: he stands in a roof while he fires. The ink has cooled when the warning is gone.
+
+**Files.** `src/render/vfx/lanterns.ts` (new), `impacts.ts`, `scars.ts`, `slabs.ts` (recipes shared), `crafts/lines.ts` (a hand may ask for more lines), `index.ts`. Behind `savage`.
+
+**Seen.** Leap, summoning and barrage in the second phase, spring high; leap, second leap and summoning in winter low; the first phase in spring. His art of spring and the roar were looked at and left as they are, and so were all blows of the rival in the second phase: each of them has its own shape.
+
+**Numbers.** Ten seconds of a fight in the second phase, high: 94 draw calls (P95 97, most 109), 1,186,117 triangles, 156 programs, 178.9 MB, as before. P50 11.2 ms against 9.9 before, with other programs at work: not told apart from noise.
+
+**Not seen.** His arts of summer, autumn and winter.

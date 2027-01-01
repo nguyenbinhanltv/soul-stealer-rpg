@@ -12,7 +12,7 @@ import { STROKE } from '../strokes';
 export const TAU = Math.PI * 2;
 /** Above the floor of every workshop, and above what is painted on it. */
 export const LIFTS = 0.075;
-/** Rungs of a line at the most, and lines at once: a beat of the drum and its answer, or two cones of fire and what two others have left. */
+/** Rungs of a line, and lines at once if nobody asks for more: a beat of the drum and its answer, or two cones of fire and what two others have left. */
 const RUNGS = 30;
 const LINES = 28;
 /** Per second: how fast the light goes out of a line. What is left is ink, and ink is no warning. */
@@ -54,9 +54,9 @@ export const washed = (gaps: number, x: number) => gaps > 0 && ((gaps & 1 && Mat
 
 export type Hand = ReturnType<typeof createHand>;
 
-export function createHand(kit: Kit) {
+export function createHand(kit: Kit, most = LINES) {
   const { clock, stamps, strokes } = kit;
-  const lines = new Pool<Line>(LINES, () => ({ born: 0, life: 1, style: 0, x: 0, z: 0, tx: 0, tz: 0, radius: 0, from: 0, to: 0, half: 1, opens: 1, sways: 0, runs: 0.1, gone: null, gaps: 0, strength: 1, cools: COOLS, tint: COLORS.hostile, back: false, seed: 0 }));
+  const lines = new Pool<Line>(most, () => ({ born: 0, life: 1, style: 0, x: 0, z: 0, tx: 0, tz: 0, radius: 0, from: 0, to: 0, half: 1, opens: 1, sways: 0, runs: 0.1, gone: null, gaps: 0, strength: 1, cools: COOLS, tint: COLORS.hostile, back: false, seed: 0 }));
   const rung = new Float64Array(RUNG.floats);
   const look = { style: 0, tint: COLORS.hostile, strength: 1, seed: 0 };
   const way = new Vector3();

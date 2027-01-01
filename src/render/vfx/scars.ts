@@ -15,6 +15,7 @@ import { placeOf } from './brush';
 import { DAIS } from './ground';
 import type { Kit } from './kit';
 import { CRACKS_GLSL } from './marks';
+import { landerAt } from './lanterns';
 import { leaperAt, legsOf } from './pounces';
 import { rakes } from './rakes';
 import { COLORS, effectMaterial, ORDER } from './shading';
@@ -380,10 +381,21 @@ export function createScars(kit: Kit): SceneSystem {
     raked = -1;
   };
 
-  /** Two fists leave two pits, and from each the stone splits on ahead. Whether it was they. */
+  /** Two feet of stone as wide as a man, and four cracks from corner to corner. */
+  const trodden = ({ x, z, radius }: Event<'groundImpact'>, { facing }: EnemyState) => {
+    for (const side of [1, -1]) leave({ kind: 'web', x: x + Math.cos(facing) * side * 0.6, z: z - Math.sin(facing) * side * 0.6, yaw: facing + side, size: radius * 0.34, wide: 0.07, tint: COLORS.hostile, glow: 1 });
+    for (let i = 0; i < 4; i++) {
+      const way = facing + Math.PI / 4 + (i * Math.PI) / 2, size = radius * 0.3;
+      leave({ kind: 'cut', x: x + Math.sin(way) * radius * 0.6, z: z + Math.cos(way) * radius * 0.6, yaw: way, size, wide: 0.085, drawn: 0.08, tint: COLORS.hostile, glow: 1.1 });
+    }
+  };
+
+  /** Two fists leave two pits, and from each the stone splits on ahead. Whether it was they, or the feet of a lantern. */
   const pounded = (e: Event<'groundImpact'>, sim: Readonly<SimState>): boolean => {
+    const lander = landerAt(e, sim);
+    if (lander) trodden(e, lander);
     const foe = slammerAt(e, sim);
-    if (!foe) return false;
+    if (!foe) return !!lander;
     fistsOf(e, foe.facing, (x, z, side) => {
       leave({ kind: 'web', x, z, yaw: foe.facing + side, size: e.radius * 0.46, wide: 0.06, tint: COLORS.hostile, glow: 1.1 });
       const way = foe.facing + side * 0.55;
