@@ -404,6 +404,9 @@ export function cueFor(event: GameEvent, unseen = false, calling: CallingId = 's
       return { sound: 'still' };
     case 'playerHit':
       return { sound: 'hurt' };
+    // The more, the fuller.
+    case 'playerHeal':
+      return flags.mends ? { sound: 'mend', gain: clamp(0.55 + event.amount / 60, 0.55, 1.2) } : null;
     case 'playerDeath':
       return { sound: 'death' };
     case 'autoSlash':

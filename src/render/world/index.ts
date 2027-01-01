@@ -1,10 +1,12 @@
 /** The scenery: everything that is there before anyone moves. */
+import { flags } from '../../flags';
 import type { RenderContext, SceneSystem } from '../contracts';
 import { createDiorama } from './diorama';
 import { createFlora } from './flora';
 import { createFoliage } from './foliage';
 import { createGale } from './gale';
 import { createGreatBell } from './greatBell';
+import { createLamps } from './lamps';
 import { createLanterns } from './lanterns';
 import { createLights } from './lights';
 import { createMist } from './mist';
@@ -23,6 +25,7 @@ export function createWorldSystems(ctx: RenderContext): SceneSystem[] {
     createLights(ctx),
     createDiorama(ctx),
     createLanterns(ctx),
+    ...(flags.lamps ? [createLamps(ctx)] : []),
     createGreatBell(ctx),
     createRing(ctx),
     createFoliage(ctx),
