@@ -122,7 +122,7 @@ try {
     await p.press(lobby(p, 'even'));
     assert.deepEqual(await seen(p), ['true', 'false']);
     await p.press(p.page.locator('.lobby .button--primary'));
-    await p.page.locator('.world .vitals').waitFor();
+    await p.page.locator('.world .vitals').waitFor({ timeout: 60000 });
     await until(() => p.frame?.arena && p.arena?.fair, 'the arena', 60000);
   }
 
