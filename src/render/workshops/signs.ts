@@ -71,7 +71,30 @@ export function drumTiming(c:Cast,clock:number){
     aim:c.angle+turn,turn};
 }
 
+/** The pond precompiles even hidden meshes. Allocate one shared batch on entry
+ * to a workshop and retire it when the run returns to the pond. */
 export function createWorkshopSigns(ctx: RenderContext): SceneSystem {
+  let batch: ReturnType<typeof createMarks> | undefined;
+  const dispose = () => {
+    batch?.dispose();
+    batch = undefined;
+  };
+  return {
+    name: 'workshop.signals',
+    update(_frame, state) {
+      const shop = state.workshop;
+      if (!shop?.site) {
+        if (batch) dispose();
+        return;
+      }
+      batch ??= createMarks(ctx);
+      batch.update(shop, state);
+    },
+    dispose,
+  };
+}
+
+function createMarks(ctx: RenderContext) {
   const geometry = new BufferGeometry();
   const xyz = new Float32BufferAttribute(new Float32Array(cap * 3), 3).setUsage(DynamicDrawUsage);
   const rgba = new Uint8BufferAttribute(new Uint8Array(cap * 4), 4, true).setUsage(DynamicDrawUsage);
@@ -591,10 +614,9 @@ export function createWorkshopSigns(ctx: RenderContext): SceneSystem {
     }
   }
   return {
-    name: 'workshop.signals',
-    update(_frame, state) {
+    update(shop: Workshop, state: Readonly<SimState>) {
       count = 0;
-      if (state.workshop?.site && state.phase === 'playing' && state.wave.phase !== 'cleared') draw(state.workshop,state);
+      if (state.phase === 'playing' && state.wave.phase !== 'cleared') draw(shop, state);
       marks.visible = count > 0;
       if (!count) return;
       geometry.setDrawRange(0, count);
@@ -605,6 +627,7 @@ export function createWorkshopSigns(ctx: RenderContext): SceneSystem {
       }
     },
     dispose() {
+      marks.visible = false;
       marks.removeFromParent();
       geometry.dispose();
       mat.dispose();

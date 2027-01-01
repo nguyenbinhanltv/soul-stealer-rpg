@@ -277,6 +277,9 @@ try {
     await page.waitForFunction(()=>window.__HON_KIEM__.sim.state.tick>=45);
     const report=await page.evaluate(async({sites,seconds,pond})=>{
       const draws=[], triangles=[], deltas=[], steady=[], transitions=[], checkpoints=[], stalls=[];
+      // Include the first draw and load stalls in each destination's distribution.
+      // The aggregate alone can hide a single expensive arena.
+      const perSite = new Map();
       let peakBytes=0, transitionEnd=0;
       const next=()=>new Promise(requestAnimationFrame);
       const stats=a=>{
@@ -295,11 +298,20 @@ try {
         const loading=prev<transitionEnd;
         deltas.push(ms);(loading?transitions:steady).push(ms);
         if(ms>=100)stalls.push({at:elapsed,ms,loading,site:sim.state.workshop?.site,tick:sim.state.tick});
-        peakBytes=Math.max(peakBytes,app.memory.report().total);
+        const bytes = app.memory.report().total;
+        peakBytes=Math.max(peakBytes,bytes);
         prev=t;
         const {render}=window.__HON_KIEM__.app.renderer.info;
         draws.push(render.calls);
         triangles.push(render.triangles);
+        const site = pond ? 'pond' : sites[change % sites.length];
+        if (!perSite.has(site)) perSite.set(site, { frames: [], draws: [], triangles: [], peakBytes: 0, stalls: 0 });
+        const sample = perSite.get(site);
+        sample.frames.push(ms);
+        sample.draws.push(render.calls);
+        sample.triangles.push(render.triangles);
+        sample.peakBytes = Math.max(sample.peakBytes, bytes);
+        if (ms >= 100) sample.stalls++;
         if(elapsed>1000*(last+1)){
           last++;
           checkpoints.push(window.readFrame());
@@ -310,7 +322,11 @@ try {
           window.visit(pond?null:sites[change%sites.length],1+(change%5),'sword',true);
         }
       }while(prev-start<seconds*1000);
-      return {seconds:(prev-start)/1000,frames:deltas.length,fps:deltas.length*1000/(prev-start),change,
+      const bySite = Object.fromEntries(Array.from(perSite, ([site, s]) => [site, {
+        frames: s.frames.length, frameMs: stats(s.frames), stalls: s.stalls,
+        draws: stats(s.draws), triangles: stats(s.triangles), peakMiB: +(s.peakBytes / 1048576).toFixed(3),
+      }]));
+      return {seconds:(prev-start)/1000,frames:deltas.length,fps:deltas.length*1000/(prev-start),change,bySite,
         frameMs:stats(deltas),steadyMs:stats(steady),loadingMs:stats(transitions),stalls,draws:stats(draws),triangles:stats(triangles),
         peakMiB:+(peakBytes/1048576).toFixed(3),peakBytes,checkpoints};
     },{sites,seconds,pond:!!values.pond});
@@ -346,7 +362,16 @@ try {
       }
     }
     if(values.body)for(const item of samples)assert.equal(item.body,values.body);
-    if(measured&&quality!=='high')assert.ok(measured.frameMs.p95<=(quality==='low'?33.3:20),'P95');
+    if (measured) {
+      const limit = quality === 'low' ? 33.3 : 20;
+      const groups = Object.entries(measured.bySite);
+      assert.equal(groups.reduce((sum, [, s]) => sum + s.frames, 0), measured.frames);
+      assert.equal(groups.reduce((sum, [, s]) => sum + s.stalls, 0), measured.stalls.length);
+      if (quality !== 'high') {
+        assert.ok(measured.frameMs.p95 <= limit, 'P95');
+        for (const [site, s] of groups) assert.ok(s.frameMs.p95 <= limit, site + ' P95');
+      }
+    }
   }
 }finally{
   await browser?.close();

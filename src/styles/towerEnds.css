@@ -113,6 +113,12 @@
   gap: var(--space-4) var(--space-8);
   align-items: start;
 }
+.tower .fallen__entry:has(.fallen__brought:not(:empty)):not(:has(input)) .signature {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-4);
+  overflow-wrap: anywhere;
+}
 .tower .fallen__entry:not(:has(input)) .fallen__brought:not(:empty) {
   margin: 0;
 }
@@ -284,6 +290,15 @@
     grid-row: 4;
     align-self: start;
   }
+  /* Once signed, use the full row above the controls for the rank and its receipt. */
+  .tower .fallen:has(.fallen__brought:not(:empty)):not(:has(.line__field)) > .fallen__result {
+    grid-row: 2 / -3;
+  }
+  .tower .fallen > .fallen__entry:has(.fallen__brought:not(:empty)):not(:has(input)) {
+    grid-area: -3 / 1 / -2 / -1;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 4fr);
+    align-items: center;
+  }
   .tower .fallen > dl.fallen__figures {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--space-3) var(--space-6);
@@ -315,6 +330,9 @@
   }
 }
 @media (--side), (--upright) {
+  .tower .fallen:has(.fallen__brought:not(:empty)) {
+    --air: var(--space-4);
+  }
   /* Who hurt him most is the longest of them. */
   .tower .fallen__figure:nth-child(7) {
     grid-column: span 2;

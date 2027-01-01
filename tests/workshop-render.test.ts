@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import {readFileSync} from 'node:fs';
-import { Scene, Texture, Vector3, SkinnedMesh } from 'three';
+import { type Material, Scene, Texture, Vector3, SkinnedMesh } from 'three';
 import {readSkins,WorkshopArt,type WorkshopPack} from '../src/render/workshops/art';
 import {articulate} from '../src/render/workshops/motion';
 import { createWorld } from '../src/game/world';
@@ -207,6 +207,37 @@ it('draws the real shard path to the far side of the arena or the first intact s
   expect(flight(c,0,[{...stop,x:1.81}]).stopped).toBe(false);
   expect(flight(c,0,[{...stop,phase:'cracked',group:3}]).stopped).toBe(true);
   expect(flight(c,0,[{...stop,phase:'cracked',group:2}]).stopped).toBe(false);
+});
+
+it('keeps the workshop shader out of the pond and reuses its batch until the visit ends', () => {
+  const { s, scene, ctx } = fight();
+  const workshop = s.workshop;
+  s.workshop = undefined;
+  const signs = createWorkshopSigns(ctx);
+  expect(scene.children).toHaveLength(0);
+  signs.update(frame, s);
+  expect(scene.children).toHaveLength(0);
+  s.workshop = workshop;
+  signs.update(frame, s);
+  const mesh = scene.getObjectByName('workshop.signals') as SkinnedMesh;
+  const geometry = vi.spyOn(mesh.geometry, 'dispose');
+  const material = vi.spyOn(mesh.material as Material, 'dispose');
+  signs.update(frame, s);
+  expect(scene.children).toHaveLength(1);
+  expect(scene.children[0]).toBe(mesh);
+  s.workshop = undefined;
+  signs.update(frame, s);
+  expect(scene.children).toHaveLength(0);
+  expect(geometry).toHaveBeenCalledTimes(1);
+  expect(material).toHaveBeenCalledTimes(1);
+  s.workshop = workshop;
+  signs.update(frame, s);
+  expect(scene.getObjectByName('workshop.signals')).toBeDefined();
+  expect(scene.children[0]).not.toBe(mesh);
+  signs.dispose();
+  expect(geometry).toHaveBeenCalledTimes(1);
+  expect(material).toHaveBeenCalledTimes(1);
+  expect(scene.children).toHaveLength(0);
 });
 
 it('keeps washed channels on their own stroke and clears a warning immediately on cancellation',()=>{

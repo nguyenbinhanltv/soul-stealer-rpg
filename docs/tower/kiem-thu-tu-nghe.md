@@ -37,6 +37,12 @@ Lượt mẫu dùng Kiếm Sĩ, song kiếm, mùa Xuân, vé thử có seed 1003
 
 Gục ở tầng **42** sau khi hạ 8 trùm. 41 tầng đã vượt mang về **123 Tro** khi hạn mức ngày còn đủ. Dùng đăng nhập thử trên máy, bảng trong bộ nhớ và cơ sở dữ liệu PostgreSQL tạm. Hạng 1 trong ảnh là hạng trên bảng chỉ có một người thử. Không có kết quả nào được gửi lên máy chủ công cộng.
 
+Với Võ phu, vé 322 dừng ở tầng 10 trong Thủy Đình, nhận 27 Tro. Tên ký trên bảng thử là **Tu Nghe**. Kiểm tra điện thoại bằng Chromium giả lập cảm ứng. Ở khung nhỏ, game cuộn tới kết quả khi nhận Tro, người chơi có thể kéo lên để xem đầu trang. Đây là hai ảnh của cùng lượt sau khi đổi hướng màn hình.
+
+| Ngang 844 × 390 | Dọc 375 × 667 |
+| --- | --- |
+| [![Võ phu sau khi ký tên](images/main-fist.jpg)](images/main-fist.jpg) | [![Xếp hạng, Đổi tên và Tro sau khi xoay](images/main-narrow.jpg)](images/main-narrow.jpg) |
+
 ## Ảnh trong từng xưởng
 
 Các ảnh bên dưới chụp từ camera chơi thật ở mức đồ họa vừa, 1280 × 720. Dùng lối vào tập để xem lại cùng mùa Hạ và hạt giống 321 ở cả bốn nơi. Cột giữa chụp tầng 4 có tinh anh và nhóm hỗ trợ. Một khung hình đầu trận có thể chưa đông đủ. Bấm vào ảnh để xem kích thước gốc.
@@ -117,6 +123,18 @@ Chạy **4.032 lượt** không bất tử, cùng 192 seed cho mỗi cặp lớp
 
 Trước điều chỉnh, ở bộ đầu nhóm vừa đạt 22 / 23 / 19, chênh 21,05%. Sau điều chỉnh, cả bảy nhóm đều đạt ngưỡng. Ba bộ này đã được dùng để chọn mức tăng máu. Cần kiểm tra thêm bằng người thật. Chẳng hạn trong hai bộ đủ trình độ, cùng trung vị 15 nhưng chỉ **55/384** lượt Trận sư mới đến tầng 16, so với **124/384** của Kiếm Sĩ và **118/384** của Võ phu. Bot ít chủ động săn dấu Mượn Nghề. Không suy ra tỉ lệ dùng dấu của người chơi từ các lượt đó.
 
+### Kiểm tra bằng hạt giống mới
+
+Sau khi cố định chỉ số, chạy thêm **1.728 lượt** từ 260101 đến 260292 bằng đầu vào ghi băng. Mỗi hạt giống có đủ chín cặp lớp và trình độ. Tổng cộng 5.760 lượt ở cấu hình đã chọn. Không dùng bộ mới để điều chỉnh chỉ số.
+
+| Trình độ | Kiếm Sĩ | Võ phu | Trận sư | Chênh lệch trung vị |
+| --- | ---: | ---: | ---: | ---: |
+| Mới | 15 | 15 | 15 | 0% |
+| Vừa | 22 | 23 | 22 | 4,55% |
+| Cao | 31 | 29 | 29 | 6,90% |
+
+Nhóm cao có trung bình 28,99 / 29,10 / 29,08 tầng. Nhóm mới vẫn có khác biệt sau mốc trung vị. Số lượt đến tầng 16 là 53 / 63 / 31 trên 192 lượt mỗi lớp. Trong 192 lượt Trận sư mới, 79 lượt gục đúng tầng 15 ở hồ. Loạt mảnh men kết liễu 40 lượt ở Sân Lò Men. Khi thử bằng người thật, nên quan sát cách dùng tấm gốm và Bày Trận ở hai tình huống này.
+
 ### Bot đi được bao xa trong từng xưởng
 
 Mỗi lượt vào một xưởng tính một lần, kể cả khi chưa đến trùm. Thời gian tính từ lúc vào tới khi đánh bại trùm, chỉ lấy các chặng hoàn tất. Cột cuối đếm tầng có ít nhất một lần dùng thành công cơ chế của sân trên số tầng đã vào giao chiến. Bot có thể vô tình kích hoạt cơ chế khi đang di chuyển.
@@ -128,11 +146,13 @@ Mỗi lượt vào một xưởng tính một lần, kể cả khi chưa đến 
 | Thủy Đình | 1.996 | 1.766 | 230 | 250 giây | 8.690 / 9.531 (91,2%) |
 | Đài Trống Đồng | 2.036 | 1.694 | 342 | 234 giây | 6.780 / 9.542 (71,1%) |
 
-Trong 4.032 lượt trên, bot gục nhiều nhất ở Sân Lò Men. Lửa lò và loạt mảnh men gây nhiều sát thương nhất ở đây. Các xưởng có thể rơi vào các độ cao khác nhau. Để so độ khó, nên thử lại với người chơi ở cùng độ cao, lớp và lượng máu khi vào sân.
+Trong 4.032 lượt dùng để chọn chỉ số, bot gục nhiều nhất ở Sân Lò Men. Lửa lò và loạt mảnh men gây nhiều sát thương nhất ở đây. Các xưởng có thể rơi vào các độ cao khác nhau. Để so độ khó, nên thử lại với người chơi ở cùng độ cao, lớp và lượng máu khi vào sân.
 
 ## Đo tải khi chuyển sân
 
 Chạy Chromium với ANGLE D3D11 trên RTX 3060 Ti. Thước đo bộ nhớ cộng các vùng đệm, ảnh và đích kết xuất mà game theo dõi ở WebGL. Trình điều khiển và hệ điều hành có thể cấp phát thêm. Đỉnh của bài phát lại 12 lượt, 60 tầng ở mỗi mức đồ họa được ghi ở [vòng 10c](../../MAP_ENEMY_LOOP_STATE.md). Ở cửa sổ chuẩn của từng mức, thấp đạt 147,211 / 150 MiB, vừa 244,792 / 280 MiB và cao 445,359 / 450 MiB. Sau khi hủy ứng dụng, bộ đếm còn 0 geometry, 0 texture và 0 byte. Three.js báo 7 chương trình shader. Mức thấp và cao còn ít dư địa.
+
+Ở khung 1280 × 720, DPR 1 và tắt tự hạ chất lượng, đo 300 giây mỗi mức khi đổi giữa cả 20 tầng bài tập. P95 của từng sân đều là **8,4 ms** ở mức thấp và vừa. Có 17 khung hình kéo dài ít nhất 100 ms trong 70.827 khung. Khung lâu nhất là 408,3 ms khi vào Lò Men. Xem [số đo theo sân](../../MAP_ENEMY_LOOP_STATE.md#vòng-29--đo-riêng-từng-xưởng) và [ảnh trước và sau](../../MAP_ENEMY_LOOP_STATE.md#bốn-sân-qua-góc-máy-chơi-thật).
 
 ## Cách chạy lại
 
@@ -150,11 +170,12 @@ node scripts/verify/workshop-lessons.mjs
 node scripts/verify/tower-balance.mjs --runs=192 --from=80000 --jobs=3 --more
 node scripts/verify/tower-balance.mjs --runs=192 --from=100300 --recorded --jobs=3 --more
 node scripts/verify/tower-balance.mjs --runs=192 --from=150400 --recorded --grades=1 --jobs=3 --more
+node scripts/verify/tower-balance.mjs --runs=192 --from=260101 --recorded --jobs=3 --more --record=artifacts/tower-independent.jsonl
 node scripts/verify/workshop-gallery.mjs review medium --check
 node scripts/verify/workshop-gallery.mjs review medium --trace=sword,fist,seal --views=crowd --stride=80 --fixed --check
 node scripts/verify/workshop-gallery.mjs review medium --visits=3 --fixed --check
-node scripts/verify/workshop-gallery.mjs review low --seconds=300 --check
-node scripts/verify/workshop-gallery.mjs review medium --seconds=300 --check
+node scripts/verify/workshop-gallery.mjs review low --seconds=300 --fixed --check
+node scripts/verify/workshop-gallery.mjs review medium --seconds=300 --fixed --check
 ```
 
 Để xác nhận xếp hạng, ký phiếu và kiểm tra ví, dùng Docker hoặc đặt `HK_POSTGRES` trỏ tới máy chủ PostgreSQL **chỉ dùng cho kiểm thử** có quyền tạo cơ sở dữ liệu tạm. Bài kiểm thử trình duyệt tự tạo và dọn một cơ sở dữ liệu riêng mỗi lượt. Để chạy cả các bài kiểm tra có điều kiện trong Vitest, đặt `WORLD_TEST_DB` trỏ tới cơ sở dữ liệu kiểm thử trống riêng biệt.

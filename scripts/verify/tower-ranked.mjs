@@ -247,19 +247,32 @@ async function check(town, database, store) {
     assert.equal((await database.query("SELECT count(*) FROM world_receipt WHERE source LIKE 'tower/%'")).rows[0].count, '1');
     const resultLine = page.locator('.fallen__brought');
     await resultLine.waitFor();
-    const visible = await resultLine.evaluate((line) => {
+    const resultBox = () => resultLine.evaluate((line) => {
       const { top, bottom, left, right } = line.getBoundingClientRect();
       const actions = document.querySelector('.fallen > .menu__actions').getBoundingClientRect();
-      const ranks = document.querySelector('.signature__news').getBoundingClientRect();
+      const ranks = document.querySelector('.signature').getBoundingClientRect();
       const wave = document.querySelector('.fallen__wave').getBoundingClientRect();
-      return { top, bottom, left, right, ranks: ranks.bottom, controls: actions.top, wave: wave.top, height: innerHeight, width: innerWidth };
+      return { top: Math.min(top, ranks.top), bottom: Math.max(bottom, ranks.bottom),
+        left: Math.min(left, ranks.left), right: Math.max(right, ranks.right),
+        controls: actions.top, wave: wave.top, height: innerHeight, width: innerWidth };
     });
-    console.log('Receipt', visible);
-    assert.ok(visible.top >= 0 && visible.bottom <= Math.min(visible.controls, visible.height) + 1);
-    assert.ok(visible.left >= 0 && visible.right <= visible.width + 1);
-    assert.ok(visible.ranks <= visible.controls + 1);
-    if (tour) assert.ok(visible.wave >= 0, 'floor heading is clipped');
+    const checkResult = (box) => {
+      console.log('Receipt', box);
+      assert.ok(box.top >= 0 && box.bottom <= Math.min(box.controls, box.height) + 1);
+      assert.ok(box.left >= 0 && box.right <= box.width + 1);
+    };
+    const visible = await resultBox();
+    checkResult(visible);
     await page.screenshot({ path: file('ranked') });
+    assert.ok(visible.wave >= 0, 'floor heading is clipped');
+    if (calling === 'fist') {
+      for (const [width, height] of [[375, 667], [667, 375], [568, 320], [390, 844]]) {
+        await page.setViewportSize({ width, height });
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+        checkResult(await resultBox());
+        await page.screenshot({ path: file('ranked-' + width + 'x' + height) });
+      }
+    }
     console.log({
       reward,
       rank: entry.standing.all.place,

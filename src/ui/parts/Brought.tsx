@@ -17,9 +17,19 @@ export function Brought() {
     const menu = row?.closest<HTMLElement>('.fallen');
     const actions = menu?.querySelector<HTMLElement>(':scope > .menu__actions');
     if (!row || !menu || !actions || !row.textContent) return;
-    const ranks = menu.querySelector('.signature__news')?.getBoundingClientRect();
-    const covered = Math.max(row.getBoundingClientRect().bottom, ranks?.bottom ?? 0) + 8 - actions.getBoundingClientRect().top;
-    if (covered > 0) menu.scrollTop += Math.ceil(covered);
+    const showResult = () => {
+      const signature = menu.querySelector('.signature');
+      if (signature?.querySelector('input')) return;
+      const end = Math.max(row.getBoundingClientRect().bottom, signature?.getBoundingClientRect().bottom ?? 0);
+      const covered = end + 8 - actions.getBoundingClientRect().top;
+      if (covered > 0) menu.scrollTop += Math.ceil(covered);
+    };
+    showResult();
+    // Rotation can move the actions over the rank or its rename button. Leave manual scrolling alone.
+    const resize = new ResizeObserver(showResult);
+    resize.observe(menu);
+    resize.observe(actions);
+    return () => resize.disconnect();
   }, [brought?.run]);
   if (tower.state !== 'kept' || !run) return null;
   const { today } = tower;

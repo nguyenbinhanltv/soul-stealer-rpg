@@ -1,8 +1,21 @@
 # Tứ Nghệ Trấn Hồn · nhật ký kiểm tra bản đồ và quái
 
+[Bảng điểm trước và sau](#bảng-điểm-trước-và-sau) · [Lộ trình và bốn cách phản đòn](docs/tower/tu-nghe-tran-hon.md) · [Cách chơi, kết quả và ảnh 12 lượt](docs/tower/kiem-thu-tu-nghe.md) · [Từ ảnh mẫu tới mô hình](docs/tower/atelier.md)
+
+## Bốn sân qua góc máy chơi thật
+
+Cùng Kiếm Sĩ, Hạ, hạt giống 321, tầng đầu, tick 17, 1280 × 720, chất lượng vừa. Cột trái là bản thử Tứ Nghệ trước khi cải thiện ở vòng 0, cột phải là bản tích hợp. Máy quay giới thiệu sân đã thay đổi. Muốn xem lúc giao tranh, mở [ảnh từng lớp](docs/tower/kiem-thu-tu-nghe.md#khi-đông-nhất).
+
+| Xưởng | Trước vòng 1 | Bản tích hợp |
+| --- | --- | --- |
+| Bến Giấy Dó | [![Bến Giấy Dó cũ](docs/tower/images/before-paper.jpg)](docs/tower/images/before-paper.jpg) | [![Bến Giấy Dó mới](docs/tower/images/paper-quiet.jpg)](docs/tower/images/paper-quiet.jpg) |
+| Sân Lò Men | [![Sân Lò Men cũ](docs/tower/images/before-kiln.jpg)](docs/tower/images/before-kiln.jpg) | [![Sân Lò Men mới](docs/tower/images/kiln-quiet.jpg)](docs/tower/images/kiln-quiet.jpg) |
+| Thủy Đình | [![Thủy Đình cũ](docs/tower/images/before-puppet.jpg)](docs/tower/images/before-puppet.jpg) | [![Thủy Đình mới](docs/tower/images/puppet-quiet.jpg)](docs/tower/images/puppet-quiet.jpg) |
+| Đài Trống Đồng | [![Đài Trống Đồng cũ](docs/tower/images/before-drum.jpg)](docs/tower/images/before-drum.jpg) | [![Đài Trống Đồng mới](docs/tower/images/drum-quiet.jpg)](docs/tower/images/drum-quiet.jpg) |
+
 ## Mốc lưu ngày 01/01/2027
 
-Lấy bản đang chơi trên `main` tại `3031ddb9` cùng thay đổi cục bộ làm mốc. Tứ Nghệ đã có trong thư mục làm việc nhưng chưa có trong commit này. Bản chụp trước khi sửa nằm ở `artifacts/map-enemy-loop/before`, gồm `src`, `dist`, tài liệu, bộ kiểm thử Tứ Nghệ và danh sách trạng thái Git. So sánh bằng `git diff --no-index` với bản chụp để tách các thay đổi song song. Không chuyển nhánh hoặc ghi vào worktree khác. Dùng bảng xếp hạng trong bộ nhớ và hồ sơ Chromium tạm.
+Lấy bản đang chơi trên `main` tại `3031ddb9` cùng thay đổi cục bộ làm mốc. Tứ Nghệ đã có trong thư mục làm việc nhưng chưa có trong commit này. Bản chụp trước khi sửa nằm ở `artifacts/map-enemy-loop/before`, gồm `src`, `dist`, tài liệu, bộ kiểm thử Tứ Nghệ và danh sách trạng thái Git. So sánh bằng `git diff --no-index` với bản chụp để tách các thay đổi song song. Không đổi nhánh của người dùng. Từ vòng phát hành, dùng cây làm việc riêng từ main trên GitHub. Dùng bảng xếp hạng trong bộ nhớ và hồ sơ Chromium tạm.
 
 ### Chuẩn đối chiếu trong repo
 
@@ -29,7 +42,7 @@ Mỗi hàng có năm mục, tối đa 2 điểm/mục. 0 là thiếu hoặc sai,
 
 ### Quan sát ban đầu
 
-12 ảnh `docs/tower/images/*-{quiet,fight,boss}.jpg` trước vòng lặp cho thấy phần lớn mặt sàn là hình vẽ phẳng. Gờ giấy, chân đế và nan sân rối có cùng phản ứng ánh sáng. Trừ hướng bắc, bốn sân dùng chung sen và nền xanh. Ở góc nhìn sau nhân vật khó thấy bối cảnh nghề. Cánh Bọ Men và tay trùm gãy khúc, hai đòn chồng nhau thành một vệt đỏ đặc. Kết cấu khớp, đồng hồ mô phỏng, băng chơi lại, RNG, bán kính và vật cản hiện hữu là ràng buộc xuyên suốt.
+12 ảnh từ `artifacts/map-enemy-loop/r0/medium/` trước vòng lặp cho thấy phần lớn mặt sàn là hình vẽ phẳng. Gờ giấy, chân đế và nan sân rối có cùng phản ứng ánh sáng. Trừ hướng bắc, bốn sân dùng chung sen và nền xanh. Ở góc nhìn sau nhân vật khó thấy bối cảnh nghề. Cánh Bọ Men và tay trùm gãy khúc, hai đòn chồng nhau thành một vệt đỏ đặc. Kết cấu khớp, đồng hồ mô phỏng, băng chơi lại, RNG, bán kính và vật cản hiện hữu là ràng buộc xuyên suốt.
 
 ## Nguồn kỹ thuật và cách áp dụng
 
@@ -316,3 +329,68 @@ Bộ thứ ba cho Kiếm Sĩ 22 và Võ phu 23. Lấy 18 vì là mức thấp nh
 - `rj` qua kiểm tra kiểu, tài nguyên, bản thường, bản có thế giới, hợp đồng giao diện máy tính và bài học. `rk-build` qua bản dựng, 12 kiểm tra từ và CSS, xuất giao diện máy tính, 122 bài Python và 8 kiểm tra cầu nối native. Chưa chạy bản đóng gói UE5 trên thiết bị.
 
 - Khi có nhiều phước lành, bảng đã hiện đủ hạng nhưng còn cuộn mất phần đầu số tầng sau khi nhận Tro. Ở vùng kết quả rộng từ 620 px, đặt kỷ lục cạnh tầng sau khi ký tên. Thêm kiểm tra tự động vị trí số tầng trong `tower-ranked.mjs`. Dựng lại `rk`, chơi lại vé 100368. Ở 1366 × 768 đầu số tầng nằm tại y = 22,94 px, hạng kết thúc tại 606,64 px, nút bắt đầu tại 615,02 px. [Kết quả tầng 42](docs/tower/images/main-ranked.jpg) có 58.165 điểm, 8 trùm và 123 Tro. Phát lại xác thực cả hạng chung, hạng tuần, hạng theo lớp và hạng tuần theo lớp trên bảng thử.
+
+## Vòng 27 · Đối chiếu ngân sách với main
+
+- Bản `7c4d3abf` trên [PR 361](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/361) qua 5.056 bài trong `pnpm test` trên GitHub, 223 bỏ qua theo cấu hình. Qua nhóm chiến đấu, màn hình, thế giới mở và kiểm tra desktop trên Windows cùng Linux. Khi tách riêng thư mục `tests` trên máy phát triển và chạy 2 tiến trình với thời hạn mỗi bài 90 giây, 5.045 qua và 223 bỏ qua. Không sửa thời hạn của CI.
+- Trên Chromium tăng tốc ở 1280 × 720, DPR 1, Hạ, mỗi lần đo 300 giây với 19 lần đổi tầng và sân. `rk-perf` trước tối ưu có 35.592 khung thấp và 35.067 khung vừa, cả hai đạt P95 8,4 ms. Mỗi mức có 9 khung từ 100 ms, 6 trùng thời gian tải. Đỉnh 127,638 / 161,122 MiB. Đây là bài đổi sân, khác bài phát lại ở khung chuẩn ngân sách VRAM.
+- [Kiểm tra kết xuất](https://github.com/nguyenbinhanltv/soul-stealer-rpg/actions/runs/53138868693/job/164551838157) phát hiện hồ dùng **157** chương trình shader ở mức cao thay vì tối đa 156. Tải hai bộ số đo `play-regression` của [main](https://github.com/nguyenbinhanltv/soul-stealer-rpg/actions/runs/53133312468) và PR. Ở mức thấp là 153 và 154. Số tam giác, số lệnh và ảnh chính ở đầu lượt khớp. Chưa tải bốn gói hình xưởng. `Post.compile` biên dịch cả lưới ẩn của dấu báo đòn.
+- `rl` khởi tạo một bộ đệm khi vào xưởng, dùng chung trong năm tầng và giải phóng khi trở lại hồ. Trước lần vào đầu tiên, bỏ được cả bộ đệm đánh dấu 24.576 đỉnh và việc biên dịch shader sớm. Kiểm tra mới theo dõi cả số lần gọi `dispose` và việc tạo lại dấu khi quay trở lại. Không nâng giới hạn. Kiểm tra lại đúng quy trình `profile.mjs`, `budgets.mjs` và `journal.mjs` với SwiftShader trên bản dựng cục bộ. Ở các tick 32 / 51 / 68 đều còn 156 chương trình, mức thấp tối đa 153. Trên cao trung bình 117 lệnh, 1.101.603 tam giác. Gói đầu 12.943.278 byte, giới hạn 13.750.000 byte. Qua kiểm tra màu bốn ảnh, sáu lượt hạ/tăng chất lượng, phục hồi WebGL và phát lại bản lưu.
+- `rl` qua typecheck, tài nguyên, 62 bài tập trung, bản web, bản `VITE_WORLD=1` và kiểu giao diện máy tính. Mở trang thường trong hồ sơ Chromium trống, xác nhận nút Vào Tháp và 4 tên trùm, khởi động bài mẫu trống đồng. Kiểm tra đủ 4 GLB và 4 WebP từ bản đóng gói.
+
+## Vòng 28 · Kiểm tra độc lập sau khi chốt ba lớp
+
+- Không dùng bộ này để chọn chỉ số. Chạy `node scripts/verify/tower-balance.mjs --from=260101 --runs=192 --recorded --jobs=3 --more --record=artifacts/tower-main/rl-balance/test.jsonl` trên nhánh phát hành. Đủ 1.728 tổ hợp duy nhất, không bỏ lượt thua, không bật bảo hộ. Mỗi lớp và trình độ có cùng 192 seed. Cộng 4.032 lượt kiểm tra cân bằng trước đó là **5.760 lượt** trên cấu hình cuối.
+- Theo thứ tự Kiếm Sĩ / Võ phu / Trận sư, trung vị nhóm mới **15 / 15 / 15**, vừa **22 / 23 / 22**, cao **31 / 29 / 29**. Chênh lệch trong mỗi nhóm lần lượt 0%, 4,55%, 6,90%. Cả ba dưới 10%. Trung bình nhóm cao lần lượt 28,99 / 29,10 / 29,08. Nhóm mới đến tầng 16 có 53 / 63 / 31 lượt trong 192. Trận sư mới gục 79 lần đúng tầng 15 ở hồ. Loạt mảnh men kết liễu 40 lượt Trận sư mới. Cần quan sát thêm người chơi mới dùng tấm gốm ở Men và giữ máu lúc trở về hồ.
+- Ở bộ độc lập, số chặng qua trùm trên số chặng đã vào là 871 / 952 tại Giấy, 572 / 783 tại Men, 750 / 847 tại Rối, 751 / 895 tại Đồng. Thời gian trung vị khi qua chặng lần lượt 210, 257, 249, 232 giây. Các lần kích hoạt Mượn Nghề trên số dấu tồn tại ít nhất một tick là 101 / 2.389, 69 / 1.994, 147 / 3.145, 184 / 2.453. Bot có thể lướt qua dấu trong lúc né. Không dùng tỉ lệ này để suy đoán ý định của người chơi.
+- Bài C++ cho cả Windows, Linux và macOS trên PR đã đạt ở `7c4d3abf`. Bài chạy đủ 12 lượt ở trình duyệt và khôi phục lượt cũ đều đạt sau thay đổi shader. Ba lần trở về cùng một hồ ở `rl-measure` có cùng 115 geometry, 85 texture, 164 chương trình và 156.292.180 byte. Giảm 565.248 byte so với 156.857.428 trước thay đổi. Đây là lúc đã đi qua đủ 4 xưởng và 3 lớp. Giới hạn 156 ở vòng 27 áp dụng cho khung kiểm chuẩn đầu lượt.
+
+## Vòng 29 · Đo riêng từng xưởng
+
+Lệnh `workshop-gallery.mjs rm-perf low --seconds=300 --fixed --check` và tương tự với `medium`. Dựng lại trước khi đo. Cùng GPU, Chromium, độ phân giải 1280 × 720, DPR 1, mùa Hạ, seed 321, Kiếm Sĩ. Khóa mức đồ họa, không hạ tự động. Bài đo dùng bảo hộ, vào lần lượt 20 cặp xưởng và tầng ở mỗi mức, cứ 15 giây chuyển một lần. Máy cũng đang chạy một số bài kiểm tra khác. Số đo thời gian chịu ảnh hưởng của tải hệ thống. Mốc vòng 0 chưa ghi cờ tự điều chỉnh. Có thêm số liệu với tùy chọn mặc định ở vòng 27.
+
+Bổ sung `bySite` vào tệp `perf.json`. Khung đầu sau lệnh chuyển tính vào sân đích, bao gồm thời gian tải. Tổng số khung và tổng số lần khựng của bốn sân phải bằng số chung. Kiểm tra ngưỡng P95 33,3 ms ở mức thấp và 20 ms ở mức vừa cho từng sân lẫn số chung.
+
+| Mức | Sân | Khung | P95 / P99 (ms) | Từ 100 ms | Lệnh vẽ P95 | Tam giác P95 | Đỉnh MiB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Thấp | Giấy | 8.788 | 8,4 / 8,5 | 7 | 83 | 567.761 | 127,638 |
+| Thấp | Men | 8.855 | 8,4 / 8,5 | 1 | 83 | 603.342 | 125,922 |
+| Thấp | Rối | 8.857 | 8,4 / 8,6 | 0 | 86 | 656.070 | 125,903 |
+| Thấp | Đồng | 8.858 | 8,4 / 8,5 | 1 | 84 | 693.790 | 126,133 |
+| Vừa | Giấy | 8.817 | 8,4 / 8,5 | 6 | 125 | 959.777 | 161,122 |
+| Vừa | Men | 8.861 | 8,4 / 8,5 | 1 | 125 | 1.027.693 | 157,625 |
+| Vừa | Rối | 8.893 | 8,4 / 8,5 | 0 | 128 | 1.127.214 | 157,606 |
+| Vừa | Đồng | 8.898 | 8,4 / 8,5 | 1 | 127 | 1.246.301 | 157,835 |
+
+- **Thấp** ghi 35.358 khung. So với vòng 0, P95 8,5 → 8,4 ms, số lệnh vẽ P95 79 → 84, đỉnh 121,810 → 127,638 MiB (+5,828 MiB). Khung chậm nhất tăng từ 225 lên 408,3 ms.
+- **Vừa** ghi 35.469 khung. P95 8,4 → 8,4 ms, số lệnh vẽ P95 117 → 126, đỉnh 162,510 → 161,122 MiB (−1,388 MiB). Khung chậm nhất tăng từ 275 lên 383,3 ms.
+- **Còn khựng** 17 trong 70.827 khung từ 100 ms. Có 10 khung lúc tải. Hai khung chậm nhất đều ở tick 5 lần vào Men đầu tiên. Giấy có nhiều khung chậm nhất, trong đó có những lần ở tick 116 khi quái xuất hiện. Chưa tách được chi phí biên dịch shader, vẽ vật liệu và tải khác trên máy. Sau khi hủy ở mỗi mức, còn 0 geometry, 0 texture và 0 byte theo bộ đếm, 7 chương trình shader. Bài phát lại theo ngân sách kích thước màn hình lớn hơn ở vòng 10c là phép đo riêng.
+
+## Vòng 30 · Điện thoại, phiên bản máy chủ và độ rõ của biên nhận
+
+- Khi ký tên và nhận Tro ở chiều ngang 844 × 390, cột phải dài khiến số tầng cuộn mất khỏi đầu trang dù cột trái còn trống. Đưa hạng và Tro lên cùng một hàng phía trên nút hành động. Đặt Đổi tên cạnh hạng khi có Tro. Bao gồm cả nút này khi tính chiều cao phần kết quả. Nếu đang sửa tên, giữ nguyên chỗ cho ô nhập. Theo dõi thay đổi kích thước khi người chơi xoay máy.
+- [Võ phu nằm ngang](docs/tower/images/main-fist.jpg) và [xoay dọc](docs/tower/images/main-narrow.jpg) cùng một lượt thử qua 9 tầng, hạng chung, tuần, lớp, lớp trong tuần, ví tăng 27 Tro và chỉ có một biên nhận. Bài kiểm tra còn xoay qua 667 × 375, 568 × 320 và 390 × 844. Các cỡ hẹp giữ hạng, nút đổi tên và Tro trong khung, cuộn lên được để đọc chỉ số. Không thu nhỏ chữ hoặc giấu nút. Kết quả là mô phỏng cảm ứng trên máy tính.
+- `rn` qua kiểm tra kiểu, tài nguyên, từ điển, CSS, dựng với thế giới và web thường. Phần kiểm tra giao diện máy tính, 122 bài Python và 8 bài cầu nối đều qua. `rn-pg` đạt 97/97 trên PostgreSQL tạm. Trình duyệt vào qua giao diện thật, mở bài mẫu Người Giữ Tiếng Cuối và đối chiếu đúng từng byte của bốn gói GLB và bốn bảng màu WebP. `scripts/verify/practice.mjs` qua đường luyện tập ban đầu bằng SwiftShader. Không dùng tốc độ dựng phần mềm đó để chấm P95.
+
+- Xác nhận lại vé 100368 trên bản đã tính cả nút Đổi tên. Ở 1366 × 768, số tầng bắt đầu ở y = 2,94 px và toàn bộ phần hạng, Đổi tên, Tro kết thúc ở 606,94 px trước hàng nút y = 615,02 px. Lượt vẫn kết thúc đúng tick 105.848, tầng 42 và chỉ nhận một lần 123 Tro.
+
+## Bảng điểm trước và sau
+
+Tự chấm theo năm mục của mỗi tiêu chí ở đầu nhật ký. Mỗi ô ghi **vòng 0 → bản đã kiểm tra**. Không có điểm Perf/Leak tổng hợp ở vòng 0, chỉ có số đo. Không hồi tố một điểm cho vòng đó.
+
+| Xưởng | Spatial | Material/Lighting | Props | Enemy AI/Telegraph | Perf/Leak |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Bến Giấy Dó](docs/tower/images/paper-boss.jpg) | 5,5 → 9 | 4,5 → 9 | 4 → 8,5 | 5,5 → 9 | — → 8,5 |
+| [Sân Lò Men](docs/tower/images/kiln-boss.jpg) | 5 → 9 | 5 → 9 | 4,5 → 9 | 5,5 → 8,5 | — → 8,5 |
+| [Thủy Đình](docs/tower/images/puppet-boss.jpg) | 4 → 9 | 4 → 8,5 | 3,5 → 9 | 5 → 9 | — → 8,5 |
+| [Đài Trống Đồng](docs/tower/images/drum-boss.jpg) | 5,5 → 8,5 | 5 → 9 | 4 → 9 | 5,5 → 8,5 | — → 8,5 |
+
+### Cơ sở chấm
+
+- **Giấy** có hai dòng nước nhận ra từ tâm, nét bút và khoảng trắng bám biên trúng ngay cả khi nét chéo. [Bài đi bộ](docs/tower/images/gap.jpg) và phép thử lệch một tick xác nhận vùng né. Giỏ giấy và nghiên đặt đúng chỗ, nhưng vài cụm cùng hình còn lặp ở hai bờ.
+- **Men** có ba lò tách lớp với gạch, men và đất ướt. Ánh nóng trên gạch dẫn về miệng lò. Hình tròn chỉ nơi tạo bình phong, đường đạn cắt tại tấm còn nguyên. [Khi đông](docs/tower/images/kiln-sword-crowd.jpg), rìa đỏ trên gạch nóng vẫn khó nhìn hơn đường sào trên gỗ. Bài này cũng có nhiều lượt gục nhất.
+- **Rối** có mái đình, mặt nước trước rèm, cầu, sào và hai nhánh khớp với đường di chuyển. [Đường lao](docs/tower/images/puppet-fight.jpg) đổi hướng tại đúng tâm. Đã đo cả thời điểm khóa hướng trước 42 tick. Ở góc máy cao, vân gỗ nhỏ khó tách khỏi bóng nước và lá.
+- **Đồng** có giá treo, trống con, lớp đồng ôxy hóa và các vành hoa văn riêng. Nhịp dừng giả, nhịp đáp và dấu đối diện dùng chung đồng hồ với luật. [Lúc nhiều hiệu ứng](docs/tower/images/drum-seal-crowd.jpg), hoa văn giữa sân và đòn hình tròn còn cạnh tranh thị giác. Ở cận biên, phải dựa vào dấu hướng.
+- **Hiệu năng** chấm trên cả vòng đổi sân và từng sân. Đạt cả hai mốc P95. Trừ điểm do khựng ở một số khung khi đổi cảnh, mức cao có ít bộ nhớ dự phòng và mới đo trên một GPU máy tính. Ba lần về hồ có số lượng tài nguyên bằng nhau. Sau khi đóng ứng dụng, bộ đếm WebGL về 0 byte, Three.js còn báo 7 chương trình. Đây chưa phải xác nhận mức cấp phát thực tế của trình điều khiển hoặc kết quả trên điện thoại thật.
+
+Xem [hướng dẫn và ảnh theo lớp](docs/tower/kiem-thu-tu-nghe.md) cùng [sổ tay đòn đánh, bốn bản đồ và 20 tầng](docs/tower/tu-nghe-tran-hon.md).
