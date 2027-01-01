@@ -241,7 +241,7 @@
 .meter__gain {
   position: absolute;
   inset: 0;
-  background: rgb(var(--companion));
+  background: rgb(var(--mend));
   opacity: 0;
   transform-origin: left;
 }

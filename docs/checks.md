@@ -386,6 +386,14 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 | They burn low before a lord and in an eclipse, and are gone while the water is his | `tests/lamps.test.ts` |
 | The same in the real page on three sizes of screen, with pictures, and the player is told once what they are | `node scripts/verify/tower-lamps.mjs`, and with `--try=-lamps` that the switch takes all of it away |
 
+**`mends`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| Whatever the rules tell of is seen once and heard, the more of his health the more of it, in a colour that is neither that of a warning nor that of souls | `tests/mends.test.ts` |
+| His bar lights up for what he wins back at one stroke, not for a trickle and not for a new run | `tests/mends.test.ts` |
+| The same in the real page for each calling, on three sizes of screen, with pictures | `node scripts/verify/tower-mends.mjs`, and with `--try=-mends` that the switch takes all of it away |
+
 **`layers`**
 
 | What has to hold | What shows it |

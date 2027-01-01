@@ -75,8 +75,10 @@ function Trail({ value }: { value: number }) {
   return <span ref={bar} className="meter__trail" />;
 }
 
-/** Less than this share of a bar at one stroke is a trickle, and lights nothing. */
+/** Less than this share of a bar at one stroke is a trickle. */
 const STROKE = 0.03;
+/** Whether that much is worth lighting up. A bar that was empty is filled for whoever comes next, and nobody has won it back. */
+export const isGain = (before: number, now: number): boolean => before > 0 && clamp01(now) - before >= STROKE;
 
 /** The part just won. It is there at once, glows, and becomes like the rest. */
 function Gain({ value }: { value: number }) {
@@ -86,7 +88,7 @@ function Gain({ value }: { value: number }) {
   useLayoutEffect(() => {
     const before = previous.current;
     previous.current = value;
-    if (!bar.current || value - before < STROKE) return;
+    if (!bar.current || !isGain(before, value)) return;
     const transform = `translateX(${clamp01(before) * 100}%) scaleX(${clamp01(value) - clamp01(before)})`;
     bar.current.animate([{ transform, opacity: 1 }, { transform, opacity: 1, offset: 0.35 }, { transform, opacity: 0 }], { duration: 1100, easing: 'ease-out' });
   }, [value]);

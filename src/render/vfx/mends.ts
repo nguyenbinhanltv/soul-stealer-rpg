@@ -10,10 +10,10 @@ import type { SparkRecipe } from './sparks';
 
 /** The green of young leaves. Souls are blue, whoever means him harm is red, and health is neither. */
 const LIFE = new Color(0.34, 1, 0.5);
-const LEAVES: SparkRecipe = { kind: 'mote', life: [0.8, 1.4], size: [0.045, 0.085], speed: [0.05, 0.25], spread: 1, lift: [1, 2.3], scatter: 0.6, drag: 0.5, gravity: -0.3, glow: 1.5, cover: 0.55 };
+const LEAVES: SparkRecipe = { kind: 'mote', life: [0.8, 1.4], size: [0.055, 0.1], speed: [0.05, 0.25], spread: 1, lift: [1, 2.3], scatter: 0.6, drag: 0.5, gravity: -0.3, glow: 1.8, cover: 0.6 };
 /** From a little to this share of his health, or more, there are so many threads and leaves. */
 const FULL = 0.3;
-const COUNT = { threads: [4, 9], leaves: [9, 26] } as const;
+const COUNT = { threads: [4, 9], leaves: [10, 30] } as const;
 /** Seconds until the circle is at his feet and everything has set off, metres round him, and how high it climbs. */
 const CLOSES = 0.35;
 const ROUND = [0.45, 0.75] as const;
@@ -47,12 +47,12 @@ export function createMends({ ctx, clock, glints, marks, sparks }: Kit): SceneSy
       const threads = Math.round(lerp(...COUNT.threads, large)), turn = rand(0, Math.PI * 2);
       for (let i = 0; i < threads; i++) {
         const angle = turn + (i / threads) * Math.PI * 2, far = rand(...ROUND), x = Math.cos(angle) * far, z = Math.sin(angle) * far;
-        const thread = glints.add('comet', now, rand(0.55, 0.85), x, 0.1, z, 0.045);
+        const thread = glints.add('comet', now, rand(0.55, 0.85), x, 0.1, z, 0.06);
         thread.born += CLOSES * rand(0.3, 1);
         thread.to.set(x, rand(...HEIGHT), z);
         thread.follow = root;
         thread.tint.copy(LIFE);
-        thread.power = 0.6;
+        thread.power = 0.9;
         thread.cover = 0.5;
         thread.pull = 0;
       }

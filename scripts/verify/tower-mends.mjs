@@ -15,10 +15,14 @@ process.env.BOARD_FILE = ':memory:';
 const server = await preview({ configFile: false, logLevel: 'error', build: { outDir: values.web }, preview: { host: '127.0.0.1', port: 0 } });
 const browser = await chromium.launch({ channel: 'chromium', args: ['--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 
-/** In the page: runs on for so many seconds and draws the last picture. */
+/** In the page: runs on for so many seconds and draws every sixth picture, with the interface as it is at the last one. */
 const go = async (seconds) => {
   const { app } = window.__HON_KIEM__;
-  for (let i = Math.round(seconds * 60); i > 0; i--) app.frame(1 / 60, i % 6 === 1);
+  for (let i = Math.round(seconds * 60); i > 0; i--) {
+    // The interface goes by the clock on the wall, and this is faster.
+    if (i === 1) app.hudTimer = 0;
+    app.frame(1 / 60, i % 6 === 1);
+  }
   await new Promise((done) => setTimeout(done, 40));
 };
 

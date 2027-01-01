@@ -14,6 +14,8 @@
   --soul: 188 232 244;
   /* Whoever is in the same party, on the map and in its key, and a number that rises. */
   --companion: 141 215 203;
+  /* Health he has just won back, on his bar. */
+  --mend: 150 236 170;
   /* The signs in the sky: an omen, lightning, the eclipse, and the flame that he may stand in under it. */
   --omen: 214 204 255;
   --levin: 127 168 255;
