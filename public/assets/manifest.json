@@ -2302,10 +2302,10 @@
     },
     "sword-f": {
       "file": "sword-f.glb",
-      "bytes": 2345872,
-      "sha256": "8b1a14435f5a9afb844bb7ece3ec036ee5dfef5d44fdbc7f1ffef2450d4611bd",
-      "triangles": 32970,
-      "vertices": 26017,
+      "bytes": 2345212,
+      "sha256": "75a75199c5cea3a0666254c6abf4b4266bc58d7f5345abaec92c60e681bfb0ec",
+      "triangles": 32972,
+      "vertices": 25969,
       "drawCalls": 13,
       "bounds": {
         "min": [
@@ -2520,10 +2520,10 @@
     },
     "sword-m": {
       "file": "sword-m.glb",
-      "bytes": 2438184,
-      "sha256": "09c17013af6e5a6cbbe86733a01be91a5ec4b95190ea3cf50a0925c27007fd8d",
-      "triangles": 33383,
-      "vertices": 26962,
+      "bytes": 2444012,
+      "sha256": "eb2b34b36d460d2641d10abef60787a38c85447cc8e60803fab5633bfe1259e4",
+      "triangles": 33379,
+      "vertices": 27077,
       "drawCalls": 13,
       "bounds": {
         "min": [
