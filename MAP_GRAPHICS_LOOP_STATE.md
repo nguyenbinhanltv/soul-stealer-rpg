@@ -133,7 +133,7 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 | 11 | Thế Giới Mở và Tháp: cây anh đào (W10, kéo theo T3) | W10 8,0 → 8,5 · T3 8,2 → 8,3 | `589eda01` |
 | 12 | Thế Giới Mở và Tháp: bệ đá của chuông lớn (W6) | W6 8,0 → 8,5 | `41e9b7f0` |
 | 13 | Tháp: nước dâng của Giao Long (T8) | T8 7,8 → 8,6 | `e2358b6b` |
-| 14 | Tháp: nền bốn xưởng Tứ Nghệ (T9) | T9a 8,1 → 8,5 · T9b 7,9 → 8,5 · T9c 7,9 → 8,5 · T9d 8,4 → 8,7 | `R14` |
+| 14 | Tháp: nền bốn xưởng Tứ Nghệ (T9) | T9a 8,1 → 8,5 · T9b 7,9 → 8,5 · T9c 7,9 → 8,5 · T9d 8,4 → 8,7 | `b2205c56` |
 | 15 | Lôi Đài: vết chém và vết nứt ở lại trên sàn (A5) | A5 5,7 → 8,6 | cùng commit với mục này |
 
 ### Vòng 0 · mốc gốc
