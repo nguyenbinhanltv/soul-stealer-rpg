@@ -1,5 +1,5 @@
-/* The profile: up to three ladders beside each other, and one under the other where there is no room for that. What is a
- * player's own is cold blue. */
+/* The profile: up to three ladders beside each other, four as two and two, and one under the other where there is no room
+ * for that. What is a player's own is cold blue. */
 @import './screens.css';
 
 .ladders {
@@ -7,8 +7,11 @@
   grid-template-columns: repeat(auto-fit, minmax(28%, 1fr));
   gap: var(--space-7) var(--space-5);
 }
+.ladders:has(> .ladders__one:not(.ladders__season):nth-child(4)) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 @media (--upright) {
-  .ladders {
+  .ladders.ladders {
     grid-template-columns: minmax(0, 1fr);
   }
 }

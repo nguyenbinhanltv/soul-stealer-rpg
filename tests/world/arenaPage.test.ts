@@ -86,7 +86,8 @@ it('says before and during a search when a machine comes, and afterwards that it
   // Nothing of it stands in a search for the place.
   const ranked = at(0, { ranked: true });
   expect(ranked).toContain('1:00 đấu bóng');
-  expect(ranked).not.toMatch(/máy/i);
+  // One comes only to whoever asks for it meanwhile.
+  expect(ranked).not.toMatch(/đấu máy/i);
   const lost = { ...fallen, winner: 1 as const, score: [40, 100] as [number, number] },
     foe = { ...pair()[1], id: 'shade', name: '' },
     page = result({ id: 'm', shade: true, machine: 'used', sides: [pair()[0], foe], score: [0, 2], winner: 1, blades: ['slash', 'slash'], rounds: [lost, lost] });

@@ -192,6 +192,46 @@
 .lobby__box--tower {
   max-width: 540px;
 }
+/* The two ways into the arena. Each is pressed as a whole. */
+.lobby__streams {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+.lobby__stream {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  min-height: 44px;
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--rule);
+  background: rgb(var(--ink) / 0.35);
+  text-align: left;
+  transition: border-color var(--pace-quick), background-color var(--pace-quick);
+}
+.lobby__stream:hover,
+.lobby__stream[aria-pressed='true'] {
+  border-color: rgb(var(--soul));
+}
+.lobby__stream[aria-pressed='true'] {
+  background: rgb(var(--soul) / 0.14);
+}
+.lobby__stream .display {
+  color: var(--text-soft);
+  font-size: var(--type-6);
+  line-height: 1.2;
+}
+.lobby__stream[aria-pressed='true'] .display {
+  color: rgb(var(--bright));
+}
+.lobby__looking {
+  margin-top: auto;
+  color: var(--text-soft);
+  font-size: var(--type-2);
+}
+.lobby__looking[data-on='true'] {
+  color: rgb(var(--soul));
+}
 .lobby__label,
 .lobby__note {
   color: var(--text-soft);
@@ -490,6 +530,28 @@
 
   .lobby__mode {
     gap: 9px;
+  }
+  /* Where somebody stands says enough about a way into the arena. Before that it has to say what it takes, and then there is
+     no room to say it once more below. */
+  .lobby__streams ~ .lobby__told {
+    display: none;
+  }
+  .lobby__streams {
+    gap: var(--space-3);
+  }
+  .lobby__stream {
+    gap: 0;
+    padding: var(--space-2) var(--space-3);
+  }
+  .lobby__stream .display {
+    font-size: var(--type-5);
+  }
+  .lobby__stream :is(.lobby__stand, .lobby__looking) {
+    font-size: var(--type-2);
+    line-height: 1.35;
+  }
+  .lobby__stream:has(.lobby__stand) > .lobby__line {
+    display: none;
   }
   .lobby__mode .lozenge {
     width: 9px;

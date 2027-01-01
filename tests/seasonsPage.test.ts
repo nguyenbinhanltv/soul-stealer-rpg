@@ -481,10 +481,10 @@ it('gives a watch of the night for every five floors from the tenth on, and show
   const honours: Seasons['honours'] = [{ term: 2, mode: 'tower', title: 'watch2' }, { term: 1, mode: 'arena', title: 'sea' }];
   at(FIRST);
   expect(shown()).toBeUndefined();
-  expect(shown(undefined, standing)).toBe('brook');
+  expect(shown(undefined, { own: standing })).toBe('brook');
   expect(shown(seasons({ honours }))).toBe('watch2');
-  expect(shown(seasons({ honours }), standing)).toBe('brook');
-  expect(shown(seasons({ honours, worn: 'arena-1' }), standing)).toBe('sea');
+  expect(shown(seasons({ honours }), { own: standing })).toBe('brook');
+  expect(shown(seasons({ honours, worn: 'arena-1' }), { own: standing })).toBe('sea');
   expect(shown(seasons({ honours: honours.map((it) => ({ ...it, off: true })) }))).toBeUndefined();
   expect(honours!.map(markOf)).toEqual(['tower-2', 'arena-1']);
 });

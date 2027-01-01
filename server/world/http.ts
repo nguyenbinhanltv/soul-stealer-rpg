@@ -198,6 +198,7 @@ export function answer({
       const from = addressOf(req, header);
       if (req.method === 'GET' && !visits.take(from)) return reply({}, 429);
       // Nothing in it is about anybody, so it takes no session: the board server asks, too.
+      if (store.evens && req.url === '/world/waiting') return req.method === 'GET' ? reply(game.waiting) : reply({}, 405);
       if (season === '/world/terms') return req.method === 'GET' ? reply(await store.calendar()) : reply({}, 405);
       const book = req.method === 'GET' && /^\/world\/journal(?:\?before=(\d{1,15}))?$/.exec(req.url ?? '');
       if (book) {

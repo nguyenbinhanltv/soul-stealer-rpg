@@ -1,7 +1,7 @@
 /** Where somebody stands in the arena in words, for its own page and for the profile. */
 import type { Say } from '../../i18n';
 import type { ModeId } from '../../modes';
-import { ahead, early, honour, placed, rating, titleAt, titles, type Standing, type Title } from '../../world/ranks';
+import { ahead, early, honour, placed, rating, titleAt, titlesOf, type Ladder, type Standing, type Title } from '../../world/ranks';
 import { isWatch, type Watch } from '../../world/terms';
 import { seasonName } from '../parts/Season';
 
@@ -9,8 +9,8 @@ import { seasonName } from '../parts/Season';
 export const titled = (t: Say, title: Title | Watch): string => (isWatch(title) ? t(`seasons.${title}`) : t(`ranked.${title}`));
 
 /** What he is called and how far the next title is. `ratio`: how much of that way is behind him. */
-export function standingIn(t: Say, standing: Standing) {
-  const title = honour(standing),
+export function standingIn(t: Say, standing: Standing, of: Ladder = 'own') {
+  const title = honour(standing, of),
     held = title && t(`ranked.${title}`);
   if (!placed(standing)) {
     const left = early.matches - standing.played;
@@ -21,8 +21,8 @@ export function standingIn(t: Say, standing: Standing) {
       ratio: standing.played / early.matches,
     };
   }
-  const next = ahead(standing.rating),
-    from = titles.find(({ id }) => id === titleAt(standing.rating))!.from;
+  const next = ahead(standing.rating, of),
+    from = titlesOf[of].find(({ id }) => id === titleAt(standing.rating, of))!.from;
   return {
     title,
     name: held!,

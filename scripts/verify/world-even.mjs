@@ -16,7 +16,7 @@ const words = {
   },
   en: {
     locale: 'en-US', arena: 'Arena', world: 'Open World', only: 'All you need is an account', signIn: 'Sign in with', open: 'Sign in', saved: 'Saved, continue', make: 'Make a character', fist: 'Brawler',
-    enter: 'Enter the Arena', seek: 'Find a match', even: 'Equal', needs: 'Needs an invite code', give: 'Enter an invite code', wrong: 'This invitation code is wrong.', go: 'Enter the world', leave: 'Leave the Arena', erase: 'Delete', out: 'Sign out',
+    enter: 'Enter the Arena', seek: 'Find a match', even: 'Balanced', needs: 'Needs an invite code', give: 'Enter an invite code', wrong: 'This invitation code is wrong.', go: 'Enter the world', leave: 'Leave the Arena', erase: 'Delete', out: 'Sign out',
     classes: ['Swordsman', 'Seal Master', 'Brawler'], arms: ['Blade', 'Formation', 'Style'], as: 'You fight as a ', match: 'This match', concede: 'Give up', sure: 'Yes, give up', lost: 'You left the match.', against: 'against',
   },
 };

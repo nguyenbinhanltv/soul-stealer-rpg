@@ -2,7 +2,7 @@
  * fight or could be bought. When the seasons are stands in server/terms.ts, and the rules in docs/mmorpg/seasons.md. */
 import type { Calendar } from '../../server/terms';
 import type { Calling } from './callings';
-import { honour, titleAt, titles, type Standing, type Title } from './ranks';
+import { foremost, titleAt, titles, type Standings, type Title } from './ranks';
 
 /** For the farthest floor of a season, the lowest first: the five watches of a night, the last of them just before dawn.
  * The words are in `seasons` of the dictionaries. */
@@ -41,7 +41,7 @@ export type Seasons = Calendar & {
 };
 /** Which of them stands with the name: the one that somebody has chosen, or else the newest that they have not put away, as
  * long as they have no title in the arena. */
-export const shownOf = ({ honours = [], worn }: Partial<Seasons> = {}, ranked?: Standing): Honour | undefined =>
-  honours.find((h) => markOf(h) === worn) ?? (honour(ranked) ? undefined : honours.find(({ off }) => !off));
+export const shownOf = ({ honours = [], worn }: Partial<Seasons> = {}, places: Standings = {}): Honour | undefined =>
+  honours.find((h) => markOf(h) === worn) ?? (foremost(places) ? undefined : honours.find(({ off }) => !off));
 /** What stands beside the name and around the portrait. */
-export const shown = (season?: Partial<Seasons>, ranked?: Standing): Title | Watch | undefined => shownOf(season, ranked)?.title ?? honour(ranked);
+export const shown = (season?: Partial<Seasons>, places: Standings = {}): Title | Watch | undefined => shownOf(season, places)?.title ?? foremost(places);

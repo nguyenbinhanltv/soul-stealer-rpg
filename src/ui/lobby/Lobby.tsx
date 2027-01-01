@@ -10,9 +10,10 @@ import type { Say } from '../../i18n';
 import { LANGUAGES } from '../../i18n/language';
 import { useT } from '../../i18n/useT';
 import { MODES, type ModeId } from '../../modes';
-import { answered, askSession, type Answer, type Session } from '../../net/account';
+import { answered, askSession, placesOf, type Answer, type Session } from '../../net/account';
 import { shown } from '../../world/terms';
 import { titled } from '../arena/standing';
+import { keepStream, lastStream } from '../arena/streams';
 import { GROUPS, type Group } from '../hub/way';
 import { useFocusWhen } from '../hooks';
 import { Key } from '../parts/Button';
@@ -27,7 +28,7 @@ import type { Call, JoinWorld } from '../WorldEntry';
 import { worldPage } from '../worldPage';
 import { Coin } from './Coin';
 import { OnlineDetails, TowerDetails, type Ways } from './Details';
-import { arenaDoor, newcomerOf, stageOf, unsettled, worldDoor, worthALook, type Door, type Known } from './doors';
+import { arenaDoor, newcomerOf, stageOf, streamOf, unsettled, worldDoor, worthALook, type Door, type Known } from './doors';
 import { realmName } from './realm';
 import { useSession } from './useSession';
 
@@ -98,7 +99,7 @@ function Who({ t, known: { reach, session }, ways }: { t: Say; known: Known; way
   if (reach === 'away')
     return (
       <div className="lobby__who">
-        <Coin calling={session?.fighter?.calling} body={session?.fighter?.body} title={shown(session?.season, session?.ranked)} />
+        <Coin calling={session?.fighter?.calling} body={session?.fighter?.body} title={shown(session?.season, placesOf(session))} />
         <div>
           <p className="lobby__self">{t(navigator.onLine ? 'lobby.unreached' : 'lobby.offline')}</p>
           <button type="button" className="lobby__link" onClick={ways.ask}>
@@ -110,7 +111,7 @@ function Who({ t, known: { reach, session }, ways }: { t: Say; known: Known; way
   if (!session) return null;
   const { name, account, provider, fighter, leaving } = session;
   const at = fighter && stageOf(fighter),
-    title = shown(session.season, session.ranked);
+    title = shown(session.season, placesOf(session));
   const look = account !== undefined && (unsettled(session) || worthALook(session));
   // A character that is to be deleted cannot be given to an account, and where nobody can sign in there is no button for it.
   if (account === null && provider && !look)
@@ -203,6 +204,9 @@ export function Lobby({ game, open, touch, join, entry }: LobbyProps) {
     if (arenaIsOpen && untouched.current && recall('mode') === 'arena') pick({ mode: 'arena' });
   }, [arenaIsOpen]);
   const doors: Record<ModeId, Door> = { tower: 'open', world: worldDoor(known), arena: arenaDoor(known) };
+  // Where an account is enough for the arena there are two ways in.
+  const [stream, turn] = useState(lastStream),
+    of = session?.even ? (stream ?? streamOf(session)) : undefined;
   const usable = open && !covered;
   const inviting = !!Invite && !!picked.inviting && mode === 'arena' && doors.arena === 'open';
 
@@ -271,17 +275,21 @@ export function Lobby({ game, open, touch, join, entry }: LobbyProps) {
   };
   /** To the provider, who sends them back to the entry. */
   const depart = (action: 'signin' | 'link') => () => send(action, (_, { url, error, said }) => (url ? location.assign(url) : refuse(answered(t, error, said) || undefined)));
+  /** The arena opens with the way that was chosen here. */
+  const kept = () => mode === 'arena' && of && keepStream(of);
   const ways: Ways = {
     ask,
     signIn: () => {
       // The provider sends them back to the entry, and from there they come to where they wanted to go.
       if (mode === 'arena') remember('mode', mode);
+      kept();
       void depart('signin')();
     },
     link: depart('link'),
     entry: (restoring) => entry?.(restoring),
     make: () => {
-      const newcomer = session && newcomerOf(session, mode === 'arena');
+      const newcomer = session && newcomerOf(session, mode === 'arena' && of === 'even');
+      kept();
       if (!newcomer) return entry?.();
       void enterLandscape();
       join?.(newcomer, ...(newcomer.arena ? [true] : []));
@@ -289,6 +297,7 @@ export function Lobby({ game, open, touch, join, entry }: LobbyProps) {
     invite: Invite ? () => pick({ mode: 'arena', inviting: true }) : undefined,
     go: (call?: Call) => {
       if (waiting.current) return;
+      kept();
       void enterLandscape();
       void send('continue', (ok) => {
         if (ok) return join?.(undefined, mode === 'arena', ...(call ? [call] : []));
@@ -378,9 +387,22 @@ export function Lobby({ game, open, touch, join, entry }: LobbyProps) {
             ) : (
               <OnlineDetails
                 key={mode}
-                door={doors[mode]}
+                door={mode === 'arena' ? arenaDoor(known, of) : doors[mode]}
                 known={known}
                 arena={mode === 'arena'}
+                stream={
+                  mode === 'arena' && of
+                    ? {
+                        of,
+                        choose: (next) => {
+                          untouched.current = false;
+                          drop();
+                          say('');
+                          turn(next);
+                        },
+                      }
+                    : undefined
+                }
                 left={left}
                 ways={ways}
                 busy={busy}

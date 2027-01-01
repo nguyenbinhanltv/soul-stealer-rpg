@@ -4,7 +4,7 @@ import { blocked, reachable } from '../../src/world/community';
 import type { Fighter } from '../../src/world/hits';
 import { classFor, enabled, levelled, picksClass, setsIn } from '../../src/world/journey';
 import { HZ, neutral, type Frame } from '../../src/world/protocol';
-import { cultivation, honour, ladderFlag, ladderOf, ladders, running, type Ladder, type Standings } from '../../src/world/ranks';
+import { cultivation, foremost, ladderFlag, ladderOf, ladders, running, titleIn, type Ladder, type Standings } from '../../src/world/ranks';
 import {
   best,
   kindOf,
@@ -127,6 +127,8 @@ export class Arena implements Runtime {
   private stopped = false;
   /** Somebody came, went, asked or began since everybody was told. */
   private stirred = false;
+  /** How many looked for a match when the gateway was told last. */
+  private seekers: Record<Ladder, number> = { own: 0, even: 0 };
   private readonly cards = new WeakMap<Hero, Rival>();
   private readonly bests = new WeakMap<Hero, number>();
   constructor(
@@ -444,7 +446,7 @@ export class Arena implements Runtime {
   }
   private contestant(g: Guest, arms: Arms, even = false): Contestant {
     const { id, auto, session, standings } = g;
-    return { id, hero: this.fields(g, arms, even), arms, auto, session, title: honour(standings?.[ladderOf({ even })]) };
+    return { id, hero: this.fields(g, arms, even), arms, auto, session, title: titleIn(standings, even) };
   }
   /** Whoever goes into the room for them. With equal numbers it is not the fighter they have made of themselves, and need not be
    * one of the same class either. */
@@ -589,10 +591,11 @@ export class Arena implements Runtime {
     }
     this.stirred = true;
   }
-  private card(g: Guest, of: Ladder = 'own'): Rival {
+  /** `even`: what a match with them would be fought with, where that is known. */
+  private card(g: Guest, even?: boolean): Rival {
     let card = this.cards.get(g.hero);
     if (!card) this.cards.set(g.hero, (card = rival(g.id, g.hero)));
-    const title = honour(g.standings?.[of]);
+    const title = even === undefined ? foremost(g.standings ?? {}) : titleIn(g.standings, even);
     return title ? { ...card, title } : card;
   }
   private best({ hero }: Guest) {
@@ -615,7 +618,7 @@ export class Arena implements Runtime {
       might: this.best(g),
       reach: reach(wait, this.t),
       ...(other && {
-        wide: { ...this.card(other), might: this.best(other), until: offer.until, ...(offer.yes && { yes: true }) },
+        wide: { ...this.card(other, false), might: this.best(other), until: offer.until, ...(offer.yes && { yes: true }) },
       }),
       ...(shade && { shade: { name: shade.name, calling: shade.calling, might: shade.might } }),
     };
@@ -664,7 +667,7 @@ export class Arena implements Runtime {
       out = this.asking.asked(g.id);
     return {
       peers: this.peers(g, crowd),
-      ...(from && { from: { ...this.card(from), ...(offer.even && { even: true, calling: classFor(from.hero, offer.calling) }) } }),
+      ...(from && { from: { ...this.card(from, !!offer.even), ...(offer.even && { even: true, calling: classFor(from.hero, offer.calling) }) } }),
       ...(out && {
         out: { name: this.guests.get(out)!.hero.name, ...(this.asking.offers.get(out)!.even && { even: true }) },
       }),
@@ -738,11 +741,20 @@ export class Arena implements Runtime {
       if (waited >= searching.machine * HZ && !queue.offers.has(id) && this.free(g) && this.spare) this.fightMachine(g, wait);
     }
   }
+  /** Tells the gateway how many look for a match of either kind, for those who are not here yet, whenever that has changed. */
+  private census() {
+    const now = { own: 0, even: 0 };
+    for (const { even, both } of this.queue.waits.values()) for (const of of both ? ladders : [ladderOf({ even })]) now[of]++;
+    if (ladders.every((of) => now[of] === this.seekers[of])) return;
+    this.seekers = now;
+    this.emit({ op: 'waiting', waiting: now });
+  }
   step() {
     if (this.paused || this.stopped) return;
     this.t++;
     this.sweep();
     this.pair();
+    this.census();
     for (const g of this.guests.values()) {
       if (this.t % HZ === 0) this.renew(g);
       if (!g.room) {

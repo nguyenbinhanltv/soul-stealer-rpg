@@ -3,6 +3,7 @@
  * `useSession.ts` asks, and `Details.tsx` draws what becomes of it. The tower is not in here, because it is always open.
  */
 import type { Session, Traveler } from '../../net/account';
+import type { Ladder } from '../../world/ranks';
 import { progression } from '../../world/realms';
 import type { Newcomer } from '../WorldEntry';
 
@@ -31,12 +32,15 @@ export function worldDoor({ reach, session }: Known): Door {
   return session.account === null && session.provider ? 'sign' : 'make';
 }
 
-/** The arena is fought with the character of the open world, and only with one that belongs to an account. */
-export function arenaDoor(known: Known): Door {
+/** The arena is fought only with a character that belongs to an account. With equal numbers it may be one that is not let into
+ * the open world yet, and with its own strength it has to be one of there, wherever both are to be had. */
+export function arenaDoor(known: Known, of: Ladder = 'even'): Door {
   const door = worldDoor(known);
-  if (door === 'code') return 'open';
+  if (door === 'code') return of === 'own' && known.session!.even ? 'code' : 'open';
   return door === 'open' && !known.session!.linked ? 'link' : door;
 }
+/** Which of the two he finds chosen who has not chosen yet: that of his fighter, or the one that takes none. */
+export const streamOf = ({ name, arenaOnly }: Session): Ladder => (name && !arenaOnly ? 'own' : 'even');
 
 /** Whether an account alone leads on into the arena. */
 export const evenFor = ({ even, account }: Session) => !!(even && account);
