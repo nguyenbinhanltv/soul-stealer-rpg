@@ -37,10 +37,10 @@ Trận đánh diễn ra trên **một hồ nước đổi theo mùa**. Mỗi t�
 | Mã | Hạng mục | Khối | Liệu | Sáng | Đọc | Máy | TB gốc | TB nay |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | T1 | Đài đá giữa hồ | 9 | 8,5 | 8 | 9 | 8,5 | 8,6 | 8,6 |
-| T2 | Mặt nước và độ sâu | 7 | 7,5 | 6,5 | 8,5 | 8,5 | 7,6 | **8,5** |
-| T3 | Bờ hồ, cây, cổng khi nhìn về bắc | 8 | 7,5 | 7 | 8,5 | 8,5 | 7,9 | 7,9 |
+| T2 | Mặt nước và độ sâu | 7 | 7,5 | 6,5 | 8,5 | 8,5 | 7,6 | **8,6** |
+| T3 | Bờ hồ, cây, cổng khi nhìn về bắc | 8 | 7,5 | 7 | 8,5 | 8,5 | 7,9 | 8,2 |
 | T4 | Bầu trời và màn mở đầu | 9 | 8,5 | 9 | 9 | 8,5 | 8,8 | 8,8 |
-| T5 | Điềm báo: bão, huyết nguyệt, nhật thực | 8 | 8 | 8 | 8 | 8,5 | 8,1 | 8,1 |
+| T5 | Điềm báo: bão, huyết nguyệt, nhật thực | 8 | 8 | 8 | 8 | 8,5 | 8,1 | **8,5** |
 | T6 | Tầng trùm | 8 | 8 | 7 | 8 | 8,5 | 7,9 | **8,5** |
 | T7 | Chuyển mùa giữa các tầng | 8 | 8 | 7 | 8,5 | 8 | 7,9 | 8,1 |
 | T8 | Mối nguy trên sàn: hố băng, xoáy, nước dâng | | | | | | chưa chấm | chưa chấm |
@@ -103,7 +103,7 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 7. T3, T7: bờ hồ, chuyển mùa.
 8. A4 và A1: cảnh quanh sàn, mặt sàn.
 9. W4, W6, W8, W10: chỗ giáp hai mùa, các mốc, bến đò, cây cỏ.
-10. T5, rồi chụp và chấm T8, A5, C3.
+10. ~~T5: điềm báo.~~ Xong ở vòng 9. Còn chụp và chấm T8, A5, C3.
 
 ## Giới hạn
 
@@ -125,6 +125,7 @@ Trung bình gốc của các hạng mục đã chấm: Tháp 8,1 · Thế Giới
 | 6 | Thế Giới Mở và Tháp: ánh sáng mùa thu (W9), kéo theo T7 | W9 6,5 → 8,6 · T7 7,9 → 8,1 | `9fa1133b` |
 | 7 | Thế Giới Mở, cảnh quanh Lôi Đài: đá tảng (W7) | 7,4 → 8,5 | `696b01a0` |
 | 8 | Lôi Đài và Tháp: bóng tối quanh trận đấu (A3, T6), kéo theo A1 | A3 8,0 → 8,6 · T6 7,9 → 8,5 · A1 8,0 → 8,3 | `718de009` |
+| 9 | Tháp: trăng trên mặt hồ (T5), kéo theo T2 và T3 | T5 8,1 → 8,5 · T2 8,5 → 8,6 · T3 7,9 → 8,2 | `feat(map-gfx): the moon on the pond…` |
 
 ### Vòng 0 · mốc gốc
 
@@ -241,6 +242,18 @@ Thời gian mỗi khung ở mức cao 1920×1080, đo xen kẽ với bản gốc
 - **Chiêu trên sàn Lôi Đài** (ΔE, tắt → bật): giữa sàn mực 14,4 → 14,3, ánh 36,0 → 36,1; sát vành mực 21,5 → 21,2, ánh 36,6 → 36,4. Nằm trong sai số 0,3 giữa hai lần chụp.
 - **Số** (lệnh vẽ / nghìn tam giác / MB): mức cao Lôi Đài 54 đến 72 / 348 đến 383 / 148, trùm 82 / 1004 / 175, bằng lúc tắt công tắc. Mức vừa 48 đến 68 / 340 đến 375 / 128, trùm 72 / 732 / 162. Mức thấp 28 đến 36 / 146 đến 163 / 49, trùm 49 / 420 / 114.
 - **Thời gian mỗi khung**, mức cao 1920×1080, đo xen kẽ với bản gốc trong lúc chủ máy đang chơi game (nay / gốc, ms): Lôi Đài P50 12,9 / 15,2, P95 54,4 / 56,1, khung nhanh nhất 8,2 / 8,4; trùm 9,3 / 8,8, 19,6 / 19,6, 6,6 / 6,9. P95 cao là do máy bận, cả hai bản như nhau. Phải đo lại lúc máy rảnh.
+
+### Vòng 9 · trăng trên mặt hồ
+
+- **Yếu ở đâu:** bóng trăng dưới nước bị sóng kéo rách thành một vết loang. Đêm huyết nguyệt vết ấy đỏ và phẳng, giống vùng báo đòn. Đứng giữa đài thì không thấy trăng, vì nó nằm khuất dưới nền đá.
+- **Tìm hiểu:** mỗi con sóng nhỏ là một mặt gương riêng, nên bóng trăng dài ra và đứt thành từng dải ngang về phía người nhìn ([Astronomy, The long track of the Moon](https://www.astronomy.com/observing/the-long-track-of-the-moon/)). Tranh khắc gỗ vẽ trăng trên nước cũng theo cách đó.
+- **Làm gì:** nước tự vẽ trăng: nửa trên tròn, nửa dưới bị sóng cắt thành dải. Gương không còn chứa trăng, chỉ cho biết chỗ nào có cây hay đèn che. Trăng hạ thấp 6 độ để lọt vào khoảng nước giữa hai đèn. Trăng máu sẫm, có vệt tối trên mặt và viền sáng.
+- **Đã thử rồi bỏ:** trăng máu sáng như trăng thường (vẫn giống dấu báo đòn). Đường viền sáng cho trăng thường (mép bị răng cưa).
+- **File:** `world/moonpath.ts` (mới), `world/water.ts`, `world/sky.ts`, `environment.ts`; công tắc `moonpath`; `tests/moonpath.test.ts`.
+- **Điểm** T5 (khối, liệu, sáng, đọc, máy): 8,5 / 8,5 / 8,5 / 8,5 / 8,5.
+- **Dấu báo đòn** (ΔE so với sàn, gốc → nay): huyết nguyệt 40,8 → 41,6; xuân 42,0 → 41,5; hạ 39,4 → 40,4. Trăng máu khác dấu báo đòn nhiều hơn trước: 18,1 → 25,0.
+- **Số** (lệnh vẽ / nghìn tam giác / MB): mức cao 81 đến 93 / 888 đến 1013 / 170 đến 179, không thêm lệnh vẽ nào. Mức vừa 72 đến 84 / 686 đến 732 / 157 đến 165. Mức thấp 49 đến 56 / 399 đến 420 / 110 đến 118.
+- **Thời gian mỗi khung**, mức cao 1920×1080, máy đang bận (nay / gốc, ms): huyết nguyệt P50 11,3 / 10,6, P95 14,9 / 13,2; xuân 11,4 / 11,1, 14,1 / 14,3. Bản nay còn gồm cả phần mới của `main`. Dưới ngưỡng 16,7 ms.
 
 ## Cách đo lại
 

@@ -109,6 +109,8 @@ export const DEFAULTS = {
   banks: true,
   /** In autumn what the low sun does not reach is blue instead of orange. Leaves and petals have fallen on the ground of the open world. */
   dusk: true,
+  /** In the Tower the pond shows the moon or the sun as a disc that ripples cut into strips, not as a stain. It needs `scenery`. */
+  moonpath: true,
   /** Rocks of the open world and around the arena are split blocks that lean on each other. It needs `scenery`. */
   crags: true,
   /** In the Tower the blows of foes and lords leave their own stroke in the air and their own mark on the ground. */

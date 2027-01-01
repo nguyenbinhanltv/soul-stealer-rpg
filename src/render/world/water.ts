@@ -33,6 +33,7 @@ import { openness } from '../../game/ice';
 import { channelWidth, paperX } from '../../game/workshops/route';
 import type { GameEvent, SimState } from '../../game/types';
 import { LAYER_REFLECT, type FrameInfo, type RenderContext, type SceneSystem } from '../contracts';
+import { MOONPATH_GLSL } from './moonpath';
 import { HEAVEN_GLSL, HUSH_GLSL, SEASON_GLSL, WATER_LEVEL } from '../environment';
 import { LOCAL_LIGHT_GLSL } from '../stylized';
 
@@ -163,6 +164,10 @@ float cellEdge(vec2 p) {
   return sqrt(second) - sqrt(first);
 }
 
+#ifdef MOONPATH
+${MOONPATH_GLSL}
+#endif
+
 void main() {
   vec2 p = vWorld.xz;
   // Only show the upper sheet between the wooden banks. A circular seam
@@ -257,7 +262,8 @@ ${BED_GLSL}  body *= mix(vec3(1.), uWorkshopWater.rgb, uWorkshopWater.a);
   #ifdef REFLECT
   vec2 uvm = vMirrorUv.xy / vMirrorUv.w + n.xz * vec2(0.10, 0.16);
   // Slightly out of focus, as still water never is a perfect mirror.
-  vec3 mirror = min(textureLod(tReflection, uvm, mix(1.1, 0.35, uStill)).rgb, vec3(5.0));
+  vec4 mirrored = textureLod(tReflection, uvm, mix(1.1, 0.35, uStill));
+  vec3 mirror = min(mirrored.rgb, vec3(5.0));
   #else
   vec3 mirror = uSkyTint * (0.75 + n.x * 1.4 - n.z * 1.8);
   if (uHeaven > 0.0) {
@@ -271,6 +277,16 @@ ${BED_GLSL}  body *= mix(vec3(1.), uWorkshopWater.rgb, uWorkshopWater.a);
   fresnel *= 1.0 - ${BED.clears.toFixed(2)} * clear * (1.0 - uStill);
   #endif
   vec3 c = mix(body, mirror, fresnel * mix(1.0, 0.35, ice));
+  #ifdef MOONPATH
+  if (uDiscLight.a > 0.0) {
+    vec4 moon = moonOn(p, view, slope);
+    #ifdef REFLECT
+    // Whatever stands before it is in the mirror too. The sky is not: it leaves no mark there.
+    moon.a *= 1.0 - smoothstep(0.1, 0.7, mirrored.a);
+    #endif
+    c = mix(c, moon.rgb, moon.a * (1.0 - 0.9 * ice));
+  }
+  #endif
 
   vec2 fineSlope = slope * 1.6 + (texture2D(uNoise, p * 0.9 + vec2(uTime * 0.02, uTime * 0.013)).ba - 0.5) * 0.55;
   vec3 sparkleN = normalize(vec3(-fineSlope.x, 1.0, -fineSlope.y));
@@ -410,7 +426,7 @@ export function createPond(ctx: PondContext, arena?: Pick<RenderContext, 'anchor
     uniforms,
     lights: true,
     fog: true,
-    defines: { RIPPLES, HOLES: ICE.hole.most, ...(ctx.quality.reflection > 0 && { REFLECT: '' }), ...(env.kept && { KEPT: '' }), ...(flags.shallows && env.season && { BED: '' }) },
+    defines: { RIPPLES, HOLES: ICE.hole.most, ...(ctx.quality.reflection > 0 && { REFLECT: '' }), ...(env.kept && { KEPT: '' }), ...(flags.shallows && env.season && { BED: '' }), ...(flags.moonpath && env.season && arena && { MOONPATH: '' }) },
   });
   const water = new Mesh(ctx.assets.parts('diorama', 'water')[0].geometry, material);
   water.name = 'water';

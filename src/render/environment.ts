@@ -115,6 +115,8 @@ export interface EnvironmentUniforms {
   /** How far the clouds have closed over an ordeal, 0 to 1. */
   uHeaven: IUniform<number>;
   /** xz: wind direction times strength; y: current gust 0..1. */
+  uDiscAt: IUniform<Vector4>;
+  uDiscLight: IUniform<Vector4>;
   uWind: IUniform<Vector3>;
   /** Metres by which the wind of autumn has carried everything light so far, along x and z. */
   uBlown: IUniform<Vector2>;
@@ -194,6 +196,9 @@ export class Environment {
       uHeaven: { value: 0 },
       // three's Vector4 begins with w = 1, and that would be night everywhere.
       uHush: { value: new Vector4(0, 0, 0, 0) },
+      // The moon or the sun as the pond shows it, see `world/moonpath.ts`. Nothing of it while nobody says where it stands.
+      uDiscAt: { value: new Vector4(0, 1, 0, 1) },
+      uDiscLight: { value: new Vector4(0, 0, 0, 0) },
       uWind: { value: new Vector3() },
       uBlown: { value: new Vector2() },
       uWaterLevel: { value: WATER_LEVEL },
