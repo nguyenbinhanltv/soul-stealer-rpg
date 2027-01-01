@@ -74,7 +74,7 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | mada | 6 | 7.5 | 7 | 7.5 | 9 | 7.4 | 7.4 | Black hair turns pink at flat angles |
 | gate | 9 | 8 | 6.5 | 8.5 | 8 | 8.0 | 8.0 | The wind can hardly be seen |
 | elites | – | – | – | – | – | – | – | Not judged yet |
-| warden | 8.5 | 8.5 | 6.5 | 7.5 | 8 | 7.8 | 7.8 | Cleave is one thin line, and leaves nothing |
+| warden | 8.5 | 9 | 8.5 | 8.5 | 8.5 | 7.8 | **8.6** | Cleave done; barrage, leap and summon not looked at in the second phase |
 | rival | 7 | 8 | 6.5 | 7.5 | 7.5 | 7.3 | 7.3 | Coat shines like rose plastic, cut hardly seen |
 | dragon | 7.5 | 8 | 7 | 8.5 | 8.5 | 7.9 | 7.9 | Bite without a mark, mane of flat slabs |
 | giant | 9 | 8.5 | 8 | 8.5 | 7.5 | 8.3 | 8.3 | Dust of the sweep thin |
@@ -85,17 +85,17 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 
 Lords and frequent foes first, then the lowest score.
 
-1. warden: cleave (release, mark, linger)
-2. rival: cut, then the sheen of the coat
-3. mada: hair
-4. wisp: muzzle and hit of the ball
-5. fox: paws
-6. toad: eyes and skin
-7. dragon: bite
-8. kasa: trace of the rush
-9. gate: wind
-10. elites: judge, then the weakest
-11. workshop foes: judge, then the weakest
+1. rival: cut, then the sheen of the coat
+2. mada: hair
+3. wisp: muzzle and hit of the ball
+4. fox: paws
+5. toad: eyes and skin
+6. dragon: bite
+7. kasa: trace of the rush
+8. gate: wind
+9. elites: judge, then the weakest
+10. workshop foes: judge, then the weakest
+11. warden: barrage, leap, summon in the second phase
 12. giant, brute, spider: the last tenths
 
 ## Notes for whoever goes on
@@ -123,3 +123,19 @@ Lords and frequent foes first, then the lowest score.
 **Numbers.** 12 husks: 128 (130) → 130 (132) draw calls, 1,170,322 → 1,167,618 triangles. Programs 156 → 156, memory 178.9 → 178.9 MB, the same over six climbs. P50 14.5 → 9.7 ms and P95 29.3 → 14.3 ms under changing load of other programs, so: not slower, no more is claimed.
 
 **Seen in** spring and winter at high, autumn at low. Not seen: yellow warnings, a real phone.
+
+### 2 · warden, cleave (effect)
+
+**Weakness.** A thin orange line on a red sector, so nobody saw it, and it ran from his left to his right while the blade goes from right to left. Nothing stayed after a third of a second.
+
+**Research.** Light added on a red warning stays red; what separates is value, so the stroke needs black next to its fire. A loaded brush runs dry along its way and its hairs part from the inside (dry brush, `vfx/layered.ts` does the same for the fist): a threshold that rises along the stroke, across it and with its age over two stretched noises gives that in one draw. The tick at which the blade crosses the middle was read off the clip (0.09 s) and the stroke was fitted to it.
+
+**Change.** `HAND.brush` in `vfx/arcs.ts`: an edge of fire with ink behind it, from rim to rim of the sector, in step with the blade, and mirrored for the cut that comes back in autumn. `vfx/scars.ts`: a cut may bend round somebody now, and his drags a furrow of 6 m that glows for a second and then is dark stone. Dust, chips, or water where the blade passes over the pond.
+
+**Files.** `src/render/vfx/{arcs,hands,scars,slashes}.ts`, `scripts/verify/tower-foes.mjs` (the season is really changed now; pictures named winter in round 1 were taken again after that).
+
+**Scores of the layer.** S 5 → 9, A 4 → 9, V 5 → 9, I 5 → 9, P 8 → 8.5; average 5.4 → **8.9**.
+
+**Numbers.** 20 mixed foes 146 (152) → 149 (152) draw calls; programs 156 → 156; memory 178.9 → 178.9 MB, the same over six climbs; P50 14.9 ms, P95 22.3 ms under load, as before.
+
+**Seen in** spring and summer at high, autumn at high in the second phase with the cut that comes back, winter at low. Not seen: yellow warnings, a real phone.

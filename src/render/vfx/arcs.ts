@@ -108,12 +108,33 @@ void nails(float s, float along, float across, float age, float fade, float seed
     + tint * (rim * 1.2 + body * 0.06 + 0.5 * exp(-max(off - wide, 0.0) * 11.0) * step(0.02, wide)) * warm;
   paint(light * left_ * power, body * (0.94 - 0.35 * lead) * left_);
 }
+/** A wide brush full of ink, swung with all its weight: an edge of fire, black behind it, and hairs that part where it runs dry. It stands out from the red of a warning, where light alone is lost. */
+void brushed(float s, float along, float across, float age, float fade, float seed, float side, float power, vec3 tint) {
+  float broad = spread(texture2D(uNoise, vec2(along * 0.028 + seed, across * 0.9 + seed * 7.0), -0.6).r);
+  float fine = spread(texture2D(uNoise, vec2(along * 0.05 - seed, across * 3.6 + seed * 3.0 + side * 0.11), -0.6).r);
+  float hair = broad * 0.45 + fine * 0.55;
+  float gone = age / fade;
+  // It is wet where it sets down, and the further it has gone the more its hairs part.
+  float dry = 0.06 + 0.30 * s * s + 0.62 * across * across + gone * 1.15;
+  float body = smoothstep(dry - 0.22, dry + 0.10, hair + 0.42 * (1.0 - across)) * smoothstep(0.0, 0.05, s);
+  float lead = exp(-age * 20.0);
+  float warm = exp(-age * 6.5);
+  float edge = exp(-pow(across / 0.045, 2.0)) * (1.0 - smoothstep(0.7, 1.0, gone)) * smoothstep(0.0, 0.05, s);
+  float ember = pow(fine, 4.0) * (1.0 - across);
+  vec3 light = kindle(tint) * (edge * (0.5 * warm + 3.0 * lead) + body * ember * (0.25 + 1.6 * lead))
+    + tint * (edge * 1.1 + body * exp(-across * 9.0) * 0.55) * warm;
+  paint(light * power, max(body * (0.86 - 0.25 * across), edge * 0.5));
+}
 void main() {
   float age = vStroke.z;
   if (age < 0.0) discard;
   float across = saturate(vStroke.y);
   float seed = vLook.x;
   if (vHand > 2.5) {
+    if (vHand > 3.5) {
+      brushed(vLook.w, vStroke.x, across, age, vLook.z, seed, vStroke.w, vLook.y, vTint);
+      return;
+    }
     // The strip is folded along its edge, and one side is enough.
     if (vStroke.w < 0.0) discard;
     nails(vLook.w, vStroke.x, across, age, vLook.z, seed, vLook.y, vTint);

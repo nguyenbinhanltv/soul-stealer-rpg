@@ -62,8 +62,9 @@ function tools() {
       t.seed(77);
       app.rig.update = foot;
       app.start();
-      sim.startDuel(kind, 321);
+      // First the season: to change it afterwards draws numbers, and the second pass would not be like the first.
       await t.turn(season);
+      sim.startDuel(kind, 321);
       sim.debug.setInvulnerable(true);
       // One of them is enough, and the sword stays out of it.
       const foes = sim.state.enemies.filter((e) => e.kind === kind);

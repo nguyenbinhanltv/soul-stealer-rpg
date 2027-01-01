@@ -6,7 +6,7 @@
  */
 import { PlaneGeometry, type Color } from 'three';
 import { BLADES, ICE } from '../../game/config';
-import type { GameEvent, SimState } from '../../game/types';
+import type { EnemyState, GameEvent, SimState } from '../../game/types';
 import { cuts } from '../bladed';
 import type { SceneSystem } from '../contracts';
 import { FAMILY_COLORS, STORM_COLOR } from '../palette';
@@ -22,7 +22,7 @@ import { flags } from '../../flags';
 type Event<T extends GameEvent['type']> = Extract<GameEvent, { type: T }>;
 
 /**
- * cut     one straight line
+ * cut     one straight line, or one that bends round somebody
  * arc     part of a circle, or all of it
  * web     cracks around a hole
  * scorch  where lightning went in: soot, with thin veins
@@ -45,7 +45,7 @@ const EDGE = DAIS - 0.16;
 
 const VERTEX = /* glsl */ `
 attribute vec4 aPlace;  // x, z, yaw, kind
-attribute vec4 aSize;   // half length or radius, half angle of an arc, line width, seed
+attribute vec4 aSize;   // half length or radius, half angle of an arc or bend of a cut, line width, seed
 attribute vec4 aGlow;   // rgb and strength of its light while it is fresh
 attribute vec2 aTime;   // born, seconds until all of it is there
 uniform float uNow;
@@ -63,7 +63,7 @@ void main() {
   float left_ = 1.0 - (rake ? smoothstep(${RAKE.lasts.toFixed(1)}, ${(RAKE.lasts + RAKE.wears).toFixed(1)}, age) : smoothstep(${LASTS.toFixed(1)}, ${(LASTS + WEARS).toFixed(1)}, age));
   if (aTime.x < uCleared) left_ *= 1.0 - smoothstep(0.0, ${GONE.toFixed(1)}, uNow - uCleared);
   bool straight = aPlace.w < 0.5;
-  vec2 half_ = straight ? vec2(aSize.x * 0.16 + 0.1, aSize.x) : rake ? vec2(aSize.x * 0.2 + aSize.z * 9.0, aSize.x) : vec2(aSize.x + 0.15);
+  vec2 half_ = straight ? vec2(aSize.x * 0.16 + 0.1 + 0.25 * abs(aSize.y) * aSize.x * aSize.x, aSize.x) : rake ? vec2(aSize.x * 0.2 + aSize.z * 9.0, aSize.x) : vec2(aSize.x + 0.15);
   vec2 p = position.xy * 2.0 * half_ * step(0.0, age) * step(1e-3, left_);
   float s = sin(aPlace.z);
   float c = cos(aPlace.z);
@@ -113,7 +113,7 @@ float carved(vec2 p) {
   if (vState.x < 0.5) {
     float along = p.y / vSize.x;
     // Nobody cuts along a ruler; and a second, thinner line runs beside the first for a while.
-    float bend = (seed - 0.5) * 0.09 * vSize.x * (1.0 - along * along);
+    float bend = (seed - 0.5) * 0.09 * vSize.x * (1.0 - along * along) + 0.5 * vSize.y * vSize.x * vSize.x * (along * along - 0.5);
     float main_ = furrow(along, vSize.x, p.x - bend, wide, seed, vState.z);
     deep = max(main_, furrow(along * 1.7 + 0.25, vSize.x * 0.6, p.x - bend - wide * 2.6, wide * 0.4, seed + 0.31, vState.z));
   } else if (vState.x < 1.5) {
@@ -128,7 +128,7 @@ float carved(vec2 p) {
   } else if (vState.x > 4.5) {
     // The hand swings round whoever it belongs to, and the long finger digs deepest.
     float along = p.y / vSize.x;
-    float lane = (p.x + (along * along - 0.35) * vSize.x * 0.2) / (wide * 4.2) + 2.0;
+    float lane = (p.x - (along * along - 0.35) * vSize.x * 0.2) / (wide * 4.2) + 2.0;
     float n = clamp(floor(lane), 0.0, 3.0);
     float own = abs(n - 1.3);
     deep = furrow(along * (1.0 + 0.16 * own) + 0.07 * (n - 1.5), vSize.x, (lane - n - 0.5) * wide * 4.2, wide * (1.15 - 0.22 * own), seed + n * 0.23, vState.z);
@@ -205,7 +205,7 @@ export function createScars(kit: Kit): SceneSystem {
     yaw?: number;
     /** Half the length of a cut, or the radius of the others. */
     size: number;
-    /** Half the angle of an arc. */
+    /** Half the angle of an arc, or for a cut that bends one over the radius of its bend: to its left as it runs, or with a minus to its right. */
     angle?: number;
     wide: number;
     delay?: number;
@@ -286,10 +286,19 @@ export function createScars(kit: Kit): SceneSystem {
     leave({ kind: 'web', x, z, size: crush ? (e.radius || BLADES.crush.impactRadius) * 0.72 : 0.62, wide: crush ? 0.05 : 0.026, tint, glow: crush ? 1 : 0.8 });
   };
 
+  /** The furrow of a long blade that is dragged round him, from one side to the other. */
+  const cleft = (foe: EnemyState, sim: Readonly<SimState>) => {
+    const facing = sim.telegraphs.find((t) => t.ownerId === foe.id && t.shape === 'sector')?.facing ?? foe.facing;
+    const way = foe.encore ? -1 : 1;
+    const away = CLEFT.radius - 0.25 * (CLEFT.half * CLEFT.half) / CLEFT.radius;
+    leave({ kind: 'cut', x: foe.x + Math.sin(facing) * away, z: foe.z + Math.cos(facing) * away, yaw: facing + (way * Math.PI) / 2, size: CLEFT.half, angle: way / CLEFT.radius, wide: 0.16, delay: 0.03, drawn: 0.19, tint: COLORS.hostile, glow: 0.6 });
+  };
+
   /** What a claw takes out of the stone, on the side where the hand comes down. */
   const clawed = (e: Event<'enemyAttack'>, sim: Readonly<SimState>) => {
-    const foe = e.attack === 'claw' ? sim.enemies.find(({ id }) => id === e.enemyId) : undefined;
-    if (!foe) return;
+    const foe = sim.enemies.find(({ id }) => id === e.enemyId);
+    if (foe && e.attack === 'cleave') return cleft(foe, sim);
+    if (!foe || e.attack !== 'claw') return;
     const way = foe.facing + CLAW.turn;
     const away = (foe.height / CLAW.tall) * CLAW.away;
     leave({ kind: 'rake', x: foe.x + Math.sin(way) * away, z: foe.z + Math.cos(way) * away, yaw: way + CLAW.slant, size: 0.9, wide: 0.042, delay: CLAW.lands, drawn: 0.07, tint: COLORS.hostile, glow: 0.7 });
@@ -339,6 +348,8 @@ export function createScars(kit: Kit): SceneSystem {
 
 /** Lightning that begins above this height comes from the clouds. */
 const SKY = 9;
+/** The warden's: metres from him to the furrow, and half its length. */
+const CLEFT = { radius: 4.2, half: 3.1 };
 /** Where the nails of a husk so many metres tall meet the ground: how far to its left and ahead, across that way, and seconds after it lets go. */
 const CLAW = { tall: 1.6, away: 1.35, turn: 0.22, slant: Math.PI / 2 + 0.3, lands: 0.065 };
 /** Half the length of a vein, in metres, and how far and how long another one keeps away from it. */
