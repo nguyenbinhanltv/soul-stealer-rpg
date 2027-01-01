@@ -7,6 +7,7 @@ import { requireRule, resolveHero, RuleError, strength, type Area, type Hero } f
 import { boarding, marks, origin, distance } from '../../src/world/shore';
 import { mostKeys, type Reply, type Request, type Spoken } from '../../src/world/protocol';
 import { firstLook, parseLook } from '../../src/world/pages';
+import type { Ladder } from '../../src/world/ranks';
 import { later, parseRoad, type Road } from '../../src/world/road';
 import { standing } from '../../src/world/voice';
 import { localRegion, unavailable, type OpenArena, type OpenRegion, type RegionPort } from './host';
@@ -158,6 +159,8 @@ export class WorldGame {
   readonly regions: Partial<Record<Area, RegionPort>> = {};
   /** The arena runs in a process of its own beside the regions, if it is open at all. */
   arena?: RegionPort;
+  /** How many look for a match in there, by what both would fight with. */
+  waiting: Record<Ladder, number> = { own: 0, even: 0 };
   readonly players = new Map<string, Client>();
   readonly parties = new Parties();
   private readonly friends = new Friends(
@@ -269,7 +272,7 @@ export class WorldGame {
     if (seats.length) port.send({ op: 'join', seats });
   }
   private async recover(place: Place) {
-    if (place === 'arena') this.arena = undefined;
+    if (place === 'arena') [this.arena, this.waiting] = [undefined, { own: 0, even: 0 }];
     else delete this.regions[place];
     if (this.quitting) return;
     this.restarts[place] = (this.restarts[place] ?? 0) + 1;
@@ -440,12 +443,16 @@ export class WorldGame {
       }
       return;
     }
+    if (m.op === 'waiting') {
+      this.waiting = m.waiting;
+      return;
+    }
     // Also of somebody who has gone altogether since then.
     if (m.op === 'desert') {
-      const { id, match, opponent, calling } = m;
+      const { id, match, opponent, calling, of } = m;
       this.db
-        .desert(match, id, opponent, calling)
-        .then((standing) => port.send({ op: 'standing', id, standing }))
+        .desert(match, id, opponent, calling, of)
+        .then((standings) => port.send({ op: 'standing', id, standings }))
         .catch(this.fail);
       return;
     }
@@ -456,8 +463,8 @@ export class WorldGame {
     else if (m.op === 'home') this.move([c], this.exit(c), m.again);
     else if (m.op === 'standing')
       this.db
-        .standing(c.id)
-        .then((standing) => port.send({ op: 'standing', id: c.id, standing }))
+        .standings(c.id)
+        .then((standings) => port.send({ op: 'standing', id: c.id, standings }))
         .catch(this.fail);
     else if (m.op === 'shade')
       this.db

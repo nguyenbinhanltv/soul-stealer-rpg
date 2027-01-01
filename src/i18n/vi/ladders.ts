@@ -8,6 +8,7 @@ export default areaLike<typeof english>()({
 
   title: 'Hồ sơ',
   rank: 'Hạng',
+  rankOn: 'Hạng {ladder}',
   floorAt: 'Tầng {floor}',
   noFloor: 'Chưa có lượt nào',
   bestRun: '{points} điểm trong {time}',

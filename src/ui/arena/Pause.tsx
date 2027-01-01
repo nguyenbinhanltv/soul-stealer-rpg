@@ -67,7 +67,7 @@ export function Found({ match, duel, me }: Props) {
     <>
       <Banner
         title={t(match.machine ? 'arena.machineFound' : 'arena.found')}
-        line={t(match.machine ? 'arena.machineText' : match.ranked ? 'ranked.found' : 'arena.byItself')}
+        line={t(match.machine ? 'arena.machineText' : match.ranked ? (match.even ? 'ranked.foundEven' : 'ranked.found') : 'arena.byItself')}
         duel={duel}
       />
       <Gear match={match} me={me} />

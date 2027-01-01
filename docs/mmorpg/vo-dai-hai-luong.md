@@ -137,7 +137,7 @@ Luồng Cân bằng không có ngưỡng tu vi, nên tạo tài khoản phụ d�
 | Hai người ở hai máy gặp nhau quá thường | `world-matches.mjs` liệt kê cặp, người vận hành xem | Đã có, tách theo luồng là **mới** |
 | Tạo hàng loạt nhân vật không mã mời | Mỗi tài khoản Google một nhân vật. Tối đa 20 nhân vật mới mỗi giờ từ một địa chỉ, vì nhiều điện thoại dùng chung một địa chỉ mạng | Vế đầu đã có, vế sau **mới** |
 
-**Nửa điểm hoạt động ra sao.** Hai người cùng điểm hạng, người thắng được:
+**Nửa điểm hoạt động ra sao.** Cả trận chỉ nặng một nửa, nên *thua* người chưa đủ năm trận cũng chỉ mất một nửa. Hai người cùng điểm hạng, người thắng được:
 
 | Mình đã đấu | Đối thủ đã đấu | Thắng |
 | --- | --- | ---: |
@@ -217,10 +217,13 @@ Luồng Thế Giới Mở giữ sáu tên về nước đã có. Luồng Cân b�
 
 | Chỗ | Hiện nay | Thêm (mới) |
 | --- | --- | --- |
-| Lệnh tìm trận | `vs:open:<kiểu>:even` hoặc `:ranked` | `vs:open:<kiểu>:fair` là cân bằng có hạng. Trận cân bằng kèm thêm mã lớp |
-| `GET /world/session` | `arena`, `ranked`, `season`, `invite` | `even`: luồng Cân bằng có mở không. `arenaOnly`: chỉ được ở Võ Đài. Thứ hạng ở luồng này thêm ở chặng 4 |
+| Lệnh tìm trận | `vs:open:<kiểu>:even` hoặc `:ranked` | `vs:open:<kiểu>:fair` là cân bằng có hạng. Thêm `:both` sau `fair` hoặc `ranked` để nhận cả hai luồng. Trận cân bằng kèm thêm mã lớp: `vs:open:slash:even:seal`. Mời, nhận lời, đấu máy và mời bạn từ xa cũng vậy. Không ghi lớp thì theo nhân vật |
+| Danh sách trận | `summary`, `opponent` | `callings`: lớp của mình rồi tới lớp đối thủ, chỉ ở trận cân bằng |
+| Trạng thái Võ Đài | `standing`, `others` | `fair`: thứ hạng ở luồng Cân bằng. `waiting`: số người đang tìm từng loại trận |
+| `GET /world/session` | `arena`, `ranked`, `season`, `invite` | `even`: luồng Cân bằng có mở không. `arenaOnly`: chỉ được ở Võ Đài. `fair`: thứ hạng ở luồng này, cùng dạng với `ranked` |
 | `POST /world/session` | `name`, `invite`, `calling`, `body` | `arena: true` để tạo không cần mã. `action: 'invite'` để nhập mã sau |
 | `GET /world/ranks` | `board`, `page`, `term` | `of=even`. Không ghi thì là luồng Thế Giới Mở |
+| `GET /world/waiting` | | Số người đang tìm trận ở mỗi luồng, cho sảnh. Ai nhận cả hai luồng thì tính ở cả hai. Không cần đăng nhập. `arena_even` tắt thì trả 404 |
 | `POST /world/season` | `tower-1`, `arena-1` | `even-1` |
 
 Trang cũ gặp máy chủ mới vẫn chạy, vì chỉ thêm chữ và trường. Trang mới gặp máy chủ cũ thì không thấy trường `even`, nên không hiện thẻ Cân bằng có hạng.
@@ -295,6 +298,7 @@ Mỗi chặng là một PR, phát hành được ngay cả khi chưa mở cờ. 
 - **Xong khi:** một người đấu ba trận bằng ba lớp. Cảnh trước trận, trong trận, kết quả và danh sách trận đều ghi đúng lớp.
 - **Kiểm tra:** `tests/world/arenaPage.test.ts`, `tests/world/arenaBalance.test.ts`, `scripts/verify/world-arena.mjs`, `scripts/verify/world-duels.mjs`.
 - **Rủi ro:** sót một chỗ ghi sai lớp. **Tắt:** ẩn hàng chọn, lớp về theo nhân vật.
+- **Trạng thái, 1/1/2027:** xong, cờ đóng. Ba trận bằng ba lớp có trong `tests/world/arenaClass.test.ts` và `scripts/verify/world-even.mjs`. Đấu với bóng vẫn theo sức và lớp của mình.
 
 ### Chặng 4. Luật đấu hạng cân bằng
 
@@ -303,14 +307,16 @@ Mỗi chặng là một PR, phát hành được ngay cả khi chưa mở cờ. 
 - **Xong khi:** hai luồng không bao giờ đổi điểm của nhau. Hai tài khoản trong một trình duyệt thật không tính điểm.
 - **Kiểm tra:** `tests/world/ranks.test.ts`, `tests/world/ranked.test.ts`, `tests/world/rankedQueue.test.ts`, `tests/world/queue.test.ts`.
 - **Rủi ro:** điểm sai thì phải xóa cả bảng. **Tắt:** bỏ `ranked_even`.
+- **Trạng thái, 1/1/2027:** luật xong, cờ đóng. Trang của luồng này làm ở chặng 5. Lỗ hổng hai tài khoản trong một trình duyệt là thật: trước khi vá, người thua mất 32 điểm ở cả hai luồng. Bài thử nằm ở `tests/world/oneBrowser.test.ts`.
 
 ### Chặng 5. Trang của hai luồng
 
 - **Cờ:** `ranked_even`, vẫn đóng.
 - **Làm:** chọn luồng, bảng hạng, hồ sơ, kết quả, danh hiệu đá, hai ngôn ngữ, mọi cỡ màn hình.
 - **Xong khi:** đi trọn đường từ sảnh tới bảng hạng ở cả hai luồng, bằng hai ngôn ngữ, trên 1280×720 và 844×390.
-- **Kiểm tra:** `tests/world/rankedPage.test.ts`, `scripts/verify/world-ranked.mjs`, `scripts/verify/world-hub.mjs`.
+- **Kiểm tra:** `tests/world/rankedPage.test.ts`, `scripts/verify/world-streams.mjs`, `scripts/verify/world-ranked.mjs`, `scripts/verify/world-hub.mjs`.
 - **Rủi ro:** hai luồng làm rối người mới. **Tắt:** bỏ `ranked_even`.
+- **Trạng thái, 1/1/2027:** xong, cờ đóng. `scripts/verify/world-streams.mjs` đi trọn đường ở cả hai luồng, bằng hai ngôn ngữ. Cạnh tên hiện danh hiệu cao hơn trong hai luồng, bằng nhau thì lấy của Thế Giới Mở. Trong trận thì hiện danh hiệu của luồng đó. Tự chọn danh hiệu cạnh tên làm ở chặng 6. Tiếng Anh gọi luồng này là *Balanced*, nên chữ *Equal* ở phần chọn sức cũng đổi theo.
 
 ### Chặng 6. Mùa và danh hiệu của hai luồng
 
@@ -319,6 +325,7 @@ Mỗi chặng là một PR, phát hành được ngay cả khi chưa mở cờ. 
 - **Xong khi:** hai mùa giả chạy trọn với cả hai luồng và Tháp. Hỏi mười lần vẫn chỉ nhận một danh hiệu.
 - **Kiểm tra:** `tests/world/seasons.test.ts`, `tests/seasonsPage.test.ts`, `scripts/verify/world-seasons.mjs`.
 - **Rủi ro:** trao nhầm danh hiệu. **Tắt:** bỏ `season`.
+- **Trạng thái, 1/1/2027:** xong, cờ đóng, chưa mùa nào bắt đầu. Mỗi mùa để lại tối đa ba danh hiệu, luồng nào tính luồng đó. Lệnh mở mùa ghi số người mất điểm ở từng luồng. Lựa chọn danh hiệu đang giữ nằm trong trình duyệt, không theo tài khoản: chỉ chính người đó thấy nó, và làm vậy thì không phải thêm cột nào vào CSDL.
 
 ### Chặng 7. Mở trên trang thật
 

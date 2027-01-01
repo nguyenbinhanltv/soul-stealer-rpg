@@ -41,10 +41,12 @@ export function Readout({
   sheet,
   bladePhase,
 }: Live & { bladePhase?: (slot: number) => BladePhase; loss?: number; offline: boolean; sheet?: boolean; open?: () => void }) {
-  const t = useLines(hero),
-    read = useWords(hero);
   const c = self.calling ?? 'sword',
-    martial = profile(hero),
+    // In a match with equal numbers he may fight as another class, and his arms go by the names that one has for them.
+    as = f.duel && c,
+    t = useLines(hero, as),
+    read = useWords(hero, as);
+  const martial = profile(hero),
     n = level(hero.xp);
   const prev = thresholds[n - 1],
     next = thresholds[n];
@@ -334,8 +336,8 @@ export function face(id: string, calling: Calling, craft: object | undefined, t:
 }
 
 export function Commands({ hero, frame: f, self, touch, trying, invite, mute, refused, actors, act }: Controls) {
-  const t = useLines(hero);
   const c = self.calling ?? 'sword',
+    t = useLines(hero, f.duel && c),
     craft = craftOf(f),
     { gauges, Meters } = looks[c],
     [slash] = BLOWS[c];

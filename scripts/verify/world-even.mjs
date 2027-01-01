@@ -1,19 +1,23 @@
 /** Nothing but an account, through the pages a player sees: from the lobby to the provider, a class and a name without an
- * invitation, a match with equal numbers, the way back to the lobby, and an invitation later that opens the rest for the same
- * fighter. Needs the bundles of `build:world` and `build:world:web`. */
+ * invitation, three matches with equal numbers as three classes, the way back to the lobby, and an invitation later that opens the
+ * rest for the same fighter. The server is a disposable build that brings a machine sooner. Needs the bundle of `build:world:web`. */
 import assert from 'node:assert/strict';
 import { launch } from './world-browser.mjs';
 import { startProvider } from './world-provider.mjs';
+import { shortServer } from './world-short.mjs';
 
-const provider = await startProvider();
+const serverBundle = await shortServer('world-even'),
+  provider = await startProvider();
 const words = {
   vi: {
     locale: 'vi-VN', arena: 'Võ Đài', world: 'Thế Giới Mở', only: 'Chỉ cần một tài khoản', signIn: 'Đăng nhập bằng', open: 'Đăng nhập', saved: 'Đã lưu, tiếp tục', make: 'Tạo nhân vật', fist: 'Võ phu',
     enter: 'Vào Võ Đài', seek: 'Tìm trận', even: 'Cân bằng', needs: 'Cần mã mời', give: 'Nhập mã mời', wrong: 'Mã mời không đúng', go: 'Vào thế giới', leave: 'Rời Võ Đài', erase: 'Xóa', out: 'Đăng xuất',
+    classes: ['Kiếm Sĩ', 'Trận sư', 'Võ phu'], arms: ['Họ kiếm', 'Hệ trận', 'Hệ quyền'], as: 'Bạn vào trận là ', match: 'Trận này', concede: 'Bỏ cuộc', sure: 'Xác nhận bỏ cuộc', lost: 'Bạn đã rời trận.', against: 'đấu',
   },
   en: {
     locale: 'en-US', arena: 'Arena', world: 'Open World', only: 'All you need is an account', signIn: 'Sign in with', open: 'Sign in', saved: 'Saved, continue', make: 'Make a character', fist: 'Brawler',
-    enter: 'Enter the Arena', seek: 'Find a match', even: 'Equal', needs: 'Needs an invite code', give: 'Enter an invite code', wrong: 'This invitation code is wrong.', go: 'Enter the world', leave: 'Leave the Arena', erase: 'Delete', out: 'Sign out',
+    enter: 'Enter the Arena', seek: 'Find a match', even: 'Balanced', needs: 'Needs an invite code', give: 'Enter an invite code', wrong: 'This invitation code is wrong.', go: 'Enter the world', leave: 'Leave the Arena', erase: 'Delete', out: 'Sign out',
+    classes: ['Swordsman', 'Seal Master', 'Brawler'], arms: ['Blade', 'Formation', 'Style'], as: 'You fight as a ', match: 'This match', concede: 'Give up', sure: 'Yes, give up', lost: 'You left the match.', against: 'against',
   },
 };
 /** What is cut off to the side or outside the screen. */
@@ -26,7 +30,7 @@ const faults = (selector) => {
   if (document.documentElement.scrollWidth > innerWidth + 1) out.push('the page moves sideways');
   return out;
 };
-const f = await launch({ features: 'all,account', invite: 'lantern', provider: provider.settings });
+const f = await launch({ features: 'all,account', serverBundle, invite: 'lantern', provider: provider.settings });
 let page, name;
 try {
   for (const [language, w] of Object.entries(words)) {
@@ -78,6 +82,33 @@ try {
     await button(w.seek).waitFor();
     await shot('arena', '.world-panel');
     assert.deepEqual((({ arenaOnly, linked, calling }) => ({ arenaOnly, linked, calling }))(await session()), { arenaOnly: true, linked: true, calling: 'fist' });
+
+    // --- Each match as another class. The page says which before it, in it and after it ------------------------------
+    await press(button(w.even));
+    await shot('choice', '.world-panel');
+    for (const [i, label] of w.classes.entries()) {
+      await press(button(label));
+      await page.locator('.hub-arms', { hasText: w.arms[i] }).waitFor();
+      await press(button(w.seek));
+      await page.getByText(w.as + label).waitFor();
+      const own = page.locator('.bout__side:not([data-foe=true]) .bout__line');
+      await own.waitFor();
+      assert.match(await own.innerText(), new RegExp('^' + label));
+      assert.match(await page.locator('.vitals').textContent(), new RegExp(['Nguyệt Đao', 'Phong Trận', 'Liên Kình'][i]), 'The arms beside the health are of another class');
+      await shot('match-' + i, '.bout');
+      // Once the round has begun it can be given up, and then it has a result.
+      await page.locator('.bout-banner').waitFor({ state: 'detached' });
+      await page.keyboard.press('Escape');
+      await press(button(w.match));
+      await press(button(w.concede));
+      await press(button(w.sure));
+      await page.locator('.result').getByText(w.lost).waitFor();
+      assert.match(await page.locator('.result header').innerText(), new RegExp(`${label} ${w.against} `));
+      await shot('result-' + i, '.result');
+      await press(button(w.arena));
+      await button(w.seek).waitFor();
+    }
+    assert.equal((await session()).calling, 'fist', 'A match has changed the fighter');
 
     // --- The way out of it leads to the lobby, and by no address into the open world --------------------------------
     await press(button(w.leave));

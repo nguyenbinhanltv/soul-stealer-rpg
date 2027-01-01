@@ -69,8 +69,10 @@ export default area({
   arenaLinkText: 'Only a character with an account may fight here. Sign in once, and {name} is yours on every device.',
   evenSignText: 'Sign in, choose a class, and fight. Both sides use standard stats, so it is an even match.',
   evenMakeText: 'Choose a class and a name, and fight. Both sides use standard stats, so it is an even match.',
-  evenText: 'Equal matches: both sides use standard stats.',
-  bothText: `Fight on equal terms with standard stats, or as your ${names.world} character with the gear they wear.`,
+  /** The two cards, for whoever can fight on equal terms too. */
+  evenCard: 'Standard stats, any class',
+  ownCard: 'Your character and gear',
+  ownNeeds: 'Needs a character there',
   onlyArena: `So far {name} can only enter the Arena. An invite code takes the same character into the ${names.world}.`,
   giveCode: 'Enter an invite code',
   enterArena: 'Enter the Arena',

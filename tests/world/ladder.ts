@@ -23,6 +23,8 @@ export const match = (a: Somebody, b: Somebody, over: Partial<Match> = {}): Matc
   ...over,
 });
 export const write = (store: WorldStore, m: Match) => store.persist([{ grants: {}, match: m }], 0, []);
+/** Every code in what a receipt says, from the outside in. */
+export const codesIn = (said: unknown): string[] => [...JSON.stringify(said).matchAll(/"code":"([\w.]+)"/g)].map((m) => m[1]);
 export const count = async (db: pg.Client, from: string, values: unknown[] = []) =>
   Number((await db.query(`SELECT count(*) AS n FROM ${from}`, values)).rows[0].n);
 export const earlier = async (db: pg.Client, time: string) => {

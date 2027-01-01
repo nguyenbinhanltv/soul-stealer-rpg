@@ -1,10 +1,10 @@
 # Đấu hạng
 
-Nằm sau tính năng `ranked` của máy chủ, đang tắt trên bản công khai. **Mọi con số và tên gọi ở trang này là đề nghị**, chủ dự án chưa duyệt. Trong mã, tất cả nằm ở một chỗ: [`src/world/ranks.ts`](../../src/world/ranks.ts). Tên hiển thị nằm ở `src/i18n/{vi,en}/ranked.ts`.
+Có hai luồng, mỗi luồng một bậc điểm riêng. Luồng *Thế Giới Mở* nằm sau tính năng `ranked`, luồng *Cân bằng* nằm sau `ranked_even`. Cả hai đang tắt trên bản công khai. Chủ dự án duyệt các con số và tên gọi ngày 1/1/2027, và sẽ xem lại sau mùa 1. Trong mã, tất cả nằm ở một chỗ: [`src/world/ranks.ts`](../../src/world/ranks.ts). Tên hiển thị nằm ở `src/i18n/{vi,en}/ranked.ts`.
 
 Đấu hạng mở trước ở dạng chạy thử. **Mùa 1 chỉ bắt đầu khi có ít nhất 30 trận tính được giữa người thật**, theo mục `arena` trong kết quả của `world-matches.mjs`. Chủ dự án chốt như vậy ngày 1/1/2027, cùng với [kế hoạch hai luồng](vo-dai-hai-luong.md).
 
-## Luật
+## Luật của luồng Thế Giới Mở
 
 - **Ai chơi được:** người đã liên kết tài khoản, từ 480 tu vi, và tự chọn **Đấu hạng** trước khi tìm trận. Đấu thường, mời bạn, đấu bóng, đấu với máy và trận có Lực chiến cân bằng không tính hạng.
 - **Cách đấu:** ba hiệp, bằng Lực chiến của chính mình. Hàng chờ ghép người gần điểm hạng nhất trước, rồi tới Lực chiến. Đấu lại sau một trận hạng là trận thường.
@@ -23,22 +23,35 @@ Bảng tính cho hai người cùng điểm hạng và đã qua năm trận đ�
 
 - **Danh hiệu** có từ trận hạng thứ năm, và đi kèm khung quanh ảnh nhân vật ở sảnh:
 
-| Danh hiệu | Tiếng Anh | Từ |
-| --- | --- | ---: |
-| Hạt Mưa | Raindrop | 0 |
-| Khe Suối | Brook | 1.000 |
-| Dòng Sông | River | 1.100 |
-| Ngọn Thác | Waterfall | 1.200 |
-| Biển Cả | Open Sea | 1.350 |
-| Mây Trời | High Cloud | 1.500 |
+| Từ | Thế Giới Mở | Tiếng Anh | Cân bằng | Tiếng Anh |
+| ---: | --- | --- | --- | --- |
+| 0 | Hạt Mưa | Raindrop | Hòn Sỏi | Pebble |
+| 1.000 | Khe Suối | Brook | Bậc Đá | Stone Step |
+| 1.100 | Dòng Sông | River | Tảng Đá | Boulder |
+| 1.200 | Ngọn Thác | Waterfall | Vách Đá | Cliff |
+| 1.350 | Biển Cả | Open Sea | Dãy Núi | Mountain Range |
+| 1.500 | Mây Trời | High Cloud | Đỉnh Tuyết | Snow Peak |
 
 - **Tro:** thắng 20, hòa 15, thua 10. Tính chung với Tháp trong mức 210 tro mỗi ngày của một kiếm sĩ. Hết mức thì điểm hạng vẫn đổi. Không có tu vi, đồ hay thứ gì làm mạnh thêm. Ai rời trận không có tro, và trận chưa xong hiệp nào không có tro cho ai.
 - **Bảng hạng:** một bảng chung và một bảng cho mỗi lớp, mỗi trang 25 người. Dòng của mình luôn hiện. Mỗi người chỉ có một danh hiệu, tính theo điểm chung, nên bảng của lớp cũng ghi danh hiệu đó. Bảng có trong trang Võ Đài và trong Ghi chép ở sảnh.
 
+## Luồng Cân bằng khác ở đâu
+
+Mọi luật ở trên vẫn đúng, trừ các điểm sau:
+
+- **Ai chơi được:** bất kỳ ai có tài khoản. Không cần tu vi, không cần mã mời.
+- **Cách đấu:** ba hiệp bằng chỉ số chuẩn của lớp, không có gì của nhân vật vào trận. Mỗi trận được chọn lớp. Không đổi bộ giữa hai hiệp.
+- **Điểm hạng:** không cộng gì cho Lực chiến. Trận với người chưa đủ năm trận ở luồng này chỉ nặng **một nửa**, cho cả người thắng lẫn người thua. Nhờ vậy tạo nhiều tài khoản mới để nhường điểm không có lợi.
+- **Ghép trận:** chỉ theo điểm hạng của luồng này. Trong lúc chờ không có bóng, vì bóng đấu bằng đồ thật.
+- **Nhận cả hai luồng:** ai bật lựa chọn này thì gặp được người ở cả hai hàng chờ. Người chỉ nhận một luồng quyết định loại trận. Nếu cả hai đều nhận cả hai thì theo người chờ lâu hơn. Chưa đủ điều kiện ở một luồng thì không bật được.
+- **Danh hiệu** là đá, không phải nước, nên nhìn là biết của luồng nào. Mỗi luồng có một danh hiệu riêng. Chỗ chỉ đủ cho một, như cạnh tên ở sảnh, thì hiện cái cao hơn, và nếu bằng nhau thì hiện của Thế Giới Mở. Người chơi chọn cái khác được trong Hồ sơ. Trong trận thì hiện danh hiệu của luồng đang đấu.
+- **Trong lúc chờ** có thể đánh với máy mà không mất lượt tìm. Trang ghi số người đang tìm ở luồng đó. Sảnh cũng ghi, và hỏi lại mỗi 15 giây qua `GET /world/waiting`.
+- **Dùng chung:** rời trận ở luồng nào cũng phải chờ ở **cả hai**. Mức 210 tro mỗi ngày là một. Mức ba trận mỗi ngày với cùng một người thì tính riêng từng luồng.
+
 ## Chống gian lận
 
 - **Cùng một đối thủ** chỉ tính ba trận trong 24 giờ, kể cả khi người đó dùng nhân vật khác của cùng tài khoản. Các trận sau vẫn đấu được nhưng không đổi điểm, không có tro. Trang kết quả và danh sách trận ghi lý do.
-- **Cùng một người:** hai nhân vật từng dùng chung một trình duyệt thì trận không tính.
+- **Cùng một người:** hai nhân vật từng dùng chung một trình duyệt trong 90 ngày thì trận không tính. Máy chủ nhận ra nhờ cookie `hk_browser`, vì mỗi lần đăng nhập đã có một mã thiết bị mới.
 - **Rời trận** là thua. Lần đầu trong 24 giờ phải chờ 2 phút mới tìm trận hạng tiếp được, lần hai 10 phút, từ lần ba 60 phút. Rời khi đang đếm ngược không đổi điểm nhưng cũng phải chờ, để không ai xem đối thủ rồi chọn. Đấu thường không bị khóa.
 - **Chặn đối thủ** giữa trận cũng là rời trận, kể cả khi đang đếm ngược. Người kia được tìm tiếp. Nếu cả hai chặn nhau cùng lúc thì không ai bị tính.
 - **Không làm gì suốt hiệp một** cũng là rời trận, dù mất kết nối hay chỉ đứng yên: thua, mất điểm và phải chờ. Đi một bước hoặc bấm một phím là đủ để hiệp đó được tính như thường. Trận thường vẫn theo luật cũ: bị hủy nếu có người chưa lướt, đỡ hay ra đòn.
@@ -78,24 +91,25 @@ CSDL lên **phiên bản 9** ở lần khởi động đầu tiên sau khi phát
 | --- | --- |
 | `world_rank_even`, `world_rank_even_match` | Cùng cột với hai bảng trên, cho trận cân bằng. Tách riêng vì bản trước đọc và ghi `world_rank` mà không biết có hai luồng |
 | `world_arena_guest` | Ai vào bằng tài khoản mà không có mã mời |
-| `world_browser` | Kiếm sĩ nào từng đăng nhập trong trình duyệt nào. Chỉ giữ mã băm |
+| `world_browser` | Kiếm sĩ nào từng đăng nhập trong trình duyệt nào. Chỉ giữ mã băm, xóa sau 90 ngày không dùng |
 | `world_term_honour` | Nhận thêm danh hiệu của luồng cân bằng (`even`) |
 
-Hai bảng `world_arena_guest` và `world_browser` còn trống cho tới khi có chặng dùng tới.
+`world_arena_guest` chỉ có dòng khi `arena_even` mở, và `world_browser` chỉ có dòng khi một trong hai luồng đấu hạng mở.
 
 - **Một trận tính đúng một lần.** Điểm, thành tích và tro được ghi trong cùng giao dịch với trận trong `world_match`. Trận đã có trong bảng đó thì không gì thay đổi nữa.
 - **Tro** vào sổ với nguồn `arena/<mã trận>`. Sổ đối soát và mức 210 tro mỗi ngày đọc từ đó, kể cả khi CSDL chưa có các bảng của Tháp.
 - **Trận bị hủy** thì không ghi gì. Điều đó chỉ xảy ra khi máy chủ hoặc Võ Đài dừng, khi hỗ trợ khóa một trong hai người giữa trận, khi hai người chặn nhau cùng lúc, hoặc khi cả hai không làm gì suốt hiệp một.
 - **Xóa kiếm sĩ** thì mất dòng trên mọi bảng hạng của cả hai luồng và các trận của người đó. Đối thủ giữ nguyên điểm và dòng của mình, với tên *Nhân vật đã rời*. Nếu bản trước đã xóa kiếm sĩ trong lúc quay lại, bản mới tự dọn phần còn sót trong vài phút, dù bản trước đã ghi là dọn xong.
-- `GET /world/ranks?board=all|sword|fist|seal&page=<số>|mine` trả về một trang của bảng. Có cờ `season` thì thêm `&term=<số>` để xem một mùa trước. Chỉ có tên, lớp và thành tích, không có mã nhân vật. Tắt cờ thì máy chủ trả 404.
+- `GET /world/ranks?board=all|sword|fist|seal&page=<số>|mine` trả về một trang của bảng. Có cờ `season` thì thêm `&term=<số>` để xem một mùa trước. Thêm `&of=even` thì là bảng của luồng Cân bằng. Chỉ có tên, lớp và thành tích, không có mã nhân vật. Tắt cờ thì máy chủ trả 404.
 
 ## Mở và rút lại
 
 1. Kiểm tra bằng `node scripts/verify/world-ranked.mjs`. Lệnh cần bản dựng web, xem [operations.md](operations.md).
 2. Thêm `ranked` vào `WORLD_FEATURES`, cùng với `realm`, `account` và `arena`. Thiếu một trong ba thì `ranked` không bật. Giá trị `all` không gồm `account`, nên cũng không có đấu hạng, muốn đủ thì ghi `all,account`.
-3. Khởi động lại. Điểm được ghi vào phần chạy thử cho tới khi có mùa đầu tiên.
+3. Muốn có luồng Cân bằng thì thêm cả `arena_even` và `ranked_even`. `ranked_even` không cần `ranked`, nhưng nên mở cùng ngày.
+4. Khởi động lại. Điểm được ghi vào phần chạy thử cho tới khi có mùa đầu tiên.
 
-**Rút lại:** bỏ `ranked` rồi khởi động lại. Từ lúc đó ai cũng đấu trận thường như trước. Điểm, danh hiệu và lịch mùa ở lại CSDL, mở lại thì đi tiếp. Mùa vẫn chạy theo lịch trong lúc tắt, và nếu dời lúc kết thúc thì bảng của Tháp cũng dời theo.
+**Rút lại:** bỏ `ranked`, `ranked_even` hoặc cả hai rồi khởi động lại. Từ lúc đó ở luồng vừa tắt ai cũng đấu trận thường như trước. Điểm, danh hiệu và lịch mùa ở lại CSDL, mở lại thì đi tiếp. Mùa vẫn chạy theo lịch trong lúc tắt, và nếu dời lúc kết thúc thì bảng của Tháp cũng dời theo.
 
 ## Bài thử
 
@@ -103,9 +117,12 @@ Hai bảng `world_arena_guest` và `world_browser` còn trống cho tới khi c�
 | --- | --- |
 | `tests/world/ranks.test.ts` | Hàm tính điểm, Lực chiến, tro, thời gian chờ, danh hiệu |
 | `tests/world/ranked.test.ts` | Cần `WORLD_TEST_DB`. Mười kết quả giống nhau cùng lúc, nhường nhau cả ngày, mức tro chung với Tháp trong cùng một phút, đổi mùa, bảng hạng, xóa kiếm sĩ, tắt cờ |
+| `tests/world/ladders.test.ts` | Cần `WORLD_TEST_DB`. Hai luồng không đổi điểm của nhau, nửa điểm với người mới, chờ chung khi rời trận, xóa kiếm sĩ ở cả hai |
+| `tests/world/oneBrowser.test.ts` | Cần `WORLD_TEST_DB`. Hai tài khoản trong một trình duyệt, cookie sau khi đăng xuất, hết 90 ngày |
 | `tests/world/rankedQueue.test.ts` | Ai được tìm, ghép theo điểm, rời hoặc chặn trước trận, không làm gì ở hiệp một, tìm lại ngay sau khi rời, hết mùa khi đang tìm, vào nhóm khi đang tìm |
 | `tests/world/rankedPage.test.ts` | Các trang bằng hai ngôn ngữ |
 | `scripts/verify/world-ranked.mjs` | Hai trình duyệt thật, từ sảnh tới kết quả và bảng hạng |
+| `scripts/verify/world-streams.mjs` | Hai trình duyệt thật, cả hai luồng: hai thẻ ở sảnh, tìm trận, kết quả, bảng hạng, hồ sơ |
 | `scripts/verify/world-restore.mjs` | Ba bảng còn nguyên sau khi phục hồi, và bản đang phát hành mở được CSDL phiên bản 9 |
 
 ## Chưa làm

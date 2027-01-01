@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { PlainKey } from '../i18n';
 import { useT } from '../i18n/useT';
 import { families, type Family, type Hero } from '../world/build';
+import type { Calling } from '../world/callings';
 import { standing, trialTime } from '../world/community';
 import { remaining } from '../world/market';
 import { thing } from '../world/say';
@@ -21,9 +22,10 @@ import { dayAndHour, kept, number, useLines, useWords } from './words';
 const tabs = { duel: 'field.duel', war: 'ring.war', results: 'arena.record' } as const satisfies Record<string, PlainKey>;
 type Tab = keyof typeof tabs;
 type Chosen<T> = { value: T; onChange: (value: T) => void };
-export function BladeChoice({ hero, label, value, onChange }: Chosen<Family> & { hero: Hero; label?: string }) {
-  const t = useLines(hero),
-    v = useWords(hero);
+/** `as` is the class he fights as, where that need not be his own. */
+export function BladeChoice({ hero, as, label, value, onChange }: Chosen<Family> & { hero: Hero; as?: Calling; label?: string }) {
+  const t = useLines(hero, as),
+    v = useWords(hero, as);
   return (
     <Choice<Family>
       label={label ?? t('craft.family')}

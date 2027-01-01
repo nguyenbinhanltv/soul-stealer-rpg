@@ -5,7 +5,7 @@ import type { Term as Season } from '../../../server/terms';
 import { useT } from '../../i18n/useT';
 import type { ModeId } from '../../modes';
 import { readRanks } from '../../net/account';
-import { boardPage, boards, rating, type BoardId, type BoardLine, type RankBoard } from '../../world/ranks';
+import { boardPage, boards, rating, type BoardId, type BoardLine, type Ladder, type RankBoard } from '../../world/ranks';
 import { countIn } from '../format';
 import { Button } from '../parts/Button';
 import { Choice } from '../parts/Choice';
@@ -13,6 +13,7 @@ import { Crest } from '../parts/Crest';
 import { seasonName, SeasonNote } from '../parts/Season';
 import { Turner } from '../screens/Ladder';
 import { termIn } from './standing';
+import { lastStream, StreamChoice } from './streams';
 
 type Page = number | 'mine';
 
@@ -107,20 +108,21 @@ function Term({ board: { term, ends, calendar }, mode, turn }: { board: RankBoar
   );
 }
 
-export function ArenaBoard({ mode }: { mode: ModeId }) {
+/** `of`: the ladders that there are. `first`: the one of whoever looks, if they have not chosen any yet. */
+export function ArenaBoard({ mode, of, first }: { mode: ModeId; of: readonly Ladder[]; first?: Ladder }) {
   const t = useT(mode);
-  const [asked, ask] = useState<{ board: BoardId; page: Page; term?: number }>({ board: 'all', page: 0 }),
-    [board, show] = useState<RankBoard>(),
+  const [asked, ask] = useState<{ of: Ladder; board: BoardId; page: Page; term?: number }>(() => ({ of: [lastStream(), first].find((each) => each && of.includes(each)) ?? of[0], board: 'all', page: 0 })),
+    [board, show] = useState<RankBoard & { of: Ladder }>(),
     [state, turn] = useState<'loading' | 'here' | 'failed'>('loading'),
     lines = useRef<HTMLElement>(null),
     turned = useRef<Page>(undefined);
   useEffect(() => {
     const leaving = new AbortController();
     turn('loading');
-    readRanks(asked.board, asked.page, leaving.signal, asked.term).then(
+    readRanks(asked.board, asked.page, leaving.signal, asked.term, asked.of).then(
       (next) => {
         if (leaving.signal.aborted) return;
-        show(next);
+        show({ ...next, of: asked.of });
         turn('here');
       },
       () => leaving.signal.aborted || turn('failed'),
@@ -138,8 +140,8 @@ export function ArenaBoard({ mode }: { mode: ModeId }) {
     turned.current = page;
     ask({ ...asked, page });
   };
-  /** Another board, or the same one of another season. */
-  const turnTo = (next: { board?: BoardId; term?: number }) => {
+  /** Another board, or the same one of another season or on the other ladder. */
+  const turnTo = (next: { of?: Ladder; board?: BoardId; term?: number }) => {
     turned.current = undefined;
     ask({ ...asked, ...next, page: 0 });
   };
@@ -150,9 +152,10 @@ export function ArenaBoard({ mode }: { mode: ModeId }) {
     seal: t('glossary.seal'),
   };
   // A line of one board says nothing about another one, so it does not stay while that one is on its way.
-  const shown = board?.board === asked.board ? board : undefined;
+  const shown = board?.board === asked.board && board.of === asked.of ? board : undefined;
   return (
     <section className="ranks" ref={lines}>
+      {of.length > 1 && <StreamChoice mode={mode} value={asked.of} onChange={(next) => turnTo({ of: next })} />}
       <Choice<BoardId>
         label={t('arena.board')}
         className="choice--words"

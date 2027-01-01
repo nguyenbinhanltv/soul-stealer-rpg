@@ -15,6 +15,7 @@ import {
   stronger,
   titleAt,
   titles,
+  unproven,
   worthOf,
 } from '../../src/world/ranks';
 import type { Match, Round } from '../../src/world/versus';
@@ -43,6 +44,12 @@ describe('the points of a match', () => {
   it('count double in the first five matches', () => {
     for (let played = 0; played < early.matches; played++) expect(after({ ...even, played, score: 1 })).toBe(1032);
     expect(after({ ...even, played: early.matches, score: 1 })).toBe(1016);
+  });
+  it('count half against somebody in their first matches, where nothing had to be earned before', () => {
+    const won = (played: number, theirs: number) => after({ ...even, played, score: 1, ...(theirs < early.matches && { share: unproven }) }) - 1000;
+    expect([won(0, 0), won(0, 9), won(9, 0), won(9, 9)]).toEqual([16, 32, 8, 16]);
+    // It is the whole match that weighs less, so nobody loses more to a stranger than there was to win.
+    expect(after({ ...even, score: 0, share: unproven })).toBe(992);
   });
   it('give the stronger one less for a win and take more for a loss, the more the stronger he is', () => {
     const wins = [0, 5, 10, 20, 42].map((gap) => after({ ...even, gap, score: 1 }) - 1000),
@@ -116,7 +123,7 @@ describe('leaving', () => {
 
 describe('the titles', () => {
   it('begin at their border', () => {
-    expect([99, 999, 1000, 1099, 1100, 1200, 1349, 1350, 1500, 2600].map(titleAt)).toEqual([
+    expect([99, 999, 1000, 1099, 1100, 1200, 1349, 1350, 1500, 2600].map((points) => titleAt(points))).toEqual([
       ...['rain', 'rain', 'brook', 'brook', 'river', 'falls', 'falls', 'sea', 'clouds', 'clouds'],
     ]);
     expect(titles.every((t, i) => !i || t.from > titles[i - 1].from)).toBe(true);

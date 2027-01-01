@@ -138,7 +138,7 @@ describe.skipIf(!url)('a match for the place', () => {
       // Before it had begun there is no result, and no points are lost.
       const [now] = await points(store(), a),
         id = randomUUID();
-      expect(await store().desert(id, a.id, people[3].id, 'sword')).toMatchObject({ rating: now, costs: 60 });
+      expect(await store().desert(id, a.id, people[3].id, 'sword')).toMatchObject({ own: { rating: now, costs: 60 } });
       await store().desert(id, a.id, people[3].id, 'sword');
       expect(await wait()).toEqual([60, 60]);
       expect(await count(pg, 'world_rank_match WHERE left_it')).toBe(3);

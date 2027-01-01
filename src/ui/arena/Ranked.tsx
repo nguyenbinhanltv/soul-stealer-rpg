@@ -1,28 +1,38 @@
 /** Playing for a place, on the page of the arena: where somebody stands, what a match will count for, and why there is none
  * at the moment. What it has changed afterwards stands on the page of the result. */
-import type { ReactNode } from 'react';
 import type { Say } from '../../i18n';
 import { useT } from '../../i18n/useT';
 import { serverNow } from '../../net/world';
 import { DAILY_ASH } from '../../tower/rewards';
-import type { Family, Hero } from '../../world/build';
+import type { Hero } from '../../world/build';
 import { callingOf } from '../../world/callings';
-import { enabled } from '../../world/journey';
-import { ashFor, cultivation, perOpponent, placed, running, titleAt, type Standing, type Verdict } from '../../world/ranks';
+import { enabled, picksClass } from '../../world/journey';
+import { ashFor, cultivation, early, ladderFlag, ladderOf, perOpponent, placed, running, titleAt, type Ladder, type Standing, type Verdict } from '../../world/ranks';
 import type { ArenaView, Outcome } from '../../world/versus';
 import { clock, count, Figures } from '../WorldBout';
 import { Button } from '../parts/Button';
 import { Choice } from '../parts/Choice';
 import { Crest } from '../parts/Crest';
+import { Asked, Blade, ClassChoice, classIn, type Arms } from '../WorldRivals';
 import { standingIn, termIn } from './standing';
+import { standingOn, streams } from './streams';
 
-export const rankedOrder = (blade: Family, device: string) => `vs:open:${blade}:ranked${device}`;
+/** The ladders that somebody can play for a place on. */
+export const placesFor = (hero: Hero) => streams.filter((of) => enabled(hero, ladderFlag[of]));
+const opensBoth = (hero: Hero) => placesFor(hero).length > 1;
+/** What a search for a place says: the blade, on which ladder, as whom where the numbers are equal, and whether the other ladder
+ * would do as well. */
+export function rankedOrder(hero: Hero, { blade, even, calling, both }: Pick<Arms, 'blade' | 'even' | 'calling' | 'both'>, device: string) {
+  const open = both && opensBoth(hero),
+    as = (even || open) && picksClass(hero) && classIn(hero, { even: true, calling });
+  return ['vs:open', blade, even ? 'fair' : 'ranked', ...(as ? [as] : []), ...(open ? ['both'] : [])].join(':') + device;
+}
 
 const kinds = ['plain', 'ranked'] as const;
-/** Whether the next match is for the place. Nothing at all while there is no such thing. */
-export function KindChoice({ hero, ranked, choose }: { hero: Hero; ranked?: boolean; choose: (ranked: boolean) => void }) {
+/** Whether the next match is for a place. Nothing at all while there is no such thing on this ladder. */
+export function KindChoice({ hero, of, ranked, choose }: { hero: Hero; of: Ladder; ranked?: boolean; choose: (ranked: boolean) => void }) {
   const t = useT('world');
-  if (!enabled(hero, 'ranked')) return null;
+  if (!enabled(hero, ladderFlag[of])) return null;
   return (
     <Choice<(typeof kinds)[number]>
       label={t('ranked.kind')}
@@ -35,17 +45,18 @@ export function KindChoice({ hero, ranked, choose }: { hero: Hero; ranked?: bool
 }
 
 /** Why no search can begin, in the words of the page. The server says the same if it is asked all the same. */
-function hurdle(t: Say, hero: Hero, standing: Standing | undefined, now: number): string | undefined {
-  if (hero.xp < cultivation) return t('ranked.needs', { xp: cultivation, n: hero.xp });
+function hurdle(t: Say, hero: Hero, of: Ladder, standing: Standing | undefined, now: number): string | undefined {
+  if (of === 'own' && hero.xp < cultivation)
+    return t('ranked.needs', { xp: cultivation, n: hero.xp }) + (enabled(hero, 'ranked_even') ? ' ' + t('ranked.untilThen') : '');
   if (!standing) return t('ranked.reading');
   if (!running(standing, now)) return t('ranked.closed');
   if (standing.until && standing.until > now) return t('ranked.rests', { time: clock(Math.ceil((standing.until - now) / 1000)) });
 }
-function Place({ hero, standing }: { hero: Hero; standing: Standing }) {
+function Place({ hero, of, arms, standing }: { hero: Hero; of: Ladder; arms: Arms; standing: Standing }) {
   const t = useT('world'),
-    calling = callingOf(hero),
+    calling = of === 'even' ? classIn(hero, arms) : callingOf(hero),
     own = standing.own?.[calling],
-    { title, name, next } = standingIn(t, standing);
+    { title, name, next } = standingIn(t, standing, of);
   const figures: [string, string][] = [[t('ranked.rating'), count(standing.rating)]];
   if (own) figures.push([t('ranked.ratingAs', { calling: t(`glossary.${calling}`) }), count(own.rating)]);
   figures.push([t('ranked.matches'), count(standing.played)]);
@@ -60,29 +71,56 @@ function Place({ hero, standing }: { hero: Hero; standing: Standing }) {
     </div>
   );
 }
-type SeekProps = { hero: Hero; view: ArenaView; device: string; blade: Family; send: (s: string) => void; children: ReactNode };
-/** Before the search. `children` is the choice of the blade. */
-export function RankedSeek({ hero, view: { standing }, device, blade, send, children }: SeekProps) {
+type SeekProps = { hero: Hero; of: Ladder; view: ArenaView; device: string; arms: Arms; bring: (arms: Arms) => void; send: (s: string) => void };
+/** Before the search. */
+export function RankedSeek({ hero, of, view, device, arms, bring, send }: SeekProps) {
   const t = useT('world'),
     now = serverNow(),
-    why = hurdle(t, hero, standing, now),
-    runs = standing && termIn(t, 'world', standing, now);
+    even = of === 'even',
+    standing = standingOn(view, of),
+    why = hurdle(t, hero, of, standing, now),
+    runs = standing && termIn(t, 'world', standing, now),
+    shared = opensBoth(hero);
+  // Whoever could not look on the other ladder alone cannot take both either.
+  const other = even ? 'own' : 'even',
+    either = shared && !why && !hurdle(t, hero, other, standingOn(view, other), now),
+    both = either && !!arms.both;
   const { won, drawn, lost } = ashFor;
   return (
     <>
-      {standing && <Place hero={hero} standing={standing} />}
+      {standing && <Place {...{ hero, of, arms, standing }} />}
       {why && <p className="world-unmet">{why}</p>}
-      <Button primary disabled={!!why} onClick={() => send(rankedOrder(blade, device))}>
+      <Button primary disabled={!!why} onClick={() => send(rankedOrder(hero, { ...arms, even, both }, device))}>
         {t('ranked.seek')}
       </Button>
-      {children}
+      <ClassChoice {...{ hero, arms, bring }} even={even || both} />
+      <Blade {...{ hero, arms, bring }} even={even} />
+      {either && (
+        <Asked about={t('ranked.meets')}>
+          <Choice
+            label={t('ranked.meets')}
+            className="choice--words"
+            options={(['one', 'both'] as const).map((value) => ({ value, name: t(`ranked.${value}`), content: t(`ranked.${value}`) }))}
+            value={both ? 'both' : 'one'}
+            onChange={(value) => bring({ ...arms, both: value === 'both' })}
+          />
+        </Asked>
+      )}
+      {both && (
+        <p className="hub-soft">
+          {t('ranked.bothText')} {picksClass(hero) && t('ranked.asIfEven', { calling: t(`glossary.${classIn(hero, { ...arms, even: true })}`) })}
+        </p>
+      )}
       <section className="ranked__rules">
         <h3 className="display">{t('ranked.rules')}</h3>
         <ul>
-          <li>{t('ranked.ruleMight')}</li>
+          <li>{t(even ? 'ranked.ruleEqual' : 'ranked.ruleMight')}</li>
+          {even && <li>{t('ranked.ruleHalf', { n: early.matches })}</li>}
           <li>{t('ranked.ruleAsh', { won, drawn, lost, most: DAILY_ASH })}</li>
           <li>{t('ranked.ruleTwice', { n: perOpponent })}</li>
+          <li>{t('ranked.ruleBrowser')}</li>
           {standing && <li>{t('ranked.ruleLeave', { n: standing.costs })}</li>}
+          {shared && <li>{t('ranked.ruleShared')}</li>}
           <li>{t('ranked.rulePublic')}</li>
           {runs && <li>{runs}</li>}
         </ul>
@@ -127,8 +165,9 @@ export function RankChange({ hero, last, standing }: { hero: Hero; last: Outcome
         </p>
       </section>
     );
-  const title = standing && placed(standing) ? titleAt(to) : undefined,
-    before = verdict.early ? undefined : titleAt(from);
+  const on = ladderOf(last),
+    title = standing && placed(standing) ? titleAt(to, on) : undefined,
+    before = verdict.early ? undefined : titleAt(from, on);
   const row = (name: string, a: number, b: number) => (
     <p className="result__points" key={name}>
       <span>{name}</span> <b className="display">{count(b)}</b>{' '}

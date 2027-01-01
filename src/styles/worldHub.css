@@ -711,6 +711,18 @@
   line-height: 1.15;
 }
 /* A choice, and at its left what it is about. */
+/* How many look for a match stands beside the name of a ladder, and under it where there is no room. */
+.world .stream {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0 var(--space-4);
+}
+.world .stream small {
+  color: rgb(var(--soul));
+  font-size: var(--type-1);
+}
 .world .hub-arms {
   display: grid;
   grid-template-columns: 92px minmax(0, 1fr);

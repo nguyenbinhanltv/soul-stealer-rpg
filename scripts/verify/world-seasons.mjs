@@ -1,5 +1,5 @@
 /** The seasons as a player sees them, over the real board server, the real world server and what the two say to each other:
- * the boards of the Tower and of the arena, the profile and the lobby, while a season runs, on its last day, between two of
+ * the boards of the Tower and of both ladders of the arena, the profile and the lobby, while a season runs, on its last day, between two of
  * them, and with a calendar that the board cannot ask for any more. In both languages, on a computer and on a phone.
  * Pictures go into artifacts/world-play. Needs `pnpm build:world` and `pnpm build:world:web`. */
 import assert from 'node:assert/strict';
@@ -21,8 +21,8 @@ const sizes = [
   ['phone', { width: 844, height: 390, touch: true }],
 ];
 const words = {
-  vi: { records: 'Ghi chép', character: 'Nhân vật', boards: 'Bảng xếp hạng', profile: 'Hồ sơ', arena: 'Võ Đài', season: 'Mùa', first: 'Mùa thứ nhất', second: 'Mùa 2', left: /^Còn 2\d ngày, đến/, hours: /^Còn \d giờ, đến/, over: /^Đã kết thúc lúc .+ Mùa 3 bắt đầu lúc/, unheard: /Chưa hỏi lại được lịch này từ/, guest: /sau khi đăng nhập\.$/, wear: 'Hiện cạnh tên', third: 'Canh Ba' },
-  en: { records: 'Records', character: 'Character', boards: 'Leaderboard', profile: 'Profile', arena: 'Arena', season: 'Season', first: 'Season One', second: 'Season 2', left: /^2\d days left, until/, hours: /^\d hours left, until/, over: /^Ended at .+ Season 3 begins at/, unheard: /These dates could not be checked again since/, guest: /after signing in count for the title/, wear: 'Show with my name', third: 'Third Watch' },
+  vi: { records: 'Ghi chép', character: 'Nhân vật', boards: 'Bảng xếp hạng', profile: 'Hồ sơ', arena: 'Võ Đài', season: 'Mùa', first: 'Mùa thứ nhất', second: 'Mùa 2', left: /^Còn 2\d ngày, đến/, hours: /^Còn \d giờ, đến/, over: /^Đã kết thúc lúc .+ Mùa 3 bắt đầu lúc/, unheard: /Chưa hỏi lại được lịch này từ/, guest: /sau khi đăng nhập\.$/, wear: 'Hiện cạnh tên', third: 'Canh Ba', balanced: 'Cân bằng', stone: 'Bậc Đá' },
+  en: { records: 'Records', character: 'Character', boards: 'Leaderboard', profile: 'Profile', arena: 'Arena', season: 'Season', first: 'Season One', second: 'Season 2', left: /^2\d days left, until/, hours: /^\d hours left, until/, over: /^Ended at .+ Season 3 begins at/, unheard: /These dates could not be checked again since/, guest: /after signing in count for the title/, wear: 'Show with my name', third: 'Third Watch', balanced: 'Balanced', stone: 'Stone Step' },
 };
 const chosen = (name, all) => (process.argv.includes(name) ? [process.argv[process.argv.indexOf(name) + 1]] : all);
 const only = chosen('--language', ['vi', 'en']);
@@ -80,10 +80,10 @@ for (const key of Object.keys(keys)) {
     `INSERT INTO world_term_climb(account,term,calling,wave,points,time,at) SELECT id,term,'sword',wave,wave*1700,wave*44,now() FROM world_account,(VALUES (1,21),(2,17)) v(term,wave) WHERE fighter=$1`,
     acc.id,
   );
-  for (const [term, rating] of [[1, 1214], [2, 1093]]) {
-    await ask("INSERT INTO world_rank(fighter,term,board,rating,played,won,drawn) VALUES ($1,$2,'all',$3,7,4,1)", acc.id, term, rating);
+  for (const [term, rating, table] of [[1, 1214, 'world_rank'], [2, 1093, 'world_rank'], [1, 1131, 'world_rank_even'], [2, 1027, 'world_rank_even']]) {
+    await ask(`INSERT INTO ${table}(fighter,term,board,rating,played,won,drawn) VALUES ($1,$2,'all',$3,7,4,1)`, acc.id, term, rating);
     await ask(
-      `INSERT INTO world_rank_match(match,fighter,opponent,term,calling,rating_before,rating_after,at)
+      `INSERT INTO ${table}_match(match,fighter,opponent,term,calling,rating_before,rating_after,at)
        SELECT gen_random_uuid(),$1,gen_random_uuid(),$2,'sword',1000,$3::int-20*(6-n),now()-interval '10 days'+n*interval '1 minute' FROM generate_series(0,6) n`,
       acc.id,
       term,
@@ -94,8 +94,9 @@ for (const key of Object.keys(keys)) {
 await before.stop();
 await ask(`INSERT INTO world_character(id,session_key,hero,place)
   SELECT gen_random_uuid(),'x'||n,jsonb_build_object('name',(ARRAY['Hoài An','Mộc Lan','Đông','Tuyết Nhi','Bách Thảo'])[1+n%5]||' '||n,'xp',9000,'ash',0,'calling','fist'),'{}' FROM generate_series(1,12) n`);
-await ask(`INSERT INTO world_rank(fighter,term,board,rating,played,won,drawn)
-  SELECT id,term,'all',1500-37*term-(row_number() OVER (ORDER BY id))*23,12,7,1 FROM world_character,generate_series(1,2) term WHERE session_key LIKE 'x%'`);
+for (const [table, top] of [['world_rank', 1500], ['world_rank_even', 1430]])
+  await ask(`INSERT INTO ${table}(fighter,term,board,rating,played,won,drawn)
+    SELECT id,term,'all',${top}-37*term-(row_number() OVER (ORDER BY id))*23,12,7,1 FROM world_character,generate_series(1,2) term WHERE session_key LIKE 'x%'`);
 
 const f = await launch({ features, provider: provider.settings, database: db });
 let board;
@@ -212,20 +213,35 @@ try {
           await p.press(w === words.vi ? 'Mùa trước đó' : 'Earlier season');
           await p.sees(w.first);
           await p.picture('before-arena');
+          // The other ladder goes by the same calendar, and has an earlier season of its own.
+          await p.press(w.balanced);
+          await p.sees(/^1[.,]131$/);
+          await p.sees(w.first);
+          await p.picture('before-arena-even');
         }
         await p.press(w.character);
         await p.page.locator('.ladders__season').waitFor();
         await p.picture(name + '-profile');
         if (!off) await p.lower('.honours', name + '-profile-titles');
         if (name === 'runs') {
-          await p.press(w.wear);
+          const back = async (title, what) => {
+            await p.page.keyboard.press('Escape');
+            await p.page.locator('.hub-page').waitFor({ state: 'hidden' });
+            await p.page.waitForTimeout(600);
+            if (size[0] === 'desk') await p.page.locator('.lobby__who').getByText(title).waitFor();
+            await p.shot(`seasons-${what}-lobby-${language}-${size[0]}`);
+          };
+          await p.press(w.wear, '.honours');
           await p.page.locator('.honours [aria-pressed="true"]').waitFor();
           await p.picture('worn-profile');
-          await p.page.keyboard.press('Escape');
-          await p.page.locator('.hub-page').waitFor({ state: 'hidden' });
-          await p.page.waitForTimeout(600);
-          if (size[0] === 'desk') await p.page.locator('.lobby__who').getByText(w.third).waitFor();
-          await p.shot(`seasons-worn-lobby-${language}-${size[0]}`);
+          await back(w.third, 'worn');
+          // The title that they hold on the balanced ladder takes its place.
+          await p.press(w.character, '.lobby');
+          await p.press(w.wear, '.ladders__one:not(.ladders__season)');
+          await p.page.locator('.ladders__one:not(.ladders__season) [aria-pressed="true"]').waitFor();
+          assert.equal(await p.page.locator('.honours [aria-pressed="true"]').count(), 0, 'Two titles stand beside one name');
+          await p.picture('picked-profile');
+          await back(w.stone, 'picked');
         }
         await p.context.close();
         if (name !== 'runs' && name !== 'between') continue;

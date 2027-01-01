@@ -147,6 +147,31 @@ describe.skipIf(!url)('at the gateway', () => {
       // By the connection that a page would make, and by one that says it goes to the arena where there is none.
       for (const query of ['', '&arena=1']) expect(await knock(t, b, query)).toMatchObject({ op: 'blocked', message: only });
     }));
+  it('shows them where they stand with equal numbers, apart from the other ladder', () =>
+    lodge(async (t, _, store, reopen) => {
+      const b = await arrive(t, 'river'),
+        board = (of = '') => b.read('/world/ranks?board=all&page=mine' + of);
+      expect((await b.read()).fair).toBeUndefined();
+      await make(b, 'Miên');
+      expect(await b.read()).toMatchObject({ ranked: { rating: 1000, played: 0 }, fair: { rating: 1000, played: 0 } });
+      expect(await board('&of=even')).toMatchObject({ status: 200, board: 'all', total: 0 });
+      expect((await board('&of=own')).status).toBe(404);
+      // Each of the two has a switch of its own, and the one of equal numbers needs that of the arena with an account alone.
+      const open = async (flags: string) => {
+        await reopen('realm,classes,arena,account,' + flags);
+        const { id } = (await store().lookup(b.token))!;
+        return [store().ranked(id), store().ranked(id, 'even'), Object.keys(await store().standings(id))];
+      };
+      expect(await open('arena_even,ranked_even')).toEqual([false, true, ['even']]);
+      expect(await open('ranked')).toEqual([true, false, ['own']]);
+      expect(await open('ranked_even')).toEqual([false, false, []]);
+      expect(store().flags).not.toContain('ranked_even');
+    }));
+  it('tells everybody how many look for a match', () =>
+    lodge(async (t) => {
+      expect(await t.browser().read('/world/waiting')).toMatchObject({ status: 200, own: 0, even: 0 });
+      expect((await fetch(t.api + '/world/waiting', { method: 'POST', headers: { origin: t.origin } })).status).toBe(405);
+    }));
   it('opens the rest with an invitation, for the same fighter', () =>
     lodge(async (t, pg) => {
       const b = await arrive(t, 'river');
@@ -177,6 +202,7 @@ describe.skipIf(!url)('at the gateway', () => {
       async (t) => {
         const b = await arrive(t, 'river');
         expect((await b.read()).even).toBeUndefined();
+        expect((await b.read('/world/waiting')).status).toBe(404);
         expect(await make(b, 'Miên')).toMatchObject({ status: 409, said: [{ code: 'gate.arenaInvites' }] });
         expect(await make(b, 'Miên', { arena: undefined, invite: 'lantern' })).toMatchObject({ status: 200 });
         expect((await b.read()).arenaOnly).toBeUndefined();

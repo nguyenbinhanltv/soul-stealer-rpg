@@ -4,16 +4,18 @@ import { renderToStaticMarkup as html } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Lines } from '../../src/ui/arena/Board';
 import { Found } from '../../src/ui/arena/Pause';
+import { rankedOrder } from '../../src/ui/arena/Ranked';
 import { Result } from '../../src/ui/arena/Result';
 import { Coin } from '../../src/ui/lobby/Coin';
 import { WorldArena } from '../../src/ui/WorldArena';
+import type { Arms } from '../../src/ui/WorldRivals';
 import { flags } from '../../src/flags';
 import { speak, speakers } from '../../src/i18n';
 import { reader } from '../../src/ui/words';
 import { freshHero } from '../../src/world/build';
-import { features, unlock } from '../../src/world/journey';
+import { features, unlock, type Feature } from '../../src/world/journey';
 import type { Frame, Pose } from '../../src/world/protocol';
-import { titles, type BoardLine, type RankBoard, type Standing, type Verdict } from '../../src/world/ranks';
+import { stones, titles, type BoardLine, type RankBoard, type Standing, type Verdict } from '../../src/world/ranks';
 import { battleReceipt, corner, newRecord, type ArenaView, type DuelView, type Outcome } from '../../src/world/versus';
 
 // Asks the browser, which there is none of here.
@@ -23,10 +25,12 @@ beforeEach(() => void vi.useFakeTimers({ now, toFake: ['Date'] }));
 afterEach(() => void vi.useRealTimers());
 
 const nothing = () => {};
-function hero(name = 'An', more: { xp?: number; ranked?: boolean; verdict?: Verdict } = {}) {
+/** As it was while there was one ladder only. */
+const single = features.filter((f) => f !== 'arena_even' && f !== 'ranked_even');
+function hero(name = 'An', more: { xp?: number; flags?: readonly Feature[]; verdict?: Verdict } = {}) {
   const o = freshHero(name);
   Object.assign(o, { linked: true, xp: more.xp ?? 900, calling: 'sword' });
-  unlock(o, more.ranked === false ? features.filter((f) => f !== 'ranked') : [...features], 0);
+  unlock(o, [...(more.flags ?? features)], 0);
   o.journey!.record = newRecord();
   if (more.verdict)
     o.journey!.record.last.push({ id: 'm', opponent: { id: 'b', name: 'Liên' }, at: now, summary: '', ranked: more.verdict });
@@ -60,13 +64,13 @@ it('offers a match for the place beside the other one, and only where there is s
   expect(open).toContain('[Bảng hạng]');
   expect(open).toMatch(/\[Tìm trận ?\]/);
   // Whoever had it chosen gets the usual page back as soon as it is switched off.
-  const off = page({}, { hero: hero('An', { ranked: false }) });
+  const off = page({}, { hero: hero('An', { flags: single.filter((f) => f !== 'ranked') }) });
   expect(off).not.toMatch(/hạng/);
   expect(off).toMatch(/\[Tìm trận ?\]/);
 });
 
 it('says where somebody stands, what comes next and what the match counts for', () => {
-  const text = page({ standing: standing() });
+  const text = page({ standing: standing() }, { hero: hero('An', { flags: single }) });
   expect(text).toMatch(/Khe Suối Còn 68 điểm nữa là Dòng Sông/);
   expect(text).toMatch(/Điểm hạng 1\.032 Riêng Kiếm Sĩ 1\.016 Trận đấu hạng 7/);
   expect(text).toContain('[Tìm trận đấu hạng]');
@@ -76,7 +80,7 @@ it('says where somebody stands, what comes next and what the match counts for', 
   expect(text).toContain('Ai cũng thấy tên và điểm của bạn');
   expect(text).toContain('mọi người về lại 1.000 điểm');
   // One's own strength is all there is to it, so there is nothing to choose there.
-  expect(text).not.toContain('Cân bằng');
+  expect(text).not.toMatch(/Cân bằng|Thế Giới Mở|luồng/);
   const fresh = page({ standing: standing({ rating: 1000, played: 2, own: undefined, former: 1210, term: 2, ends: now + 864e5 }) });
   expect(fresh).toMatch(/Ngọn Thác, từ mùa trước Còn 3 trận tính điểm gấp đôi\. Đủ 5 trận thì bạn có danh hiệu\./);
   expect(fresh).toMatch(/Mùa 2, đến \d+ tháng 1/);
@@ -89,7 +93,11 @@ it('says why no search can begin, and takes no press for it', () => {
     expect(text).toContain('[off: Tìm trận đấu hạng]');
     return text;
   };
-  expect(why({}, { xp: 300 })).toContain('Cần 480 tu vi để đấu hạng. Bạn có 300.');
+  const short = 'Cần 480 tu vi để đấu hạng. Bạn có 300.';
+  expect(why({}, { xp: 300, flags: single })).toContain(short);
+  expect(why({}, { xp: 300, flags: single })).not.toContain(short + ' Trong lúc đó');
+  // Where the other ladder is open it takes them as they are.
+  expect(why({}, { xp: 300 })).toContain(short + ' Trong lúc đó bạn đấu hạng được ở luồng Cân bằng.');
   expect(why({})).toContain('Đang đọc điểm hạng của bạn');
   expect(why({ standing: standing({ until: now + 95_000 }) })).toContain('Tìm lại được sau 1:35');
   expect(why({ standing: standing({ term: null }) })).toContain('Chưa có mùa nào đang mở');
@@ -112,6 +120,76 @@ it('tells before the match that it counts and against which title, and what leav
   const text = page({ match, standing: standing({ costs: 10 }) }, { frame: frame({ duel }) });
   expect(text).toContain('Kiếm Sĩ, Ngọn Thác');
   expect(text).toContain('[Hủy trận]');
+});
+
+describe('the two ladders beside each other', () => {
+  const balanced = { blade: 'slash', even: true, level: 'used', ranked: true } as const;
+  const fair = standing({ rating: 1212, own: { seal: { rating: 1100, played: 2 } } });
+  it('puts the choice of the ladder first, with how many look on each', () => {
+    const text = page({ standing: standing(), waiting: { even: 1, fair: 2 } }, { arms: { ...balanced, ranked: undefined } });
+    expect(text).toMatch(/\[Cân bằng 3 người đang tìm ?\] \[Thế Giới Mở\].*\[Đấu thường\] \[Đấu hạng\]/);
+    // What both fight with has been settled by it.
+    expect(text).toContain('[Tập với máy]');
+    expect(text).not.toContain('Lực chiến');
+    expect(text).not.toContain('[Theo nhân vật]');
+    expect(page({ standing: standing() }, { arms: { ...balanced, even: false, ranked: undefined } })).toContain('Lực chiến');
+  });
+  it('says on the one with equal numbers where he stands there, by the class he takes', () => {
+    const text = page({ standing: standing(), fair }, { arms: { ...balanced, calling: 'seal' }, hero: hero('An', { xp: 0 }) });
+    expect(text).toMatch(/Vách Đá Còn 138 điểm nữa là Dãy Núi/);
+    expect(text).toMatch(/Điểm hạng 1\.212 Riêng Trận sư 1\.100/);
+    // No cultivation is asked for.
+    expect(text).toContain('[Tìm trận đấu hạng]');
+    expect(text).not.toContain('480');
+    expect(text).toContain('Cả hai dùng chỉ số chuẩn của lớp');
+    expect(text).toContain('chưa đủ 5 trận ở luồng này thì thắng hay thua đều chỉ tính một nửa');
+    expect(text).toContain('Rời trận ở luồng này thì luồng kia cũng phải chờ.');
+    expect(page({ standing: standing() }, { arms: balanced })).toContain('Đang đọc điểm hạng của bạn');
+  });
+  it('offers both ladders at once only to somebody who could look on either', () => {
+    const view = { standing: standing(), fair };
+    expect(page(view, { arms: balanced })).toContain('[Luồng này] [Cả hai luồng]');
+    expect(page(view, { arms: balanced })).not.toContain('Ai chỉ nhận một luồng');
+    const own = { ...balanced, even: false, both: true };
+    expect(page(view, { arms: own })).toMatch(/Ai chỉ nhận một luồng thì trận theo luồng đó\..*Nếu là trận cân bằng, bạn là Kiếm Sĩ\./);
+    for (const [more, other] of [
+      [view, { hero: hero('An', { xp: 300 }) }],
+      [view, { hero: hero('An', { flags: features.filter((f) => f !== 'ranked') }) }],
+      [{ fair }, {}],
+      [{ fair, standing: standing({ until: now + 9e4 }) }, {}],
+    ] as const)
+      expect(page(more, { arms: balanced, ...other })).not.toContain('Cả hai luồng');
+  });
+  it('sends what has been chosen, and names a class only where the numbers can be equal', () => {
+    const order = (of: Feature[] | readonly Feature[], arms: Partial<Arms>) => rankedOrder(hero('An', { flags: of }), { blade: 'slash', even: false, ...arms }, ':desk');
+    expect(order(features, {})).toBe('vs:open:slash:ranked:desk');
+    expect(order(features, { calling: 'fist' })).toBe('vs:open:slash:ranked:desk');
+    expect(order(features, { calling: 'fist', even: true })).toBe('vs:open:slash:fair:fist:desk');
+    expect(order(features, { calling: 'fist', both: true })).toBe('vs:open:slash:ranked:fist:both:desk');
+    expect(order(features, { even: true, both: true })).toBe('vs:open:slash:fair:sword:both:desk');
+    // With one ladder there are no two to take.
+    expect(order(single, { calling: 'fist', both: true })).toBe('vs:open:slash:ranked:desk');
+  });
+  it('counts during the search who looks for the same, and promises nobody who will not come', () => {
+    const look = (more: object, waiting = { ranked: 1, fair: 4 }) => page({ standing: standing(), fair, others: 9, waiting, search: { since: 0, might: 1000, reach: 5, ranked: true, ...more } });
+    const even = look({ even: true, calling: 'fist' });
+    expect(even).toContain('4 người khác đang tìm');
+    expect(even).not.toMatch(/đấu bóng|1:00/i);
+    expect(even).toContain('[Tập với máy]');
+    expect(look({})).toMatch(/1:00 đấu bóng 1 người khác đang tìm/);
+    expect(look({ both: true, calling: 'fist' })).toContain('Đang tìm: 1 ở Thế Giới Mở, 4 ở Cân bằng');
+  });
+  it('speaks of the right ladder before, during and after a match', () => {
+    const duel = { id: 'm', count: 4, round: 1, side: 0, blade: 'slash', score: [0, 0] } as unknown as DuelView,
+      match = { id: 'm', ranked: true as const, even: true as const, sides: sides(), rounds: [], set: 0 };
+    expect(read(h(Found, { match, duel, me: 'a' }))).toContain('Đấu hạng cân bằng. Tự bắt đầu, không cần bấm.');
+    const verdict = { from: 1190, to: 1206, ash: 20 },
+      view = { peers: [], rooms: { on: 0, limit: 2 }, standing: standing() };
+    const told = (more: Partial<ArenaView>) => after(verdict, undefined, { last: { ...last(), even: true }, view: { ...view, ...more } });
+    expect(told({ fair: standing({ rating: 1206 }) })).toMatch(/Võ Đài, đấu hạng cân bằng.*Danh hiệu của bạn: Vách Đá\./);
+    // Where he stands on the other ladder says nothing about the next match on this one.
+    expect(told({})).toContain('[off: Tìm trận khác]');
+  });
 });
 
 const round = { winner: 0, score: [100, 40], duration: 62, sets: [0, 0], blades: ['slash', 'slash'], might: [1000, 1000] } satisfies Outcome['rounds'][number];
@@ -188,7 +266,7 @@ describe('in English', () => {
 it('gives the reason on the own page when a match has not counted', () => {
   const why = (reason: Verdict['why']) => after({ why: reason, from: 1010, to: 1010 });
   expect(why('often')).toContain('Điểm hạng của bạn giữ nguyên. Hai người đã đấu hạng đủ 3 trận trong 24 giờ.');
-  expect(why('same')).toContain('Hai nhân vật do cùng một người chơi.');
+  expect(why('same')).toContain('Hai nhân vật từng chơi trong cùng một trình duyệt.');
   expect(why('unlinked')).toContain('Một trong hai người không còn tài khoản.');
   expect(why('closed')).toContain('Mùa đã kết thúc.');
 });
@@ -225,8 +303,9 @@ it('lists a page of a board with the own line below it, and leads to the pages a
 });
 
 it('draws more around the portrait the higher the title is, and nothing without one', () => {
-  const drawn = titles.map(({ id }) => html(h(Coin, { title: id })).length);
+  const drawn = titles.map(({ id }) => html(h(Coin, { title: id })).length),
+    cut = stones.map(({ id }) => html(h(Coin, { title: id })).length);
   expect(html(h(Coin, {}))).not.toContain('laurel');
-  expect(drawn).toEqual([...drawn].sort((a, b) => a - b));
+  for (const lengths of [drawn, cut]) expect(lengths).toEqual([...new Set(lengths)].sort((a, b) => a - b));
   expect(new Set(drawn).size).toBe(titles.length);
 });

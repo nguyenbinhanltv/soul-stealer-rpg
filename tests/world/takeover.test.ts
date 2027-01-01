@@ -411,8 +411,9 @@ it.skipIf(!url)('gives the cookie as long a life as the session that a visit ren
     await a.signIn('river');
     await b.signIn('brook', fighter);
     await guest.post({ ...fighter, name: 'Vân' });
+    // The number of the browser has a life of its own (oneBrowser.test.ts).
     const cookie = async (x: Browser) =>
-      (await fetch(t.api + '/world/session', { headers: { cookie: x.cookie } })).headers.getSetCookie().join();
+      (await fetch(t.api + '/world/session', { headers: { cookie: x.cookie } })).headers.getSetCookie().filter((c) => !c.startsWith('hk_browser=')).join();
     for (const x of [a, b]) expect(await cookie(x)).toBe('');
     for (const table of ['world_device', 'world_account_device'])
       await pg.query(`UPDATE ${table} SET seen=now()-interval '2 hours'`);

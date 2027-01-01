@@ -61,6 +61,7 @@ export const features = [
   'tower_gate',
   'ranked',
   'arena_even',
+  'ranked_even',
 ] as const;
 export type Feature = (typeof features)[number];
 /** 'arts' alone is all three of its parts, and one of the parts brings 'arts' with it. */
@@ -135,6 +136,11 @@ export function levelled(h: Hero, calling: Calling = callingOf(h)): Hero {
   unlock(own, h.journey?.active ? h.journey.features : [], 0);
   return own;
 }
+/** Whether somebody chooses a class for each match with equal numbers. Nothing that they have made of themselves goes in there,
+ * so it need not be the one they are of. */
+export const picksClass = (h: Hero) => enabled(h, 'arena_even') && enabled(h, 'classes');
+/** As whom somebody fights with equal numbers, if they have asked for that one. */
+export const classFor = (h: Hero, asked?: Calling): Calling => (picksClass(h) && asked) || callingOf(h);
 /** How many sets somebody has to choose from between two rounds. */
 export const setsIn = (h: Hero, even?: boolean) => (even && enabled(h, 'arena_even') ? 1 : presetCount(h));
 /** The owning region supplies terrain and the trial switch at command time. */
