@@ -78,7 +78,7 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | rival | 9 | 8.5 | 8.5 | 9 | 8.5 | 7.3 | **8.7** | Lining of the coat still a little pale from one side; swarm and art not judged yet |
 | dragon | 8.5 | 8.5 | 8.5 | 9 | 8 | 7.9 | **8.5** | The coil closes with little more than a ring; mane from behind is a few slabs |
 | giant | 9 | 8.5 | 8 | 8.5 | 7.5 | 8.3 | 8.3 | Dust of the sweep thin |
-| fox | 8.5 | 8 | 8.6 | 8.7 | 8 | 7.8 | 8.4 | Rump bare under the tails; the leap itself is stiff |
+| fox | 8.7 | 8.7 | 8.6 | 8.8 | 8 | 7.8 | **8.6** | Nine simulated tails cost more than any other foe; lash and fires keep their old clips |
 | paper mill: marten, brush, painter | 9 | 8.6 | 8.7 | 9 | 9 | 7.9 | **8.9** | The brush of the painter still passes through the sleeve at the lowest point |
 | kiln: fan, beetle, potter | 9 | 8.5 | 8.8 | 9 | 9 | 7.9 | **8.9** | The fan bearer is small beside the flames |
 | theatre: buffalo, jester, master | 9 | 8.5 | 8.6 | 9 | 9 | 7.8 | **8.8** | The puppets on the master's poles do not swing |
@@ -88,12 +88,11 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 
 Lords and frequent foes first, then the lowest score.
 
-1. fox: the leap, and the rump under the tails
-2. brute: ring and cracks of its own
-3. warden: barrage, leap, summon in the second phase
-4. rival: swarm and art
-5. dragon: the coil
-6. giant: dust of the sweep, and what it costs
+1. brute: ring and cracks of its own
+2. warden: barrage, leap, summon in the second phase
+3. rival: swarm and art
+4. dragon: the coil
+5. giant: dust of the sweep, and what it costs
 
 ## Notes for whoever goes on
 
@@ -395,3 +394,19 @@ Lords and frequent foes first, then the lowest score.
 **Numbers.** At most 102 draw calls and 163 programs on high (as before), 59 and 160 on low; 194 and 130 MB on the card. Triangles of the models the same, two more joints in each of five roles. Packs +0.8 kB, +0.4 kB and +0.5 kB. No object is made per frame.
 
 **Not seen.** Jester, fan, potter and the marten have no elite of their own. Frame time was not measured in this round; it is due before the release after round 20.
+
+### 19 · fox: the leap, and the fur under her tails (animation, model)
+
+**Weakness.** She flew like a board. From the crouch to the landing her spine hardly moved, the tails stood up while she climbed, and nothing gave way when she came down. From behind, two bare haunches stood under nine brushes.
+
+**Research.** A fox that hunts mice under the snow leaves the ground as steep as a wave, folds in the air with all four paws under her, turns nose down at the top and lands on her forepaws, and her hind feet come last. Three shapes of the spine say it all: hollow, arched, hollow again. Tails have no will of their own in the air: they lie where the body has just been, down behind while she climbs and up over her while she dives.
+
+**What changed.** *Animation:* `pounce_windup`, `pounce` and `recover` have new poses in the same seconds: hind feet under her, a steep start, an arch at the top, a dive, and a landing that gives way by 12 cm. *Tails:* they follow the path of the leap (behind `savage`), open over her before she lands, and come down in the same moment as the strokes of round 12. The shadows of the maze leap alike. *Model:* twenty locks in three rows fall from the roots of the tails.
+
+**Files.** `scripts/blender/models/fox.py`, `public/assets/{fox.glb,manifest.json}`, `src/render/actors/fox.ts`, and the records for the desktop build (`docs/ue5/*`, `scripts/ue5/native/bind.check.mjs`, `tests/ue5-assets.test.mjs`).
+
+**Seen.** The leap from 4 ticks before it to 40 after it, from the camera of the fight and from close by, in spring high and winter low, all her attacks in the second phase in autumn, her body from six sides, her falls.
+
+**Numbers.** 22,996 triangles (22,756 before, 23,000 allowed), 3 draw calls, 68 bones, file +10 kB. Draw calls and programs of the scene unchanged. Frame time is measured after round 20.
+
+**Not seen.** A shadow in the maze at the moment of its leap from close by.

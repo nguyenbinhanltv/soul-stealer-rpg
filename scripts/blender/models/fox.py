@@ -328,6 +328,12 @@ def add_fur(geo, coat_of):
             lock((side * 0.25, 0.46 - 0.030 * k, 0.92 - 0.060 * k), (side * 0.20, 0.55, -0.85), 0.17 - 0.010 * k, 0.024, lies=True)
         for k in range(4):
             lock((side * 0.155, -0.26 - 0.012 * k, 0.66 - 0.055 * k), (side * 0.05, 0.6, -0.9), 0.10 - 0.010 * k, 0.019)
+    # Behind, under the tails, her coat falls in three rows from their roots to the hocks, each over the next.
+    for row, count in enumerate((4, 3, 3)):
+        for side in (-1, 1):
+            for k in range(count):
+                u = (k + 0.5 + 0.5 * (row % 2)) / count
+                lock((side * 0.245 * u, 0.80 - 0.20 * u * u - 0.03 * row, 1.05 - 0.115 * row - 0.05 * u), (side * (0.10 + 0.16 * u), 0.42, -1), 0.21 - 0.018 * row, 0.033, lies=True)
     for k in range(14):
         lock((0.055 * (-1) ** k, -0.60 + 0.085 * k, 1.36), (0.16 * (-1) ** k, 1, -0.12), 0.19, 0.019)
 
@@ -515,34 +521,42 @@ def animate(arm):
            for k in range(10)),
          loop=True)
 
-    # Down in front, up behind, and a moment in which only her haunches move.
+    # She springs as a fox does on a mouse: up as steep as a wave, over in an arch, and down head first.
+    # Down in front, up behind, and a moment in which only her haunches move. Then her hind feet come in under her.
     low = dict(at=(0, 0.10, -0.30), body=(13, 0, 0), chest=(4, 0, 0), hips=(-6, 0, 0), neck=(12, 0, 0), head=(-18, 0, 0), ears=34,
                feet=feet(fore=(0.05, -0.20, 0, -34), hind=(0.03, 0.04, 0, 0)))
+    coiled = dict(at=(0, 0.26, -0.40), body=(3, 0, 0), chest=(16, 0, 0), hips=(-20, 0, 0), neck=(4, 0, 0), head=(-20, 0, 0), jaw=24, ears=48,
+                  feet=feet(fore=(0.05, -0.16, 0, -30), hind=(0.04, -0.20, 0, -16)))
     clip("pounce_windup", 0.74,
          (0.0, REST),
          (0.12, dict(at=(0, 0.02, -0.10), body=(6, 0, 0), neck=(8, 0, 0), head=(-8, 0, 0), ears=18)),
          (0.32, low),
          (0.42, {**low, "at": (0.022, 0.11, -0.31), "hips": (-6, 5, 6)}),
          (0.52, {**low, "at": (-0.022, 0.12, -0.315), "hips": (-6, -5, -6), "jaw": 8}),
-         (0.62, {**low, "at": (0.018, 0.14, -0.33), "hips": (-6, 4, 5), "jaw": 14}),
-         (0.74, {**low, "at": (0, 0.20, -0.36), "body": (8, 0, 0), "jaw": 24, "ears": 48}))
-    # The simulation lifts her. She stretches, comes down on her forepaws, and draws the others in.
+         (0.60, {**low, "at": (0.018, 0.14, -0.33), "hips": (-6, 4, 5), "jaw": 14}),
+         (0.74, coiled))
+    # The simulation lifts her. She comes down on her forepaws, and the others follow after that.
+    dives = dict(at=(0, -0.08, -0.32), body=(27, 0, 0), chest=(8, 0, 0), hips=(12, 0, 0), neck=(2, 0, 0), head=(-26, 0, 0), jaw=12, ears=40,
+                 feet=feet(fore=(0.06, -0.26, 0, -34), hind=(0.03, 0.12, 0.40, 54)))
     clip("pounce", 0.42,
-         (0.0, {**low, "at": (0, 0.20, -0.36), "body": (8, 0, 0), "jaw": 24, "ears": 48}),
-         (0.05, dict(at=(0, -0.10, 0.04), body=(-22, 0, 0), chest=(-6, 0, 0), hips=(10, 0, 0), neck=(10, 0, 0), head=(6, 0, 0), jaw=30, ears=52,
-                     feet=feet(fore=(0, -0.30, 0.42, 40), hind=(0, 0.42, -0.06, 48)))),
-         (0.18, dict(at=(0, -0.06, 0.10), body=(-4, 0, 0), chest=(-10, 0, 0), hips=(14, 0, 0), neck=(4, 0, 0), head=(4, 0, 0), jaw=32, ears=52,
-                     feet=feet(fore=(-0.02, -0.52, 0.52, 10), hind=(0, 0.62, 0.40, 70)))),
-         (0.31, dict(at=(0, 0, 0.06), body=(20, 0, 0), chest=(-4, 0, 0), hips=(4, 0, 0), neck=(-8, 0, 0), head=(-6, 0, 0), jaw=26, ears=40,
-                     feet=feet(fore=(0.02, -0.30, 0.16, -6), hind=(0.02, 0.30, 0.44, 66)))),
-         (0.42, dict(at=(0, -0.02, -0.34), body=(16, 0, 0), chest=(6, 0, 0), hips=(-12, 0, 0), neck=(4, 0, 0), head=(-14, 0, 0), jaw=8, ears=26,
-                     feet=feet(fore=(0.05, -0.22, 0, -30), hind=(0.04, -0.20, 0, -12)))))
+         (0.0, coiled),
+         (0.05, dict(at=(0, -0.16, 0.10), body=(-36, 0, 0), chest=(-16, 0, 0), hips=(16, 0, 0), neck=(20, 0, 0), head=(12, 0, 0), jaw=32, ears=52,
+                     feet=feet(fore=(0, -0.30, 0.62, 50), hind=(0, 0.52, -0.08, 60)))),
+         (0.11, dict(at=(0, -0.08, 0.16), body=(-22, 0, 0), chest=(6, 0, 0), hips=(6, 0, 0), neck=(20, 0, 0), head=(6, 0, 0), jaw=26, ears=52,
+                     feet=feet(fore=(-0.02, -0.14, 0.62, 76), hind=(-0.01, 0.34, 0.26, 72)))),
+         (0.20, dict(at=(0, 0, 0.18), body=(8, 0, 0), chest=(24, 0, 0), hips=(-28, 0, 0), neck=(16, 0, 0), head=(-6, 0, 0), jaw=20, ears=46,
+                     feet=feet(fore=(-0.03, 0.0, 0.46, 74), hind=(-0.02, -0.12, 0.48, 50)))),
+         (0.31, dict(at=(0, -0.04, 0.10), body=(40, 0, 0), chest=(-6, 0, 0), hips=(14, 0, 0), neck=(-16, 0, 0), head=(-26, 0, 0), jaw=36, ears=44,
+                     feet=feet(fore=(0.01, -0.36, 0.06, -20), hind=(0.02, 0.44, 0.84, 84)))),
+         (0.42, dives))
     landed = dict(at=(0, -0.02, -0.34), body=(16, 0, 0), chest=(6, 0, 0), hips=(-12, 0, 0), neck=(4, 0, 0), head=(-14, 0, 0), jaw=8, ears=26,
                   feet=feet(fore=(0.05, -0.22, 0, -30), hind=(0.04, -0.20, 0, -12)))
     clip("recover", 0.8,
-         (0.0, landed),
-         (0.18, {**landed, "at": (0, 0.02, -0.30), "neck": (14, 0, 0), "head": (-10, 0, 0), "jaw": 18}),
-         (0.40, dict(at=(0, 0.02, -0.18), body=(6, 0, 0), neck=(12, 0, 0), head=(-6, 0, 0), jaw=16, ears=18, feet=feet(fore=(0.02, -0.08, 0, -8), hind=(0.02, -0.10, 0, -4)))),
+         (0.0, dives),
+         (0.08, dict(at=(0, -0.02, -0.44), body=(7, 0, 0), chest=(12, 0, 0), hips=(-18, 0, 0), neck=(10, 0, 0), head=(-24, 0, 0), jaw=6, ears=30,
+                     feet=feet(fore=(0.08, -0.24, 0, -38), hind=(0.06, -0.22, 0, -18)))),
+         (0.22, {**landed, "at": (0, 0.03, -0.36), "neck": (14, 0, 0), "head": (-12, 0, 0), "jaw": 18}),
+         (0.42, dict(at=(0, 0.02, -0.18), body=(6, 0, 0), neck=(12, 0, 0), head=(-6, 0, 0), jaw=16, ears=18, feet=feet(fore=(0.02, -0.08, 0, -8), hind=(0.02, -0.10, 0, -4)))),
          (0.62, dict(at=(0, 0, 0.012), body=(-2, 0, 0), neck=(-4, 0, 0), head=(2, 0, 0), jaw=4)),
          (0.80, REST))
 

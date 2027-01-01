@@ -8,7 +8,7 @@ crane,crane.glb,233092,4860,4,14,4,0,NODE_SKINNED_MESH_NON_ROOT,/nodes/14,crane_
 diorama,diorama.glb,2726408,84197,9,0,0,0,,,,,,7e01926a3c41033e6c17fafc02c93207a98bcac2b306b1b0925881ff316d3658
 dragon,dragon.glb,538868,13236,3,48,0,0,NODE_SKINNED_MESH_NON_ROOT,/nodes/48,dragon_rig,Không khai báo,0,58e9753a078468760c865d22fc5eb265fb445407adeec76bb94175ad36d5a647
 ferry,ferry.glb,622448,18561,12,0,0,0,,,,,,0f5ec9e2be06b33e0aad3f64b3eeacc8b6b2b5bab70fe0d874f7cce25c95506b
-fox,fox.glb,1280872,22756,3,68,17,0,NODE_SKINNED_MESH_NON_ROOT,/nodes/68,fox_rig,Không khai báo,0,fd310b2eabec3dabfcdb2ba3d67353d9dcdb79bc2f3cc55c2f74cb814087de1a
+fox,fox.glb,1291012,22996,3,68,17,0,NODE_SKINNED_MESH_NON_ROOT,/nodes/68,fox_rig,Không khai báo,0,fbc75b919cd7d010b6c48252b4ad4207b8da273462f0b8331f4cccbbaed2caab
 gate,gate.glb,728140,17920,6,8,0,0,NODE_SKINNED_MESH_NON_ROOT,/nodes/8,gate_rig,Không khai báo,0,d83c357d7e030c5144c5cd02a5b9d4e92489afcba3ff2c8d69bcb4d88ef4daa5
 giant,giant.glb,771588,25108,10,76,0,0,NODE_SKINNED_MESH_NON_ROOT,/nodes/77,giant_rig,Không khai báo,0,b61868c1592dfa093048f01d2d65b2c15615f5bcdd96990875d24ef928b47845
 grove,grove.glb,94664,2547,2,0,0,0,,,,,,0292e481fd1695e8d0ec000ed7d9ccff872fd8b3d7fdd770cafb9253668d19d1

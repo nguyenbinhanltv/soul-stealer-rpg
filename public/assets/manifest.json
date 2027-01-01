@@ -974,10 +974,10 @@
     },
     "fox": {
       "file": "fox.glb",
-      "bytes": 1280872,
-      "sha256": "fd310b2eabec3dabfcdb2ba3d67353d9dcdb79bc2f3cc55c2f74cb814087de1a",
-      "triangles": 22756,
-      "vertices": 17501,
+      "bytes": 1291012,
+      "sha256": "fbc75b919cd7d010b6c48252b4ad4207b8da273462f0b8331f4cccbbaed2caab",
+      "triangles": 22996,
+      "vertices": 17741,
       "drawCalls": 3,
       "bounds": {
         "min": [
