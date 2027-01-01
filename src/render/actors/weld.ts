@@ -17,11 +17,15 @@ const STORMY = 0.5;
 const HAIRY = 0.2;
 const HAIR_OF = 'M_Cloth';
 const HAIR_TONE = 0.06;
-/** Skin with warts: `rims.hide` is its rim light. */
+/** Skin with warts: `rims.hide` is its rim light. Flesh and whatever else it holds lies so far off that no pixel between the two is taken for hair. */
 const HIDE = 0.35;
-const HIDE_OF = 'M_Skin';
-/** An eye that glows. The model is painted with the place on the iris there, which takes the room of roughness and metal. */
+const FLESH = 0.45;
+/** Skin with scales wherever it is more blue than red: `rims.scales` is its rim light. */
+const SCALES = 0.65;
+const SKIN = 'M_Skin';
+/** An eye that glows. The model is painted with the place on the iris there, which takes the room of roughness and metal. And a pearl with fire in it. */
 const EYE = 0.9;
+const PEARL = 0.8;
 
 export type Part = Mesh<BufferGeometry, MeshStandardMaterial>;
 
@@ -91,8 +95,9 @@ export function weld(parts: readonly Part[], rims: Rims, skeleton?: Skeleton, me
       surface.set(kind, to * 4);
       if (rims.hair !== undefined && material.name === HAIR_OF && color[to * 3] + color[to * 3 + 1] + color[to * 3 + 2] < 3 * HAIR_TONE) surface.set([Math.round((rims.hair / RIM) * 255), Math.round(HAIRY * 255)], to * 4 + 2);
       // Flesh, the red cord and the black of the eyes have none.
-      if (rims.hide !== undefined && material.name === HIDE_OF && color[to * 3] < 3 * color[to * 3 + 1] && color[to * 3] > 0.003) surface.set([Math.round((rims.hide / RIM) * 255), Math.round(HIDE * 255)], to * 4 + 2);
-      if (rims.hide !== undefined && glows && paint && paint.getZ(i) < 0.5) surface.set([Math.round(paint.getX(i) * 255), Math.round(paint.getY(i) * 255), 0, Math.round(EYE * 255)], to * 4);
+      if (rims.hide !== undefined && material.name === SKIN) surface.set([Math.round((rims.hide / RIM) * 255), Math.round((color[to * 3] < 3 * color[to * 3 + 1] && color[to * 3] > 0.003 ? HIDE : FLESH) * 255)], to * 4 + 2);
+      if (rims.scales !== undefined && material.name === SKIN) surface.set([Math.round((rims.scales / RIM) * 255), Math.round(SCALES * 255)], to * 4 + 2);
+      if ((rims.hide ?? rims.scales) !== undefined && glows && paint && paint.getZ(i) < 0.5) surface.set([Math.round(paint.getX(i) * 255), Math.round(paint.getY(i) * 255), 0, Math.round((paint.getZ(i) > 0.1 ? PEARL : EYE) * 255)], to * 4);
       if (pieces) piece[to] = pieces.getX(i);
       for (let k = 0; skeleton && k < JOINTS; k++) {
         skinIndex[to * JOINTS + k] = skinned ? joints.getComponent(i, k) : k === 0 ? carrier : 0;
@@ -134,6 +139,12 @@ const EMBERS = /* glsl */ `{
     float eyeVein = smoothstep(0.34, 0.66, textureLod(uNoise, vec2(eyeTurn * 5.0, eyeOut * 0.22), 0.0).r);
     float eyeNear = 1.0 - smoothstep(0.9, 2.3, length(eyeAt / vec2(0.6, 0.19)));
     totalEmissiveRadiance = mix(fire * (0.16 + 0.95 * eyeVein), fire.r * vec3(1.0, 0.62, 0.16) * (0.75 + 0.5 * eyeVein), eyeNear) * (1.0 - smoothstep(0.74, 0.95, eyeOut));
+  } else if (abs(vSurface.w - ${PEARL.toFixed(1)}) < 0.04) {
+    vec2 pearlAt = vec2(vRest.x + 0.6 * vRest.z, vRest.y) * 1.5;
+    float pearlBend = textureLod(uNoise, pearlAt * 0.6 - uTime * vec2(0.03, 0.05), 0.0).r;
+    float pearlFire = textureLod(uNoise, pearlAt + pearlBend * 0.55 + uTime * vec2(0.02, -0.07), 0.0).r;
+    float pearlVein = 1.0 - smoothstep(0.0, 0.07, abs(pearlFire - 0.52));
+    totalEmissiveRadiance = fire * (0.12 + 0.9 * smoothstep(0.42, 0.68, pearlFire)) * (0.35 + 0.65 * heart) + fire.r * vec3(1.0, 0.6, 0.2) * (0.7 * pearlVein * heart);
   }
 }`;
 
@@ -229,6 +240,21 @@ if (abs(vSurface.w - ${HIDE.toFixed(2)}) < 0.05) {
   float hideRing = smoothstep(0.485, 0.53, hidePatch) * hideTop - hideSpot;
   diffuseColor.rgb *= (0.4 + 0.75 * min(1.0, hideHeight)) * (1.0 - 0.62 * hideSpot + 0.55 * hideRing);
   roughnessFactor = mix(0.8, 0.36, min(1.0, hideHeight));
+}
+if (abs(vSurface.w - ${SCALES.toFixed(2)}) < 0.05) {
+  // Rows from the nose to the tail, each half a scale aside from the last, and every scale lies over the one behind it.
+  vec2 scaleAt = vec2(-vRest.z * 11.0, atan(vRest.x, vRest.y - 0.05) * 3.8197);
+  float scaleRow = floor(scaleAt.x);
+  float scaleAhead = length(vec2(scaleAt.x - scaleRow, fract(scaleAt.y + 0.5 * mod(scaleRow, 2.0)) - 0.5));
+  float scaleNext = length(vec2(scaleAt.x - scaleRow - 1.0, fract(scaleAt.y + 0.5 * mod(scaleRow + 1.0, 2.0)) - 0.5));
+  bool scaleTop = scaleAhead < 0.7;
+  float scaleOut = (scaleTop ? scaleAhead : scaleNext) / 0.7;
+  // The one in front throws its shadow on the next, and its own rim is worn bright.
+  float scaleShade = scaleTop ? 1.0 : smoothstep(0.7, 0.86, scaleAhead);
+  float scaleThere = smoothstep(1.02, 1.3, diffuseColor.b / max(diffuseColor.r, 0.001)) * (1.0 - smoothstep(0.3, 0.8, fwidth(vRest.z) * 11.0)) * (1.0 - smoothstep(1.38, 1.52, vRest.z));
+  hideHeight = 0.02 + 0.6 * scaleThere * scaleShade * (1.0 - 0.75 * scaleOut * scaleOut);
+  diffuseColor.rgb *= mix(1.0, (0.3 + 0.7 * scaleShade) * (0.7 + 0.5 * scaleOut + 0.9 * smoothstep(0.72, 0.9, scaleOut) * (1.0 - smoothstep(0.93, 1.0, scaleOut))), scaleThere);
+  roughnessFactor = mix(roughnessFactor, 0.34, scaleThere * scaleShade);
 }`;
 const PEBBLES = /* glsl */ `if (hideHeight > 0.0) {
   vec3 hideX = dFdx(vViewPosition), hideY = dFdy(vViewPosition);

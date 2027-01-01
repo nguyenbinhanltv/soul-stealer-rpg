@@ -76,7 +76,7 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | elites | – | – | – | – | – | – | – | Not judged yet |
 | warden | 8.5 | 9 | 8.5 | 8.5 | 8.5 | 7.8 | **8.6** | Cleave done; barrage, leap and summon not looked at in the second phase |
 | rival | 9 | 8.5 | 8.5 | 9 | 8.5 | 7.3 | **8.7** | Lining of the coat still a little pale from one side; swarm and art not judged yet |
-| dragon | 7.5 | 8 | 7 | 8.5 | 8.5 | 7.9 | 7.9 | Bite without a mark, mane of flat slabs |
+| dragon | 8.5 | 8.5 | 8.5 | 9 | 8 | 7.9 | **8.5** | The coil closes with little more than a ring; mane from behind is a few slabs |
 | giant | 9 | 8.5 | 8 | 8.5 | 7.5 | 8.3 | 8.3 | Dust of the sweep thin |
 | fox | 8.5 | 8 | 8 | 8.5 | 8 | 7.8 | 8.2 | Pounce and lash leave light but no furrow; rump bare under the tails |
 | workshop foes and lords | 9 | – | – | – | – | – | – | Portraits seen, blows not judged yet |
@@ -85,14 +85,14 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 
 Lords and frequent foes first, then the lowest score.
 
-1. dragon: bite
+1. kasa: trace of the rush
 2. fox, toad: marks of the pounce and the lash
-3. kasa: trace of the rush
-4. gate: wind
-5. elites: judge, then the weakest
-6. workshop foes: judge, then the weakest
-7. warden: barrage, leap, summon in the second phase
-8. rival: swarm and art
+3. gate: wind
+4. elites: judge, then the weakest
+5. workshop foes: judge, then the weakest
+6. warden: barrage, leap, summon in the second phase
+7. rival: swarm and art
+8. dragon: the coil
 9. giant, brute, spider: the last tenths
 
 ## Notes for whoever goes on
@@ -232,3 +232,19 @@ Lords and frequent foes first, then the lowest score.
 **Numbers.** 9,403 → 9,268 triangles, 3 draws; autumn at high: twelve toads 127 (130) calls as before the loop, 156 programs, 184.1 MB against 182.3; P50 13.5 ms against 12.0 with 10.9 against 10.0 for the empty arena, other sessions working, so a few tenths of a millisecond at most are its own. No growth over six climbs.
 
 **Seen in** spring high, autumn high (rise, stagger, death in halves, twelve at once), winter low. The model is in the Open World as well; its tests passed, it was not looked at there. Not seen: summer, a real phone.
+
+### 9 · dragon, bite and head (effect, material)
+
+**Weakness.** Its commonest blow, the bite, showed eight drops of ink at the start and nothing where the jaws meet. The head was smooth beside a body full of scales, eyes and pearl two flat orange discs.
+
+**Research.** A bite seen from above is two curves that close: the same arcs as for claws, mirrored, each tilted up at its outer end, around the hinge of the jaw and not around the foe. The moment has to come from the clock of the beast (share of its blow at which the view shuts the jaws), not from a delay after the event, or hit-stop and slow time part them. For the scales: rows along the axis of the head, each half a scale aside, and per pixel only two candidates, of which the one nearer the nose lies on top; its shadow on the next one and a worn bright rim give the depth. They fade where a scale is smaller than two pixels.
+
+**Change.** Bite: star on the fangs (as before), two brush strokes and two rows of teeth that close in 0.08 s, ink thrown to both sides, a crown of water and one ring where they met, then water that runs out between the teeth while it lifts its head. Head: scales, iris with a slit, fire that turns inside the pearl; the roots of the mane are ink and no longer blue.
+
+**Files.** `src/render/vfx/dragon.ts`, `src/render/actors/{weld,index}.ts`, `scripts/blender/models/dragon.py`, `public/assets/{dragon.glb,manifest.json}`, the record for the desktop build. Behind `savage`, in the Tower only: the dragon of the Open World is drawn as before.
+
+**Scores of the layer.** S 8 → 9, A 7 → 8.5, V 7 → 8.5, I 9 → 9, P 8 → 8; average 7.8 → **8.6**.
+
+**Numbers.** 13,236 triangles and 3 draws as before; 156 programs; 179.0 MB high, 118.8 MB low without growth over six climbs; mixed scene 150 (153) calls against 149 (152). P50 11.5 ms empty, 17.2 ms with the dragon, measured while the tests ran and worth little.
+
+**Seen in** spring high, autumn low, all four blows. Not seen: winter (the pond is open for it there too), summer, a real phone.

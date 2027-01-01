@@ -555,7 +555,7 @@
     "dragon": {
       "file": "dragon.glb",
       "bytes": 538868,
-      "sha256": "b8cfa484eadca7210e6042110e549f88389604e4bedea5a991d71385c105dabb",
+      "sha256": "58e9753a078468760c865d22fc5eb265fb445407adeec76bb94175ad36d5a647",
       "triangles": 13236,
       "vertices": 13899,
       "drawCalls": 3,
