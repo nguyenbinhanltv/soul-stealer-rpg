@@ -73,3 +73,6 @@ export function worthOf(state: Shown, blessing: BlessingId, level: number): Wort
 /** What he has of it, for the page on which he reads up on himself. His health stands there anyway. */
 export const heldOf = (state: Shown, blessing: BlessingId): Worth[] =>
   amounts(state, blessing, state.blessings[blessing]).flatMap(([what, unit, will]) => (what === 'health' || (unit === 'times' && will < 2) ? [] : [{ what, unit, was: null, will }]));
+
+/** What his fervor does for his blows just now, as shares of what they are without it. */
+export const heatOf = (fervor: number) => ({ damage: fervor * SOUL.damage, speed: fervor * SOUL.attackSpeed });

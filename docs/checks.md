@@ -403,6 +403,14 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 | In the real page, for each calling and in both languages: three levels of two blessings are taken, each does what its label has said, and his page says what they have come to | `node scripts/verify/tower-amounts.mjs`, and with `--try=-amounts` that the switch takes all of it away |
 | The words and the numbers have their place over three lotuses, at a first level as well, at five sizes | `node scripts/verify/tower-pairs.mjs` |
 
+**`heat`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| What his page says of his fervor is what the rules make of it, for each calling | `tests/heat.test.ts` |
+| One ring for every calling, on a desk and under two thumbs, which screen readers are told of once. He is told once in a run what it is | `tests/heat.test.ts` |
+| In the real page, for each calling: it goes up with the souls of a crowd and down at rest, always within a hundredth of the rules | `node scripts/verify/tower-heat.mjs`, and with `--try=-heat` that the switch takes all of it away |
+
 **`layers`**
 
 | What has to hold | What shows it |

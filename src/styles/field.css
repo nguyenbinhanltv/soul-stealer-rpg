@@ -39,6 +39,48 @@
   display: block;
   filter: drop-shadow(0 2px 5px rgb(var(--ink)));
 }
+/* His fervor, on the frame of the coin. */
+.field .hub-heat {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: var(--coin);
+  height: var(--coin);
+  overflow: visible;
+  fill: none;
+  pointer-events: none;
+}
+.hub-heat circle {
+  stroke-width: 6;
+}
+/* Light is what shows, and dark what does not. */
+.hub-heat mask circle {
+  fill: rgb(var(--ink));
+  stroke: none;
+}
+.hub-heat mask circle:first-child {
+  fill: rgb(var(--bright));
+}
+.hub-heat__bed {
+  stroke: rgb(var(--ink) / 0.85);
+}
+.hub-heat__ring {
+  stroke: rgb(var(--soul));
+  rotate: -90deg;
+  transition: stroke-dasharray 160ms linear;
+}
+.hub-heat[data-full='true'] {
+  filter: drop-shadow(0 0 5px rgb(var(--soul)));
+}
+.hub-heat[data-full='true'] .hub-heat__ring {
+  stroke: rgb(var(--bright));
+  animation: heat-full 600ms ease-out;
+}
+@keyframes heat-full {
+  from {
+    stroke-width: 15;
+  }
+}
 .field .hub-read {
   width: var(--read);
   padding-bottom: 5px;

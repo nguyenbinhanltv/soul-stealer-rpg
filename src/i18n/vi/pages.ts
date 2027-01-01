@@ -60,4 +60,5 @@ export default areaLike<typeof english>()({
   readOwn: 'Về bảng xếp hạng',
 
   ends: 'Bắt đầu ở đây sẽ kết thúc lượt đang chờ.',
+  heat: 'Nhiệt {heat}: đòn mạnh thêm {damage}, nhanh thêm {speed}. Hồn làm nó tăng, để lâu thì nguội.',
 });

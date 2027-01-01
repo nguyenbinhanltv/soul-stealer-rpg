@@ -2,12 +2,13 @@
 import { marksIn } from '../../engine/arms';
 import { carriesBlades } from '../../engine/calling';
 import { FAMILIES, KINDS } from '../../engine/souls';
-import { accountTower } from '../../flags';
+import { heatOf } from '../../engine/worth';
+import { accountTower, flags } from '../../flags';
 import { ARMS, BLESSINGS, BOND, BONDS, GUARD, MAX_TIER, OATH, OATHS } from '../../game/config';
 import { bondOf, twinOf } from '../../game/bonds';
 import type { OathId } from '../../game/types';
 import { useT } from '../../i18n/useT';
-import { clock, countIn, glossOf, pointed, rankAt, rankIn, roman, times } from '../format';
+import { clock, countIn, glossOf, percent, pointed, rankAt, rankIn, roman, times } from '../format';
 import { useSession } from '../lobby/useSession';
 import { Amounts } from '../parts/Amounts';
 import { Character } from '../parts/Carried';
@@ -51,17 +52,22 @@ function Strength() {
   const kills = useHud((s) => countIn(t, s.kills));
   const lords = useHud((s) => countIn(t, s.bossKills));
   const time = useHud((s) => clock(s.time));
+  const fervor = useHud((s) => s.fervor);
+  const { damage, speed } = heatOf(fervor);
   return (
-    <Figures
-      rows={[
-        [t('run.power'), power],
-        [t('glossary.health'), health],
-        ...(floor ? ([[t('glossary.floor'), floor]] as const) : []),
-        [t('run.time'), time],
-        [t('run.kills'), kills],
-        [t('run.bosses'), lords],
-      ]}
-    />
+    <>
+      <Figures
+        rows={[
+          [t('run.power'), power],
+          [t('glossary.health'), health],
+          ...(floor ? ([[t('glossary.floor'), floor]] as const) : []),
+          [t('run.time'), time],
+          [t('run.kills'), kills],
+          [t('run.bosses'), lords],
+        ]}
+      />
+      {flags.heat && <p className="settings__hint">{t('pages.heat', { heat: percent(fervor), damage: percent(damage), speed: percent(speed) })}</p>}
+    </>
   );
 }
 

@@ -106,6 +106,8 @@ const LABEL_HEIGHT = 2.55;
 const SIGN_HEIGHT = 1.5;
 /** And how high the middle of whoever plays is. */
 const WAIST = 0.9;
+/** Fervor from which the ring round his face is worth a word. */
+const WARM = 0.35;
 /** Seconds for which it says why a skill did nothing. */
 const REFUSED = 1.2;
 /** From this shake of the camera on, a gamepad shakes as well. */
@@ -2174,6 +2176,7 @@ export class GameApp implements GameCommands {
     // Not in the moment in which he takes it: there is enough to be read then.
     if (guard.lords.length > 0 && guard.restLeft === 0) this.explain('guard');
     if (issen && !last) this.explain('issen');
+    if (flags.heat && soul.fervor >= WARM) this.explain('heat');
     const current = this.hud.get();
     const sameBlades =
       current.blades.length === blades.length &&
