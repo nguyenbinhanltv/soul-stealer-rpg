@@ -411,6 +411,16 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 | Whoever has turned shaking off sees nothing bent | `tests/world/lens.test.ts` |
 | No skill flashes more than twice a second | `world-flashes.mjs` |
 
+**`shine`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| Each blow and skill has more to it than without, and leaves nothing behind; whoever misses gets no flower, and bronze is never on the ground nor seen for more than six frames | `tests/world/shine.test.ts` |
+| Against another player everything is drawn as it is without | `tests/world/shine.test.ts` |
+| A pose is held before a blow and after it, and the blow still lands in its own frame | `tests/world/held-poses.test.ts` |
+| Nobody stands elsewhere, and the region notices nothing | `world-feel.mjs --calling fist`, with `HK_TRY=-shine` as it was before |
+| The desktop build still knows its own drawing code | `python3 -m unittest discover -s scripts/ue5` |
+
 **`tower_layers`**
 
 | What has to hold | What shows it |
@@ -424,7 +434,7 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 
 | What has to hold | What shows it |
 | --- | --- |
-| Dust, stone and breath stand for every line and light of the player's own fists, in the colour of the ground, and nothing changes for a rival or another calling | `tests/world/heavy.test.ts` |
+| Dust, stone and breath stand for every line and light of the player's own fists but those of `shine`, in the colour of the ground, and nothing changes for a rival or another calling | `tests/world/heavy.test.ts` |
 | Until its two pictures are there, or if they never come, everything is drawn as before | `tests/world/heavy.test.ts` |
 | The pictures lie where the game looks for them, and can be made again | `tests/world/heavy.test.ts`, `node scripts/blender/heavy/build.mjs` |
 

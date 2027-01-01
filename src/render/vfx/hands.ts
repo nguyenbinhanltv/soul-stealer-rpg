@@ -72,8 +72,16 @@ void bristles(float s, float along, float across, float age, float fade, float s
  * dry    the same with a brush that has nearly run dry
  * burst  threads that fly out of a point on all sides and leave it empty
  * bloom  ink that breaks open: beaten air as its paper, black petals, and for a moment white cracks in the middle, as hot as `heat` says
+ *
+ * and with the flag `shine`:
+ *
+ * flower  petals of molten metal round a white heart, as large as it gets in its first picture. `heat`: how many petals, `line`: how much
+ *         longer those are that lie the way of the blow, which is `turn`
+ * pillar  light that stands up from one point to another, torn at its upper end
+ * dart    a streak with a round bright head, which draws a tail behind it
+ * forked  lightning from one point to another, with two branches that find nothing
  */
-export const BUNDLES = { sheaf: 6, dry: 7, burst: -3, bloom: -4 } as const;
+export const BUNDLES = { sheaf: 6, dry: 7, pillar: 8, forked: 9, dart: 10, burst: -3, bloom: -4, flower: -5 } as const;
 export const BUNDLES_GLSL = /* glsl */ `
 ${LOT_GLSL}
 /** One drag of a broad brush that has nearly run dry: its hairs lose the ground one by one, first at both sides. */
@@ -168,6 +176,124 @@ void burst() {
   paint(light * vPhase.y * rest, (line * bright * 0.4 + heart * 0.5) * rest * vTint.a * 2.0);
 }
 
+/** One ring of petals: how deep inside one of them this place lies, 0 on its edge and 1 on its spine, and how far out. */
+vec2 petals(float l, float turn, float many, float broad, float longest, float seed, float ahead) {
+  float k = turn * many;
+  float id = mod(floor(k), many) + floor(seed * 61.0);
+  float off = abs(fract(k) - 0.5 - (lot(id) - 0.5) * 0.4) * 6.28318 * l / many;
+  float far = longest * mix(0.40, 1.0, pow(lot(id + 3.0), 0.7)) * mix(1.0, ahead, 0.8);
+  float q = l / max(far, 1e-3);
+  // Narrow at its root, broad at a third, and drawn out to a point.
+  float wide = broad * 2.2 * pow(q, 0.8) * pow(max(0.0, 1.0 - q), 1.15) * (0.45 + 0.95 * lot(id + 7.0));
+  return vec2(q < 1.0 ? saturate(1.0 - off / max(wide, 1e-4)) : 0.0, q);
+}
+void flower() {
+  float l = length(vAt);
+  if (l >= 1.0) discard;
+  float t = vPhase.x;
+  float seed = vPhase.w;
+  float angle = atan(vAt.y, vAt.x);
+  float ahead = mix(1.0, 0.62 + 0.38 * cos(angle), vLine.x);
+  // They curl a little as they go out, all of them the same way round.
+  float turn = angle / 6.28318 + 0.5 + (lot(seed) - 0.5) * 0.22 * l * (1.0 + 0.2 * t);
+  float grow = 0.84 + 0.16 * (1.0 - exp(-t * 9.0));
+  float many = max(5.0, floor(vExtra + 0.5));
+  vec2 broad = petals(l, turn, many, 1.05 / many, grow, seed, ahead);
+  vec2 thin = petals(l, turn + 0.5 / many, many, 0.22 / many, grow * 1.15, seed + 0.31, ahead);
+  // Each goes out from its root, and what is left of it breaks where the grain is thin.
+  float grain = spread(texture2D(uNoise, vec2(turn * 6.0, l * 0.5 + seed)).r);
+  float gone = smoothstep(0.20, 0.85, t);
+  float left_ = smoothstep(gone * 1.15 - 0.30, gone * 1.15, broad.y * 0.55 + grain * 0.6);
+  float a = smoothstep(0.0, 0.22, broad.x) * left_;
+  float b = smoothstep(0.0, 0.35, thin.x) * smoothstep(gone * 0.9, gone * 0.9 + 0.12, thin.y);
+  float heat = exp(-t * 5.5);
+  vec3 tint = vTint.rgb;
+  vec3 hot = kindle(tint);
+  // Its rim is the dark of cooling metal, its spine glows, and its root is white.
+  vec3 body = mix(tint * tint * vec3(0.62, 0.36, 0.22), tint * 1.05, smoothstep(0.10, 0.75, broad.x));
+  // It has been drawn with a dry brush: long hairs run out along it, and it cools towards its tip.
+  float hairs = spread(texture2D(uNoise, vec2(turn * 9.0 + seed, l * 0.16)).r);
+  body *= (0.38 + 0.95 * hairs) * mix(1.25, 0.45, broad.y);
+  body = mix(body, hot * 1.5, smoothstep(0.45, 1.0, broad.x) * (1.0 - broad.y) * (0.25 + 0.75 * heat));
+  body = mix(body, vec3(1.8), exp(-l * l * 22.0) * heat);
+  float heart = exp(-l * l * 90.0) * exp(-t * 12.0);
+  // After a third of its life there is nothing warm in it any more, only cold ash in the shape of it.
+  float warm = 1.0 - smoothstep(0.24, 0.40, t);
+  vec3 ash = vec3(0.10, 0.115, 0.14) * (0.5 + 0.9 * grain);
+  float glow = pow(max(0.0, 1.0 - l), 2.6) * heat;
+  vec3 light = tint * glow * 0.55 + mix(ash, body, warm) * a + mix(tint, hot, 0.7) * b * (0.5 + 1.2 * heat) * (1.0 - a) * warm + vec3(2.4) * heart;
+  float cover = max(a * mix(0.24, 0.85, warm), max(b * 0.45 * warm, heart));
+  float rest = 1.0 - smoothstep(0.55, 1.0, t);
+  paint(light * mix(1.0, vPhase.y, warm) * rest * vTint.a, cover * vTint.a * rest);
+}
+
+void pillar() {
+  float q = vAt.x;
+  float t = vPhase.x;
+  float seed = vPhase.w;
+  float runs = spread(texture2D(uNoise, vec2(vAt.y * 0.22 + seed, q * 0.45 - t * 0.3)).r);
+  float fine = spread(texture2D(uNoise, vec2(vAt.y * 0.75 - seed, q * 1.3 - t * 0.5)).r);
+  float wide = mix(1.0, 0.16, smoothstep(0.08, 1.0, t)) * (0.62 + 0.38 * exp(-q * 7.0));
+  float x = abs(vAt.y + (runs - 0.5) * 0.35 * q) / max(wide, 0.02);
+  float core = exp(-x * x * 26.0);
+  float sheath = exp(-x * x * 3.4) * (0.25 + 0.75 * runs) * (0.4 + 0.6 * fine);
+  // Its foot is round, as something is that stands on the ground and is seen from above.
+  float foot = 0.05 * (1.0 - sqrt(max(0.0, 1.0 - vAt.y * vAt.y)));
+  float ends = smoothstep(foot, foot + 0.05, q) * (1.0 - smoothstep(0.50, 1.0, q + (fine - 0.5) * 0.45)) * smoothstep(1.0, 0.75, abs(vAt.y));
+  float rest = 1.0 - smoothstep(0.35, 1.0, t);
+  vec3 tint = vTint.rgb;
+  paint((kindle(tint) * core * 2.0 + tint * sheath * 0.8) * ends * rest * vPhase.y, (core * 0.6 + sheath * 0.4) * ends * rest * vTint.a);
+}
+
+void dart() {
+  float span = max(vLine.x - vLine.y, 1e-3);
+  float q = (vAt.x - vLine.y) / span;
+  if (q <= 0.0 || q >= 1.0) discard;
+  float h = max(0.0, (q - 0.86) / 0.14);
+  float swell = q < 0.86 ? pow(q / 0.86, 1.5) : sqrt(max(0.0, 1.0 - h * h));
+  float grain = spread(texture2D(uNoise, vec2(vAt.x * 0.35 + vPhase.w, vAt.y * 0.22 + vPhase.w * 5.0)).r);
+  float off = vAt.y / max(swell, 0.02);
+  off *= off;
+  float core = exp(-off / 0.05);
+  float sheath = exp(-off / 0.36) * (0.3 + 0.7 * grain) * smoothstep(1.0, 0.6, off);
+  vec3 tint = vTint.rgb;
+  float full = pow(q, 1.4);
+  paint((kindle(tint) * core * (0.7 + 1.5 * full) + tint * sheath * 0.7) * full * vPhase.y, vTint.a * (core * 0.6 + sheath * 0.5) * full * saturate(vPhase.y));
+}
+
+float knees(float q, float parts, float k) {
+  float at = q * parts;
+  return mix(lot(floor(at) + k), lot(floor(at) + 1.0 + k), fract(at)) - 0.5;
+}
+void forked() {
+  float q = vAt.x;
+  float t = vPhase.x;
+  float seed = floor(vPhase.w * 97.0);
+  float ends = min(1.0, min(q, 1.0 - q) * 6.0);
+  float way = (knees(q, 6.0, seed) * 0.95 + knees(q, 17.0, seed + 40.0) * 0.34 + knees(q, 43.0, seed + 90.0) * 0.12) * ends;
+  float found = abs(vAt.y - way);
+  float thin = found;
+  for (int i = 0; i < 2; i++) {
+    float from = 0.22 + 0.42 * lot(seed + 5.0 + float(i));
+    float run = (q - from) / 0.3;
+    if (run <= 0.0 || run >= 1.0) continue;
+    float start = (knees(from, 6.0, seed) * 0.95) * min(1.0, min(from, 1.0 - from) * 6.0);
+    float side = i == 0 ? 1.0 : -1.0;
+    float off = abs(vAt.y - start - side * run * 0.75 - knees(q, 23.0, seed + 150.0 + float(i) * 31.0) * 0.3);
+    thin = min(thin, off + run * 0.03);
+  }
+  float px = max(fwidth(vAt.y), 1e-4);
+  float core = 1.0 - smoothstep(0.030, 0.030 + px * 1.4, found);
+  float twig = (1.0 - smoothstep(0.014, 0.014 + px * 1.4, thin)) * 0.7;
+  float around = exp(-thin * thin * 60.0);
+  // There at once, and then only the burnt air. It never comes back: lightning that flickers is hard on the eyes.
+  float beats = mix(1.0, 0.55, smoothstep(0.16, 0.34, t)) * (1.0 - smoothstep(0.34, 1.0, t));
+  float tips = smoothstep(0.0, 0.03, q) * (1.0 - smoothstep(0.97, 1.0, q)) * (1.0 - smoothstep(0.8, 1.0, abs(vAt.y)));
+  vec3 tint = vTint.rgb;
+  float line = max(core, twig);
+  paint((mix(tint, vec3(1.0), 0.75) * line * 2.1 + tint * around * 0.55) * beats * tips * vPhase.y, (line * 0.75 + around * 0.28) * min(1.0, beats * 1.4) * tips * vTint.a);
+}
+
 void bloom() {
   float l = length(vAt);
   if (l >= 1.0) discard;
@@ -213,13 +339,47 @@ void bloom() {
  * dial     a level ring of strokes and dots. \`lean\`: before the point how many of them there are, after it how many
  *          times a second it goes round, and by its sign which way; \`height\`: how far it is tilted; and as it goes on, they light up
  *          one after the other
- * curtain  short strokes that climb where the ring stands. \`width\`: how many there are to a metre
+ * curtain  short strokes that climb where the ring stands. `width`: how many there are to a metre
+ *
+ * and with the flag `shine`:
+ *
+ * funnel   wind that goes round and up. `width`: how much wider it is at the top, `lean`: how many threads it has
+ * bell     half a bell of bronze, open behind, that hangs before whoever looks `lean`'s way. `width`: how many of its three plates are lit,
+ *          and a half more without its body. Its seed is how far it has come apart, and its progress the time since it was struck last
+ * front    beaten air that stands up as a wall and rolls on, `lean`'s way. `width`: how far it goes to either side, in radians
  */
-export const RINGS = { dust: 4, dial: 5, curtain: 6 } as const;
+export const RINGS = { dust: 4, dial: 5, curtain: 6, funnel: 7, bell: 8, front: 9 } as const;
+/** How far a bell goes round to either side, in radians. */
+export const BELL_HALF = 1.3;
 /** The share of its life after which a dial is closed. From the half of it on it comes apart. */
 export const DIAL_CLOSES = 0.3;
 export const RINGS_VERTEX = /* glsl */ `
-  if (kind > 5.5) {
+  if (kind > 8.5) {
+    rise = v;
+    float x = turn * 2.0 - 1.0;
+    float b = aShape.z + x * aShape.x;
+    float torn = clamp((texture2D(uNoise, vec2(turn * 2.6 + aPhase.y, aPhase.w * 0.5)).r - 0.27) * 2.2, 0.0, 1.0);
+    // Highest in the middle, and its crest hangs over.
+    float high = aShape.y * (0.62 + 0.5 * torn) * (1.0 - 0.45 * x * x);
+    float r = aPlace.w * (1.0 - 0.10 * x * x) + 0.55 * v * v * aShape.y * 0.4;
+    world += vec3(sin(b) * r, v * high + 0.03, cos(b) * r);
+    vWall = vec4(x, v, torn, aPlace.w * aShape.x);
+  } else if (kind > 7.5) {
+    rise = v;
+    float b = aShape.z + (turn * 2.0 - 1.0) * ${BELL_HALF.toFixed(2)};
+    float dome = smoothstep(0.66, 1.0, v);
+    float r = aPlace.w * (0.82 + 0.18 * exp(-v * 9.0)) * sqrt(max(0.0, 1.0 - 0.80 * dome * dome));
+    vec3 out_ = vec3(sin(b), 0.0, cos(b));
+    world += out_ * r + vec3(0.0, v * aShape.y, 0.0);
+    vWall = vec4(turn * 2.0 - 1.0, v, abs(dot(normalize(out_ + vec3(0.0, dome * 1.4, 0.0)), normalize(cameraPosition - world))), aShape.x);
+  } else if (kind > 6.5) {
+    rise = v;
+    // A narrow waist a third of the way up, and it sways.
+    float r = aPlace.w * (1.12 - 0.34 * sin(3.14159 * pow(v, 0.6)) + aShape.x * v * v);
+    vec2 sway = vec2(sin(aPhase.w * 3.1 + v * 3.0), cos(aPhase.w * 2.6 + v * 2.4)) * 0.16 * v;
+    world += vec3(dir.x * r + sway.x, v * aShape.y, dir.y * r + sway.y);
+    vWall = vec4(turn, v, 0.0, aShape.z);
+  } else if (kind > 5.5) {
     rise = v;
     float r = aPlace.w * (1.0 + aShape.z * v);
     world += vec3(dir.x * r, v * aShape.y, dir.y * r);
@@ -292,6 +452,109 @@ void dial(float turn, float v, float cell, float many) {
   float show = mark * lit;
   // A little of ink under it, or it would be lost on snow.
   paint((mix(tint, hot, 0.35 * dot_ + 0.8 * tip) * show * (0.75 + 1.6 * tip)) * power, show * vTint.a * saturate(power * 1.5));
+}
+
+void funnel(float turn, float v, float many) {
+  float t = vPhase.x;
+  float seed = vPhase.y;
+  float alive = vPhase.w;
+  vec3 tint = vTint.rgb;
+  vec3 hot = kindle(tint);
+  float line = 0.0;
+  float glow = 0.0;
+  // It is thrown round once and soon slows down: whoever looks at one place sees one thread go by in a second, or two.
+  float spun = 0.13 * (1.0 - exp(-7.0 * alive)) + 0.04 * alive;
+  // Broad bands of air, and thin threads that go round faster than they do.
+  float wind = spread(texture2D(uNoise, vec2(turn * 2.0 + v * 0.9 - spun * 2.4, v * 0.35 - alive * 0.08 + seed)).r);
+  float hair = spread(texture2D(uNoise, vec2(turn * 3.0 + v * 1.1 - spun * 2.4, v * 0.55 - alive * 0.06 - seed), 1.5).r);
+  for (int i = 0; i < 2; i++) {
+    float n = i == 0 ? floor(many + 0.5) : floor(many * 0.6 + 0.5);
+    float x = turn * n + v * (i == 0 ? 3.6 : 5.2) - spun * n + seed * 7.0;
+    float id = mod(floor(x), n) + float(i) * 37.0 + floor(seed * 91.0);
+    float px = max(fwidth(x), 0.02);
+    float off = abs(fract(x) - 0.5 - (lot(id) - 0.5) * 0.5);
+    float thin = 0.03 + 0.07 * lot(id + 2.0);
+    float whole = smoothstep(lot(id + 4.0) * 0.5, lot(id + 4.0) * 0.5 + 0.15, v) * (1.0 - smoothstep(0.55 + 0.4 * lot(id + 6.0), 0.7 + 0.4 * lot(id + 6.0), v));
+    line += (1.0 - smoothstep(thin, thin + px, off)) * min(1.0, 2.0 * thin / px + 0.3) * whole * (0.35 + 0.65 * lot(id + 9.0));
+    glow += exp(-off * off * 60.0) * whole * 0.3;
+  }
+  float foot = smoothstep(0.0, 0.05, v) * (1.0 - smoothstep(0.62, 1.0, v + (wind - 0.5) * 0.3));
+  float soft = foot * smoothstep(0.0, 0.05, t) * (1.0 - smoothstep(0.6, 1.0, t)) * (gl_FrontFacing ? 0.62 : 1.0);
+  float sheet = smoothstep(0.35, 1.0, wind * 0.6 + hair * 0.5);
+  vec3 light = mix(tint, hot, 0.45) * line * 1.25 + tint * (glow * 0.7 + sheet * 0.20);
+  paint(light * soft * vPhase.z, (line * 0.4 + glow * 0.2 + sheet * 0.14) * soft * vTint.a * saturate(vPhase.z));
+}
+
+/** How far from his right to his left it is, x goes from -1 to 1. */
+void bell(float x, float v, float faces, float lit) {
+  float t = vPhase.x;
+  float gone = vPhase.y;
+  float alive = vPhase.w;
+  vec3 tint = vTint.rgb;
+  vec3 hot = kindle(tint);
+  float many = floor(lit + 0.01);
+  float bare = step(0.25, fract(lit + 0.01));
+  float pv = max(fwidth(v), 1e-3);
+  float px = max(fwidth(x), 1e-3);
+  float a = abs(x);
+  // Three plates, and the middle one is struck first.
+  float side = a < 0.36 ? 0.0 : x < 0.0 ? 1.0 : 2.0;
+  float middle = side < 0.5 ? 0.0 : side < 1.5 ? -0.68 : 0.68;
+  vec2 p = vec2((x - middle) * 1.25, (v - 0.42) * 1.9);
+  float l = length(p);
+  float last = step(abs(side - (many - 1.0)), 0.1);
+  float on = step(side, many - 0.5);
+  // Lines of the casting: its lip, two bands, teeth between them as on the drums, and the seams of its plates.
+  float line = 1.0 - smoothstep(0.012, 0.012 + pv * 1.3, abs(v - 0.02));
+  line = max(line, (1.0 - smoothstep(0.004, 0.004 + pv, abs(v - 0.15))) * 0.8);
+  line = max(line, (1.0 - smoothstep(0.004, 0.004 + pv, abs(v - 0.70))) * 0.7);
+  float k = abs(fract(x * 10.0) - 0.5) * 2.0;
+  line = max(line, smoothstep(-0.10, 0.10, (0.13 - v) / 0.085 - k) * step(0.045, v) * step(v, 0.13) * 0.55);
+  float seam = 1.0 - smoothstep(0.006, 0.006 + px, abs(a - 0.36));
+  seam = max(seam, 1.0 - smoothstep(0.010, 0.010 + px, 1.0 - a));
+  line = max(line, seam * step(v, 0.72) * 0.6);
+  // The star of a drum in the middle of each plate, eight rays of it.
+  float ps = max(fwidth(l), 1e-3);
+  float ray = abs(fract(atan(p.y, p.x) / 6.28318 * 8.0 + 0.5) - 0.5) * 2.0;
+  float star = smoothstep(-0.06, 0.06, 1.0 - l / 0.27 - ray) * step(l, 0.28);
+  float hoop = 1.0 - smoothstep(0.010, 0.010 + ps, abs(l - 0.33));
+  float grain = spread(texture2D(uNoise, vec2(x * 0.55, v * 0.5 - alive * 0.05)).r);
+  float rim = pow(1.0 - saturate(faces), 2.5);
+  // It closes from both sides, and falls apart from its seams.
+  float here = smoothstep(0.0, 0.25, alive / 0.13 - (1.0 - a) * 0.9);
+  here *= smoothstep(gone * 1.3 - 0.25, gone * 1.3 + 0.02, grain * 0.8 + 0.12) * (1.0 - smoothstep(0.90, 1.0, v));
+  float fresh = exp(-alive * 7.0);
+  float blow = exp(-t * 5.0) * last * step(t, 0.999);
+  // Where it is struck a wave goes out over all of it, fainter than the blow, or it would be a second flash.
+  float wave = exp(-pow((length(vec2(x * 1.25, p.y)) - t * 2.4) / 0.10, 2.0)) * (1.0 - t) * step(t, 0.999);
+  vec3 metal = vec3(1.0, 0.95, 0.88);
+  vec3 light = metal * (line * (0.34 + 1.5 * fresh) + rim * (0.10 + 0.5 * fresh) * (1.0 - bare) + wave * 0.22);
+  light += metal * (star + hoop * 0.5) * (1.0 - on) * (0.18 + 0.7 * fresh) * (1.0 - bare);
+  float plate = on * smoothstep(0.155, 0.17, v) * (1.0 - smoothstep(0.66, 0.69, v));
+  light += (mix(tint, hot, 0.25 + 0.6 * blow) * (star * 1.9 + hoop * 1.1) + tint * (0.10 + 0.30 * grain) * plate + tint * line * 0.9) * on * (0.75 + 2.2 * blow);
+  float cover = max(line * 0.5, max((rim * 0.25 + 0.05) * (1.0 - bare), on * max(star * 0.6, plate * 0.16)));
+  paint(light * here * vPhase.z, cover * here * vTint.a * saturate(vPhase.z * 1.5));
+}
+
+/** From one end to the other x goes from -1 to 1. Broad: metres from its middle to its end. */
+void front(float x, float v, float torn, float broad) {
+  float t = vPhase.x;
+  float seed = vPhase.y;
+  float alive = vPhase.w;
+  vec3 tint = vTint.rgb;
+  vec3 hot = kindle(tint);
+  // Long hairs that are dragged up its face, and broad gusts in them.
+  float hair = spread(texture2D(uNoise, vec2(x * broad * 0.42 + seed, v * 0.16 - alive * 0.14)).r);
+  float gust = spread(texture2D(uNoise, vec2(x * broad * 0.13 - seed, v * 0.35 - alive * 0.1)).r);
+  float ends = 1.0 - smoothstep(0.55, 1.0, abs(x) + (gust - 0.5) * 0.3);
+  float crest = exp(-pow((v - 0.84 + 0.10 * gust) / 0.085, 2.0));
+  float foot = 1.0 - smoothstep(0.02, 0.06, v);
+  float body = smoothstep(0.0, 0.55, v) * (1.0 - smoothstep(0.80, 1.0, v + (hair - 0.5) * 0.25));
+  float heat = exp(-t * 4.0);
+  float left_ = smoothstep(t * 1.25 - 0.32, t * 1.25 + 0.02, hair * 0.55 + gust * 0.35 + 0.12 * crest) * smoothstep(0.0, 0.05, t);
+  float thread = pow(hair, 2.2);
+  vec3 light = tint * body * (0.16 + 0.95 * thread) + mix(tint, hot, 0.5 + 0.4 * heat) * crest * (0.35 + 1.1 * hair) * (0.6 + 1.2 * heat) + mix(tint, hot, 0.5) * foot * 0.55;
+  paint(light * ends * left_ * vPhase.z, (body * (0.10 + 0.32 * thread) + crest * 0.42 + foot * 0.25) * ends * left_ * vTint.a * saturate(vPhase.z));
 }
 
 void curtain(float turn, float v, float radius, float dense) {

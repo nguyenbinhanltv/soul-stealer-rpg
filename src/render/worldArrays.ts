@@ -115,6 +115,7 @@ export class CarvedHand extends Layers {
       sets = offset(at, face, radius - 0.1),
       far = distance(e, sets),
       glow = lightOf(inkFor(e));
+    this.shine?.cast(e, at, now);
     if (far > 0.8) this.lash(now, offset(e, toward(e, sets), 0.4), 0.7, toward(e, sets), far, 0.5, glow, 0.5);
     this.drop(now + frames(1), sets, 0.4, 1, glow, 0.5);
     this.carved.rings.veil(at, radius - 0.1, face, 12, 0.5, glow, 0.9, DRAWN - LEAD, LEAD);
@@ -126,6 +127,7 @@ export class CarvedHand extends Layers {
       { radius = array.radius } = e,
       tint = inkFor({ ...e, family }),
       glow = lightOf(tint);
+    this.shine?.beat(e, family, opening, now);
     rings.veil(e, radius - 0.1, rand(0, TAU), opening ? 9 : 5, opening ? 0.62 : 0.5, glow, opening ? 1.1 : 0.8);
     if (family === 'slash') {
       // Phong Trận: wind that goes round and takes the mist with it.
@@ -161,6 +163,7 @@ export class CarvedHand extends Layers {
   }
   /** What a beat does to one of those inside. */
   touch(at: Point, family: Family, now: number, tint: Color) {
+    this.shine?.touch(at, family, now);
     if (family === 'slash') this.gust(now, at, rand(0, TAU), 0.75, 0.9, lightOf(tint), 0.6);
     else if (family === 'pierce') this.bolt(at, tint, 0.9);
     else for (let i = 0; i < 3; i++) this.carved.rings.jump(offset(at, i * 2.1 + now, 0.42), i * 2.1 + now, rand(0.2, 0.34), 0.015 * i, now, lightOf(tint), 0.3);
@@ -198,6 +201,7 @@ export class CarvedHand extends Layers {
       for (let i = 0; i < 10; i++) rings.jump(offset(e, i * 2.4, 1.2 + 0.32 * i), i * 2.4, rand(0.2, 0.42), frames(1 + 0.6 * i), now, glow, rand(0.36, 0.6));
       return;
     }
+    if (skill === 'unseal') this.shine?.unseal(e, stage, now);
     if (skill === 'unseal' && stage === seals.unseal.bursts) this.opens(e, family, tint, glow, now);
   }
   /** Khai Trận: what the array has held down goes up, all of it, and the floor goes with it from the middle to the rim. */
