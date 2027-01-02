@@ -113,9 +113,9 @@ What players meet most and what lost, first.
 
 From the critique of 2 January 2027 (a fresh agent, thirty sheets of its own), by what they change for the player, each with the test it must pass:
 
-1. who strikes must differ in light and not in outline: in a crowd the red rim is a pixel wide, and toad and spider are red at rest. Test: on 24 new pictures of crowds, 320 pixels wide, a judge names the striker in 20
-2. the rival has no body: 24 by 47 pixels, black with red speckle, the hat and robe of the swordsman, the same pose through the whole cut. Test: warning, blow and rest can be told apart with effects hidden
-3. mada: one big hand that closes, and no loose scraps. Test: a judge says "a hand from the ground" unasked
+1. (round 33 settled rain and eclipse; by day the dark body is the better one) who strikes must differ in light and not in outline: in a crowd the red rim is a pixel wide, and toad and spider are red at rest. Test: on 24 new pictures of crowds, 320 pixels wide, a judge names the striker in 20
+2. (round 35 gave him a hat of bone and a lunge) the rival still wears the outline of the swordsman, and the hat takes the colour of straw in warm light. Test: a judge is as sure as with the old look who the foe is (4.8 of 5)
+3. (round 34; not yet called a hand by a judge) mada: one big hand that closes, and no loose scraps. Test: a judge says "a hand from the ground" unasked
 4. the swordsman is lost under toads and claws. Test: no stroke of a claw on his hat or chest, and 400 pixels of his cyan shape wherever more than half of him is hidden
 5. the warden's bamboo is fresh green, covers 8 % of the picture and hides the ground between the two after the lanes are gone
 6. aegis: lost twice in round 30; leave the seal alone until the owner has seen both
@@ -657,6 +657,20 @@ The budget of 1,490,000 triangles is for the mean of a scene and holds. The mome
 **Votes**, seven pairs on new seeds, in the same sheets as the second vote of round 33: **21 new, 0 old, 0 the same.** Kept. Worst loss: none. Judges praise "long dark strikes with bone-white tips that show where the blow landed"; none of the three called it a hand, so the test of the critique is **not** met.
 
 **Files.** `src/render/vfx/ghosts.ts`, `scars.ts`.
+
+### 35 · rival: a body of his own (model, material, motion)
+
+**Weakness.** From the critique: 24 by 47 pixels, black with red speckle, the hat and robe of the swordsman, the same pose through the whole cut. On dark floors he was lost (`rival.3336` of the check after round 32).
+
+**What changed.** His hat is bone, and ink has been poured over its crown and runs out towards the brim; seen from the camera of the Tower the hat is most of him. And the whole of him moves with a cut: he leans away as he draws, is thrown over his front foot as the blade crosses, hangs there and comes up again. Each of the three cuts turns him to its own side. The rules know nothing of it, only the drawing moves, by 0.4 m at most.
+
+**Tried and dropped.** A ring drawn with one turn of the wrist on the hat: with the dot of the crown it was a smiling face.
+
+**Votes**, ten pairs on new seeds: **30 new, 0 old, 0 the same.** Kept. Worst loss: none. They saw the defect "hard to see" 21 times on the old side and never on the new one.
+
+**What the votes do not say.** Several judges wrote "the swordsman" when they meant the rival. So one more fresh agent was asked, over six scenes of each build in mixed order, which of the two men is the foe. Right 12 times of 12, and never "I could confuse them"; but it was surer with the old look (4.8 of 5) than with the new (4.3), and five times of six it noted that the pale hat is like the swordsman's. Next time he is worked on: colder bone, or another outline.
+
+**Files.** `src/render/actors/rival.ts`, `hides.ts`.
 
 ## Check against the first state after round 32
 

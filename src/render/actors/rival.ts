@@ -3,7 +3,7 @@
  * be. It moves by his clips and a few of its own, leaves shapes of the night
  * where it dashes, and sends its shadows through him from all sides.
  */
-import { Color, MathUtils, Vector3, type Object3D } from 'three';
+import { Color, MathUtils, Vector3, Vector4, type Mesh, type Object3D } from 'three';
 import { ENEMIES, RIVAL } from '../../game/config';
 import type { EnemyState, SimState } from '../../game/types';
 import { flags } from '../../flags';
@@ -21,7 +21,7 @@ import { Halves } from './halves';
 import { HAT, outfitOf, scarfOf } from './outfit';
 import { RoninMotion, SLASHES, type Act, type Clip } from './roninMotion';
 import { dampAngle, turnBetween } from './turns';
-import { inked } from './hides';
+import { boned, inked } from './hides';
 
 /** What is left of his colours: blue-black cloth, straw like charcoal, and steel that still catches the light. */
 const INKED = new Color(0.12, 0.1, 0.14);
@@ -70,6 +70,13 @@ const SMOKE = 0.55;
 /** A shadow on its way through him: copies along the strip, and seconds from the first to the last. */
 const RUSH = { copies: 6, seconds: 0.13, life: 0.34 };
 
+/**
+ * From the camera of the Tower his arms are a few pixels, so the whole of him has to say what he does: he leans away as he draws,
+ * is thrown over his front foot as he cuts, and hangs there. Radians, and metres along the way he looks.
+ */
+const LUNGE = { back: { lean: -0.24, turn: -0.42, step: -0.22 }, over: { lean: 0.38, turn: 0.5, step: 0.4 }, crouch: { lean: 0.3, turn: -0.5, step: -0.3 }, eases: 55 };
+type Stance = { lean: number; turn: number; step: number };
+
 const smooth = MathUtils.smoothstep;
 const lerp = MathUtils.lerp;
 
@@ -114,6 +121,39 @@ function direct({ anim, attack, animTime, kneels }: EnemyState, combo: 0 | 1 | 2
   }
 }
 
+/** Where the whole of him hangs at this moment of a cut; upright for anything else. */
+function leanOf({ anim, attack }: EnemyState, combo: number, t: number, age: number, to: Stance): void {
+  const drawn = attack === 'cut' ? LUNGE.back : LUNGE.crouch;
+  // As the blade goes: from one side, from the other, and straight down.
+  const side = combo === 0 || attack === 'iai' ? 1 : combo === 1 ? -1 : 0;
+  let share = 0, left = 0;
+  if (attack === 'cut' || attack === 'iai') {
+    if (anim === 'windup') left = smooth(t, 0, 0.6);
+    else if (anim === 'attack') [share, left] = [Math.min(1, age / ACROSS), 1];
+    else if (anim === 'recover') [share, left] = [1, 1 - smooth(t, 0.2, 0.9)];
+  }
+  to.lean = left * lerp(drawn.lean, LUNGE.over.lean, share);
+  to.turn = left * lerp(drawn.turn, LUNGE.over.turn, share) * side;
+  to.step = left * lerp(drawn.step, LUNGE.over.step, share);
+}
+
+/** Height of the brim of a hat, one over its radius, and where its middle lies, all at rest. */
+function brimOf({ geometry, starts }: Shape, hat: readonly Mesh[]): Vector4 {
+  const { position } = geometry.attributes;
+  let [low, left, right, front, rear] = [Infinity, Infinity, -Infinity, -Infinity, Infinity];
+  for (const { geometry: straw } of hat) {
+    const start = starts.get(straw)!;
+    for (let i = start; i < start + straw.attributes.position.count; i++) {
+      low = Math.min(low, position.getY(i));
+      left = Math.min(left, position.getX(i));
+      right = Math.max(right, position.getX(i));
+      rear = Math.min(rear, position.getZ(i));
+      front = Math.max(front, position.getZ(i));
+    }
+  }
+  return right > left ? new Vector4(low - 0.004, 2 / (right - left), (left + right) / 2, (rear + front) / 2) : new Vector4();
+}
+
 const shareOf = ({ animDuration }: EnemyState, age: number) => (animDuration > 0 ? Math.min(1, age / animDuration) : 0);
 
 /** How much of it is not there, 0 to 1. Its blades come and go with it. */
@@ -134,10 +174,11 @@ export function createRival(ctx: RenderContext, shape: Shape, figure: Figure): S
   const body = new Body(ctx, shape);
   const { model, mesh } = body;
   mesh.material.color.copy(INKED);
-  if (flags.savage) inked(mesh.material);
+  const brim = brimOf(shape, assets.parts(figure, HAT));
+  if (flags.savage) boned(inked(mesh.material), brim);
   const halves = new Halves(ctx, shape, (material) => {
     material.color.copy(INKED);
-    return flags.savage ? inked(material) : material;
+    return flags.savage ? boned(inked(material), brim) : material;
   });
   const severed = new Severed();
   const motion = new RoninMotion(body, assets.clips(figure));
@@ -159,6 +200,9 @@ export function createRival(ctx: RenderContext, shape: Shape, figure: Figure): S
   /** It has gone down for good, and it has fallen in two. */
   let knelt = false;
   let parted = false;
+  const wanted: Stance = { lean: 0, turn: 0, step: 0 };
+  const hangs: Stance = { lean: 0, turn: 0, step: 0 };
+  model.rotation.order = 'YXZ';
 
   const poseOf = (clip: Clip, progress: number): Pose => {
     Object.assign(act, { clip, progress, again: true });
@@ -187,6 +231,7 @@ export function createRival(ctx: RenderContext, shape: Shape, figure: Figure): S
     flinch.reset();
     heat = alarm = 0;
     knelt = parted = false;
+    hangs.lean = hangs.turn = hangs.step = 0;
     halves.release();
     scene.add(...figures);
   };
@@ -288,6 +333,13 @@ export function createRival(ctx: RenderContext, shape: Shape, figure: Figure): S
       act.vx = dt > 0 ? (rival.x - rival.px) * 60 : 0;
       act.vz = dt > 0 ? (rival.z - rival.pz) * 60 : 0;
       act.gaze = turnBetween(facing, Math.atan2(sim.player.x - x, sim.player.z - z));
+      if (flags.savage && !parted) {
+        leanOf(rival, sim.rival?.combo ?? 0, t, age, wanted);
+        const share = 1 - Math.exp(-LUNGE.eases * dt);
+        for (const key of ['lean', 'turn', 'step'] as const) hangs[key] += (wanted[key] - hangs[key]) * share;
+      }
+      model.rotation.set(hangs.lean, facing + hangs.turn, 0);
+      model.position.set(x + Math.sin(facing) * hangs.step, 0, z + Math.cos(facing) * hangs.step);
       // Two halves keep the pose in which they were one.
       if (!parted) motion.update(dt, act, facing, moved);
       model.updateMatrixWorld(true);
