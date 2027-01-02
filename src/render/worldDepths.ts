@@ -313,13 +313,14 @@ export class WorldDepths extends Layers {
       this.burn(offset(e, face, 1), face, LOOKS.fist, { at: now, size: 1.75, holds: 4, long: 0, heart: CHEST });
       this.gale(offset(e, face, 0.7), face, chain.push.reach - 0.7, chain.push.half, 5, now);
       this.fan(e, face, chain.push.reach, chain.push.half, 2, now);
-      // The mountain moves after the wind has gone: a wall of dust from one side to the other, which stands up where the push ends.
+      // The mountain is of ink, and what it drives before it is low dust that is gone with it. Any larger it would be cut off straight by
+      // the ground, and brighter than the blow.
       for (let i = 0; i < 7; i++) {
         const a = face + chain.push.half * 0.95 * (i / 3 - 1),
           p = offset(e, a, chain.push.reach * 0.5),
           foot = offset(e, a, chain.push.reach * 0.92),
           [dx, dz] = [Math.sin(a), Math.cos(a)];
-        sparks.burst({ ...clouds, size: [0.34, 0.8], speed: [5, 9], lift: [0.2, 1.5], life: [0.55, 1.1], drag: 3 }, this.few(8), p.x, 0.35, p.z, dx, 0.1, dz, HAZE, 1, frames(4));
+        sparks.burst({ ...clouds, size: [0.16, 0.36], speed: [5, 9], lift: [0.2, 1.2], life: [0.35, 0.65], drag: 3 }, this.few(5), p.x, 0.4, p.z, dx, 0.1, dz, HAZE, 0.8, frames(2));
         if (i % 3 !== 1) this.heave(foot, a, 1.1, frames(5 + i));
       }
     } else if (skill === 'chain_thrust') {

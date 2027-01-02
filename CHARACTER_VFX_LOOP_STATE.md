@@ -6,7 +6,7 @@ Ba lớp Kiếm Sĩ, Võ phu, Trận sư ở ba chế độ. Bắt đầu ngày 
 
 ## Đang ở đâu
 
-Chủ game cho chạy và tự phát hành ngày 2/1/2027. Xong vòng 10 (giữ Trận Thạch mới). So với bản trước khi có vòng lặp: 36–0. PR 373 đã gộp ngày 2 tháng 1 năm 2027 lúc 16:34, mang vòng 1 đến 10. Kế tiếp: vòng 12. Mọi bài kiểm tra đã chạy đủ ở `2a67523f`: 5236 đạt, 245 bỏ qua, không bài nào hỏng.
+Chủ game cho chạy và tự phát hành ngày 2/1/2027. Xong vòng 10 (giữ Trận Thạch mới). So với bản trước khi có vòng lặp: 36–0. PR 373 mang vòng 1 đến 10, lên trang thật ngày 2 tháng 1 năm 2027 lúc 16:46. Đã chơi thử trên trang thật ba lớp ở bốn sân xưởng, không lỗi trang; chưa thử điện thoại thật. Kế tiếp: vòng 12. Mọi bài kiểm tra đã chạy đủ ở `2a67523f`: 5236 đạt, 245 bỏ qua, không bài nào hỏng.
 
 ## Thang điểm
 
@@ -76,11 +76,12 @@ Chấm ngày 2/1/2027 từ 208 tờ ở `artifacts/vfx/moc-dau`, mức cao, nhì
 
 Xếp theo: người chơi gặp nhiều tới đâu, rồi kém tới đâu. Ba nhát thường được bấm nhiều nhất trong mọi trận.
 
-1. **V4, V7 trong Tháp** · Hộ Thể: ánh tím lúc xả ở +124 phủ sân, cả ba giám khảo của mốc 10 vòng đều nêu. Đẩy Sơn: bỏ mép bụi thẳng đơ ở +29 đến +46, bớt bụi, dấu trên từng địch nở đúng khung có số.
+1. **V4, V7 lần nữa** · Chùm trắng tím lúc xả vẫn che địch, cả ba giám khảo vòng 12 ghi vậy ở hai bản: bức tường sáng `rolls` cao 2,1 m, hoa sáng và đốm trắng ở lòng bàn tay.
 2. **Dấu phá thế ở Thế Giới Mở** · Hình riêng, không nằm trên thân: nó trông hệt vết chém và che các cú sau của Kiếm Luân (`drawSigns` trong `worldSword.ts`).
 3. **T6** · Đại Trận: cột trắng ngắn lại, thay bằng mực; bỏ sọc trong vết nứt; mỗi hệ một hình lúc trúng, vì Lôi và Thạch gần như một ở +35.
-4. **K5 trong Tháp** · Cú trúng đầu ở +4 trước khi thấy kiếm nào.
-5. **V5, K6, K3, V6, T1** rồi **C3, C4**, và cạnh sáng của Phi Kiếm trong Tháp (**K4**).
+4. **Bốn sân xưởng của Tháp** · Địch trúng đòn vẫn trắng cả thân (`src/render/workshops/actors.ts`, dòng `fx.flash.value`): vòng 8 chưa chạm tới chúng. Thấy khi chơi thử trang thật. `chup.mjs` chưa chụp được sân xưởng.
+5. **K5 trong Tháp** · Cú trúng đầu ở +4 trước khi thấy kiếm nào.
+6. **V5, K6, K3, V6, T1** rồi **C3, C4**, và cạnh sáng của Phi Kiếm trong Tháp (**K4**).
 
 ## Mã nằm ở đâu
 
@@ -163,6 +164,14 @@ Không đổi gì trong game. Số đo ở bảng "Chung".
 - **Sửa kèm một lỗi của vòng 1:** trang nhận ra dáng "đi trước máy chủ" bằng cách so đúng đối tượng, mà dáng ném kiếm là bản sao nên bị nhầm. Giờ trang được nói thẳng.
 - **Còn lại:** ở nhịp 50 đốm trắng vẫn che người bị đánh trong một khung, cả bản cũ lẫn mới (việc K1). Đấu hai đánh hai: nhát của đồng đội lên đối thủ cũng được vẽ bằng màu của mình.
 - **Ảnh:** `artifacts/vfx/vong/4`.
+
+### Vòng 12 · Hộ Thể lúc xả và Đẩy Sơn: mực có mặt khi hình đứng lại — GIỮ, 34–0, 14 như nhau
+
+- **Lỗi:** hình đứng lại 3 đến 5 khung đúng lúc trúng, đồng hồ hiệu ứng đứng theo. Mực sinh đúng khung đó nên chưa nở, người chơi chỉ thấy ánh tím và chớp trắng.
+- **Sửa:** mực sinh sớm 5 khung, dấu trên từng địch sớm 2 khung. Đèn tím yếu hơn, hẹp hơn và tắt sau 10 khung, trước là 18. Bụi của Đẩy Sơn từ 56 đám rộng 0,8 m còn 35 đám rộng 0,36 m, nên hết mép thẳng.
+- **Phiếu:** Thế Giới Mở 14–0, Tháp 16–0, Võ Đài 4–0 và 8 như nhau.
+- **Còn lại:** ở cả hai bản, chùm trắng vẫn che địch tại khung trúng. Vòng 13 sửa.
+- **Bài học chung:** cái gì phải thấy lúc trúng thì sinh sớm 4 đến 6 khung.
 
 ### Vòng 11 · Ba nhát của Kiếm Sĩ: vết chém thay cho quả cầu trắng — GIỮ, 21–0, 3 như nhau
 
