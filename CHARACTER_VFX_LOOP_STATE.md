@@ -6,7 +6,7 @@ Ba lớp Kiếm Sĩ, Võ phu, Trận sư ở ba chế độ. Bắt đầu ngày 
 
 ## Đang ở đâu
 
-Chủ game cho chạy và tự phát hành ngày 2/1/2027. Xong vòng 1, đang ở vòng 2. PR đầu tiên sau vòng 10.
+Chủ game cho chạy và tự phát hành ngày 2/1/2027. Xong vòng 2, đang ở vòng 3. PR đầu tiên sau vòng 10.
 
 ## Thang điểm
 
@@ -42,7 +42,7 @@ Chấm ngày 2/1/2027 từ 208 tờ ở `artifacts/vfx/moc-dau`, mức cao, nhì
 
 | Mã | Chiêu | Nhịp | Hình | Lực | Đọc | Bộ | TB gốc | TB nay | Thấy gì |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| V1 | Ba đấm | 6 | 6 | 6,5 | 8 | 7 | 6,7 | 6,7 | Hoa đồng thấy rõ đúng khung trúng rồi mất ngay, còn lại là bụi nâu. Trong Tháp cú ba yếu hơn cú một. Võ Đài nhỏ và nhạt |
+| V1 | Ba đấm | 6 | 6 | 6,5 | 8 | 7 | 6,7 | 7,6 | Vòng 2: mực bắn ra sau lưng địch theo hướng đấm, cú ba to gấp đôi cú một, bụi tan trước cú kế. Còn lại: Võ Đài vẫn nhỏ và nhạt, vì ở đó cú nào cũng là "cú một" |
 | V2 | Nhánh dài, nhánh quét | 6 | 6 | 6,5 | 8 | 5 | 6,3 | 6,3 | Ở Thế Giới Mở cú ba có nét thẳng hoặc liềm riêng; trong Tháp không thấy nét đó |
 | V3 | Q Thốn Lôi | 8 | 8 | 8 | 8 | 8,5 | 8,1 | 8,1 | Tốt ở cả ba |
 | V4 | E Hộ Thể, Phát Kình | 7 | 6,5 | 6,5 | 7,5 | 6,5 | 6,8 | 6,8 | Chuông mờ; chưa chặn đòn nào thì phát ra một đốm nhỏ |
@@ -67,7 +67,7 @@ Chấm ngày 2/1/2027 từ 208 tờ ở `artifacts/vfx/moc-dau`, mức cao, nhì
 
 | Mã | Việc | Thấy gì |
 |---|---|---|
-| C1 | Lần bấm đầu tiên | Khi ảnh của chiêu chưa tải xong, game vẽ hình cũ. Đã thấy trong công cụ chụp ở Võ Đài; chưa kiểm trên bản build |
+| C1 | Lần bấm đầu tiên | **Không phải lỗi.** Trên bản build, mạng 9 Mbit và 1,6 Mbit, ảnh chiêu về trước khi bấm được nút vào trận Tháp 10 tới 40 giây. Ở Võ Đài có 5 giây đếm ngược. Chỉ công cụ chụp, chạy nhanh hơn thời gian thật, mới gặp |
 | C2 | Chiêu của đối thủ | Vẽ như trước khi có ánh sáng mới. Cần chủ game quyết định |
 | C3 | Né chuẩn, đỡ chuẩn, trùm gục | Chưa chụp, chưa chấm |
 | C4 | Máy yếu và giảm chớp | Chưa chụp, chưa chấm |
@@ -76,17 +76,15 @@ Chấm ngày 2/1/2027 từ 208 tờ ở `artifacts/vfx/moc-dau`, mức cao, nhì
 
 Xếp theo: người chơi gặp nhiều tới đâu, rồi kém tới đâu. Ba nhát thường được bấm nhiều nhất trong mọi trận.
 
-1. **C1** · Xem lần bấm đầu trên bản build của cả ba chế độ. Đúng như trong công cụ thì tải ảnh trước khi vào trận, hoặc trong lúc chờ.
-2. **V1** · Ba đấm: hoa đồng ở lại đủ lâu để thấy, bụi lùi lại, cú ba nặng hơn hẳn hai cú đầu.
-3. **V2, K2** · Trong Tháp, hai nhánh có nét riêng như ở Thế Giới Mở.
-4. **K1, V1, T1 ở Võ Đài** · Đòn thường đủ lớn và đủ sáng trên nền đá xanh.
-5. **K5** · Kiếm Luân: kiếm ra kiếm, mực bớt che đất.
-6. **V4** · Hộ Thể: chuông đọc được số nấc; Phát Kình không nấc vẫn có hình.
-7. **V7** · Đẩy Sơn: bức tường đẩy thay cho quầng trắng.
-8. **K1** · Ba nhát: chỗ trúng là vết chém, không phải đốm tròn mềm; cú ba để lại liềm treo.
-9. **T5** · Trận Thạch: đá có khối, ánh sáng nằm trong khe.
-10. **T6** · Đại Trận: bớt chớp lúc chuông rơi.
-11. **V5, K6, K3, V6, T1** rồi **C3, C4**, và cạnh sáng của Phi Kiếm trong Tháp (**K4**).
+1. **V2, K2** · Trong Tháp, hai nhánh có nét riêng như ở Thế Giới Mở.
+2. **K1, V1, T1 ở Võ Đài** · Đòn thường đủ lớn và đủ sáng trên nền đá xanh.
+3. **K5** · Kiếm Luân: kiếm ra kiếm, mực bớt che đất.
+4. **V4** · Hộ Thể: chuông đọc được số nấc; Phát Kình không nấc vẫn có hình.
+5. **V7** · Đẩy Sơn: bức tường đẩy thay cho quầng trắng.
+6. **K1** · Ba nhát: chỗ trúng là vết chém, không phải đốm tròn mềm; cú ba để lại liềm treo.
+7. **T5** · Trận Thạch: đá có khối, ánh sáng nằm trong khe.
+8. **T6** · Đại Trận: bớt chớp lúc chuông rơi.
+9. **V5, K6, K3, V6, T1** rồi **C3, C4**, và cạnh sáng của Phi Kiếm trong Tháp (**K4**).
 
 ## Mã nằm ở đâu
 
@@ -102,11 +100,11 @@ Hai bộ vẽ. Sửa một chiêu thường là sửa cả hai.
 | Nền | `worldLayers.ts` (hạt, mảnh, chớp), `worldKit.ts` (lô vẽ), `worldInk.ts`, `worldStroke.ts` | `src/render/vfx/` |
 | Giữ dáng | `heldPoses.ts` | `heldPoses.ts` |
 
-**Tệp hiệu ứng vòng lặp đã sửa** (để so với bản đầu trên cùng nền): `worldBlades.ts`, `worldEffects.ts`, `worldFlights.ts`, `worldView.ts`, `stage.ts`, đều trong `src/render/`. Tệp mới: `worldThrown.ts`.
+**Tệp hiệu ứng vòng lặp đã sửa** (để so với bản đầu trên cùng nền): `worldBlades.ts`, `worldEffects.ts`, `worldFlights.ts`, `worldView.ts`, `stage.ts`, `worldShineFists.ts`, `worldHeavy.ts`, đều trong `src/render/`. Tệp mới: `worldThrown.ts`.
 
 Khung trúng và các mốc của chiêu: `src/world/crafts/{sword,fist,seal}.ts` cho Thế Giới Mở và Võ Đài, `src/game/` cho Tháp. Chỉ đọc. Ở Võ Đài, cú trúng đầu tiên luôn ở tích tắc 50 vì đối thủ phải kịp thấy.
 
-Ảnh mốc: `artifacts/vfx/moc-dau`. Ảnh Võ Đài của mỗi chiêu được chụp sau khi đã bấm chiêu đó một lần.
+Ảnh mốc: `artifacts/vfx/moc-dau`. Ảnh Võ Đài của mỗi chiêu được chụp sau khi đã bấm chiêu đó một lần, và từ vòng 2 mỗi cảnh bắt đầu từ cùng một số ngẫu nhiên.
 
 ## Nhật ký
 
@@ -130,6 +128,21 @@ Khung trúng và các mốc của chiêu: `src/world/crafts/{sword,fist,seal}.ts
 - **Kiểm tra:** 618 bài gần chỗ sửa đạt, kiểu đạt.
 - **Chưa kiểm:** chớp đo từ phim, máy thật, điện thoại, hai người chơi có mạng chậm.
 - **Ảnh:** `artifacts/vfx/vong/1/cu` và `moi`.
+
+### Vòng 2 · 2/1/2027 · Ba đấm của Võ phu
+
+- **Mục tiêu:** cú ba phải nặng hơn hẳn cú một ở mọi chế độ, còn bụi nâu không được che địch lúc cú kế tới. Đo bằng khung +64 và +80 ở Thế Giới Mở, +50 và +54 trong Tháp.
+- **Đã đổi:** hoa đồng 0,56 · 0,7 · 1,16 m (trước là 0,54 · 0,6 · 0,82). Sau lưng địch có một vệt mực bắn theo hướng đấm, to dần theo cú. Khói bụi ngắn bớt một phần ba.
+- **Phiếu:** 8 cặp, 3 giám khảo: mới 18, cũ 2, như nhau 4. Thế Giới Mở 9–0, Tháp 9–0, Võ Đài 0–2–4.
+- **Về hai phiếu thua ở Võ Đài:** cả hai ở cảnh *đối thủ* đấm mình, nơi vòng này không sửa gì. Hai ảnh khác nhau chỉ vì số ngẫu nhiên: công cụ chụp không đặt lại nó trước mỗi cảnh. Đã sửa công cụ và chụp lại: cảnh đó giống hệt (lệch 0,001). Cảnh mình đấm thì cả ba giám khảo ghi "như nhau". Vì vậy vẫn giữ, và Võ Đài chưa khá hơn: việc của vòng 4.
+- **Giá:** bốn Võ phu ở Quỷ Môn, nhiều nhất 82 lệnh vẽ ở mức cao (trần 96), 58 ở mức thấp (trần 62).
+- **Kiểm tra:** 15 tệp kiểm tra hiệu ứng đạt. Một bài cũ ghi "cú đấm không có mực" được đổi thành "đúng một vệt mực", vì đó là điều vòng này cố ý thêm.
+- **Thử rồi bỏ trong vòng:** bóng hoa bằng mực phía sau, trông như lá cây.
+- **Ảnh:** `artifacts/vfx/vong/2`.
+
+### Kiểm C1 · 2/1/2027 · Lần bấm chiêu đầu tiên
+
+Không đổi gì trong game. Số đo ở bảng "Chung".
 
 ## Đã thử rồi bỏ
 

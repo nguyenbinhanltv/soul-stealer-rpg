@@ -65,3 +65,5 @@ Mỗi dòng: ngày, vòng, điều đã thử, số phiếu, ảnh.
 
 - 2/1/2027, vòng 1: vật bay phải **tới nơi đúng lúc trúng**; bay tới sau khi địch đã trắng lên là lỗi ai cũng thấy. 5–1 ở Võ Đài, cả ba giám khảo chắc chắn. `artifacts/vfx/vong/1`
 - 2/1/2027, vòng 1: vật bay cần một cạnh sáng mảnh đi trước, vệt mực theo sau. 12–0–6 ở Thế Giới Mở, nhưng ai cũng ghi "ít chắc": chỉ khác một khung.
+- 2/1/2027, vòng 2: **mực tối đi sau lưng địch theo hướng đòn** thay cho bụi xám. 18–0 ở Tháp và Thế Giới Mở, cả ba giám khảo chắc chắn. Đây là cách đáng tin nhất tới nay để một đòn "ra chất mực". `artifacts/vfx/vong/2`
+- 2/1/2027, vòng 2: bóng mực nhiều cánh to phía sau thì giống lá cây. Mực phải có hướng và đuôi tẽ.

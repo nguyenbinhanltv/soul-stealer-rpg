@@ -87,9 +87,18 @@ export class ShineFists extends Glow {
   /** Somebody has been struck by one of them. */
   punched(p: Point, { amount = 1, form }: Effect, face: number, whole: boolean, first: boolean, now: number) {
     const last = amount === 3,
-      size = (last ? 0.82 : amount === 2 ? 0.6 : 0.54) * (whole ? 1 : 0.75),
-      behind = offset(p, face, 0.35);
-    this.flower(now, p, CHEST, size, face, last ? 14 : 9 + amount, { power: last ? 1.75 : 1.5, ahead: form === 'narrow' ? 0.85 : 0.55 });
+      size = (last ? 1.16 : amount === 2 ? 0.7 : 0.56) * (whole ? 1 : 0.75),
+      behind = offset(p, face, 0.35),
+      ahead = form === 'narrow' ? 0.85 : 0.55;
+    // Ink goes out behind whoever is struck, the way of the fist, and the more of it the heavier the blow. It is what stays of it.
+    if (whole) {
+      const ink = this.kit.stamps.add('spray', now, frames(last ? 27 : 17), p.x + Math.sin(face) * 0.3, CHEST - 0.1, p.z + Math.cos(face) * 0.3, last ? 2.9 : amount === 2 ? 1.7 : 1.35);
+      ink.print.way.set(Math.sin(face), 0.08, Math.cos(face));
+      ink.print.tint.copy(IVORY);
+      ink.print.root = 0.2;
+      Object.assign(ink, { faces: false, cover: last ? 1 : 0.85, starts: 0.6, grows: 0.05, seams: last ? 0.5 : 0.2 });
+    }
+    this.flower(now, p, CHEST, size, face, last ? 16 : 9 + amount, { power: last ? 1.8 : 1.5, ahead });
     if (!whole) return;
     if (first) {
       this.white(now, p, CHEST, last ? 0.5 : 0.35);

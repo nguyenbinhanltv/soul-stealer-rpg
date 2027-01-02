@@ -98,19 +98,20 @@ export class HeavyFists extends Layers {
     const last = amount === 3,
       goes = form === 'wide' ? face + 0.7 : face;
     if (!last) {
-      const size = amount === 2 ? 0.56 : 0.46;
-      this.through('strike', now, offset(p, goes, 0.05), goes, whole ? size : size * 0.7, 0.62, { ink: 0.75, heat: 0.75 });
+      // It is gone before the next one lands, or nobody would see whom that strikes.
+      const size = amount === 2 ? 0.48 : 0.38;
+      this.through('strike', now, offset(p, goes, 0.05), goes, whole ? size : size * 0.7, 0.4, { ink: 0.9, heat: 0.75 });
       if (!whole) return;
       this.throws(grit, 7 + 3 * amount, now, offset(p, goes, 0.1), goes, 0.6, 0.95, 0.25, 3);
       if (first) this.breaks('press', now, offset(p, goes, 0.1), goes, 0.26 + 0.05 * amount, 1.6);
       return;
     }
     this.known.field.hush?.(0);
-    this.through('strike', now, offset(p, goes, 0.05), goes, whole ? 0.86 : 0.55, 1);
+    this.through('strike', now, offset(p, goes, 0.05), goes, whole ? 0.86 : 0.55, 0.62, { ink: 1 });
     if (!whole) return;
     if (first && !form) {
       this.breaks('rift', now, offset(p, goes, -0.35), goes, 0.78, 3);
-      this.puff('slam', now + frames(1), offset(p, goes, 0.55), 0, { size: 0.5, life: 0.95, tint: EARTH, cover: 0.85, ink: 0.25, from: 0.14, pace: 0.5 });
+      this.puff('slam', now + frames(1), offset(p, goes, 0.55), 0, { size: 0.4, life: 0.6, tint: EARTH, cover: 0.6, ink: 0.25, from: 0.14, pace: 0.5 });
     }
     this.throws(stones, 14, now, offset(p, goes, 0.2), goes, 0.75, 1, 0.35);
     this.throws(grit, 22, now, offset(p, goes, 0.2), goes, 0.95, 1.1, 0.4, 5);

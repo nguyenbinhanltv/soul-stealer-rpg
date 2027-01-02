@@ -50,6 +50,8 @@ try {
     performance.now = () => window.clock ?? now();
     let lots = 77;
     Math.random = () => (lots = (lots * 16807) % 2147483647) / 2147483647;
+    // Every scene begins with the same lots, whatever the ones before it have drawn.
+    window.anew = () => (lots = 77);
   });
   await page.route('**/stage?automation*', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<!doctype html><style>*{margin:0}#host{position:fixed;inset:0}#host canvas{position:absolute;inset:0;width:100%;height:100%}</style><div id=host></div>' }),
@@ -81,6 +83,7 @@ try {
     for (const [skill, warms] of [...(values.ca && who === values.who.split(',')[0] ? values.skills.split(',').map((s) => [s, true]) : []), ...values.skills.split(',').map((s) => [s, false])]) {
       const pictures = await page.evaluate(
         async ({ skill, who, large, delay, ca, nhip, moments }) => {
+          window.anew();
           const { M, Match, page, scenes, view } = window,
             { apart, calling, frames, more = [], needs, slot } = scenes[skill],
             caster = who === 'own' ? 0 : 1,
