@@ -81,8 +81,8 @@ void main() {
 `;
 
 export class Strokes extends Ribbons {
-  constructor(ctx: Pick<RenderContext, 'scene'>, uniforms: Record<string, IUniform>, brush: Brush) {
-    super(ctx, uniforms, { name: 'strokes', order: ORDER.stroke, most: MOST, uniforms: { uBrush: brush.uniform, uSnow: uniforms.uSnow, uNow: uniforms.uNow }, fragment: fragment(brush) });
+  constructor(ctx: Pick<RenderContext, 'scene'>, uniforms: Record<string, IUniform>, brush: Brush, order: number = ORDER.stroke, most = MOST) {
+    super(ctx, uniforms, { name: 'strokes', order, most, uniforms: { uBrush: brush.uniform, uSnow: uniforms.uSnow, uNow: uniforms.uNow }, fragment: fragment(brush) });
   }
 
   /** The whole part is its style, and the rest how much of the ink is there, off both ends: multisampling may overshoot. */

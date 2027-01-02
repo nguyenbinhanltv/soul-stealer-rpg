@@ -307,27 +307,11 @@ export function createSlashes(kit: Kit): SceneSystem {
     else kit.shards.burst(GRIT, 5 * share, x, 0.06, z, dz, 0.5, -dx, GROUND[ground], 1, 0.07);
   };
 
-  /** The warden's blade is as long as a man, and what it drives before it goes as far as it hits: one stroke of a wide brush, and the stone that comes up behind it. */
-  const sever = (foe: EnemyState, facing: number, reach: number, half: number) => {
+  /** The warden's blade is as long as a man, and what it drives before it goes as far as it hits: the stone that comes up behind it. The stroke itself is in `reaps.ts`. */
+  const sever = (foe: EnemyState, facing: number, half: number) => {
     // His right hand leads the first cut, and the one that comes back goes the other way.
     const way = foe.encore ? -1 : 1;
     const begins = 0.03, sweep = 0.2;
-    for (let i = 0; i < 2; i++) {
-      const arc = kit.arcs.add(clock.now, sweep, i ? 0.26 : 0.52);
-      arc.born += begins + i * 0.025;
-      arc.hand = i ? HAND.sheet : HAND.brush;
-      arc.at.set(foe.x, i ? 0.5 : 1.0, foe.z);
-      arc.facing = facing;
-      arc.from = -way * (half + 0.12);
-      arc.to = way * (half + 0.05);
-      arc.roll = -0.1 * way;
-      arc.reach = reach * (i ? 0.9 : 1);
-      arc.width = reach * (i ? 0.1 : 0.34);
-      arc.gather = i ? 0 : 0.12;
-      arc.thick = i ? 0.05 : 0.24;
-      arc.power = i ? 0.7 : 1.1;
-      arc.tint.copy(COLORS.hostile);
-    }
     const { biome, uniforms } = ctx.env;
     for (let i = 0; i < 6; i++) {
       const share = (i + 0.5) / 6, angle = facing + way * half * (2 * share - 1);
@@ -341,7 +325,6 @@ export function createSlashes(kit: Kit): SceneSystem {
         sparks.burst(STIRRED, 4, x, 0.16, z, ax, 0.12, az, DUST, 1, when);
         kit.shards.burst(GRIT, 3, x, 0.06, z, ax, 0.5, az, GROUND[ground], 1.5, when);
       }
-      sparks.burst(RAKED, 3, x, 0.1, z, ax, 0.3, az, COLORS.hostile, 1.2, when);
     }
     ctx.env.flash(foe.x + Math.sin(facing) * 3, 0.9, foe.z + Math.cos(facing) * 3, COLORS.hostile, 1.1, 0.3, 5.5);
   };
@@ -380,7 +363,7 @@ export function createSlashes(kit: Kit): SceneSystem {
       }
     } else if (e.attack === 'cleave' && flags.savage) {
       const warning = sim.telegraphs.find((t) => t.ownerId === e.enemyId && t.shape === 'sector');
-      sever(foe, warning?.facing ?? foe.facing, warning?.radius ?? foe.radius + 3.6, warning?.halfAngle ?? 1.05);
+      sever(foe, warning?.facing ?? foe.facing, warning?.halfAngle ?? 1.05);
     } else if (e.attack === 'cleave') {
       const warning = sim.telegraphs.find((t) => t.ownerId === e.enemyId && t.shape === 'sector');
       const half = warning?.halfAngle ?? 1.1;

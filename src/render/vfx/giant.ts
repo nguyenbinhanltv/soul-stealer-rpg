@@ -1,5 +1,6 @@
 /** What Vạn Cốt does to the pond and the stone: the pits his claws come out of, the dust his arm drives before it, the ground that gives way to ribs. */
 import { Color, Vector3 } from 'three';
+import { flags } from '../../flags';
 import { GIANT } from '../../game/config';
 import type { EnemyState, GameEvent, GiantState, SimState } from '../../game/types';
 import type { FrameInfo, SceneSystem } from '../contracts';
@@ -256,7 +257,7 @@ export function createGiantEffects(kit: Kit): SceneSystem {
       const [x, z] = [HOME.x + along[0] * away, SWEEP.z + along[1] * away];
       if (isWet(x, z) === wet) sparks.burst(recipe, 1, x, rand(0.1, 0.9), z, across[0], 0.15, across[1], color, 0.6 + away * 0.06);
     };
-    clouds += WAKE.clouds * dt;
+    clouds += (flags.savage ? WAKE.clouds / 6 : WAKE.clouds) * dt;
     for (; clouds >= 1; clouds--) blow(GUST, DUST_COLOR, false);
     drops += WAKE.drops * dt;
     for (; drops >= 1; drops--) blow(SPURT, COLORS.slash, true);

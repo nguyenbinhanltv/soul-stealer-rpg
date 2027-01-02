@@ -329,7 +329,7 @@ export function createScars(kit: Kit): SceneSystem {
     const facing = sim.telegraphs.find((t) => t.ownerId === foe.id && t.shape === 'sector')?.facing ?? foe.facing;
     const way = foe.encore ? -1 : 1;
     const away = CLEFT.radius - 0.25 * (CLEFT.half * CLEFT.half) / CLEFT.radius;
-    leave({ kind: 'cut', x: foe.x + Math.sin(facing) * away, z: foe.z + Math.cos(facing) * away, yaw: facing + (way * Math.PI) / 2, size: CLEFT.half, angle: way / CLEFT.radius, wide: 0.16, delay: 0.03, drawn: 0.19, tint: COLORS.hostile, glow: 0.6 });
+    leave({ kind: 'cut', x: foe.x + Math.sin(facing) * away, z: foe.z + Math.cos(facing) * away, yaw: facing + (way * Math.PI) / 2, size: CLEFT.half, angle: way / CLEFT.radius, wide: flags.savage ? 0.07 : 0.16, delay: 0.03, drawn: 0.19, tint: COLORS.hostile, glow: flags.savage ? 0.03 : 0.6 });
   };
 
   /** The ronin's reflection cuts as deep as he does, and round himself where he goes round. */
@@ -471,7 +471,7 @@ export function createScars(kit: Kit): SceneSystem {
         case 'groundImpact':
           // Those of his own breakers are told by `bladeImpact`.
           if (flags.savage && event.hostile && (pounced(event, sim) || pounded(event, sim))) return;
-          if (event.hostile) leave({ kind: 'web', x: event.x, z: event.z, size: Math.min(3.2, event.radius * 0.8), wide: 0.055, tint: COLORS.hostile, glow: 1 });
+          if (event.hostile) leave({ kind: 'web', x: event.x, z: event.z, size: Math.min(3.2, event.radius * 0.8), wide: 0.055, tint: COLORS.hostile, glow: flags.savage ? SPENT : 1 });
           return;
         case 'lash':
           return flags.savage ? whipped(event) : undefined;
