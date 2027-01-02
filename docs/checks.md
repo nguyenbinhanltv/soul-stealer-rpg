@@ -468,6 +468,15 @@ Each line is one of the list in section 8 of `docs/plan-tong.md`, with what show
 | Nobody stands elsewhere, and the region notices nothing | `world-feel.mjs --calling fist`, with `HK_TRY=-shine` as it was before |
 | The desktop build still knows its own drawing code | `python3 -m unittest discover -s scripts/ue5` |
 
+**`limelight`**
+
+| What has to hold | What shows it |
+| --- | --- |
+| Body, veil and weapon of whoever is played stand in the stronger light, in all three modes; enemies, lords and Tâm Ma are drawn as they were, by the same program | `tests/limelight.test.ts` |
+| Nothing but the light on him changes, for each calling, man and woman, in every season, in a storm and under an eclipse | `map-gfx.mjs --calling fist`, with `--other` for the other body and `--try=-limelight` as it was before |
+| A frame takes no longer | `map-gfx.mjs --time --against` with a build from before |
+| The desktop build still knows its own drawing code | `python3 -m unittest discover -s scripts/ue5` |
+
 **`tower_layers`**
 
 | What has to hold | What shows it |

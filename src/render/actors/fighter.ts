@@ -13,6 +13,7 @@ import { Body, Shape } from './body';
 import { withoutStillTracks } from './clips';
 import { drawnAge, DrawnClock } from './clock';
 import { FigureMotion, kitOf, type Act } from './figureMotion';
+import { limelit } from './limelight';
 import { manners, type State } from './manners';
 import { RONIN_RIMS } from './player';
 import { RONIN_ORDER, Shade } from './shade';
@@ -76,7 +77,7 @@ function clipFor(sim: Readonly<SimState>, who: Who): State {
 function wrap(ctx: RenderContext, body: Body, { model, held }: Who): SkinnedMesh<BufferGeometry, MeshStandardMaterial> {
   const parts = ctx.assets.parts(model, held) as Part[];
   const { geometry, starts: _, ...look } = weld(parts, RONIN_RIMS, (parts[0] as unknown as SkinnedMesh).skeleton);
-  const cloth = new SkinnedMesh(geometry, weldedMaterial(ctx.env, look));
+  const cloth = new SkinnedMesh(geometry, limelit(weldedMaterial(ctx.env, look)));
   cloth.bind(body.mesh.skeleton, new Matrix4());
   cloth.boundingSphere = body.mesh.boundingSphere;
   cloth.receiveShadow = true;
@@ -89,7 +90,7 @@ function wrap(ctx: RenderContext, body: Body, { model, held }: Who): SkinnedMesh
 export function createFighter(ctx: RenderContext, who: Who): SceneSystem {
   const { anchors, assets, scene } = ctx;
   const shape = new Shape(assets, who.model, RONIN_RIMS);
-  const body = new Body(ctx, shape);
+  const body = new Body(ctx, shape, limelit);
   const { model } = body;
   // With the flag `shine`: whatever takes its shape from him can be made before he is seen.
   const { self } = ctx;

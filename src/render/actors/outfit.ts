@@ -5,6 +5,7 @@ import { callingIn, rigOf, type Figure } from '../figures';
 import type { FxUniforms } from '../stylized';
 import type { Body } from './body';
 import type { Capsule, Roof } from './cloth';
+import { limelit } from './limelight';
 import { Scarf } from './scarf';
 import { RONIN_ORDER } from './shade';
 import { Sway } from './sway';
@@ -117,7 +118,7 @@ export function gauzeOf({ assets, env }: Pick<RenderContext, 'assets' | 'env'>, 
   if (callingIn(figure) !== 'sword' || figure === 'ronin') return null;
   const parts = assets.parts(figure, `${rigOf(figure)}_veil`) as Part[];
   const { geometry, starts: _, ...look } = weld(parts, rims, (parts[0] as unknown as SkinnedMesh).skeleton);
-  const material = weldedMaterial(env, look);
+  const material = limelit(weldedMaterial(env, look));
   Object.assign(material, { transparent: true, depthWrite: false });
   return { geometry, material };
 }

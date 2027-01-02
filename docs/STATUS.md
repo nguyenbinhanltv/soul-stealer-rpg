@@ -99,6 +99,7 @@ The groups from `arena_skills` on opened one after the other from 31 December 20
 | page | `gouges` | Third cuts and broken ground stay on the floor of the arena for some seconds | open | 2 January 2027 |
 | page | `nightfall` | Beyond the border of the Arena it is night, and around a fight with a lord of the Tower it grows dark, so that the two who fight are what one sees | open | 1 January 2027 |
 | page | `savage` | In the Tower the blows of foes and lords leave a stroke of their own in the air and a mark of their own on the ground, such as four nails where a drowned husk claws | open | 1 January 2027 |
+| page | `limelight` | Whoever is played, in all three modes, stands in more light than the ground, so that cloth, gold and skin have the colours they were painted with, and his backlight comes from above only. Enemies and lords look as before | open | 2 January 2027 |
 | page | `pseudo` | Longer words with more accents, to see what does not fit. Does nothing in a build | closed | never: it is a tool |
 | server | `realm` | Ten realms and the three doors between them | open | 28 December 2026 |
 | server | `classes` | The three callings of the Open World | open | 28 December 2026 |

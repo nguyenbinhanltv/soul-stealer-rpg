@@ -7,6 +7,7 @@ import { BufferAttribute, BufferGeometry, DoubleSide, FrontSide, Matrix3, Matrix
 import type { Environment } from '../environment';
 import { stylize } from '../stylized';
 import { hides, mark } from './hides';
+import { limelight } from './limelight';
 import { addAfter, extendShader, rewrite } from './patch';
 
 /** The one material that shines by itself, in a colour the game decides. */
@@ -136,6 +137,7 @@ export function weldedMaterial(env: Environment, { picture, thin }: Look = { pic
     addAfter(shader, 'fragmentShader', '#include <emissivemap_fragment>', EMBERS);
     rewrite(shader, 'fragmentShader', RIM_LINE, RIM_AND_VEIL);
     hides(shader, material);
+    limelight(shader, material);
   });
 }
 

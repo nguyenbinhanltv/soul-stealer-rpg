@@ -2,7 +2,8 @@
  * Two builds can be compared by eye and by number, because place, season, clock and chance are the same every time.
  *   pnpm build:world, VITE_WORLD=1 vite build --outDir artifacts/world-web, and HK_POSTGRES for the open world and the arena
  *   node scripts/verify/map-gfx.mjs --out artifacts/gfx/after [--web artifacts/world-web] [--only tower-spring,world-dock,arena]
- *     [--calling fist] [--quality high,low] [--size 1280x720] [--try=-scenery] [--time] [--against artifacts/old-web]
+ *     [--calling fist] [--other] [--quality high,low] [--size 1280x720] [--try=-scenery] [--time] [--against artifacts/old-web]
+ * `--other` draws the woman where a calling was a man before there was a choice, and the man where it was a woman.
  * `--stay` keeps browser and world open. Whenever a file `again-` with the name of its first moment appears in `--out`, the pages load the build anew and draw every moment once more.
  * `--moments file.json` draws the moments of that file in place of those named here, see scripts/verify/map-spots.mjs.
  * `--variants 'now=;calm=quiet,-hewn'` draws all of them once for each set of switches, into `--out` with the name of the set behind it, in one and
@@ -14,6 +15,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
+import { otherThan, usual } from '../../src/world/bodies.ts';
 import { camps, lakePlaces, places, towerDoor } from '../../src/world/shore.ts';
 import { launch, watched } from './world-browser.mjs';
 import { lookOf } from './look.mjs';
@@ -26,7 +28,7 @@ const { values } = parseArgs({
   options: {
     out: { type: 'string', default: 'artifacts/gfx/now' }, web: { type: 'string', default: 'artifacts/world-web' }, against: { type: 'string', default: '' },
     only: { type: 'string', default: '' }, quality: { type: 'string', default: 'high' }, size: { type: 'string', default: '1280x720' }, ratio: { type: 'string', default: '1' },
-    try: { type: 'string', default: '' }, time: { type: 'boolean', default: false }, stay: { type: 'boolean', default: false }, rounds: { type: 'string', default: '8' }, calling: { type: 'string', default: 'sword' }, moments: { type: 'string', default: '' }, variants: { type: 'string', default: '' },
+    try: { type: 'string', default: '' }, time: { type: 'boolean', default: false }, stay: { type: 'boolean', default: false }, rounds: { type: 'string', default: '8' }, calling: { type: 'string', default: 'sword' }, other: { type: 'boolean', default: false }, moments: { type: 'string', default: '' }, variants: { type: 'string', default: '' },
   },
 });
 const [width, height] = values.size.split('x').map(Number);
@@ -210,7 +212,7 @@ const inTower = async ({ season, from, omen = null, at, fight, blend, wave, titl
   }
 };
 
-const inWorld = async ({ area, at, arena = false, winter = false, foes = false, warn = false, blows = false, ended = false, later = 0, calling, seed = 4321, behind, walk }) => {
+const inWorld = async ({ area, at, arena = false, winter = false, foes = false, warn = false, blows = false, ended = false, later = 0, calling, look, seed = 4321, behind, walk }) => {
   const view = window.__HON_KIEM__.world;
   if (!window.really) {
     const draw = view.draw.bind(view);
@@ -236,7 +238,7 @@ const inWorld = async ({ area, at, arena = false, winter = false, foes = false, 
     const near = trees.sort((a, b) => far(a) - far(b))[0];
     at = { x: near.x + behind.x, z: near.z - behind.z };
   }
-  const mine = { ...link.actors.get(link.me), ...at, face: Math.PI, anim: 'idle', hp: 100, max: 100, until: 0, warn: 0, calling };
+  const mine = { ...link.actors.get(link.me), ...at, face: Math.PI, anim: 'idle', hp: 100, max: 100, until: 0, warn: 0, calling, look };
   const actors = new Map([[link.me, mine]]);
   const frame = { ...link.frame, area, winter, iceOpen: true, events: [], combat: foes || arena, dead: 0 };
   // How long the last frame was on its way depends on the load of the machine, and a warning would be drawn further on or less far.
@@ -319,10 +321,11 @@ async function openTower(browser, web, quality, tried) {
   const page = await (await browser.newContext({ viewport: { width, height }, deviceScaleFactor: Number(values.ratio), locale: 'vi-VN' })).newPage();
   listen(page, 'tower');
   await page.addInitScript(counter);
-  await page.addInitScript(({ chosen, calling }) => {
+  await page.addInitScript(({ chosen, calling, body }) => {
     localStorage.setItem('hon-kiem.settings', JSON.stringify({ version: 1, chosen }));
     localStorage.setItem('hon-kiem.calling', calling);
-  }, { chosen: settings(quality), calling: values.calling });
+    localStorage.setItem('hon-kiem.body', body);
+  }, { chosen: settings(quality), calling: values.calling, body: values.other ? otherThan(usual[values.calling]) : usual[values.calling] });
   await page.route('**/api/**', (route) => route.abort());
   await page.goto(server.resolvedUrls.local[0] + '?automation' + (tried ? '&try=' + tried : ''));
   const ready = () => page.waitForFunction(() => window.__HON_KIEM__?.app.complete);
@@ -396,9 +399,11 @@ async function timed(pages, scenes, place, quality, rows) {
   }
 }
 
-const other = values.moments ? JSON.parse(readFileSync(values.moments, 'utf8')) : { tower, world };
-const towerScenes = Object.entries(other.tower).filter(([name]) => wanted(name)).map(([name, scene]) => [name, { ...scene, calling: values.calling }]);
-const worldScenes = Object.entries(other.world).filter(([name]) => wanted(name)).map(([name, scene]) => [name, { ...scene, calling: values.calling }]);
+const moments = values.moments ? JSON.parse(readFileSync(values.moments, 'utf8')) : { tower, world };
+const towerScenes = Object.entries(moments.tower).filter(([name]) => wanted(name)).map(([name, scene]) => [name, { ...scene, calling: values.calling }]);
+/** The bit of src/world/looks.ts, which Node cannot read by itself. */
+const look = values.other ? 16384 : 0;
+const worldScenes = Object.entries(moments.world).filter(([name]) => wanted(name)).map(([name, scene]) => [name, { ...scene, calling: values.calling, look }]);
 // The title is over once a run has begun.
 towerScenes.sort(([, a], [, b]) => Number(!!b.title) - Number(!!a.title));
 const webs = [values.web, ...(values.time && values.against ? [values.against] : [])];
