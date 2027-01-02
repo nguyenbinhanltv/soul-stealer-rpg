@@ -83,7 +83,16 @@ The groups from `arena_skills` on opened one after the other from 31 December 20
 | page | `drowned` | The stones in the middle can be made out under the flood of the dragon | open | 2 January 2027 |
 | page | `ashen` | Ash lies on the bricks of the kiln's yard, and a red warning stands out from them | open | 2 January 2027 |
 | page | `chart` | The compass of the open world shows land and water under its trails, and which way one looks | open | 2 January 2027 |
+| page | `calm` | In spring, summer and autumn the turf of the open world is a wash of ink in whole patches, and no longer strokes, pebbles and fallen leaves all over. A trail through snow is one stroke with a hard edge; it needs `terrain` | open | 2 January 2027 |
 | page | `drifts` | Where two seasons of the open world meet, petals and leaves lie in one bed; it needs `dusk` | open | 2 January 2027 |
+| page | `sightline` | No crown of leaves of the Open World stands between the camera and the hero, or a foe close to them: the leaves come off in a breath, and the shadow stays; it needs `scenery` | open | 2 January 2027 |
+| page | `massed` | Crowns of leaves of the Open World are masses of ink in three tones, light above and dark below; it needs `scenery` | open | 2 January 2027 |
+| page | `inkpool` | The pool round the floor of the Tower is ink in every season, darker than the stones one fights on; the four workshops keep their water; it needs `scenery` | open | 2 January 2027 |
+| page | `bleached` | The worn ground of autumn is bleached straw and the snow is white, so that whoever fights on them stands dark before them; it needs `scenery` and `calm` | open | 2 January 2027 |
+| page | `inkland` | In spring and summer the turf lies as a few large shapes of ink on pale ground; it needs `scenery`, `calm` and `bleached` | open | 2 January 2027 |
+| page | `cleared` | What has faded before the player leaves nothing behind, neither the lit pane of a lantern nor bare boughs, and the lilies of the dock lie on the water; it needs `sightline` | open | 2 January 2027 |
+| page | `swept` | The floor of the Tower is one pale stone to its very edge with joints of ink and no moss, and the roofs of its lanterns are dark; the seal and the workshops stay; it needs `scenery` | open | 2 January 2027 |
+| page | `spotlit` | Only a narrow round of the floor of the Arena is light, where the two fight, and the night around it is deeper; it needs `nightfall` | open | 2 January 2027 |
 | page | `ridges` | The boulders round the pond of the Tower have bare ridges, dark grooves and wet feet; it needs `scenery` | open | 2 January 2027 |
 | page | `hewn` | The stones of the Arena show the strokes of the chisel, and edges that are worn pale; it needs `arenaline` | open | 2 January 2027 |
 | page | `moonwater` | The waters of the open world mirror a sky of their season, with the moon on them; it needs `moonpath` | open | 2 January 2027 |

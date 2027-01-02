@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { expect, it, vi } from 'vitest';
-import { carve, CUT } from '../../src/render/arena/floor';
+import { carve, CUT, POOL } from '../../src/render/arena/floor';
 import { banner, bed, frozen } from '../../src/render/arena/shapes';
 import { ArenaStage } from '../../src/render/arena/stage';
 import { LAYER_REFLECT, type AssetName } from '../../src/render/contracts';
@@ -185,6 +185,18 @@ it('shows the strokes of the chisel on its stones, and none on the flower and th
   expect(text).toMatch(/float hTop = .*\(1\.0 - fIn\) \* smoothstep\(2\.7, 3\.2, fR\);/);
   // Lighter and darker, never another colour: that is for what one has to look at.
   expect(text).toMatch(/diffuseColor\.rgb \*= 1\.0 \+ \(.*hCut.*\) \* hTop;/);
+});
+
+it('keeps the light on the floor to where the two fight, and the border in sight from everywhere', () => {
+  // What judges chose 26 to 0 who did not know which picture was which: see MAP_GRAPHICS_LOOP_STATE.md, round 25.
+  expect(POOL.far).toBeLessThan(0.45 * POOL.near);
+  expect(POOL.band).toBeGreaterThan(2 * POOL.far);
+  // A long sword and both who cross it stand in the light.
+  expect(POOL.from).toBeGreaterThan(2);
+  const made = stage();
+  made.update(ringCenter, undefined, 1 / 60, false, new T.Vector3());
+  expect(made['context'].env.uniforms.uHush.value.w).toBeGreaterThan(0.9);
+  made.dispose();
 });
 
 it('lets the light of the stage follow the middle between the two, without a jump', () => {

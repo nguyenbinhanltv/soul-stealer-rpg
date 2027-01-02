@@ -4,7 +4,7 @@ import { Environment } from '../../src/render/environment';
 import { EXTENT } from '../../src/render/shore/ground';
 import { survey } from '../../src/render/shore/survey';
 import { stylize } from '../../src/render/stylized';
-import { PLAN, TERRAIN } from '../../src/render/terrain';
+import { PLAN, TERRAIN, TERRAIN_SURFACE, terrainUniforms } from '../../src/render/terrain';
 import { camps, distance, places, trails, type Point } from '../../src/world/shore';
 
 const clear = [...camps, ...Object.values(places)],
@@ -56,4 +56,26 @@ it('is a surface of its own, and only where the scenery is', () => {
   expect(program(true, true).uniforms.uPlan.value).toBe(plan);
   // One colour for each of the three seasons of the shore.
   expect(program(true, true).uniforms.uGround_turf.value).toHaveLength(3);
+});
+it('holds the brush back in spring, summer and autumn, and not on snow', () => {
+  // What judges chose who did not know which picture was which: see MAP_GRAPHICS_LOOP_STATE.md, rounds 22 and 24.
+  expect(terrainUniforms({ plan, size: EXTENT }).uCalm.value.toArray()).toEqual([1, 1, 1]);
+  expect(terrainUniforms({ plan, size: EXTENT, only: 'winter' }).uCalm.value.toArray()).toEqual([0, 0, 0]);
+  // Strokes, pale tips, the edge of the turf, pebbles and what has fallen all ask for it, or one of them goes on shouting.
+  expect(TERRAIN_SURFACE.split('stCalm').length - 1).toBeGreaterThan(11);
+  // A trail through snow keeps one edge, and it is a hard one.
+  const [, from, to] = /#ifdef ST_SNOW[^]*?stPath = 1\.0 - smoothstep\(([\d.]+), ([\d.]+), stFrom\)/.exec(TERRAIN_SURFACE)!;
+  expect(Number(to) - Number(from)).toBeLessThan(0.2);
+});
+it('has the light of the picture on the ground of a fight: bleached straw in autumn, white snow in winter', () => {
+  // Straw only where autumn is, and never under snow.
+  expect(TERRAIN_SURFACE).toMatch(/#ifndef ST_SNOW\s+stSoilColour = mix\(stSoilColour, vec3\(0\.56, 0\.56, 0\.52\).*stSeasons\.z/);
+  const material = stylize(new MeshStandardMaterial(), new Environment('winter'), { detail: 1, grain: 'earth' });
+  const shader = { uniforms: {}, vertexShader: ShaderLib.physical.vertexShader, fragmentShader: ShaderLib.physical.fragmentShader } as unknown as WebGLProgramParametersWithUniforms;
+  material.onBeforeCompile(shader, undefined as never);
+  expect(shader.fragmentShader).toContain('#define ST_WHITE vec3(0.84, 0.77, 0.71)');
+});
+it('lays the turf of spring and summer as ink on pale ground, and sweeps ink over the ground of spring only', () => {
+  expect(TERRAIN_SURFACE).toMatch(/stGreen \*= mix\(vec3\(1\.0\), mix\(vec3\(0\.44, 0\.50, 0\.58\), vec3\(0\.54, 0\.60, 0\.68\), stSeasons\.y\), stCalm \* \(1\.0 - stSeasons\.z\)\);/);
+  expect(TERRAIN_SURFACE).toMatch(/stPale \*= .*\(1\.0 - stSeasons\.y\)/);
 });

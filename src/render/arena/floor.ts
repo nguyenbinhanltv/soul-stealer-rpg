@@ -21,6 +21,12 @@ const MIDDLE = (CUT.band[0] + CUT.band[1]) / 2,
 
 const n = (v: number) => v.toFixed(3);
 
+/**
+ * The light on the floor, in parts of what it would have by day: between these metres from the middle of the fight it falls from `near` to
+ * `far`, and on the band to `band`. Dark stone sets off both who fight and every sign of a blow: 26 votes to 0 against the lighter one.
+ */
+export const POOL = flags.spotlit ? { from: 2.6, to: 8, near: 0.84, far: 0.36, band: 0.92 } : { from: 4, to: 11, near: 1, far: 0.56, band: 0.86 };
+
 const PARS = /* glsl */ `
 #define BAND_FROM ${n(CUT.band[0])}
 #define BAND_WIDE ${n(CUT.band[1] - CUT.band[0])}
@@ -105,8 +111,8 @@ const CARVED = /* glsl */ `
   metalnessFactor = mix(metalnessFactor, 0.6, fRail);
 
   // Like a stage: light where the two fight, and dusk far from them. The border stays what one can see from everywhere.
-  float fFar = smoothstep(4.0, 11.0, length(vStWorld.xz - uLit.xy)) * uLit.z;
-  diffuseColor.rgb *= mix(1.0, mix(0.56, 0.86, fIn), fFar);
+  float fFar = smoothstep(${n(POOL.from)}, ${n(POOL.to)}, length(vStWorld.xz - uLit.xy));
+  diffuseColor.rgb *= mix(1.0, mix(${n(POOL.near)}, mix(${n(POOL.far)}, ${n(POOL.band)}, fIn), fFar), uLit.z);
   // The eight lamps beyond the border throw their warmth over it, in between the eight signs.
   float fOff = (fract(atan(fAt.x, fAt.y) * 1.2732395) - 0.5) * 0.7853982;
   float fLamp = length(fR * vec2(cos(fOff), sin(fOff)) - vec2(uLampsAt, 0.0));

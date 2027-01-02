@@ -94,6 +94,23 @@ export const DEFAULTS = {
   refusals: true,
   /** In the open world the ground is turf with an edge of ink, bare soil, and trails that are seen as trails. It needs `scenery`. */
   terrain: true,
+  /** No crown of leaves stands between the camera and the hero, or a foe close to him: it comes off in a breath, and its shadow stays. What
+   * else is in the way is seen through. It needs `scenery`. */
+  sightline: true,
+  /** In spring, summer and autumn that turf is a wash of ink in whole patches, and no longer strokes, pebbles and leaves all over, and a trail through snow is one stroke. It needs `terrain`. */
+  calm: true,
+  /** Crowns of leaves in the Open World are masses of ink in three tones, light above and dark below, and no longer lime, orange and candy pink. It needs `scenery`. */
+  massed: true,
+  /** The pool round the floor of the Tower is ink in every season: nothing in it is as light as the stones one fights on. It needs `scenery`. */
+  inkpool: true,
+  /** The worn ground of autumn is bleached straw and the snow is white, so that whoever fights on them stands dark before them. It needs `scenery` and `calm`. */
+  bleached: true,
+  /** In spring and summer the turf lies as a few large shapes of ink on pale ground. It needs `scenery`, `calm` and `bleached`. */
+  inkland: true,
+  /** What has faded before the player leaves nothing behind: no lit pane of a lantern and no bare boughs. The lilies of the dock lie on the water. It needs `sightline`. */
+  cleared: true,
+  /** The floor of the Tower is swept: one pale stone to its very edge with joints of ink, and no moss. The roofs of the lanterns round it are dark and only their windows shine. It needs `scenery`. */
+  swept: true,
   /** The floor of the arena has a border of pale stone that is seen from afar, signs cut into it, and the light of the moon between the two
    * who fight. It needs `scenery`. */
   ring: true,
@@ -125,6 +142,8 @@ export const DEFAULTS = {
   moonwater: true,
   /** The stones of the Arena show the strokes of the chisel, and edges that are worn pale. It needs `arenaline`. */
   hewn: true,
+  /** Only a narrow round of the floor of the Arena is light, where the two fight, and the night around it is deeper. It needs `nightfall`. */
+  spotlit: true,
   /** The boulders round the pond of the Tower have bare ridges, dark grooves and wet feet. It needs `scenery`. */
   ridges: true,
   /** Where two seasons of the open world meet, petals and leaves lie in one bed. It needs `dusk`. */

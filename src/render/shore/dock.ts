@@ -1,8 +1,13 @@
 import * as T from 'three';
-import { offset, origin, places, pt, stones, trees } from '../../world/shore';
+import { flags } from '../../flags';
+import { distance, offset, origin, places, pt, stones, trees, type Point } from '../../world/shore';
 import { fallTicks, type Frame } from '../../world/protocol';
 import { tau } from './ground';
 import type { Land } from './land';
+
+/** Metres from the middle of the dock where the water begins, and how wide it is there; how many beds of lotus lie in it, how wide each is
+ * in turns of the whole round, and how far one leaf keeps from the next. Between the beds the water is dark and empty. */
+const LILIES = { from: 8.9, wide: 3.6, beds: 5, spread: 0.055, apart: 0.8 };
 
 /** The scenery of the shore that is the same for everybody: the dock, its bells and stones, and the five places. */
 export class Dock {
@@ -50,9 +55,14 @@ export class Dock {
   private lotus() {
     const { land } = this,
       { surfaces, rand } = land;
+    const beds: Point[] = [];
     for (let i = 0; i < 90; i++) {
-      const p = offset(origin, rand() * tau, 4 + rand() * 6);
-      land.still(surfaces.prop('props', 'lotus_pad'), p, 0.05, 0.7, rand() * tau);
+      const turn = rand(), far = rand(), facing = rand() * tau;
+      const p = offset(origin, (flags.cleared ? ((i % LILIES.beds) + 0.3) / LILIES.beds + (turn - 0.5) * LILIES.spread : turn) * tau, flags.cleared ? LILIES.from + far * LILIES.wide : 4 + far * 6);
+      // On the water round the stones, side by side and not in heaps.
+      if (flags.cleared && beds.some((q) => distance(p, q) < LILIES.apart)) continue;
+      beds.push(p);
+      land.still(surfaces.prop('props', 'lotus_pad'), p, 0.05, 0.7, facing);
       if (i % 5 === 0) land.still(surfaces.prop('props', 'lotus_flower'), p, 0.06, 0.8);
     }
   }

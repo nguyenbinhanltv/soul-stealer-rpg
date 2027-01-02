@@ -217,6 +217,8 @@ export class WorldView {
   private lastArea = '';
   private readonly closed = new AbortController();
   private foes: Pose[] = [];
+  /** Whoever no tree may hide from him. It is filled anew in every frame. */
+  private readonly faced: Pose[] = [];
   private readonly calledAt: Partial<Record<AssetName, number>> = {};
   /** When somebody was last about who is drawn with them. */
   private readonly metAt = new Map<Figure, number>();
@@ -462,6 +464,12 @@ export class WorldView {
     return [((this.marker.x + 1) * this.w) / 2, ((1 - this.marker.y) * this.h) / 2];
   }
   /** Fetches the models of the callings that are about. One that failed is asked for again later. */
+  private facing({ actors, frame, me }: WorldLink) {
+    this.faced.length = 0;
+    for (const a of actors.values())
+      if (a.hp > 0 && a.id !== me && a.kind !== 'dummy' && (a.kind !== 'ronin' || frame?.duel?.opponents.includes(a.id))) this.faced.push(a);
+    return this.faced;
+  }
   private call(a: Pose, own: boolean) {
     if (a.kind !== 'ronin') return;
     const figure = figureOf(a.calling, bodyIn(a.look, a.calling));
@@ -1077,7 +1085,7 @@ export class WorldView {
     }
     this.camera.updateMatrixWorld();
     if (this.map instanceof ArenaStage) this.map.aim(this.look);
-    this.map.update(p, frame, dt, !!link.hero?.owned.includes('shrine'), this.camera.position, link.hero);
+    this.map.update(p, frame, dt, !!link.hero?.owned.includes('shrine'), this.camera.position, link.hero, this.facing(link));
     const palette = this.cast.env.palette;
     // The giant stands farther off than anybody else, and has to be seen.
     const thin = hall?.kind === 'giant' ? 0.5 : 1;

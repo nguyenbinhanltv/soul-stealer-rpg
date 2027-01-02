@@ -62,6 +62,7 @@ class SharedRendererTests(unittest.TestCase):
                 ('stylized', 'env.air ? VERTEX_AIR : VERTEX_WIND', 'VERTEX_AIR'),
                 ('actors/grove', 'LEANS * (0.75', 'LEANS * (0.7'),
                 ('world/lanterns', 'env.air && plainerLantern', 'plainerLantern'),
+                ('world/lanterns', 'swept && !sim.workshop?.site ? 1 : 0', 'swept ? 1 : 0'),
                 ('environment', 'if (!scenery) return;', ''),
                 ('environment', 'new Vector4(0, 0, 0, 0) }', 'new Vector4() }'),
                 ('stylized', '!defined(ST_STAGE) && (', '('),

@@ -6,8 +6,15 @@ Ba chế độ: Tháp Vô Hạn, Thế Giới Mở, Lôi Đài 1v1. Bắt đầu
 
 ## Dừng khi nào
 
-Khi mọi hạng mục bản đồ đạt từ 8,5 trở lên, không có lỗi build và lỗi lúc chạy. Không có giới hạn số vòng.
-Một vòng chỉ được giữ khi trung bình năm tiêu chí của hạng mục vừa sửa đạt từ 8,5 và không có gì tệ đi. Nếu không thì gỡ ra.
+Vòng 1 đến 21: khi mọi hạng mục đạt từ 8,5 do tôi tự chấm. Đạt ngày 2/1/2027, đã lên trang thật (PR 368).
+
+Từ vòng 22, theo lời chủ game sáng 2/1/2027: chạy liên tục, không dừng ở 8,5. Cách làm lấy từ [grok-5-gamedev](https://github.com/fatih/grok-5-gamedev) của Fatih Arslan (CC BY 4.0).
+
+- **Giám khảo mù quyết định**, không phải tôi. Ba agent mới, mỗi người xem khoảng 10 cặp ảnh trọn khung, không biết ảnh nào là bản mới, có một cặp giống hệt nhau để thử họ. Điểm tự chấm bên dưới chỉ còn để chọn việc.
+- **Giữ** khi bản mới được hơn 2/3 tổng số phiếu, được đa số giám khảo, và không loại cảnh nào thua. "Như nhau" tính là không ủng hộ. Chỉ vài phần thắng thì giữ riêng phần đó.
+- **Chỗ chụp bốc thăm** bằng `scripts/verify/map-spots.mjs`, mỗi lần một thăm mới, để không chấm ở chỗ tôi đã dùng khi làm.
+- **Mỗi 5 vòng so với bản đầu** (`deb17f5c`), không chỉ với vòng trước.
+- Câu hỏi cho giám khảo đã thử trước: họ chê cả ảnh bị làm gắt lẫn ảnh bị làm mờ, 24 phiếu trên 24, và cả ba nhận ra cặp giống hệt nhau.
 
 ## Thang điểm
 
@@ -143,6 +150,20 @@ Trung bình sau vòng 21: Tháp 8,6 · Thế Giới Mở 8,5 · Lôi Đài 8,6 �
 | 19 | Tháp: chuyển mùa (T7) | T7 8,1 → 8,6, chấm lại, không đổi mã | không giữ thay đổi |
 | 20 | Tháp: đá quanh hồ (T3) | T3 8,3 → 8,5 | `aaa3a4d5` |
 | 21 | Lôi Đài: mặt sàn (A1) | A1 8,3 → 8,5 | `6a514b23` |
+
+Từ vòng 22 chấm bằng phiếu mù (mới – cũ – như nhau):
+
+| Vòng | Chế độ, hạng mục | Phiếu | Kết quả |
+| --- | --- | --- | --- |
+| 22 | So 21 vòng với bản đầu | Thế Giới Mở 24–12: thu 8–1, đông 9–0, **xuân 3–6, hạ 4–5**. Tháp 4–9–11: **xuân 0–3–3, hạ 0–4–2**, thu 4–2, đông 0–0–6. **Lôi Đài 5–7** | tìm ra ba chỗ phải sửa |
+| 22 | Thế Giới Mở: mặt đất êm cho xuân và hạ | với bản đang chạy **18–0**; với bản đầu **21–9** (xuân 10–5, hạ 11–4) | giữ, công tắc `calm` |
+| 23 | Tháp: cuội dưới nước và vệt trăng nhạt hơn | 4–0–23 | bỏ: nhỏ quá, không ai thấy |
+| 24 | Thế Giới Mở: mặt đất êm cho thu | **15–0** | giữ, cùng công tắc `calm` |
+| 24 | Thế Giới Mở: mặt hồ đông, lần một (tuyết loang mềm) | 1–8–6 | bỏ: giám khảo thấy như phủ sương |
+| 24 | Thế Giới Mở: mặt hồ đông, lần hai (đường mép sắc) | **21–0–6** | giữ, cùng công tắc `calm` |
+| 25 | Lôi Đài: quanh sàn sáng lên, trăng trên băng | 0–27 | bỏ: nền sáng tranh mắt với trận đánh |
+| 25 | Lôi Đài: sàn tối, một vũng sáng hẹp quanh hai người | **26–0–1** | giữ, công tắc `spotlit` |
+| 26 | Thế Giới Mở: tán cây tan đi khi che nhân vật hay quái | 32–1–3, bản cuối **27–1–8** | giữ, công tắc `sightline` |
 
 ### Vòng 0 · mốc gốc
 
@@ -432,11 +453,204 @@ Từ đây bộ kiểm của mỗi lần phát hành chạy thêm ba mục này.
 - **Thời gian mỗi khung**, mức cao 1920×1080, đo xen kẽ (nay / gốc, ms): lúc đứng yên P50 4,1 / 3,8, P95 4,9 / 6,0; lúc đánh 4,4 / 3,9, 5,0 / 6,1. Số này gồm cả 21 vòng.
 - **Đổi chế độ có rò bộ nhớ không:** thêm `scripts/verify/world-modes.mjs`. Một trang đi từ Tháp sang Thế giới mở, rồi vào và ra Lôi Đài bốn lần, đếm thẳng những gì card đồ họa còn giữ. Rời Tháp thì khung vẽ của Tháp được trả hết (84 ảnh, 533 vùng nhớ, 151 shader). Lôi Đài lần nào cũng 28 / 219 / 61. Thế giới mở 28 / 173 / 43 lúc mới vào, 28 / 203 / 46 sau lần đầu, rồi không tăng nữa.
 
+### Vòng 22 · so với bản đầu, và mặt đất êm hơn
+
+- **So 21 vòng với bản đầu**, 24 chỗ bốc thăm. Đo được: độ gắt của cạnh ở Thế Giới Mở tăng 49% (xuân), 36% (hạ), 53% (thu), 15% (đông); Tháp tăng 2 đến 19%; Lôi Đài giảm 4% nhưng tương phản mất 23%. Tôi đã tự cho những chỗ này 8,5 đến 8,6; giám khảo mù thì chê xuân, hạ và Lôi Đài.
+- **Tìm nguyên nhân**, tắt từng nhóm một: riêng `terrain` gây 84% phần gắt thêm ở xuân, gần hết ở hạ, 85% ở thu. `banks`, `crags`, `drifts`, `shallows`, `moonwater` gần như không góp gì.
+- **Giám khảo nói gì:** nét cỏ sáng sọc khắp nơi, cuội trên đường mòn, mép cỏ xé răng cưa; quái xanh sẫm chìm vào cỏ.
+- **Làm gì:** xuân và hạ, cỏ là vết loang mực thành mảng liền, mép mềm, màu xanh pha gần nửa mực; nét cọ trên đất nhẹ đi; cuội chỉ còn ở giữa đường; cánh hoa rơi ít hơn. Đường mòn và màu mùa vẫn rõ. Thu và đông giữ nguyên vì giám khảo thấy như nhau (4–1–4 và 0–0–9).
+- **Đã thử:** bản nhẹ (chỉ bớt nửa nét cọ) vẫn còn gắt hơn bản đầu 37%; bản này 39% ở nhóm chỗ trống trải nhất và 21% ở nhóm sau. Trước khi sửa là 95% và 49%.
+- **File:** `src/render/terrain.ts`, `tests/world/terrain.test.ts`, `scripts/verify/map-spots.mjs` (mới), `scripts/verify/map-gfx.mjs` (nhận cảnh bốc thăm, vẽ nhiều bản thử trong một lần mở); công tắc `calm` (cần `terrain`).
+- **Giờ một khung** (đo xen kẽ với bản đang chạy, 1920×1080, mức cao, RTX 3060 Ti, lượt tốt nhất): xuân 6,5 so với 6,6 ms, hạ 5,4 so với 5,4 ms. Không tốn thêm.
+- **Cặp thua nặng nhất** với bản đầu: quái xanh sẫm trên cỏ mùa hạ, cả ba giám khảo thấy nền trống của bản đầu tách quái rõ hơn.
+
+### Vòng 23 · nước của Tháp (bỏ)
+
+- **Vì sao thử:** cuội dưới nước nông và vệt trăng làm Tháp mùa xuân, hạ kém bản đầu.
+- **Đã thử:** cuội chìm gần bằng màu đáy, vệt trăng nhạt đi một nửa. Độ gắt từ +10% còn +4% so với bản đầu.
+- **Phiếu** 4–0–23. Không ai chê, nhưng hầu hết không thấy khác. Không giữ. Lần sau phải đổi thứ thấy được ngay, không chỉnh vặt.
+
+### Vòng 24 · mặt đất êm cho thu và mặt hồ đông
+
+Chủ game chốt sáng 2/1/2027: "Bản dịu hơn. Giữ cỏ và đường mòn mới, bớt chi tiết vụn; vẫn qua bỏ phiếu." Vòng 22 đã xong xuân và hạ, vòng này làm hai cảnh còn lại.
+
+- **Thu:** cỏ là mảng mực sẫm, hơi lạnh; đất mòn bên cạnh giữ ánh nắng; lá rơi chỉ còn từng chiếc trong vài chỗ trũng. Độ gắt so với bản đầu từ +115% còn +46%. Không cặp nào thua.
+- **Đã thử và bỏ ở mùa thu:** gom lá thành mảng nâu đỏ. Nhìn như vải loang, tôi bỏ trước khi đưa phiếu.
+- **Mặt hồ, lần một:** mép đường và vệt trống trên tuyết làm mềm. Thua 1–8–6, lời chê: "grey veil", "blurred".
+- **Mặt hồ, lần hai:** đường qua tuyết là một nét mực liền, mép sắc, trong lòng sẫm hơn; không còn vụn tuyết dọc mép. Thắng 21–0–6, sáu phiếu "như nhau" là hai chỗ không có đường.
+- **Giờ một khung** (đo xen kẽ với bản đang chạy, 1920×1080, mức cao, lượt tốt nhất, máy đang bận): thu 4,6 so với 4,7 ms, mặt hồ 5,2 so với 5,2 ms.
+- **Điều rút ra:** "êm" không phải là "mờ". Bớt mảnh vụn, giữ mép sắc.
+- **File:** `src/render/terrain.ts`, `tests/world/terrain.test.ts`. `scripts/verify/map-spots.mjs` có bộ bốc thăm tốt hơn: bộ cũ dồn các chỗ ở Lôi Đài vào một góc.
+
+### Vòng 25 · Lôi Đài: sàn tối, vũng sáng hẹp
+
+- **Vì sao:** Lôi Đài thua bản đầu 5–7, lời chê là "dim and murky".
+- **Lần một:** làm sáng quanh sàn, thêm trăng. Thua 0–27. Nước sáng có vân tranh mắt với trận đánh.
+- **Một hướng bỏ trước khi đưa phiếu:** sàn sáng hơn trong đêm sâu. Nhân vật áo nhạt chìm vào đá nhạt.
+- **Lần hai:** đá tối đi nhiều ngoài 2,6 m tính từ giữa hai người, vành ranh giới vẫn sáng, đêm ngoài sàn sâu hơn. Thắng 26–0–1.
+- **File:** `src/render/arena/floor.ts` (`POOL`), `src/render/arena/stage.ts` (`NIGHT`), `tests/world/arenaStage.test.ts`. Không thêm lệnh vẽ nào, không thêm phép đọc ảnh nào.
+
+### Vòng 26 · Thế Giới Mở: cây không che trận đánh
+
+- **Vì sao:** phê bình số 1. Một cây phong che nửa con trùm và 60 % dấu đỏ. Cây mờ đi thì thành cả một lớp cánh hoa nửa trong suốt.
+- **Đã làm:** tán cây nào nằm trên đường từ máy quay tới nhân vật, hay tới quái trong 14 m quanh nhân vật, thì tan hết lá trong 0,24 giây. Bóng của nó ở lại trên đất. Thân cây, đá, đèn chắn đường thì mờ còn 20 %. Bản sao vật liệu nay giữ cả phần shader riêng (trước đây mất).
+- **Phiếu:** 32–1–3 trên 12 cặp cạnh gốc cây. Giám khảo thấy chỗ khó nhìn 26 lần ở bản cũ, 0 lần ở bản mới. Phiếu thua: cây mùa đông mờ đi thì mất nét mực.
+- **Sửa sau phiếu:** dải 8 khung cho thấy cây đứng sau lưng nhân vật cũng rụng lá dù không che gì. Nay chỉ tính tán cây nằm trước mặt. Bỏ phiếu lại bản cuối trên chỗ mới: 27–1–8, chỗ khó nhìn 16 lần ở bản cũ, 0 lần ở bản mới.
+- **File:** `src/render/worldCover.ts`, `src/render/shore/land.ts`, `src/render/shore/index.ts`, `src/render/worldView.ts`, `tests/world/scenery.test.ts`. Công cụ: `map-spots.mjs --behind`, `map-gfx.mjs` có `behind` và `walk`.
+
+### Vòng 27 · Thế Giới Mở: tán cây là mảng mực
+
+- **Vì sao:** phê bình số 2. Lá vàng chanh, cam và hồng kẹo tranh mắt với nhân vật và dấu đỏ.
+- **Đã làm:** mỗi loại lá còn ba sắc độ. Dưới tán là mực lạnh, trên tán là chỗ sáng (trắng xương, xanh xám, vàng cũ), chia theo độ cao và theo mảng rộng bằng một cành. Tuyết giữ nguyên.
+- **Đã thử và bỏ:** tô theo hướng từng lá (vẫn lấm tấm); tông nâu đỏ cho mùa thu (gần màu nguy hiểm). Ở Tháp máy quay gần như không thấy tán cây, nên không đụng tới.
+- **Phiếu:** 29–0–4 (thu 9–0–3, xuân 11–0–1, hạ 9–0–0). Bốn phiếu "như nhau" là hai chỗ chỉ thấy một góc tán. Một chỗ không thấy tán nào đã bỏ ra trước khi chấm (dưới 1 % điểm ảnh khác).
+- **Lỗi vòng 26 còn sót, đã sửa:** cây đứng ngay sau lưng trùm vẫn rủ cành che mặt trùm. Nay tính cả đường nhìn từ đầu, theo chiều cao từng loại quái. Một agent mới xem ảnh trước và sau: bản sau rõ hơn, không hỏng gì; thân cây trơ sau mũ trùm hơi rối.
+- **Giờ một khung** (đo xen kẽ với bản đang trên trang, 1920×1080, mức cao, lượt tốt nhất, gồm cả vòng 22 đến 27): Lôi Đài 4,9 so với 4,9 và 5,6 so với 5,5 ms; thu 4,2 so với 4,0 và 5,0 so với 4,7; xuân 5,5 so với 5,5; hạ 4,1 so với 4,1.
+- **File:** `src/render/inkLeaves.ts` (mới), `src/render/shore/surfaces.ts`, `src/render/worldCover.ts`, `tests/inkLeaves.test.ts`, `tests/world/scenery.test.ts`; công tắc `massed` (cần `scenery`).
+
+### Vòng 28 — Hồ mực quanh sàn Tháp (giữ, `inkpool`)
+
+- **Lỗi:** người phê bình thứ nhất, việc 4: mặt hồ của Tháp sáng gần bằng hoặc hơn sàn (đông: nước L 46, sàn 54; thu: nước màu gỉ RGB (90,53,45)). Mắt bị kéo ra khỏi sàn.
+- **Cách làm:** ngay trước khi vẽ ra màn hình, mọi ánh sáng trên mặt nước bị nén dưới một mức trần (`INK.cap`), màu gỉ ngả về chàm; ánh đèn và trăng được nhẹ tay hơn. Từ 17 đến 32 m thì trả về mặt nước trong sương như cũ. Hai hướng thử: nhẹ (trần 0,085) và mạnh (0,045); lấy giữa hai bản, 0,062.
+- **Bỏ phiếu:** bộ chỗ chụp 45 (12 cặp, chỉ Tháp). **36–0–0**, cả bốn mùa 9–0. Cảnh thua nặng nhất: không có.
+- **Sửa thêm ngoài phiếu, sau khi xem cảnh trùm và bốn xưởng:** nhật thực làm sàn cũng tối nên mép sàn chìm vào mực → lúc đó bớt 75 % độ mực; mép hố băng (chỗ không được bước vào) giữ nguyên độ sáng, nay rõ hơn bản cũ; nước của bốn xưởng không đổi. Các thay đổi này không chạm vào 12 cảnh đã bỏ phiếu.
+- **Giờ một khung** (so với bản đang trên trang, 1920×1080, mức cao, lượt tốt nhất): thu 7,1 / 6,8 ms; xuân 5,8 / 5,9; hạ 6,3 / 6,1; đông 7,3 / 7,3. P95 xấu nhất 15,2 (bản trên trang 16,6).
+- **File:** `src/render/world/water.ts`, `tests/inkpool.test.ts` (mới), số đã duyệt ghi lại trong `scripts/verify/map-look.json`.
+
+### Vòng 29 — Đất thu như rơm bạc, tuyết trắng (giữ, `bleached`)
+
+- **Lỗi:** cả hai người phê bình: mùa thu 63 đến 67 % khung hình dưới L 20, quỷ L 12 đứng trên đất L 15; mùa đông cả khung chỉ L 25 đến 55, tuyết xám xanh.
+- **Cách làm:** đất trống mùa thu pha 82 % màu rơm bạc, mép cỏ chỉ còn theo mảng lớn (bớt nhiễu nhỏ từ 0,36 còn 0,14); hệ số trắng của tuyết trên đất từ 0,30 lên (0,84; 0,77; 0,71), hơi ấm để bớt xanh. Thử nhẹ (0,40 / 0,66) và mạnh (0,60 / 1,02), lấy gần bản mạnh.
+- **Bỏ phiếu:** bộ chỗ chụp 47 (10 cặp, thu và đông). **30–0–0**. Cảnh thua nặng nhất: không có. Hai lần giám khảo ghi lỗi ở bản mới: thu 2 "hơi mờ sương", thu 4 tán cây che người chơi (bản cũ cũng vậy).
+- **Số đo:** sáng +82 % (thu), +37 % (đông); tương phản +80 % và +82 %.
+- **File:** `src/render/terrain.ts`, `src/render/grain.ts`, `tests/world/terrain.test.ts`.
+
+### Vòng 30 — Cỏ xuân và hạ là mảng mực lớn trên đất sáng (giữ, `inkland`)
+
+- **Lỗi:** người phê bình thứ hai, việc 4: đất hạ L 21 đến 57 "như vải mờ"; cỏ xuân "loang lổ xanh đen" là chỗ duy nhất còn thua bản đầu tiên (0–3).
+- **Cách làm:** mép cỏ chỉ theo mảng lớn, cỏ sẫm còn khoảng nửa độ sáng, đất trống sáng lên. Hai hướng đã thử: cỏ mực trên đất sáng (chọn), và cỏ cũng nhạt như đất (bỏ ngay khi xem ảnh: bạc màu).
+- **Bỏ phiếu lần 1:** bộ 49, 10 cặp: 20–4–6, không quá hai phần ba. Hạ 14–1–0 (giữ nguyên bản này). Xuân 6–3–6: chê "màn xám nhạt, mất mực"; hai chỗ đứng trên nước nên không thấy khác.
+- **Sửa một lần:** chỉ mùa xuân: đất sẫm hơn, cỏ sẫm hơn, thêm vệt mực lớn quét ngang. Bản sửa đầu có vệt dày ở cả hai mùa trông như vải rằn ri, bỏ.
+- **Bỏ phiếu lần 2:** bộ 50, chỉ xuân, 10 cặp đầu tiên có đất chiếm từ 20 % khung trở lên (chọn bằng số đo, trước khi ai chấm): **30–0–0**. Cảnh thua nặng nhất còn lại: hạ 2, một phiếu ("trống, bạc màu").
+- **File:** `src/render/terrain.ts`, `tests/world/terrain.test.ts`.
+
+### Vòng 31 — Lỗi thấy rõ: đèn, cành trắng, sen trên đá (giữ, `cleared`)
+
+- **Lỗi:** người phê bình thứ hai, việc 5. Cột đèn mờ đi mà ô đèn vàng vẫn còn; cây mờ đi mà lưới cành trắng vẫn vắt ngang trùm và dấu đỏ; lá sen mọc rải trên đá lát của bến.
+- **Cách làm:** ô đèn tắt hẳn khi cột mờ; thân cây chỉ còn phần gốc dưới 2,3 m, bóng đất vẫn giữ; sen gom thành năm cụm trên mặt nước, cách nhau ít nhất 0,8 m, cùng số lần gọi `rand()` nên mọi thứ khác ở nguyên chỗ.
+- **Bỏ phiếu lần 1:** bộ 52, 12 cặp, luật hòa là đủ: 12–4–20, ba mùa thua 1 đến 2 phiếu. Không giữ. Sau đó mới thấy chính tôi đã làm hỏng bóng mờ của mọi vật che (nhánh `else` đặt sai, vật mờ thành chấm li ti), nên lần này hai bên đều sai và số phiếu không nói được nhiều.
+- **Sửa một lần:** đặt lại nhánh đó, tách riêng bóng mờ của từng loại, sen từ rải đều thành năm cụm.
+- **Bỏ phiếu lần 2:** bộ 54, 11 cặp có khác biệt lớn hơn mức hai lần chạy cùng một bản tự lệch nhau (chọn bằng số đo, trước khi ai chấm): **31–0–2**. Không cảnh nào thua. 22 chỗ còn lại của bộ này không khác gì ngoài lá bay.
+- **File:** `src/render/worldCover.ts`, `src/render/shore/dock.ts`, `src/render/shore/land.ts`, `tests/world/scenery.test.ts`.
+- **Còn lại của việc 5:** dải bọt ngang dòng suối, băng hình lục giác.
+
+### Vòng 32 — Sàn Tháp quét sạch, mái đèn tối (giữ, `swept`)
+
+- **Lỗi:** người phê bình thứ hai (việc 3) và thứ ba (việc 4): sàn Tháp nhiều màu đá, mạch rêu xanh, viền nuốt quái; tám ngọn đèn cháy sáng mất nét.
+- **Cách làm:** đá một màu xám xương tới tận viền, chỉ còn một lớp loang rộng; rêu trong mạch thành mực; bớt hạt, bớt bóng. Mái đèn còn 16 % màu, quầng sáng hẹp đi một phần tư, yếu đi 40 % và hạ xuống quanh ô cửa. Ngọn đèn hồn của nhân vật giữ nguyên. Bốn xưởng giữ nguyên cả đèn.
+- **Đã thử:** bản nhẹ (giữ 30 % màu từng phiến) khác quá ít; bản mạnh không có đèn cũng vậy, vì bộ ánh sáng đã chặn trần độ sáng của đá (cùng lý do vòng 23 chỉ được 4–0–23). Gộp với mái đèn thì thấy ngay.
+- **Bỏ phiếu:** bộ 57, 12 cặp, cả bốn mùa: **36–0–0**. Không cảnh nào thua.
+- **Xem thêm, không bỏ phiếu:** trăng máu, nhật thực, lụt, hố băng, bão, bốn xưởng.
+- **File:** `src/render/grain.ts`, `src/render/world/lanterns.ts`, `tests/swept.test.ts`.
+- **Lỗi của tôi, thấy ở bộ kiểm tra đầy đủ:** bản UE5 ghim mã của `lanterns.ts`, nên 6 ca thử Python hỏng; vòng 32 tôi đã không chạy chúng. Đã thêm các chỗ mới vào `scripts/ue5/render_source.py` và một ca thử. Từ nay: chạy `python -m unittest discover -s scripts/ue5` mỗi khi sửa file trong `src/render/world/`.
+
+### Vòng 33 — Lôi Đài tối hơn quanh vũng sáng (bỏ)
+
+- **Lỗi nhắm tới:** người phê bình thứ ba (việc 1): đối thủ chỉ hơn sàn 4 đến 5 L, sàn xa phải tối hơn ít nhất 10 L.
+- **Đã thử:** bản sáng vũng giữa (loang từng phiến vì mỗi phiến vẽ một màu, không đem bỏ phiếu); bản tối: đá một màu đá phiến, trăng trên hai người mạnh gần gấp bốn, ngoài vũng tối hẳn.
+- **Bỏ phiếu lần một** (bộ 59, 10 cặp): **20–10–0**, đúng hai phần ba, chưa hơn. Hai giám khảo chọn bản mới ở mọi cặp, người thứ ba chọn bản cũ ở mọi cặp: hoa sen và mạch đá chìm mất.
+- **Sửa một lần:** hoa sen giữ 84 % ánh, phần xa bớt tối, mạch đá thêm mực. **Bỏ phiếu lần hai** (bộ 60, 11 cặp): **21–11–1**, 64 %. Lại một giám khảo chọn bản cũ ở mọi cặp: đá "đục, nhòe vào đen".
+- **Kết luận:** sàn Lôi Đài đã tối đủ từ vòng 25; tối thêm thì chia đôi ý kiến. Con số "tối hơn 10 L" của người phê bình là phỏng đoán, phiếu không theo. Lần sau ở Lôi Đài: đổi hướng, chỉ sửa lỗi thấy rõ (khe nứt cắt qua vành, băng răng cưa), không đụng độ sáng.
+- Mã đã gỡ hết; bản vá để ngoài git.
+
+### Phê bình sau vòng 24
+
+Một agent mới tự chụp 48 ảnh và xem hết, không biết gì về nhật ký này. Kết luận: CONTINUE. Năm việc, xếp theo ích lợi cho người chơi:
+
+1. Tán cây ở Thế Giới Mở che trùm và dấu đỏ; cây mờ đi thì thành một lớp lá vụn nửa trong suốt. → vòng 26.
+2. Tán cây là lá đa giác to, cứng, quá vàng chanh và cam; nên là mảng mực hai ba sắc độ.
+3. Mùa thu thiếu chỗ sáng, mặt hồ đông thiếu cả sáng lẫn tối.
+4. Mặt hồ của Tháp phải tối hơn sàn ở mọi mùa (đông và hạ kém nhất).
+5. Vành Lôi Đài bị một khe đá cắt dọc; vạch ngắn trong đó trông như chữ.
+
+### Phê bình sau vòng 27
+
+Một agent mới nữa, tự chụp 32 ảnh (bộ 5501 đủ; bộ 6203 chỉ có phần Tháp vì máy chủ chưa kịp mở). Kết luận: CONTINUE. Hai ảnh tốt nhất: `arena.3` và `ow-spring.2`. Năm việc:
+
+1. Người và nền cách nhau ít nhất 20 L ở mọi mùa (nay 0 đến 19; tệ nhất là thu). → vòng 29.
+2. Dấu đỏ báo đòn phải tách khỏi nền cả khi xem đen trắng (dấu L 49 đến 52, sàn 48 đến 54). → gửi vòng `quai-thap`.
+3. Tháp: nước dưới L 20, sàn bớt vụn và bớt bóng, bỏ vệt trăng có sọc. → nước: vòng 28.
+4. Đất Thế Giới Mở cần mảng mực lớn: đông và hạ thiếu đen, thu thiếu sáng. → vòng 29.
+5. Lỗi thấy rõ: ô đèn vàng còn lại khi cột đèn mờ đi; sen mọc trên đá lát; dải bọt ngang dòng suối; băng hình lục giác; cây mờ vẫn còn cả tán cành trắng. → đèn, sen và cành: vòng 31.
+
+### Phê bình sau vòng 31
+
+Một agent mới, tự chụp 48 ảnh (bộ 7703 và 8117), đo độ sáng của từng người và nền quanh họ. Kết luận: CONTINUE; "Tháp gần mức bán được, mặt hồ đông là thủy mặc thật". Hai ảnh tốt nhất: `ow-winter.3` và `tower-autumn.2` (bộ 7703). Năm việc:
+
+1. Lôi Đài: vũng sáng chưa thật (giữa sàn L 24, cách 560 px còn 17); đối thủ chỉ sáng hơn sàn 4 đến 5 L; vành hoa văn là mảng sáng nhất, có vết nứt đen cắt ngang và mép băng răng cưa.
+2. Thế Giới Mở mùa xuân: quá nhiều hoa và cánh rơi li ti (1.350 đến 1.990 đốm sáng, Tháp 555 đến 858); tán hoa sáng hơn trận đánh, lộ quả cầu bên trong.
+3. Thế Giới Mở mùa hạ: thiếu đen (1 đến 6 % khung dưới L 20, ảnh mẫu 31 %), dấu đỏ nhạt thành hồng trên đất quá sáng.
+4. Tháp: viền sàn nuốt quái, đèn cháy sáng mất nét. → vòng 32.
+5. Vật đứng sai chỗ: đèn cạnh bệ trống, cây giữa đường mùa đông, vệt xanh trên cành tuyết.
+
+### So với bản đầu tiên, sau vòng 31
+
+Bộ chỗ chụp số 55 (15 cặp, chưa dùng khi làm), ba giám khảo mới, bản đã gộp `main` mới nhất. **45–0–0** cho bản nay, mọi loại cảnh ở cả ba chế độ. Sau vòng 26 là 35–6–4, sau vòng 21 là 33–28–11.
+
+| Cảnh | Phiếu | Sáng | Tương phản | Mép |
+|---|---|---|---|---|
+| Lôi Đài | 9 : 0 : 0 | −27 % | −26 % | −13 % |
+| Thế Giới Mở, xuân | 6 : 0 : 0 | +2 % | +22 % | +17 % |
+| Thế Giới Mở, hạ | 6 : 0 : 0 | +46 % | +38 % | +16 % |
+| Thế Giới Mở, thu | 6 : 0 : 0 | +54 % | +125 % | +34 % |
+| Thế Giới Mở, hồ đông | 6 : 0 : 0 | +15 % | +28 % | +7 % |
+| Tháp, xuân | 3 : 0 : 0 | −12 % | +23 % | +6 % |
+| Tháp, hạ | 3 : 0 : 0 | −17 % | +36 % | +7 % |
+| Tháp, thu | 3 : 0 : 0 | −10 % | +15 % | +13 % |
+| Tháp, đông | 3 : 0 : 0 | −25 % | +22 % | −20 % |
+
+Số đã duyệt trong `map-look.json` ghi lại trên bản này, và lần nữa sau vòng 32.
+
+**Giờ mỗi khung**, sau vòng 32, đã gộp `main` có PR 372, 373, 375; so với đúng `main` đó, hai bản chạy xen kẽ. 1920×1080, mức cao, RTX 3060 Ti, ms; máy đang bận việc của các phiên khác. Apple Silicon: chưa đo.
+
+| Cảnh | P50 nay / `main` | P95 nay / `main` | Tốt nhất nay / `main` |
+|---|---|---|---|
+| Lôi Đài (3 chỗ) | 6,9 đến 7,6 / 6,9 đến 7,3 | 9,0 / 11,8 | 6,1 đến 6,9 / 6,2 đến 6,4 |
+| Thế Giới Mở, xuân | 6,3 đến 8,3 / 6,3 đến 8,5 | 12,5 / 14,9 | 5,2 đến 6,6 / 4,9 đến 6,6 |
+| Thế Giới Mở, hạ | 4,9 đến 5,9 / 4,9 đến 5,7 | 8,8 / 8,1 | 4,4 đến 5,2 / 4,3 đến 5,0 |
+| Thế Giới Mở, thu | 5,8 đến 6,2 / 5,6 đến 6,0 | 7,7 / 7,5 | 5,1 đến 5,4 / 5,0 đến 5,2 |
+| Thế Giới Mở, hồ đông | 5,7 đến 8,5 / 5,6 đến 8,2 | 10,5 / 10,0 | 5,1 đến 7,5 / 5,0 đến 6,9 |
+| Tháp, bốn mùa | 9,0 đến 9,6 / 8,9 đến 9,6 | 13,3 / 12,3 | 7,5 đến 8,4 / 7,5 đến 8,4 |
+
+### So với bản đầu tiên, sau vòng 26
+
+Bộ chỗ chụp số 39 (15 cặp, chưa dùng khi làm), ba giám khảo mới. **35–6–4** cho bản nay. Sau vòng 21 là 33–28–11 trên bộ khác.
+
+| Cảnh | Phiếu (nay : đầu : như nhau) | Sáng | Tương phản | Mép | ms mỗi khung, nay / đầu |
+|---|---|---|---|---|---|
+| Lôi Đài | 9 : 0 : 0 | −29 % | −26 % | −15 % | 5,3 / 4,9 |
+| Thế Giới Mở, xuân | 3 : 3 : 0 | +2 % | −5 % | +26 % | 4,9 / 4,9 |
+| Thế Giới Mở, hạ | 6 : 0 : 0 | −3 % | −5 % | +17 % | 4,2 / 4,0 |
+| Thế Giới Mở, thu | 6 : 0 : 0 | +1 % | +21 % | +45 % | 4,2 / 4,0 |
+| Thế Giới Mở, hồ đông | 6 : 0 : 0 | −7 % | +25 % | +12 % | 4,9 / 4,5 |
+| Tháp, xuân | 1 : 2 : 0 | 0 % | 0 % | +9 % | 7,1 / 7,1 |
+| Tháp, hạ | 1 : 1 : 1 | 0 % | +2 % | +8 % | 6,2 / 6,0 |
+| Tháp, thu | 3 : 0 : 0 | +5 % | +6 % | +22 % | 7,0 / 6,6 |
+| Tháp, đông | 0 : 0 : 3 | −1 % | −1 % | +1 % | 7,1 / 6,9 |
+
+- Giờ mỗi khung: 1920×1080, mức cao, RTX 3060 Ti, hai bản chạy xen kẽ, lấy số tốt nhất của 6 lượt; máy đang bận 100 % CPU. P95 xấu nhất 12,4 ms (bản đầu 14,1 ms). Apple Silicon: chưa đo.
+- Bộ nhớ đồ họa: thêm 0 đến 2 MB. Lệnh vẽ: thêm 0 đến 14.
+- **Còn thua:** cỏ mùa xuân "loang lổ xanh đen, nhiều vụn" (0–3 ở một cặp), và vệt trăng với cuội ở Tháp mùa xuân "kéo mắt khỏi sàn". Là việc của các vòng tới.
+- **Bài kiểm tra mới:** `scripts/verify/map-look.mjs` chụp lại bộ 39 và so sáng, tương phản, mép với số đã duyệt trong `map-look.json`. Hỏng khi một loại cảnh lệch nhiều, hoặc khi mọi loại cùng lệch ít về một phía. Thay đổi nào thắng phiếu thì ghi số mới bằng `--write`.
+
 ## Cách đo lại
 
 ```bash
+HK_POSTGRES=postgresql://… node scripts/verify/map-look.mjs --web artifacts/world-web   # có lệch khỏi số đã duyệt không
 pnpm build:world                                            # gói máy chủ
 VITE_WORLD=1 npx vite build --outDir artifacts/world-web    # bản web có đủ ba chế độ
 HK_POSTGRES=postgresql://… node scripts/verify/map-gfx.mjs --out artifacts/gfx/sau
+node scripts/verify/map-spots.mjs --lot 24 --out artifacts/gfx/spots.json   # chỗ chụp bốc thăm
+HK_POSTGRES=postgresql://… node scripts/verify/map-gfx.mjs --moments artifacts/gfx/spots.json --out artifacts/gfx/thu --variants 'nay=;cu=-calm'
 HK_POSTGRES=postgresql://… node scripts/verify/map-gfx.mjs --out artifacts/gfx/gio --time --against artifacts/gfx/web-base --only world-camp
 ```

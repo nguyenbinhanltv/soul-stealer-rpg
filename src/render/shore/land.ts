@@ -7,7 +7,7 @@ import { LAYER_REFLECT, type QualityLevel } from '../contracts';
 import { SIMPLER } from '../farShape';
 import { DENSITY, type Growth } from '../plants';
 import { seasonAt } from '../season';
-import { WorldCover } from '../worldCover';
+import { WorldCover, type Someone } from '../worldCover';
 import { UNDER } from '../worldQuality';
 import { Copies } from './copies';
 import { plane, tau } from './ground';
@@ -160,11 +160,12 @@ export class Land {
       turn = this.rand() * tau;
     if (this.wild && this.hides(p, FIGHT.crown, spares)) return this.plant(p, 'low', size, turn);
     const season = this.lake ? 'winter' : flags.drifts ? mingled(p) : p.x < -30 ? 'summer' : p.z < 20 ? 'autumn' : 'spring';
-    cover.add(this.still(surfaces.prop('trees', 'trunk_' + v), p, 0, size, turn), 1.7 * size, 5.6 * size);
+    cover.add(this.still(surfaces.prop('trees', 'trunk_' + v), p, 0, size, turn), 1.7 * size, 5.6 * size, 0, 'boughs');
     cover.add(
       this.still(surfaces.prop('trees', 'foliage_' + season + '_' + v), p, 0, size, turn),
       3.4 * size,
       6.1 * size,
+      size,
     );
     this.shade(p, 6 * size);
     this.rests.push([p.x, p.z, 4.4 * size, 0.3], [p.x, p.z, 1.1 * size, 0.5]);
@@ -181,13 +182,14 @@ export class Land {
     const stone = this.still(surfaces.prop('props', 'lantern_stone'), p);
     cover.add(stone, 0.85, 1.8);
     const light = this.still(surfaces.prop('props', 'lantern_light'), p);
-    cover.add(light, 0.85, 1.8);
+    cover.add(light, 0.85, 1.8, 0, 'light');
     const glow = this.still(surfaces.shine(1), p, 1.26, surfaces.halo);
     this.lamps.add({ point: p, light, glow, watch });
     return [stone, light, glow];
   }
-  update(p: Point, camera: T.Vector3, hidden: boolean) {
-    this.cover.update(p, camera);
+  /** `others`: whoever fights there, and must not be hidden either. */
+  update(p: Point, camera: T.Vector3, hidden: boolean, others?: readonly Someone[], dt?: number) {
+    this.cover.update(p, camera, others, dt);
     for (const tile of this.tiles.values()) tile.visible = !hidden && distance(p, tile.userData.center) < FAR;
   }
   dispose() {

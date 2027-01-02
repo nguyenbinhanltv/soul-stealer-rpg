@@ -28,7 +28,7 @@ float stDamp = 0.0;
 #endif
 #ifdef ST_EARTH
 #define ST_BARE 0.40
-#define ST_WHITE 0.30
+#define ST_WHITE ${flags.bleached ? 'vec3(0.84, 0.77, 0.71)' : '0.30'}
 #else
 #define ST_BARE 0.50
 #define ST_WHITE 0.98
@@ -64,6 +64,33 @@ const RIDGES = /* glsl */ `
       float stTop = smoothstep(0.35, 0.95, stNormal.y) - 0.45;
       stTone += stOff * (1.5 * stRidge - 0.60 * stGroove - 0.60 * stFoot - 0.46 * stCut + 0.45 * stTop);
       stRough -= stOff * 0.35 * stFoot;
+    }
+  }
+  #endif
+`;
+
+/**
+ * The floor of the Tower is swept: one pale stone to its very edge, where foes come from, with a broad wash over it and next to no grain,
+ * and every joint is ink, whether moss grows in it or not. The seal in the middle keeps most of its own colours.
+ */
+const SWEPT = /* glsl */ `
+  #ifdef ST_BANK
+  {
+    float stFar = length(stP.xz);
+    float stFloor = (1.0 - smoothstep(6.5, 6.9, stFar)) * smoothstep(0.55, 0.85, stNormal.y) * smoothstep(-0.16, -0.08, stP.y);
+    if (stFloor > 0.0) {
+      vec3 stPaint = diffuseColor.rgb;
+      float stY = dot(stPaint, vec3(0.2126, 0.7152, 0.0722));
+      float stMoss = smoothstep(0.30, 0.55, 1.0 - stPaint.b / max(max(stPaint.r, stPaint.g), 1e-4));
+      float stJoint = max(1.0 - smoothstep(0.07, 0.17, stY), stMoss);
+      vec3 stPale = vec3(0.37, 0.365, 0.335) * (0.80 + 0.40 * smoothstep(0.30, 0.70, texture2D(uNoise, stP.xz * 0.043 + 0.31).g));
+      // Each slab keeps a breath of the colour it is painted with.
+      stPale = mix(stPale, stPaint * stPale / max(stY, 0.1), 0.16);
+      float stSeal = 1.0 - smoothstep(1.62, 1.74, stFar);
+      diffuseColor.rgb = mix(stPaint, mix(stPale, vec3(0.028, 0.032, 0.036), stJoint), stFloor * 0.92 * (1.0 - 0.75 * stSeal));
+      stTone *= 1.0 - 0.75 * stFloor;
+      stSlope *= 1.0 - 0.7 * stFloor;
+      roughnessFactor = mix(roughnessFactor, max(roughnessFactor, 0.86), stFloor);
     }
   }
   #endif
@@ -152,6 +179,7 @@ const SURFACE = /* glsl */ `
   }
   #endif
 ${flags.ridges ? RIDGES : ''}
+${flags.swept ? SWEPT : ''}
   diffuseColor.rgb *= max(0.0, 1.0 + stTone * uStDetail);
   roughnessFactor = clamp(roughnessFactor + stRough * uStDetail, 0.05, 1.0);
   #ifdef ST_SOIL
