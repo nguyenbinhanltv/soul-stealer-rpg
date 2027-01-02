@@ -1,5 +1,6 @@
 import { Material, Mesh, SpriteMaterial, type Object3D, type Vector3 } from 'three';
 import { flags } from '../flags';
+import type { Pose } from '../world/protocol';
 import type { Point } from '../world/shore';
 
 type Part = { mesh: Mesh; solid: Material };
@@ -13,6 +14,9 @@ const CROWN = { middle: 3.3, side: 3.1, top: 2.1, steps: [0.72, 0.44, 0.18, 0], 
 const LEFT = flags.sightline ? 0.2 : 0.12;
 /** Metres from the hero within which a foe must be seen as well, and metres of free sight to the left and right of either. */
 const OTHERS = { near: 14, wide: 0.8, hero: 1.3 };
+/** Metres up at which somebody has to be seen: the chest, and the head. Boughs hang before a tall one even from a tree at his back. */
+const CHEST = 1, HEAD = 1.7, TALL: Partial<Record<Pose['kind'], number>> = { brute: 2.4, warden: 3.3, giant: 3.3, dragon: 3.3 };
+export type Someone = Point & Partial<Pick<Pose, 'kind'>>;
 
 /** Fade just the objects between the camera and the fighters. Assets outside the view retain their shared materials. */
 export class WorldCover {
@@ -55,20 +59,23 @@ export class WorldCover {
     const x = q.x - p.x - (camera.x - p.x) * z;
     return z >= -0.02 && z < 1 && Math.abs(x) < radius && z * (camera.y - 0.75) < height;
   }
-  /** Whether the way from somebody's chest to the camera meets a crown, or passes it by less than this. Somebody under it is hidden too. */
-  private shrouds({ body, crown }: Obstacle, p: Point, camera: Vector3, free: number) {
+  /** Whether the way from somebody to the camera meets a crown, or passes it by less than this. Somebody under it is hidden too. */
+  private shrouds(item: Obstacle, p: Someone, camera: Vector3, free: number) {
+    return this.meets(item, p, CHEST, camera, free) || this.meets(item, p, (p.kind && TALL[p.kind]) ?? HEAD, camera, free);
+  }
+  private meets({ body, crown }: Obstacle, p: Point, from: number, camera: Vector3, free: number) {
     const q = body.position,
       wide = CROWN.side * crown + free,
       // A crown behind somebody hides nobody, however close it is.
       deep = CROWN.side * crown,
       top = CROWN.top * crown;
-    const dx = (camera.x - p.x) / wide, dy = (camera.y - 1) / top, dz = (camera.z - p.z) / deep;
-    const x = (q.x - p.x) / wide, y = (CROWN.middle * crown - 1) / top, z = (q.z - p.z) / deep;
+    const dx = (camera.x - p.x) / wide, dy = (camera.y - from) / top, dz = (camera.z - p.z) / deep;
+    const x = (q.x - p.x) / wide, y = (CROWN.middle * crown - from) / top, z = (q.z - p.z) / deep;
     const t = Math.min(1, Math.max(0, (x * dx + y * dy + z * dz) / (dx * dx + dy * dy + dz * dz)));
     return (x - t * dx) ** 2 + (y - t * dy) ** 2 + (z - t * dz) ** 2 < 1;
   }
   /** `others`: whoever fights him. Without `dt` all of it happens at once. */
-  update(p: Point, camera: Vector3, others: readonly Point[] = [], dt = 1) {
+  update(p: Point, camera: Vector3, others: readonly Someone[] = [], dt = 1) {
     for (const item of this.obstacles) {
       let hidden = item.crown ? this.shrouds(item, p, camera, OTHERS.hero) : this.hides(item, p, camera);
       if (!hidden && flags.sightline)

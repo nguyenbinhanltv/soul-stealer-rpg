@@ -7,7 +7,7 @@ import { LAYER_REFLECT, type QualityLevel } from '../contracts';
 import { SIMPLER } from '../farShape';
 import { DENSITY, type Growth } from '../plants';
 import { seasonAt } from '../season';
-import { WorldCover } from '../worldCover';
+import { WorldCover, type Someone } from '../worldCover';
 import { UNDER } from '../worldQuality';
 import { Copies } from './copies';
 import { plane, tau } from './ground';
@@ -188,7 +188,7 @@ export class Land {
     return [stone, light, glow];
   }
   /** `others`: whoever fights there, and must not be hidden either. */
-  update(p: Point, camera: T.Vector3, hidden: boolean, others?: readonly Point[], dt?: number) {
+  update(p: Point, camera: T.Vector3, hidden: boolean, others?: readonly Someone[], dt?: number) {
     this.cover.update(p, camera, others, dt);
     for (const tile of this.tiles.values()) tile.visible = !hidden && distance(p, tile.userData.center) < FAR;
   }

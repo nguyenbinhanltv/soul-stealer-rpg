@@ -86,6 +86,7 @@ The groups from `arena_skills` on opened one after the other from 31 December 20
 | page | `calm` | In spring, summer and autumn the turf of the open world is a wash of ink in whole patches, and no longer strokes, pebbles and fallen leaves all over. A trail through snow is one stroke with a hard edge; it needs `terrain` | open | 2 January 2027 |
 | page | `drifts` | Where two seasons of the open world meet, petals and leaves lie in one bed; it needs `dusk` | open | 2 January 2027 |
 | page | `sightline` | No crown of leaves of the Open World stands between the camera and the hero, or a foe close to them: the leaves come off in a breath, and the shadow stays; it needs `scenery` | open | 2 January 2027 |
+| page | `massed` | Crowns of leaves of the Open World are masses of ink in three tones, light above and dark below; it needs `scenery` | open | 2 January 2027 |
 | page | `spotlit` | Only a narrow round of the floor of the Arena is light, where the two fight, and the night around it is deeper; it needs `nightfall` | open | 2 January 2027 |
 | page | `ridges` | The boulders round the pond of the Tower have bare ridges, dark grooves and wet feet; it needs `scenery` | open | 2 January 2027 |
 | page | `hewn` | The stones of the Arena show the strokes of the chisel, and edges that are worn pale; it needs `arenaline` | open | 2 January 2027 |

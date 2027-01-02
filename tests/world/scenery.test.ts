@@ -352,6 +352,13 @@ it('takes the leaves off a tree that hides the player or a foe close by, and lea
   // Nor does he need to see what is behind him.
   cover.update(pt(0.5, 5.6), eye.clone().setZ(18.6));
   expect(crown.material).toBe(green);
+  // Boughs hang before the head of a lord from a tree at his back, and not before somebody smaller.
+  for (const [kind, left] of [['husk', green], ['warden', undefined]] as const) {
+    cover.update(pt(9, 5.4), eye.clone().setX(9), [{ ...pt(0.5, 5.4), kind }]);
+    if (left) expect(crown.material).toBe(left);
+    else expect(crown.material).toMatchObject(gone);
+  }
+  cover.update(pt(20, 0), eye.clone().setX(20));
   // He stands free, but not whoever is about to strike him. Somebody far off does not count.
   const free = pt(-9, 0),
     beside = eye.clone().setX(-9);

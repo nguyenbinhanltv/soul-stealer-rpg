@@ -3,6 +3,7 @@ import { flags } from '../../flags';
 import type { Area, Hero } from '../../world/build';
 import type { Frame } from '../../world/protocol';
 import { distance, lakePlaces, origin, places, trails, type Point } from '../../world/shore';
+import type { Someone } from '../worldCover';
 import type { QualitySettings } from '../contracts';
 import { Beacon } from './beacon';
 import { stylize } from '../stylized';
@@ -127,7 +128,7 @@ export class Shore {
   lent(p: Point) {
     return this.shore?.hall.visible ? undefined : this.shore?.works.label(p);
   }
-  update(p: Point, frame: Frame | undefined, dt: number, lit: boolean, camera: T.Vector3, hero?: Hero, foes?: readonly Point[]) {
+  update(p: Point, frame: Frame | undefined, dt: number, lit: boolean, camera: T.Vector3, hero?: Hero, foes?: readonly Someone[]) {
     const time = (this.elapsed += dt),
       { shore, lake } = this,
       { env } = this.context;

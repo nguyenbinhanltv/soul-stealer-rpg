@@ -498,6 +498,16 @@ Chủ game chốt sáng 2/1/2027: "Bản dịu hơn. Giữ cỏ và đường m�
 - **Sửa sau phiếu:** dải 8 khung cho thấy cây đứng sau lưng nhân vật cũng rụng lá dù không che gì. Nay chỉ tính tán cây nằm trước mặt. Bỏ phiếu lại bản cuối trên chỗ mới: 27–1–8, chỗ khó nhìn 16 lần ở bản cũ, 0 lần ở bản mới.
 - **File:** `src/render/worldCover.ts`, `src/render/shore/land.ts`, `src/render/shore/index.ts`, `src/render/worldView.ts`, `tests/world/scenery.test.ts`. Công cụ: `map-spots.mjs --behind`, `map-gfx.mjs` có `behind` và `walk`.
 
+### Vòng 27 · Thế Giới Mở: tán cây là mảng mực
+
+- **Vì sao:** phê bình số 2. Lá vàng chanh, cam và hồng kẹo tranh mắt với nhân vật và dấu đỏ.
+- **Đã làm:** mỗi loại lá còn ba sắc độ. Dưới tán là mực lạnh, trên tán là chỗ sáng (trắng xương, xanh xám, vàng cũ), chia theo độ cao và theo mảng rộng bằng một cành. Tuyết giữ nguyên.
+- **Đã thử và bỏ:** tô theo hướng từng lá (vẫn lấm tấm); tông nâu đỏ cho mùa thu (gần màu nguy hiểm). Ở Tháp máy quay gần như không thấy tán cây, nên không đụng tới.
+- **Phiếu:** 29–0–4 (thu 9–0–3, xuân 11–0–1, hạ 9–0–0). Bốn phiếu "như nhau" là hai chỗ chỉ thấy một góc tán. Một chỗ không thấy tán nào đã bỏ ra trước khi chấm (dưới 1 % điểm ảnh khác).
+- **Lỗi vòng 26 còn sót, đã sửa:** cây đứng ngay sau lưng trùm vẫn rủ cành che mặt trùm. Nay tính cả đường nhìn từ đầu, theo chiều cao từng loại quái. Một agent mới xem ảnh trước và sau: bản sau rõ hơn, không hỏng gì; thân cây trơ sau mũ trùm hơi rối.
+- **Giờ một khung** (đo xen kẽ với bản đang trên trang, 1920×1080, mức cao, lượt tốt nhất, gồm cả vòng 22 đến 27): Lôi Đài 4,9 so với 4,9 và 5,6 so với 5,5 ms; thu 4,2 so với 4,0 và 5,0 so với 4,7; xuân 5,5 so với 5,5; hạ 4,1 so với 4,1.
+- **File:** `src/render/inkLeaves.ts` (mới), `src/render/shore/surfaces.ts`, `src/render/worldCover.ts`, `tests/inkLeaves.test.ts`, `tests/world/scenery.test.ts`; công tắc `massed` (cần `scenery`).
+
 ### Phê bình sau vòng 24
 
 Một agent mới tự chụp 48 ảnh và xem hết, không biết gì về nhật ký này. Kết luận: CONTINUE. Năm việc, xếp theo ích lợi cho người chơi:

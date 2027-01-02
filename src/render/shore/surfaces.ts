@@ -10,6 +10,7 @@ import { stageSurface } from '../world/diorama';
 import { plainerLantern } from '../world/lanterns';
 import type { PondContext } from '../world/water';
 import { blooming } from '../blossoms';
+import { massed } from '../inkLeaves';
 import { billboards } from './billboards';
 import { crag, CRAGS } from './crags';
 import { icy } from './floes';
@@ -194,7 +195,8 @@ export class Surfaces {
     if (env.air) {
       if (n.startsWith('foliage')) {
         const leaves = recedes(stylize(source.clone(), env, { wind: 0.2, rim: 0.3, softNormals: true }));
-        return flags.blossoms ? blooming(leaves) : leaves;
+        if (flags.blossoms) blooming(leaves);
+        return flags.massed ? massed(leaves, env) : leaves;
       }
       if (a === 'grove') return stylize(source.clone(), env, { wind: 1, rim: 0.34, softNormals: true });
     }
