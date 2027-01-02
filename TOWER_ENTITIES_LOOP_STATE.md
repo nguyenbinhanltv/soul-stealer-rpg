@@ -971,13 +971,13 @@ Fifth of the sixth critique: three thin strings and a small blot, and the blot l
 
 **Votes.** Set p42, five pairs, seeds from 575: **15, 0, 0.** "In A the blow barely leaves a trace." Worst loss: none. On snow it is weaker than elsewhere, for the boards are in patches there.
 
-**Cost of both:** none; the same batches.
+**Cost of both:** not measured yet. They are drawn in batches that were there before.
 
 ### 60 · the theatre: the calf's way is free of ink, and red (effect)
 
 What was left of the second point of the sixth critique. The calf of a strong buffalo comes after it on a narrower way, and the ink of the first run lay all over that way: plum instead of red. If a calf follows, the first run leaves its ink to both sides of that way and none on it (`run` in `vfx/crafts/theatre.ts`, which learns from the workshop's state whether one comes), and once the calf is all that still comes, its way has a fuller red (`puppetCharge` in `workshops/signs.ts`, behind `savage`).
 
-**Votes.** Set p43, twelve pairs, all seasons, seeds from 591 and 601: **36, 0, 0.** "B's lanes go mauve and leave less of a stroke." Worst loss: none. **Cost:** none.
+**Votes.** Set p43, twelve pairs, all seasons, seeds from 591 and 601: **36, 0, 0.** "B's lanes go mauve and leave less of a stroke." Worst loss: none. **Cost:** not measured yet; one stroke less and no new batch.
 
 ## Check against the first state after round 60
 
