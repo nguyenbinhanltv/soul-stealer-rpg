@@ -544,6 +544,15 @@ Chủ game chốt sáng 2/1/2027: "Bản dịu hơn. Giữ cỏ và đường m�
 - **File:** `src/render/worldCover.ts`, `src/render/shore/dock.ts`, `src/render/shore/land.ts`, `tests/world/scenery.test.ts`.
 - **Còn lại của việc 5:** dải bọt ngang dòng suối, băng hình lục giác.
 
+### Vòng 32 — Sàn Tháp quét sạch, mái đèn tối (giữ, `swept`)
+
+- **Lỗi:** người phê bình thứ hai (việc 3) và thứ ba (việc 4): sàn Tháp nhiều màu đá, mạch rêu xanh, viền nuốt quái; tám ngọn đèn cháy sáng mất nét.
+- **Cách làm:** đá một màu xám xương tới tận viền, chỉ còn một lớp loang rộng; rêu trong mạch thành mực; bớt hạt, bớt bóng. Mái đèn còn 16 % màu, quầng sáng hẹp đi một phần tư, yếu đi 40 % và hạ xuống quanh ô cửa. Ngọn đèn hồn của nhân vật giữ nguyên. Bốn xưởng giữ nguyên cả đèn.
+- **Đã thử:** bản nhẹ (giữ 30 % màu từng phiến) khác quá ít; bản mạnh không có đèn cũng vậy, vì bộ ánh sáng đã chặn trần độ sáng của đá (cùng lý do vòng 23 chỉ được 4–0–23). Gộp với mái đèn thì thấy ngay.
+- **Bỏ phiếu:** bộ 57, 12 cặp, cả bốn mùa: **36–0–0**. Không cảnh nào thua.
+- **Xem thêm, không bỏ phiếu:** trăng máu, nhật thực, lụt, hố băng, bão, bốn xưởng.
+- **File:** `src/render/grain.ts`, `src/render/world/lanterns.ts`, `tests/swept.test.ts`.
+
 ### Phê bình sau vòng 24
 
 Một agent mới tự chụp 48 ảnh và xem hết, không biết gì về nhật ký này. Kết luận: CONTINUE. Năm việc, xếp theo ích lợi cho người chơi:
@@ -563,6 +572,16 @@ Một agent mới nữa, tự chụp 32 ảnh (bộ 5501 đủ; bộ 6203 chỉ 
 3. Tháp: nước dưới L 20, sàn bớt vụn và bớt bóng, bỏ vệt trăng có sọc. → nước: vòng 28.
 4. Đất Thế Giới Mở cần mảng mực lớn: đông và hạ thiếu đen, thu thiếu sáng. → vòng 29.
 5. Lỗi thấy rõ: ô đèn vàng còn lại khi cột đèn mờ đi; sen mọc trên đá lát; dải bọt ngang dòng suối; băng hình lục giác; cây mờ vẫn còn cả tán cành trắng. → đèn, sen và cành: vòng 31.
+
+### Phê bình sau vòng 31
+
+Một agent mới, tự chụp 48 ảnh (bộ 7703 và 8117), đo độ sáng của từng người và nền quanh họ. Kết luận: CONTINUE; "Tháp gần mức bán được, mặt hồ đông là thủy mặc thật". Hai ảnh tốt nhất: `ow-winter.3` và `tower-autumn.2` (bộ 7703). Năm việc:
+
+1. Lôi Đài: vũng sáng chưa thật (giữa sàn L 24, cách 560 px còn 17); đối thủ chỉ sáng hơn sàn 4 đến 5 L; vành hoa văn là mảng sáng nhất, có vết nứt đen cắt ngang và mép băng răng cưa.
+2. Thế Giới Mở mùa xuân: quá nhiều hoa và cánh rơi li ti (1.350 đến 1.990 đốm sáng, Tháp 555 đến 858); tán hoa sáng hơn trận đánh, lộ quả cầu bên trong.
+3. Thế Giới Mở mùa hạ: thiếu đen (1 đến 6 % khung dưới L 20, ảnh mẫu 31 %), dấu đỏ nhạt thành hồng trên đất quá sáng.
+4. Tháp: viền sàn nuốt quái, đèn cháy sáng mất nét. → vòng 32.
+5. Vật đứng sai chỗ: đèn cạnh bệ trống, cây giữa đường mùa đông, vệt xanh trên cành tuyết.
 
 ### So với bản đầu tiên, sau vòng 31
 

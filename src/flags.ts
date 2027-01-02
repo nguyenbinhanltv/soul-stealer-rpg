@@ -109,6 +109,8 @@ export const DEFAULTS = {
   inkland: true,
   /** What has faded before the player leaves nothing behind: no lit pane of a lantern and no bare boughs. The lilies of the dock lie on the water. It needs `sightline`. */
   cleared: true,
+  /** The floor of the Tower is swept: one pale stone to its very edge with joints of ink, and no moss. The roofs of the lanterns round it are dark and only their windows shine. It needs `scenery`. */
+  swept: true,
   /** The floor of the arena has a border of pale stone that is seen from afar, signs cut into it, and the light of the moon between the two
    * who fight. It needs `scenery`. */
   ring: true,

@@ -91,6 +91,7 @@ The groups from `arena_skills` on opened one after the other from 31 December 20
 | page | `bleached` | The worn ground of autumn is bleached straw and the snow is white, so that whoever fights on them stands dark before them; it needs `scenery` and `calm` | open | 2 January 2027 |
 | page | `inkland` | In spring and summer the turf lies as a few large shapes of ink on pale ground; it needs `scenery`, `calm` and `bleached` | open | 2 January 2027 |
 | page | `cleared` | What has faded before the player leaves nothing behind, neither the lit pane of a lantern nor bare boughs, and the lilies of the dock lie on the water; it needs `sightline` | open | 2 January 2027 |
+| page | `swept` | The floor of the Tower is one pale stone to its very edge with joints of ink and no moss, and the roofs of its lanterns are dark; the seal and the workshops stay; it needs `scenery` | open | 2 January 2027 |
 | page | `spotlit` | Only a narrow round of the floor of the Arena is light, where the two fight, and the night around it is deeper; it needs `nightfall` | open | 2 January 2027 |
 | page | `ridges` | The boulders round the pond of the Tower have bare ridges, dark grooves and wet feet; it needs `scenery` | open | 2 January 2027 |
 | page | `hewn` | The stones of the Arena show the strokes of the chisel, and edges that are worn pale; it needs `arenaline` | open | 2 January 2027 |
