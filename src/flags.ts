@@ -101,6 +101,8 @@ export const DEFAULTS = {
   calm: true,
   /** Crowns of leaves in the Open World are masses of ink in three tones, light above and dark below, and no longer lime, orange and candy pink. It needs `scenery`. */
   massed: true,
+  /** The pool round the floor of the Tower is ink in every season: nothing in it is as light as the stones one fights on. It needs `scenery`. */
+  inkpool: true,
   /** The floor of the arena has a border of pale stone that is seen from afar, signs cut into it, and the light of the moon between the two
    * who fight. It needs `scenery`. */
   ring: true,

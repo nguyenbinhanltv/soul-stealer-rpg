@@ -1,47 +1,47 @@
 {
   "arena": {
-    "bright": 49.44,
-    "contrast": 21.49,
-    "edges": 7.94
+    "bright": 49.45,
+    "contrast": 21.5,
+    "edges": 7.95
   },
   "ow-autumn": {
-    "bright": 51.17,
-    "contrast": 18.66,
-    "edges": 7.09
+    "bright": 50.39,
+    "contrast": 18.45,
+    "edges": 6.78
   },
   "ow-spring": {
-    "bright": 72.76,
-    "contrast": 27.43,
-    "edges": 11.25
+    "bright": 71.38,
+    "contrast": 26.01,
+    "edges": 10.62
   },
   "ow-summer": {
-    "bright": 99.35,
-    "contrast": 25.07,
-    "edges": 11.05
+    "bright": 97.78,
+    "contrast": 25.74,
+    "edges": 11.59
   },
   "ow-winter": {
-    "bright": 100.38,
+    "bright": 100.37,
     "contrast": 20.4,
     "edges": 6.3
   },
   "tower-autumn": {
-    "bright": 67.39,
-    "contrast": 28.35,
-    "edges": 8.98
+    "bright": 57.73,
+    "contrast": 31.59,
+    "edges": 8.66
   },
   "tower-spring": {
-    "bright": 95.79,
-    "contrast": 30.53,
-    "edges": 12.8
+    "bright": 81.34,
+    "contrast": 37.32,
+    "edges": 12.38
   },
   "tower-summer": {
-    "bright": 112.54,
-    "contrast": 28.67,
-    "edges": 11.38
+    "bright": 89.19,
+    "contrast": 40.24,
+    "edges": 11.35
   },
   "tower-winter": {
-    "bright": 110.73,
-    "contrast": 32.36,
-    "edges": 13.04
+    "bright": 85.76,
+    "contrast": 38.76,
+    "edges": 10.55
   }
 }

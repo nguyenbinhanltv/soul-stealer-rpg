@@ -508,6 +508,15 @@ Chủ game chốt sáng 2/1/2027: "Bản dịu hơn. Giữ cỏ và đường m�
 - **Giờ một khung** (đo xen kẽ với bản đang trên trang, 1920×1080, mức cao, lượt tốt nhất, gồm cả vòng 22 đến 27): Lôi Đài 4,9 so với 4,9 và 5,6 so với 5,5 ms; thu 4,2 so với 4,0 và 5,0 so với 4,7; xuân 5,5 so với 5,5; hạ 4,1 so với 4,1.
 - **File:** `src/render/inkLeaves.ts` (mới), `src/render/shore/surfaces.ts`, `src/render/worldCover.ts`, `tests/inkLeaves.test.ts`, `tests/world/scenery.test.ts`; công tắc `massed` (cần `scenery`).
 
+### Vòng 28 — Hồ mực quanh sàn Tháp (giữ, `inkpool`)
+
+- **Lỗi:** người phê bình thứ nhất, việc 4: mặt hồ của Tháp sáng gần bằng hoặc hơn sàn (đông: nước L 46, sàn 54; thu: nước màu gỉ RGB (90,53,45)). Mắt bị kéo ra khỏi sàn.
+- **Cách làm:** ngay trước khi vẽ ra màn hình, mọi ánh sáng trên mặt nước bị nén dưới một mức trần (`INK.cap`), màu gỉ ngả về chàm; ánh đèn và trăng được nhẹ tay hơn. Từ 17 đến 32 m thì trả về mặt nước trong sương như cũ. Hai hướng thử: nhẹ (trần 0,085) và mạnh (0,045); lấy giữa hai bản, 0,062.
+- **Bỏ phiếu:** bộ chỗ chụp 45 (12 cặp, chỉ Tháp). **36–0–0**, cả bốn mùa 9–0. Cảnh thua nặng nhất: không có.
+- **Sửa thêm ngoài phiếu, sau khi xem cảnh trùm và bốn xưởng:** nhật thực làm sàn cũng tối nên mép sàn chìm vào mực → lúc đó bớt 75 % độ mực; mép hố băng (chỗ không được bước vào) giữ nguyên độ sáng, nay rõ hơn bản cũ; nước của bốn xưởng không đổi. Các thay đổi này không chạm vào 12 cảnh đã bỏ phiếu.
+- **Giờ một khung** (so với bản đang trên trang, 1920×1080, mức cao, lượt tốt nhất): thu 7,1 / 6,8 ms; xuân 5,8 / 5,9; hạ 6,3 / 6,1; đông 7,3 / 7,3. P95 xấu nhất 15,2 (bản trên trang 16,6).
+- **File:** `src/render/world/water.ts`, `tests/inkpool.test.ts` (mới), số đã duyệt ghi lại trong `scripts/verify/map-look.json`.
+
 ### Phê bình sau vòng 24
 
 Một agent mới tự chụp 48 ảnh và xem hết, không biết gì về nhật ký này. Kết luận: CONTINUE. Năm việc, xếp theo ích lợi cho người chơi:
@@ -517,6 +526,16 @@ Một agent mới tự chụp 48 ảnh và xem hết, không biết gì về nh�
 3. Mùa thu thiếu chỗ sáng, mặt hồ đông thiếu cả sáng lẫn tối.
 4. Mặt hồ của Tháp phải tối hơn sàn ở mọi mùa (đông và hạ kém nhất).
 5. Vành Lôi Đài bị một khe đá cắt dọc; vạch ngắn trong đó trông như chữ.
+
+### Phê bình sau vòng 27
+
+Một agent mới nữa, tự chụp 32 ảnh (bộ 5501 đủ; bộ 6203 chỉ có phần Tháp vì máy chủ chưa kịp mở). Kết luận: CONTINUE. Hai ảnh tốt nhất: `arena.3` và `ow-spring.2`. Năm việc:
+
+1. Người và nền cách nhau ít nhất 20 L ở mọi mùa (nay 0 đến 19; tệ nhất là thu). → vòng 29.
+2. Dấu đỏ báo đòn phải tách khỏi nền cả khi xem đen trắng (dấu L 49 đến 52, sàn 48 đến 54). → gửi vòng `quai-thap`.
+3. Tháp: nước dưới L 20, sàn bớt vụn và bớt bóng, bỏ vệt trăng có sọc. → nước: vòng 28.
+4. Đất Thế Giới Mở cần mảng mực lớn: đông và hạ thiếu đen, thu thiếu sáng. → vòng 29.
+5. Lỗi thấy rõ: ô đèn vàng còn lại khi cột đèn mờ đi; sen mọc trên đá lát; dải bọt ngang dòng suối; băng hình lục giác; cây mờ vẫn còn cả tán cành trắng.
 
 ### So với bản đầu tiên, sau vòng 26
 

@@ -49,6 +49,13 @@ const FLOOD = { level: 0.019, rises: 2.4, ebbs: 3.4, reach: 9.6, under: 0.0025 }
 /** How much of the stones is seen through the flood in their middle, how much darker the water is there, and from where to where it is lost. The pond has
  * its own sheet from there on. */
 const SEEN = { share: 0.27, darkens: 0.7, from: 3.0, until: 5.0 };
+/**
+ * The pool of the Tower as ink. `cap`: no light on it grows beyond this, be it snow or the sky in it, but for that of lamps and of the moon.
+ * `share`: of what is darker. From `near` to `far` metres it goes over into the water under the mist. The maze of the fox stays a mirror,
+ * and the water of the four workshops as it has been painted. In an eclipse the floor itself is dark, and its edge would be lost on ink:
+ * then so much of it is taken back. The lips of broken ice stay as light as they are, for those who must not step there.
+ */
+const INK = { cap: 0.062, share: 0.8, near: 17, far: 32, eclipse: 0.75 };
 /** Seconds in which it is over the stones and gone again: for the fox it only wells up. */
 type Tide = Pick<typeof FLOOD, 'rises' | 'ebbs'>;
 const HUSHED: Tide = { rises: 0.75, ebbs: 1.5 };
@@ -106,6 +113,7 @@ ${HEAVEN_GLSL}
 uniform float uFlood;
 uniform vec4 uWorkshopWater; // absorption RGB, strength. The papermill also has running water.
 uniform float uMill;
+uniform float uInk;        // how much of the pool of the Tower is ink
 uniform float uStill;     // the maze of the fox, and partly an ordeal: nothing stirs, and the pond is all mirror
 uniform vec4 uHole;       // x, z, radius, how far it is open
 uniform vec4 uHoles[HOLES]; // the same for those that blows have broken
@@ -286,6 +294,7 @@ ${BED_GLSL}  body *= mix(vec3(1.), uWorkshopWater.rgb, uWorkshopWater.a);
   fresnel *= 1.0 - ${BED.clears.toFixed(2)} * clear * (1.0 - uStill);
   #endif
   vec3 c = mix(body, mirror, fresnel * mix(1.0, 0.35, ice));
+  float moonlit = 0.0;
   #ifdef MOONPATH
   if (uDiscLight.a > 0.0) {
     vec4 moon = moonOn(p, view, slope);
@@ -293,7 +302,8 @@ ${BED_GLSL}  body *= mix(vec3(1.), uWorkshopWater.rgb, uWorkshopWater.a);
     // Whatever stands before it is in the mirror too. The sky is not: it leaves no mark there.
     moon.a *= 1.0 - smoothstep(0.1, 0.7, mirrored.a);
     #endif
-    c = mix(c, moon.rgb, moon.a * (1.0 - 0.9 * ice));
+    moonlit = moon.a * (1.0 - 0.9 * ice);
+    c = mix(c, moon.rgb, moonlit);
   }
   #endif
 
@@ -382,6 +392,19 @@ ${BED_GLSL}  body *= mix(vec3(1.), uWorkshopWater.rgb, uWorkshopWater.a);
   #endif
   gl_FragColor = vec4(c, covers);
   #include <fog_fragment>
+  #ifdef INKPOOL
+  // A pool of ink round the floor: nothing in it is as light as the stones, but for the light of the lamps and the moon.
+  float poolY = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+  float byLamp = lamp.g / (lamp.g + 0.35);
+  float cap = ${INK.cap.toFixed(3)} * (1.0 + 5.0 * max(byLamp * byLamp, moonlit * 0.5) + 9.0 * winter * min(lip, 1.0));
+  float inkY = poolY * ${INK.share.toFixed(2)};
+  inkY /= 1.0 + inkY / cap;
+  vec3 hue = gl_FragColor.rgb / (poolY + 1e-4);
+  float rust = smoothstep(0.0, 0.5, hue.r - hue.b);
+  hue = mix(hue, vec3(0.58, 1.0, 2.1), (0.2 + 0.55 * rust) * (1.0 - byLamp));
+  float inked = uInk * (1.0 - smoothstep(${INK.near.toFixed(1)}, ${INK.far.toFixed(1)}, length(p))) * (1.0 - drowned) * (1.0 - 0.7 * uStill) * (1.0 - min(1.0, 1.2 * uWorkshopWater.a));
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, hue * inkY, inked);
+  #endif
 }
 `;
 
@@ -436,6 +459,7 @@ export function createPond(ctx: PondContext, arena?: Pick<RenderContext, 'anchor
     uFlood: { value: 0 },
     uWorkshopWater: { value: new Vector4(1,1,1,0) },
     uMill: { value: 0 },
+    uInk: { value: 1 },
     uStill: { value: 0 },
     uHole: { value: new Vector4(GIANT.home.x, GIANT.home.z + 2.4, HOLE.radius, 0) },
     uRippleCount: { value: 0 },
@@ -448,7 +472,7 @@ export function createPond(ctx: PondContext, arena?: Pick<RenderContext, 'anchor
     uniforms,
     lights: true,
     fog: true,
-    defines: { RIPPLES, HOLES: ICE.hole.most, ...(ctx.quality.reflection > 0 && { REFLECT: '' }), ...(env.kept && { KEPT: '' }), ...(flags.shallows && env.season && { BED: '' }), ...(flags.moonpath && env.season && (arena || flags.moonwater) && { MOONPATH: '' }), ...(flags.drowned && env.season && arena && { SEEN: '' }) },
+    defines: { RIPPLES, HOLES: ICE.hole.most, ...(ctx.quality.reflection > 0 && { REFLECT: '' }), ...(env.kept && { KEPT: '' }), ...(flags.shallows && env.season && { BED: '' }), ...(flags.moonpath && env.season && (arena || flags.moonwater) && { MOONPATH: '' }), ...(flags.drowned && env.season && arena && { SEEN: '' }), ...(flags.inkpool && env.season && arena && { INKPOOL: '' }) },
   });
   const water = new Mesh(ctx.assets.parts('diorama', 'water')[0].geometry, material);
   water.name = 'water';
@@ -798,6 +822,7 @@ export function createPond(ctx: PondContext, arena?: Pick<RenderContext, 'anchor
       else if (site === 'drum') tint.set(.81,.63,.45,.93);
       else tint.set(1,1,1,0);
       material.uniforms.uMill.value = Number(site === 'paper');
+      material.uniforms.uInk.value = 1 - INK.eclipse * palette.eclipse;
       sheet.scale.set(site === 'paper' ? .91 : site === 'puppet' ? .61 : 1, 1, site === 'paper' ? 1.48 : site === 'puppet' ? .61 : 1);
       if (site === 'paper' || site === 'puppet') {
         // Just the hole above the old dais. Leave the tide and actors alone.
