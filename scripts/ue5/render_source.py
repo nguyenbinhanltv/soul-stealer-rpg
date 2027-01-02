@@ -402,6 +402,8 @@ CALLINGS = {
          "'crescent', 'rumble', 'burst', 'quake', 'chain', 'star', 'grand', 'unseal']);\n", ''),
         ('HANDS.has(e.source)', "e.source === 'katana' || e.source === 'turned' || e.source === 'parry' "
          "|| e.source === 'issen' || e.source === 'crescent'"),
+        # On the web they stand above his head, or they would hide the face of whoever is struck.
+        ('e.x, e.y + 0.95, e.z', 'e.x, e.y + 0.45, e.z'),
     ],
 }
 # The web has six new figures to be, a man and a woman of each calling, some of whom wear no

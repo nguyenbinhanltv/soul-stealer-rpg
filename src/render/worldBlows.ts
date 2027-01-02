@@ -76,6 +76,8 @@ export class WorldBlows extends Layers {
       : { from: -SLASH.halfAngle, to: SLASH.halfAngle, roll: -0.15 };
     // A thin line of ink under the edge, and nothing between the threads behind it.
     Object.assign(this.arc(sets + 0.005, 0.1, 0.26, e, 1.05, face, INK, 0), span, { reach: reach * 0.985, width: reach * 0.13, thick: 0.05, gather: 0.2 });
+    // What the edge passes over is written on the ground, broad and dry, so whoever stands there stands out from it.
+    if (amount < 3 || form === 'wide') Object.assign(this.arc(sets - 0.03, 0.1, 0.55, e, 0.05, face, INK, 1), span, { hand: HAND.dry, roll: 0, reach: reach * 1.04, width: reach * 0.46, thick: 0.03, gather: 0.2 });
     if (form === 'wide') this.around(e, reach * 0.8, 9, wait);
     if (this.kit.plain) return true;
     // More of them above and below, each a little later: together they have a body.

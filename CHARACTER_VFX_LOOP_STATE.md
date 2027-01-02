@@ -6,7 +6,7 @@ Ba lớp Kiếm Sĩ, Võ phu, Trận sư ở ba chế độ. Bắt đầu ngày 
 
 ## Đang ở đâu
 
-Chủ game cho chạy và tự phát hành ngày 2/1/2027. Xong vòng 10 (giữ Trận Thạch mới). So với bản trước khi có vòng lặp: 36–0. PR 373 mang vòng 1 đến 10, lên trang thật ngày 2 tháng 1 năm 2027 lúc 16:46. Đã chơi thử trên trang thật ba lớp ở bốn sân xưởng, không lỗi trang; chưa thử điện thoại thật. Vòng 11 đến 17 đã giữ, chưa phát hành. So với trang thật ở mốc 15 vòng: 30–5; hai cảnh thua đã sửa ở vòng 17 và thắng 24–0. Kế tiếp: vòng 18, Ba nhát. Mọi bài kiểm tra đã chạy đủ ở `2a67523f`: 5236 đạt, 245 bỏ qua, không bài nào hỏng.
+Chủ game cho chạy và tự phát hành ngày 2/1/2027. Xong vòng 10 (giữ Trận Thạch mới). So với bản trước khi có vòng lặp: 36–0. PR 373 mang vòng 1 đến 10, lên trang thật ngày 2 tháng 1 năm 2027 lúc 16:46. Đã chơi thử trên trang thật ba lớp ở bốn sân xưởng, không lỗi trang; chưa thử điện thoại thật. Vòng 11 đến 18 đã giữ, chưa phát hành. So với trang thật ở mốc 15 vòng: 30–5; hai cảnh thua đã sửa ở vòng 17 và thắng 24–0. Vòng 18, Ba nhát, thắng 39–0. Kế tiếp: vòng 19, Vạn Kiếm. Mọi bài kiểm tra đã chạy đủ ở `2a67523f`: 5236 đạt, 245 bỏ qua, không bài nào hỏng.
 
 ## Thang điểm
 
@@ -30,7 +30,7 @@ Chấm ngày 2/1/2027 từ 208 tờ ở `artifacts/vfx/moc-dau`, mức cao, nhì
 
 | Mã | Chiêu | Nhịp | Hình | Lực | Đọc | Bộ | TB gốc | TB nay | Thấy gì |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| K1 | Ba nhát | 7 | 7 | 7 | 8 | 7 | 7,2 | 7,4 | Ở Thế Giới Mở và Tháp đều rõ. Chỗ trúng là một đốm trắng tròn mềm. Vòng 4: ở Võ Đài hai cú liền nhau chém từ hai phía |
+| K1 | Ba nhát | 7 | 7 | 7 | 8 | 7 | 7,2 | 8,0 | Vòng 18: mỗi nhát ngang có một nét bút rộng trên đất. Ở Thế Giới Mở và Tháp đều rõ. Chỗ trúng là một đốm trắng tròn mềm. Vòng 4: ở Võ Đài hai cú liền nhau chém từ hai phía |
 | K2 | Nhánh đâm, nhánh quét | 7,5 | 7,5 | 7 | 8 | 7,5 | 7,5 | 7,5 | Đo lại sau vòng 3: trong Tháp nhánh đâm là ba mũi thẳng, nhánh quét là một vòng lớn, như Thế Giới Mở. Điểm gốc 6,9 là đo sai |
 | K3 | Q Huyền Nguyệt | 7 | 7 | 6,5 | 8 | 7 | 7,1 | 8,0 | Vòng 16: trăng là một nét mực rộng, khép lại thì rơi thành vòng bút quanh chân địch. Còn lại: ở Thế Giới Mở trăng còn nhỏ so với màn hình |
 | K4 | E Phi Kiếm | 5 | 5,5 | 5 | 8 | 4 | 5,5 | 7,0 | Vòng 1: kiếm tới đúng lúc địch trúng, có cạnh sáng khi bay. Còn lại: trong Tháp chưa có cạnh sáng đó. Ba màu là ba loại kiếm (chém, đâm, đập), không phải ba chế độ |
@@ -77,13 +77,12 @@ Chấm ngày 2/1/2027 từ 208 tờ ở `artifacts/vfx/moc-dau`, mức cao, nhì
 Xếp theo: người chơi gặp nhiều tới đâu, rồi kém tới đâu. Ba nhát thường được bấm nhiều nhất trong mọi trận.
 
 1. **Vạn Kiếm trong Tháp** · Hình đứng lại chín khung ở +207 mà gần như không có ánh sáng; sáng nhất muộn 15 khung.
-2. **Ba nhát trong Tháp** · Địch thành xám sữa từ +8 tới +13, số che mặt, một sao mềm nở muộn từ +12 tới +19.
-3. **T6, hệ Lôi** · Bớt tia sét lúc +35 tới +40 để thấy địch.
-4. **Bốn sân xưởng của Tháp** · Địch trúng đòn vẫn trắng cả thân (`src/render/workshops/actors.ts`, dòng `fx.flash.value`): vòng 8 chưa chạm tới chúng. Thấy khi chơi thử trang thật. `chup.mjs` chưa chụp được sân xưởng.
-5. **K5 trong Tháp** · Cú trúng đầu ở +4 trước khi thấy kiếm nào.
-6. **K6 ở Thế Giới Mở** · Sao trắng trên đầu người chơi lúc gọi kiếm sáng hơn cú trúng; một đường đen thẳng nằm ngang bên trái hố từ +230 tới +300.
-7. **K1** · Mực của Ba nhát có dáng lá kim và hết sau 20 khung; mẫu giữ ít nhất 45.
-8. **V5, V6, T1** rồi **C3, C4**, và cạnh sáng của Phi Kiếm trong Tháp (**K4**).
+2. **T6, hệ Lôi** · Bớt tia sét lúc +35 tới +40 để thấy địch.
+3. **Bốn sân xưởng của Tháp** · Địch trúng đòn vẫn trắng cả thân (`src/render/workshops/actors.ts`, dòng `fx.flash.value`): vòng 8 chưa chạm tới chúng. Thấy khi chơi thử trang thật. `chup.mjs` chưa chụp được sân xưởng.
+4. **K5 trong Tháp** · Cú trúng đầu ở +4 trước khi thấy kiếm nào.
+5. **K6 ở Thế Giới Mở** · Sao trắng trên đầu người chơi lúc gọi kiếm sáng hơn cú trúng; một đường đen thẳng nằm ngang bên trái hố từ +230 tới +300.
+6. **K1** · Mực của Ba nhát có dáng lá kim và hết sau 20 khung; mẫu giữ ít nhất 45.
+7. **V5, V6, T1** rồi **C3, C4**, và cạnh sáng của Phi Kiếm trong Tháp (**K4**).
 
 ## Mã nằm ở đâu
 
@@ -166,6 +165,14 @@ Không đổi gì trong game. Số đo ở bảng "Chung".
 - **Sửa kèm một lỗi của vòng 1:** trang nhận ra dáng "đi trước máy chủ" bằng cách so đúng đối tượng, mà dáng ném kiếm là bản sao nên bị nhầm. Giờ trang được nói thẳng.
 - **Còn lại:** ở nhịp 50 đốm trắng vẫn che người bị đánh trong một khung, cả bản cũ lẫn mới (việc K1). Đấu hai đánh hai: nhát của đồng đội lên đối thủ cũng được vẽ bằng màu của mình.
 - **Ảnh:** `artifacts/vfx/vong/4`.
+
+### Vòng 18 · K1, Ba nhát và nhánh quét rộng — GIỮ, 39–0
+
+- **Lỗi:** lưỡi chém chỉ là một mớ sợi sáng nhạt, không có thân mực; trong Tháp số sát thương đè lên mặt địch.
+- **Sửa:** dưới mỗi nhát có một nét bút khô rộng quét trên đất theo đúng đường lưỡi kiếm, sinh trước lúc trúng, tan sau khoảng nửa giây. Nhát ba từ trên bổ xuống thì không có, vì nó không quét ngang. Số sát thương trong Tháp nâng lên khỏi đầu địch.
+- **Phiếu:** Thế Giới Mở 18–0, Tháp 18–0, Võ Đài 3–0. Tờ của đối thủ ở Võ Đài không đổi nên không vào phiếu. Không thấy lỗi che người ở bản nào.
+- **Bản máy tính:** giữ độ cao cũ của số, ghi trong `scripts/ue5/render_source.py`.
+- **Còn lại:** nhát ba và nhánh đâm vẫn như trước; nét mực ở Thế Giới Mở còn hơi xơ.
 
 ### Vòng 17 · Hai cảnh thua ở mốc 15 vòng — GIỮ, 24–0
 
