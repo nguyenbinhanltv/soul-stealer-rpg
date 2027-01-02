@@ -13,6 +13,7 @@ import { whose } from './pool';
 import { BRUSH_GLSL, COLORS, effectMaterial, INK, ORDER } from './shading';
 import type { ShardRecipe } from './shards';
 import type { SparkRecipe } from './sparks';
+import { splashed, waysOut } from './reaps';
 import { STROKE } from './strokes';
 
 type Event<T extends GameEvent['type']> = Extract<GameEvent, { type: T }>;
@@ -258,7 +259,7 @@ export function createTraits(kit: Kit): SceneSystem {
     ring.pull = 0.9;
   };
 
-  const hand = createHand(kit, PIECES.count * 4);
+  const hand = createHand(kit, 60);
   const splinter = ({ x, z, radius }: Event<'wardBreak'>) => {
     const { aside, count, gap, glows, half, lasts, out } = PIECES, first = rand(0, Math.PI * 2);
     whose.own = false;
@@ -312,14 +313,16 @@ export function createTraits(kit: Kit): SceneSystem {
     star.turn = rand(0, 1.5);
     star.tint.copy(tint);
     star.power = 1.5;
-    const ring = glints.add('ring', now, 0.4, e.x, e.y, e.z, e.radius * 0.8);
+    // What is left of it is ink: the danger is over with the blast.
+    if (flags.savage) splashed(hand, e.x, e.z, e.radius, waysOut(8));
+    const ring = glints.add('ring', now, flags.savage ? 0.22 : 0.4, e.x, e.y, e.z, e.radius * 0.8);
     ring.start = 0.4;
     ring.line = 0.2;
     ring.stroke = 0.25;
     ring.tint.copy(tint);
     ring.power = 1.1;
     sparks.burst(FLINGS, 26, e.x, e.y, e.z, 0, 0.2, 0, tint);
-    sparks.burst(FUMES, 12, e.x, e.y, e.z, 0, 0.2, 0, tint);
+    sparks.burst(FUMES, 12, e.x, e.y, e.z, 0, 0.2, 0, flags.savage ? INK : tint);
     debris.burst(14, e.x, e.z, 1.4, 6);
   };
 

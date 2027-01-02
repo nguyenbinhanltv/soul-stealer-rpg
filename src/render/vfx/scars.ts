@@ -471,7 +471,7 @@ export function createScars(kit: Kit): SceneSystem {
         case 'groundImpact':
           // Those of his own breakers are told by `bladeImpact`.
           if (flags.savage && event.hostile && (pounced(event, sim) || pounded(event, sim))) return;
-          if (event.hostile) leave({ kind: 'web', x: event.x, z: event.z, size: Math.min(3.2, event.radius * 0.8), wide: 0.055, tint: COLORS.hostile, glow: 1 });
+          if (event.hostile) leave({ kind: 'web', x: event.x, z: event.z, size: Math.min(3.2, event.radius * 0.8), wide: 0.055, tint: COLORS.hostile, glow: flags.savage ? SPENT : 1 });
           return;
         case 'lash':
           return flags.savage ? whipped(event) : undefined;
