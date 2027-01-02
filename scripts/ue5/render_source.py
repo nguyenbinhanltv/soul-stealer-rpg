@@ -783,6 +783,8 @@ SAVAGE = {
          'const FLOOR: Record<BiomeId, number> = { spring: 0.75, summer: 1, autumn: 0.65, winter: 1.3 };\n'
          '/** Light of the floor at which foes light up in full before a blow, and at which not at all: spring, autumn, rain and eclipse, and a day on summer stone or on snow. */\n'
          'const GLOOM = { full: 2.35, none: 2.5 };\n'
+         '/** What the red moon leaves of that light: it is as strong as another, but so red that stone looks darker under it. */\n'
+         'const REDDENED = 0.85;\n'
          '/** The same for the light that lets them turn to bone instead of straw: rain at its brightest, and a clear day in autumn. */\n'
          'const DAY = { from: 1.6, full: 2.2 };\n',
          ''),
@@ -807,10 +809,10 @@ SAVAGE = {
          "      const lit = anim === 'windup' ? MathUtils.smoothstep(progress, 0, 0.35) : anim === 'attack' ? 1 - MathUtils.smoothstep(progress, 0.35, 0.8) : 0;\n"
          '      this.kindled += (lit - this.kindled) * (1 - Math.exp(-16 * dt));\n'
          '      // A dark body on pale stone is the clearest there is: there the pale one lost every vote, and on brown floors it won nearly all.\n'
-         '      const { biome, palette } = this.ctx.env;\n'
+         '      const { biome, omen, palette } = this.ctx.env;\n'
          '      const light = palette.keyIntensity * FLOOR[biome];\n'
          '      // What comes up from below has the red of its own circle behind it, not the stone.\n'
-         '      const gloom = this.surfacing ? 1 : 1 - MathUtils.smoothstep(light, GLOOM.full, GLOOM.none);\n'
+         "      const gloom = this.surfacing ? 1 : 1 - MathUtils.smoothstep(light * (omen === 'blood' ? REDDENED : 1), GLOOM.full, GLOOM.none);\n"
          '      kindle(this.body.mesh.material, this.kindled * character.kindles * gloom, this.tall, MathUtils.smoothstep(light, DAY.from, DAY.full));\n'
          '    }\n',
          ''),

@@ -1,6 +1,6 @@
 /** Pictures for blind votes over the foes of the Tower: whole frames from the game's own camera, without HUD, eight moments of one blow on a sheet with their times.
  * Two builds run with the same list give pairs that differ in nothing but what was changed, and nothing on a sheet says which build it shows.
- *   node scripts/verify/tower-votes.mjs --group common|fights|arts|spent|who|clear|blood|covered|leaps|dark|webs|fires|elites|crafts|sweeps|rests|lords --web <build> --out <folder> [--only husk,wave] [--seeds 2] [--many 6] [--quality high] [--try=-flag]
+ *   node scripts/verify/tower-votes.mjs --group common|fights|arts|spent|who|clear|blood|covered|leaps|dark|webs|fires|elites|crafts|sweeps|snows|plunges|rests|lords --web <build> --out <folder> [--only husk,wave] [--seeds 2] [--many 6] [--quality high] [--try=-flag]
  * With --seeds 2 the same scenes come with other seeds and seasons, for a judge's second look; with --many 6 each comes six times. Files are called <scene>.<seed>.png.
  * How a vote is run stands in TOWER_ENTITIES_LOOP_STATE.md. */
 import assert from 'node:assert/strict';
@@ -104,6 +104,10 @@ const GROUPS = {
   crafts: ['marten', 'brush-elite', 'painter', 'fan', 'beetle-elite', 'potter', 'buffalo-elite', 'jester', 'master', 'stork-elite', 'strongman', 'keeper'].map((role) => ({ scene: role.split('-')[0], role })),
   // The one blow that goes over the whole ground, as he is and once he rages.
   sweeps: [{ scene: 'sweep', kind: 'giant', blow: 'sweep' }, { scene: 'sweep', kind: 'giant', blow: 'sweep', phase: 2 }],
+  // His ink on snow, where all the others have less of it.
+  snows: [{ scene: 'snow', kind: 'giant', blow: 'sweep', season: 'winter' }, { scene: 'snow', kind: 'giant', blow: 'sweep', phase: 2, season: 'winter' }],
+  // What his body does once the head is under: eight moments close together, for a thing that does not move shows only so.
+  plunges: [{ scene: 'plunge', kind: 'dragon', blow: 'breach', after: [34, 44, 50, 56, 62, 68, 76, 84] }],
   // She hangs her tails out and then rests, so that one sees her light between two blows.
   rests: [{ scene: 'rest', kind: 'fox', blow: 'lash' }],
   lords: [
@@ -162,7 +166,7 @@ function films() {
       }
       if (!hit) throw Error(`${o.scene} never did ${o.blow}`);
       windup ||= hit - 30;
-      const marks = [windup + Math.round((hit - windup) * 0.4), hit - 3, ...spread(hit, lasts)].map((at) => [at, time(at - hit)]);
+      const marks = (o.after?.map((n) => hit + n) ?? [windup + Math.round((hit - windup) * 0.4), hit - 3, ...spread(hit, lasts)]).map((at) => [at, time(at - hit)]);
       await begin();
       const tiles = [];
       // Every other seed they step out of the way as the blow falls, as a player would.

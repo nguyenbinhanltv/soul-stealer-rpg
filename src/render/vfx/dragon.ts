@@ -30,6 +30,8 @@ const MIST_COLOR = new Color('#9fc0c8');
 /** The water as the body meets it, and how near to it a part of the body has to be to stir it. */
 const FOAM = { reach: 0.55, size: 0.85, power: 0.16, cover: 0.05, drips: 26 };
 /** Seconds a wall takes to rise out of the pond, metres before the far bank at which it sinks, and drops torn off its lip a second. */
+/** How high its tail has to have been, and where it goes in. */
+const TAIL = { up: 0.8, in: 0.1 };
 const WALL = { rises: 0.55, sinks: 4, drops: 60 };
 
 export function createDragonWaters(kit: Kit): SceneSystem {
@@ -190,6 +192,19 @@ export function createDragonWaters(kit: Kit): SceneSystem {
     env.flash(x + dx * 2.5, 1.2, z + dz * 2.5, COLORS.hostile, 1.2, 0.25, 6);
   };
 
+  /** Whether its tail is in the air: after a leap it is the last of it to go in, and throws up water of its own. */
+  let tailUp = false;
+  const tail = () => {
+    const { x, y, z } = body.spine[body.spine.length - 1];
+    if (y > TAIL.up) tailUp = true;
+    else if (tailUp && y < TAIL.in) {
+      tailUp = false;
+      crown(x, z, 0.35, 1.5, 1.7, 0.6, 0.85);
+      ring(x, z, 0.4, 2.4, 0.7, 0.45);
+      sparks.burst(SPRAY, 12, x, 0.1, z, 0, 0.7, 0, COLORS.slash, 0.9);
+    }
+  };
+
   /** Drops fly wherever its back or its flanks part the water. */
   const foam = (dt: number) => {
     const { spine } = body;
@@ -230,6 +245,8 @@ export function createDragonWaters(kit: Kit): SceneSystem {
     },
     update({ foeAlpha, foeDt }, sim) {
       if (body.present) foam(foeDt);
+      if (flags.savage && body.present) tail();
+      else tailUp = false;
       const biter = flags.savage && body.present && sim.dragon ? sim.enemies.find(({ id }) => id === sim.dragon!.enemyId) : undefined;
       if (biter) bites(biter, foeDt);
       if (sim.billows.length > 0) {

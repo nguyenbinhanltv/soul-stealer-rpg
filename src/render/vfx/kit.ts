@@ -82,7 +82,8 @@ export function createKit(ctx: RenderContext): Kit {
     phantoms: new Phantoms(ctx, uniforms),
     ribbons: new Ribbons(ctx, uniforms),
     strokes: new Strokes(ctx, uniforms, brush),
-    spent: new Strokes(ctx, uniforms, brush, ORDER.spent, 400),
+    // All of its ink on snow as well, or the red below comes through and makes raspberry of it.
+    spent: new Strokes(ctx, { ...uniforms, uSnow: { value: new Vector2() } }, brush, ORDER.spent, 400),
     inks: new Inks(ctx, uniforms, brush),
     stamps: new Stamps(),
     clear: new Clear(),
