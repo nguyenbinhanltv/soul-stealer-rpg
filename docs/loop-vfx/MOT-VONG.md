@@ -34,7 +34,7 @@ Ra 8 tờ cho mỗi chiêu (6 nếu Võ Đài không có chiêu đó): Thế Gi�
 | `fist` | `cuts` `narrow` `wide` `q` `ward` `out` `quake` `thrust` `push` `whirl` |
 | `seal` | `cuts` `q` `wind` `thunder` `stone`, thêm `_f` là Khai Trận; `gwind_f` `gthunder_f` `gstone_f` là Đại Trận; `qslash_f` `qpierce_f` `qcrush_f` là Điểm Tinh nối trận |
 
-Cùng mã thì ra ảnh giống hệt, nên mọi khác biệt là do bạn. Muốn xem chuyển động thì quay phim. `dinh.py` in các khung sáng vọt lên: đó phải là khung trúng, và tám mốc trong `nhip.mjs` phải có chúng.
+Cùng mã thì ra ảnh giống hệt, nên mọi khác biệt là do bạn. Chỉ so hai ảnh được chụp với **cùng danh sách `--chieu`**: chiêu đứng đầu danh sách bắt đầu muộn hơn 2 khung, nên mốc chụp có thể rơi ngay trước lúc trúng. Muốn xem chuyển động thì quay phim. `dinh.py` in các khung sáng vọt lên: đó phải là khung trúng, và tám mốc trong `nhip.mjs` phải có chúng.
 
 ```bash
 node scripts/verify/vfx/mo.mjs artifacts/vfx/vong/N/phim sword male --only cast --port 5830 > artifacts/vfx/vong/N/phim.log

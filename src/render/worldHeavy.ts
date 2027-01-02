@@ -275,7 +275,7 @@ export class HeavyFists extends Layers {
       const { reach, half } = chain.push;
       this.known.field.gives?.('dent', offset(e, face, 1.4), e, 1, 0.04);
       this.stamp(now, offset(e, face, 0.3), face, 2);
-      this.wall(e, face, reach, half, 5, 0.86, now);
+      this.wall(e, face, reach, half, 5, 0.86, now, 0.5);
       this.throws(stones, 20, now, offset(e, face, 1), face, half, 1.15, 0.5, 5);
       this.throws(grit, 26, now, offset(e, face, 1), face, half, 1.3, 0.5, 6);
       this.throws(blocks, 5, now + frames(1), offset(e, face, 1.2), face, half, 1, 0.5, 4);
