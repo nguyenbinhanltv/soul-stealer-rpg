@@ -106,11 +106,10 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 
 What players meet most and what lost, first.
 
-1. brute: the crags muddy the ring and the floor
-2. aegis: nobody sees what was done to it from the camera of the game
-3. wisp and gate: the same
-4. the swordsman is lost in a crowd in both states
-5. black ink on the darkest floors: the claw of round 28 nearly vanishes there
+1. aegis: nobody sees what was done to it from the camera of the game
+2. wisp and gate: the same
+3. the swordsman is lost in a crowd in both states
+4. black ink on the darkest floors: the claw of round 28 nearly vanishes there
 
 ## Notes for whoever goes on
 
@@ -582,3 +581,15 @@ The budget of 1,490,000 triangles is for the mean of a scene and holds. The mome
 **Votes** against round 27, eleven pairs, nine of them fights on floors 2 to 4, 11 to 13 and 21 to 23: **25 new, 2 old, 6 the same**; low 9–0, middle 9–0, high 4–2, husk 3–0, wisp the same to all. Kept. Worst loss: `high.5433`, a winter night, where black strokes sink into black stone.
 
 **Files.** `src/render/vfx/crowd.ts` (new), `hands.ts`, `slashes.ts`, `scars.ts`, `pounces.ts`, `spits.ts`; `scripts/verify/tower-votes.mjs` (group `fights`, whose moments are those of blows).
+
+### 29 · brute: the blow of two fists (effect)
+
+**Weakness.** Lost 0–3 against the first state. Crags rose round the fists at the very moment the ring of fire ran out from there, so grey-red slabs stood before the ring and before the swordsman, and broken pieces lay about after the danger had gone by. The cracks under the fists were red like the warning.
+
+**What changed.** The fists press ink out of the floor: a blot under each of them and five broad jets ahead, one black star of cracks, a few blocks that fly. All of it lies flat and hardly glows, so the ring is the only thing that stands and the only red. `writer` in `pounces.ts` is the pen that the toad and the brute share.
+
+**Tried and dropped.** Seven jets with the fire of the toad's ink in their seams: orange stripes, not ink.
+
+**Votes**, twelve pairs on new seeds: six against round 28, six against the first state. **36 new, 0 old, 0 the same.** Kept. Worst loss: none.
+
+**Files.** `src/render/vfx/slabs.ts`, `pounces.ts`, `scars.ts`; `tower-votes.mjs` has `--many`.

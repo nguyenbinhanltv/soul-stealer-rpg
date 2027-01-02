@@ -21,7 +21,7 @@ import { leaperAt, legsOf } from './pounces';
 import { rakes } from './rakes';
 import { COLORS, effectMaterial, ORDER } from './shading';
 import { fingersOf, layerAt } from './handprints';
-import { fistsOf, slammerAt } from './slabs';
+import { slammerAt } from './slabs';
 import { swingOf } from './swings';
 import { flags } from '../../flags';
 
@@ -443,12 +443,8 @@ export function createScars(kit: Kit): SceneSystem {
     if (lander) trodden(e, lander);
     const foe = slammerAt(e, sim);
     if (!foe) return !!lander;
-    fistsOf(e, foe.facing, (x, z, side) => {
-      leave({ kind: 'web', x, z, yaw: foe.facing + side, size: e.radius * 0.46, wide: 0.06, tint: COLORS.hostile, glow: 1.1 });
-      const way = foe.facing + side * 0.55;
-      const size = e.radius * 0.34;
-      leave({ kind: 'cut', x: x + Math.sin(way) * (size + 0.35), z: z + Math.cos(way) * (size + 0.35), yaw: way, size, angle: side * 0.2, wide: 0.08, drawn: 0.06, tint: COLORS.hostile, glow: 1 });
-    });
+    // One star under both of its fists, black as soon as they are out of it.
+    leave({ kind: 'web', x: e.x, z: e.z, yaw: foe.facing, size: Math.min(3.2, e.radius * 0.8), wide: 0.075, tint: COLORS.hostile, glow: SPENT });
     return true;
   };
 

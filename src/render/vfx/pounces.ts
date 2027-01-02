@@ -31,28 +31,30 @@ export const legsOf = (facing: number, each: (angle: number, leg: number) => voi
     each(facing - turn, 2 * i + 1);
   });
 
-export function createPounces(kit: Kit): SceneSystem {
-  const { clock, ctx, stamps, walls } = kit;
+/** Writes on the ground: one mark that lies there and runs outwards from `from` metres beside the middle. */
+export const writer = ({ clock, stamps }: Kit) =>
+(mark: Shown, x: number, z: number, angle: number, from: number, size: number, life: number, delay = 0) => {
+  const [dx, dz] = [Math.sin(angle), Math.cos(angle)];
+  const stamp = stamps.add(mark, clock.now + delay, life, x + dx * from, LIFTS, z + dz * from, size);
+  stamp.faces = false;
+  stamp.print.flat = true;
+  stamp.print.root = 0.03;
+  stamp.print.hand = Math.random() < 0.5 ? 1 : -1;
+  stamp.print.way.set(dx, 0, dz);
+  stamp.print.tint.copy(COLORS.hostile);
+  stamp.starts = 0.3;
+  stamp.grows = 0.1;
+  stamp.wears = 0.4;
+  stamp.seams = 1.1;
+  stamp.cools = 4;
+  // It lies beneath everybody's feet and hides nobody.
+  stamp.near = 0.8;
+  return stamp;
+};
 
-  /** One mark that lies on the ground and runs outwards from `from` metres beside the middle. */
-  const lay = (mark: Shown, x: number, z: number, angle: number, from: number, size: number, life: number, delay = 0) => {
-    const [dx, dz] = [Math.sin(angle), Math.cos(angle)];
-    const stamp = stamps.add(mark, clock.now + delay, life, x + dx * from, LIFTS, z + dz * from, size);
-    stamp.faces = false;
-    stamp.print.flat = true;
-    stamp.print.root = 0.03;
-    stamp.print.hand = Math.random() < 0.5 ? 1 : -1;
-    stamp.print.way.set(dx, 0, dz);
-    stamp.print.tint.copy(COLORS.hostile);
-    stamp.starts = 0.3;
-    stamp.grows = 0.1;
-    stamp.wears = 0.4;
-    stamp.seams = 1.1;
-    stamp.cools = 4;
-    // It lies beneath everybody's feet and hides nobody.
-    stamp.near = 0.8;
-    return stamp;
-  };
+export function createPounces(kit: Kit): SceneSystem {
+  const { clock, ctx, walls } = kit;
+  const lay = writer(kit);
 
   /** Her tails come down after her, those in the middle first. */
   const fox = ({ x, z, radius }: Event<'groundImpact'>, { facing }: EnemyState) => {

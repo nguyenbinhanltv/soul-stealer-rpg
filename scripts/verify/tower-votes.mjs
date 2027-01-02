@@ -1,7 +1,7 @@
 /** Pictures for blind votes over the foes of the Tower: whole frames from the game's own camera, without HUD, eight moments of one blow on a sheet with their times.
  * Two builds run with the same list give pairs that differ in nothing but what was changed, and nothing on a sheet says which build it shows.
- *   node scripts/verify/tower-votes.mjs --group common|fights|elites|crafts|lords --web <build> --out <folder> [--only husk,wave] [--seeds 2] [--quality high] [--try=-flag]
- * With --seeds 2 the same scenes come with other seeds and seasons, for a judge's second look. Files are called <scene>.<seed>.png.
+ *   node scripts/verify/tower-votes.mjs --group common|fights|elites|crafts|lords --web <build> --out <folder> [--only husk,wave] [--seeds 2] [--many 6] [--quality high] [--try=-flag]
+ * With --seeds 2 the same scenes come with other seeds and seasons, for a judge's second look; with --many 6 each comes six times. Files are called <scene>.<seed>.png.
  * How a vote is run stands in TOWER_ENTITIES_LOOP_STATE.md. */
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -10,7 +10,7 @@ import { stageOf } from './tower-stage.mjs';
 
 const text = (value) => ({ type: 'string', default: value });
 const { values } = parseArgs({
-  options: { group: text('common'), web: text('dist'), out: text('artifacts/votes/new'), only: text(''), seeds: text('1'), quality: text('high'), try: text(''), pages: text('2') },
+  options: { group: text('common'), web: text('dist'), out: text('artifacts/votes/new'), only: text(''), seeds: text('1'), many: text('1'), quality: text('high'), try: text(''), pages: text('2') },
 });
 
 const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
@@ -247,7 +247,9 @@ mkdirSync(values.out, { recursive: true });
 const round = +values.seeds, only = values.only ? values.only.split(',') : null;
 /** Seeds nobody chose: they come from the name of the scene, its place and the number of the round. */
 const seedOf = (words) => [...words].reduce((n, c) => (Math.imul(n, 31) + c.charCodeAt(0)) >>> 0, 17) % 9000 + 1000;
-const jobs = GROUPS[values.group].map((each, i) => ({ ...each, seed: seedOf(`${values.group}${i}:${round}`), season: each.season ?? SEASONS[(i + round) % 4], dodge: (i + round) % 2 === 0, phase: each.phase ?? 1 })).filter(({ scene }) => !only || only.includes(scene));
+const jobs = Array.from({ length: +values.many }, (_, k) => round + k)
+  .flatMap((round) => GROUPS[values.group].map((each, i) => ({ ...each, seed: seedOf(`${values.group}${i}:${round}`), season: each.season ?? SEASONS[(i + round) % 4], dodge: (i + round) % 2 === 0, phase: each.phase ?? 1 })))
+  .filter(({ scene }) => !only || only.includes(scene));
 const stage = await stageOf({ web: values.web, width: 1280, height: 720, quality: values.quality, tries: values.try });
 const { broken } = stage, told = [];
 await Promise.all(
