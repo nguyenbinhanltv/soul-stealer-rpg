@@ -105,19 +105,32 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | theatre: buffalo, jester, master | 9 | 8.5 | 8.6 | 9 | 9 | 7.8 | **8.8** | The puppets on the master's poles do not swing |
 | drums: stork, strongman, keeper | 9 | 8.7 | 8.7 | 9 | 9 | 8.0 | **8.9** | The red waves are quieter than the blue ones |
 
-## Where the work stands (2 January 2027, after round 57)
+## Where the work stands (2 January 2027, after round 60)
 
-- **Rounds 27 to 47 are live**: 27 to 36 with pull request 372, 37 to 47 with pull request 375 (merge `feb114e3`, on the page since 2 January 2027, 17:22). The live page and its Tower were looked at after both.
-- **Rounds 49 and 51 to 57 are on the branch** and go out now. Rounds 39, 41, 47, 48 and 50 kept nothing; of round 54 the fox stays and the gate does not.
-- The next comparison with the first state is due after round 60, the next critic after round 58.
+- **Rounds 27 to 57 are live**: 27 to 36 with pull request 372, 37 to 47 with pull request 375 (merge `feb114e3`), 48 to 57 with pull request 376 (merge `ff7a5b1b`, 2 January 2027, on the page since 19:15). The live page and its Tower were looked at after each.
+- **Rounds 58 to 60 are on the branch** and go out with the next pull request, after round 67. Rounds 39, 41, 47, 48 and 50 kept nothing; of round 54 the fox stays and the gate does not.
+- The next comparison with the first state is due after round 65, the next critic after round 62.
 - A large wave at high quality after round 55: 149 calls, 1,264,501 triangles, 151 programs, as after round 32 (first state: 146 calls). `artifacts/cost55/`.
 - The first state of the foes is built from `f7b9912f` with `savage` off, the models of `deb17f5c`, pull requests 373 and 374 on top and one missing import added to `enemyView.ts` (folder `old` in the scratchpad of this session, build `dist374`).
 - On the live page look for `static/index-….js`: the name `assets/manifest` never changes.
-- Seeds used for votes so far: up to 610; take 621 and up. Critics had 617, 619, 733, 739.
+- Seeds used for votes so far: up to 630; take 641 and up. Critics had 617, 619, 733, 739, 811, 823.
 
 ## Queue
 
 What players meet most and what lost, first.
+
+**Before anything else, round 61:** the dragon lost against the first state at +1.38 s (see the check after round 60): pour slower, so that a third of him still stands out of the water then, and vote again on `plunges` and on `lords` breaches together.
+
+From the seventh critique of 2 January 2027 (a fresh agent, 30 sheets, seeds 811 and 823, the state after round 59), by what they change for the player:
+
+1. the arrows for foes beyond the edge land in the middle of the fight, on his chest or on red lanes, because they stop before a panel of the HUD instead of going round it (`reachOf` in `src/render/beyond.ts`; the fan at the bottom stops them at y 573 of 720): slide along the edge past the panel, never nearer to him than 120 px at 720p, an edge of ink and bone. Test: over ten floors with the HUD on no arrow touches him or lies in a warning
+2. the rival's reap comes from behind and its source is a red-brown knot of 28 px: during the warning the blades stand there as one tall black fan with edges of bone; at rest they fold behind the rival and lose the salmon tassels. Test: judges point to the far end at −0.43 s
+3. the warden's spring art is candy pink on red, 9 to 11 % of the frame: petals of black ink with an edge of bone and a drop of old bronze, and a spent disc goes dark at once. Test: pink under 1 %
+4. the keeper's blow is a smudge of 50 x 21 px under the largest wedge of all: one wave of ink with a front of bone over the length of the wedge. Test: ink over 60 % of the wedge at +0.08 s
+5. the gate's breath is beams, shards, ink and red curls in one lane, and the curls stay red when it is over: ink with a core of bone and nothing else. Test: no red in the lane once the warning is gone
+6. smaller: the water ghost (below, 3); red edges on spent blows of fox, rival and master
+
+Not ours, and passed on: in 20 of 72 frames of a crowd he cannot be found at a glance, mostly under his own cyan slashes, sparks and numbers.
 
 From the sixth critique of 2 January 2027 (a fresh agent, 30 sheets opened, nine of them workshop foes, seeds 733 and 739, the state after round 55), by what they change for the player:
 
@@ -965,6 +978,12 @@ Fifth of the sixth critique: three thin strings and a small blot, and the blot l
 What was left of the second point of the sixth critique. The calf of a strong buffalo comes after it on a narrower way, and the ink of the first run lay all over that way: plum instead of red. If a calf follows, the first run leaves its ink to both sides of that way and none on it (`run` in `vfx/crafts/theatre.ts`, which learns from the workshop's state whether one comes), and once the calf is all that still comes, its way has a fuller red (`puppetCharge` in `workshops/signs.ts`, behind `savage`).
 
 **Votes.** Set p43, twelve pairs, all seasons, seeds from 591 and 601: **36, 0, 0.** "B's lanes go mauve and leave less of a stroke." Worst loss: none. **Cost:** none.
+
+## Check against the first state after round 60
+
+Ten pairs, seeds from 621, the first of each scene by name: fights on low, middle and high floors, the red moon in summer, umbrella, dragon, the giant's sweep, beetle, buffalo, jester (set p44): **26 for the present, 4 for the first state, 0 the same.** One scene type loses: the dragon, 1 to 2. Both judges name +1.38 s: in the first state "one sees who struck", now there is "only a small tail". That is round 56, which won 12 to 0 when eight moments lay close together and loses where only the last one shows him. Round 61 tries a slower pour that leaves a good piece of him above the water. The other two: `moon-pale.2965` and `low.1617`, one judge each.
+
+**Drift** over 48 scenes: light −1.8 to +1.3 % (mean 0.0), contrast −0.7 to +2.6 % (mean +0.8), near black 0.0 points.
 
 ## Check against the first state after round 55
 
