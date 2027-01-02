@@ -23,6 +23,9 @@ What changes the look stays only if fresh judges who do not know which side is n
 | Workshop foes (27) | 32 | 0 | 4 | stays; the beetle looks the same to all three |
 | Elites (27) | 13 | 1 | 13 | no win: volatile 7–0, shade 4–1, aegis the same to seven of nine |
 | Common foes (27) | 14 | 7 | 9 | **no win**: husk, umbrella, toad and ghost 3–0 each, but a crowded fight 1–4 and the brute 0–3; wisp and gate the same to all |
+| Common foes (32) | 38 | 0 | 4 | stays, and the two losses of round 27 are made good: brute 3–0, crowded fights 23–0 and 4 the same, wisp 6–0, gate 3–0 |
+| Elites and half of the lords (32) | 31 | 1 | 13 | stays, by a hair (68.9 %): volatile 9–0, shade 9–0, dragon 3–0, giant 3–0, warden 3–0 and 3 the same, rival 3–1, **aegis the same to eight of nine** |
+| Workshop foes and the other lords (32) | 34 | 1 | 10 | stays: ten of twelve workshop foes 3–0, beetle and keeper the same to all; fox 4–1 |
 
 ## How a score is given
 
@@ -105,6 +108,8 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 ## Queue
 
 What players meet most and what lost, first.
+
+0. fox: the red lines of her lash stay on the floor for more than 1.5 s after the blow, longer than in the first state. Critic and a judge of round 32 (`fox.8291`) say so, one by one
 
 From the critique of 2 January 2027 (a fresh agent, thirty sheets of its own), by what they change for the player, each with the test it must pass:
 
@@ -630,3 +635,11 @@ The budget of 1,490,000 triangles is for the mean of a scene and holds. The mome
 **Second vote**, ten new pairs (six of the shade, four of the umbrella): **30 new, 0 old, 0 the same.** Both stay. No loss.
 
 **Tests.** The full run begun in round 31 ended with 18 failures in 12 files: 17 ran out of time and one was refused a temporary folder (`EPERM`), while three other programs held the processor at 100 %. The same 12 files alone, with a limit of 90 s: 288 passed, 3 skipped.
+
+## Check against the first state after round 32
+
+New seeds, 44 pairs, nine fresh judges: **103 new, 2 old, 27 the same** of 132 votes. Each of the three sets passes by itself. Lost votes: `rival.3336` ("A's red foe stands out against the dark floor, B's near black foe sinks into it") and `fox.8291` ("vermilion lines on the floor at +1.33 s that look like leftover danger"). Both are in the queue.
+
+**Drift**, whole pictures: light −2.1 to +2.2 %, contrast −2.2 to +2.5 %, share of near black −0.1 to +0.3 points. Nothing has crept darker or harsher.
+
+**Cost**, in turns with the first state (high, pond 13, other programs at work, so milliseconds are rough): 20 mixed foes P50 12.1 and 13.9 ms before, 12.6 and 10.7 now; draw calls 146 before, 149 now (P95 152 and 156), the same as in round 27; 151 programs and 95 textures on both sides; triangles the same to 400. Memory on the card was not taken this time.
