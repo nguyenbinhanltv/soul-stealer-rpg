@@ -169,7 +169,7 @@ export class WorldDepths extends Layers {
         from = offset(e, a, 0.9),
         [x, z] = [Math.sin(a), Math.cos(a)];
       this.furrow(now + frames(1), 2, from, offset(e, a, reach * (i % 2 ? 0.86 : 1.02)), 0.11, INK, 0.6);
-      sparks.burst(clouds, this.few(5 * strong), from.x, 0.25, from.z, x, 0.12, z, HAZE, 1);
+      sparks.burst(clouds, this.few(2 * strong), from.x, 0.25, from.z, x, 0.12, z, HAZE, 0.8);
       splinters.burst(stones, this.few(3 * strong), from.x, 0.15, from.z, x, 0.5, z, STONE, 1);
     }
   }
@@ -191,7 +191,7 @@ export class WorldDepths extends Layers {
   private gale(from: Point, face: number, reach: number, half: number, many: number, now: number) {
     for (let i = 0; i < many; i++) {
       const a = face + half * 0.85 * ((2 * i) / (many - 1) - 1);
-      this.sheaf('dry', now + frames(i % 2), 0.55, from, CHEST - 0.05, offset(from, a, reach), 0.55 + 0.5 * (i % 2), 0.62, MIST, 1, -0.9);
+      this.sheaf('dry', now + frames(i % 2), 0.55, from, CHEST - 0.05, offset(from, a, reach), 0.55 + 0.5 * (i % 2), 0.46, MIST, 1, -0.9);
     }
   }
   private around(p: Point, far: number, places: number, recipe: typeof clouds, many: number, late = 0) {
@@ -251,7 +251,7 @@ export class WorldDepths extends Layers {
       const notches = notchesOf(distance(e, e.to ?? e)),
         palms = offset(e, face, 0.95);
       this.burn(palms, face, LOOKS.fist, { at: now, size: 1 + 0.2 * notches, holds: notches, long: 0, heart: CHEST });
-      this.gale(palms, face, out.reach[notches] - 0.95, out.half[notches], 3 + notches, now);
+      this.gale(palms, face, out.reach[notches] - 0.95, out.half[notches], 2, now);
       this.fan(e, face, out.reach[notches], out.half[notches], 1 + 0.35 * notches, now);
       return;
     }
@@ -311,7 +311,7 @@ export class WorldDepths extends Layers {
     if (skill === 'chain_push') {
       this.known.field.gives?.('dent', offset(e, face, 1.4), e, 1, 0.04);
       this.burn(offset(e, face, 1), face, LOOKS.fist, { at: now, size: 1.75, holds: 4, long: 0, heart: CHEST });
-      this.gale(offset(e, face, 0.7), face, chain.push.reach - 0.7, chain.push.half, 5, now);
+      this.gale(offset(e, face, 0.7), face, chain.push.reach - 0.7, chain.push.half, 2, now);
       this.fan(e, face, chain.push.reach, chain.push.half, 2, now);
       // The mountain is of ink, and what it drives before it is low dust that is gone with it. Any larger it would be cut off straight by
       // the ground, and brighter than the blow.

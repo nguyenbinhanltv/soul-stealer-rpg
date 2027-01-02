@@ -6,7 +6,7 @@ Ba lớp Kiếm Sĩ, Võ phu, Trận sư ở ba chế độ. Bắt đầu ngày 
 
 ## Đang ở đâu
 
-Chủ game cho chạy và tự phát hành ngày 2/1/2027. Xong vòng 10 (giữ Trận Thạch mới). So với bản trước khi có vòng lặp: 36–0. PR 373 mang vòng 1 đến 10, lên trang thật ngày 2 tháng 1 năm 2027 lúc 16:46. Đã chơi thử trên trang thật ba lớp ở bốn sân xưởng, không lỗi trang; chưa thử điện thoại thật. Kế tiếp: vòng 12. Mọi bài kiểm tra đã chạy đủ ở `2a67523f`: 5236 đạt, 245 bỏ qua, không bài nào hỏng.
+Chủ game cho chạy và tự phát hành ngày 2/1/2027. Xong vòng 10 (giữ Trận Thạch mới). So với bản trước khi có vòng lặp: 36–0. PR 373 mang vòng 1 đến 10, lên trang thật ngày 2 tháng 1 năm 2027 lúc 16:46. Đã chơi thử trên trang thật ba lớp ở bốn sân xưởng, không lỗi trang; chưa thử điện thoại thật. Vòng 11, 12, 13 đã giữ, chưa phát hành. Kế tiếp: vòng 14, dấu "thế vỡ". Mọi bài kiểm tra đã chạy đủ ở `2a67523f`: 5236 đạt, 245 bỏ qua, không bài nào hỏng.
 
 ## Thang điểm
 
@@ -164,6 +164,14 @@ Không đổi gì trong game. Số đo ở bảng "Chung".
 - **Sửa kèm một lỗi của vòng 1:** trang nhận ra dáng "đi trước máy chủ" bằng cách so đúng đối tượng, mà dáng ném kiếm là bản sao nên bị nhầm. Giờ trang được nói thẳng.
 - **Còn lại:** ở nhịp 50 đốm trắng vẫn che người bị đánh trong một khung, cả bản cũ lẫn mới (việc K1). Đấu hai đánh hai: nhát của đồng đội lên đối thủ cũng được vẽ bằng màu của mình.
 - **Ảnh:** `artifacts/vfx/vong/4`.
+
+### Vòng 13 · Hộ Thể lúc xả và Đẩy Sơn: thấy được địch ở khung trúng — GIỮ, 37–0, 11 như nhau
+
+- **Lỗi:** ở khung trúng, lửa tím cao ngang người và một cánh liềm trắng trùm lên địch; trong Tháp nét mực nhợt thành xám.
+- **Sửa:** lửa tím thấp còn khoảng một phần ba và mờ hơn, hoa sáng trên từng địch nhỏ lại, gió xám còn 2 nét mỗi lần. Nét mực đặc hẳn, mép sáng mảnh đi. Đèn của cú xả yếu đi gần một nửa.
+- **Nguồn loá ít ai ngờ:** trong Tháp mỗi địch tinh nhuệ gục thắp một đèn riêng. Năm con gục cùng khung là năm đèn chồng nhau, sân trắng cả mảng. Nay cùng một khung chỉ thắp một đèn, áp dụng cho mọi chiêu.
+- **Phiếu:** lần đầu 27–0 nhưng có 21 phiếu như nhau nên luật bắt bỏ: Hộ Thể trong Tháp không đổi gì. Tìm ra hai chỗ trên rồi chấm lại với ba giám khảo mới: Thế Giới Mở 18–0, Tháp 13–0, Võ Đài 6–0.
+- **Còn lại:** Võ Đài còn 6 phiếu như nhau, vì đòn của đối thủ vẫn vẽ như cũ.
 
 ### Vòng 12 · Hộ Thể lúc xả và Đẩy Sơn: mực có mặt khi hình đứng lại — GIỮ, 34–0, 14 như nhau
 
