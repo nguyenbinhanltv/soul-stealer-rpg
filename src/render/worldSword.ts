@@ -89,11 +89,12 @@ const COLUMN = { from: 13, width: 1.5, life: 0.75 };
 /** Broken off, all of them are gone after so many seconds. */
 const SPILLS = 0.35;
 
-/** Half size of the slit over somebody whose stance is broken, how high it hangs, and how fast it comes and goes. */
-const SIGN: Partial<Record<Kind, { size: number; high: number }>> & { usual: { size: number; high: number } } = {
-  usual: { size: 0.8, high: 1 },
-  brute: { size: 0.95, high: 1.2 },
-  warden: { size: 1.1, high: 1.5 },
+/** Half size of the slit on somebody whose stance is broken, how high it is, and how high the sword hangs that stands for it in layers. Then how fast
+ * it comes and goes. */
+const SIGN: Partial<Record<Kind, { size: number; high: number; over: number }>> & { usual: { size: number; high: number; over: number } } = {
+  usual: { size: 0.8, high: 1, over: 2.95 },
+  brute: { size: 0.95, high: 1.2, over: 3.5 },
+  warden: { size: 1.1, high: 1.5, over: 5.1 },
 };
 const COMES = 0.035;
 const GOES = 0.12;
@@ -625,9 +626,10 @@ export class WorldSword {
         this.signs.delete(id);
         continue;
       }
-      const { size, high } = SIGN[s.kind] ?? SIGN.usual;
+      const { size, high, over } = SIGN[s.kind] ?? SIGN.usual,
+        hangs = this.kit.depth.on;
       // It snaps shut on the body from further out.
-      slits.sign(s.at.x, high, s.at.z, size * (1 + 0.9 * (1 - shown) ** 2), shown * s.bright * 1.15, s.left, now, hash(s.born));
+      slits.sign(s.at.x, hangs ? over : high, s.at.z, (hangs ? 0.6 : 1) * size * (1 + 0.9 * (1 - shown) ** 2), shown * s.bright * 1.15, s.left, now, hash(s.born));
     }
     const { thread } = this;
     if (!thread) return;

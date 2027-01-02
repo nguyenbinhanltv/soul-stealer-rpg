@@ -141,13 +141,18 @@ export class WorldDepths extends Layers {
     this.kit.splinters.burst(slivers, this.few(5), hit.x, 0.9, hit.z, x, 0.35, z, by === 'fist' ? STONE : INK, 1);
   }
 
-  /** One of the many small ones of a skill that goes on for a while: a scratch across him, and never a flash. */
+  /** One of the many small ones of a skill that goes on for a while: a scratch on ink across him, and never a flash. Says whether there is one. */
   grazes(hit: Point, now: number) {
     const { look, middle } = this,
       way = middle ? toward(middle, hit) + 1.2 : 0;
     this.known.field.lit?.(hit, look.light);
-    if (middle) this.burn(hit, way, look, { at: now, whole: false, size: 0.5, long: 0.45 });
+    if (middle) {
+      // Both are on him before the picture stands still.
+      if (!this.kit.plain) this.streak('brushed', now - frames(4), 0.42, offset(hit, way, -0.85), 1.3, offset(hit, way, 0.95), 0.65, 0.15, INK, 0, 0.88).pull = -0.3;
+      this.burn(hit, way, look, { at: now - frames(3), whole: false, size: 0.5, long: 0.55 });
+    }
     this.kit.sparks.burst(chips, this.few(4), hit.x, 1, hit.z, Math.sin(way), 0.2, Math.cos(way), look.light, 0.9);
+    return !!middle;
   }
 
   private vein(at: number, p: Point, way: number, size: number, life: number, hand: 1 | -1 = 1) {

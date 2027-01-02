@@ -76,12 +76,15 @@ Chấm ngày 2/1/2027 từ 208 tờ ở `artifacts/vfx/moc-dau`, mức cao, nhì
 
 Xếp theo: người chơi gặp nhiều tới đâu, rồi kém tới đâu. Ba nhát thường được bấm nhiều nhất trong mọi trận.
 
-1. **V4, V7 lần nữa** · Chùm trắng tím lúc xả vẫn che địch, cả ba giám khảo vòng 12 ghi vậy ở hai bản: bức tường sáng `rolls` cao 2,1 m, hoa sáng và đốm trắng ở lòng bàn tay.
-2. **Dấu phá thế ở Thế Giới Mở** · Hình riêng, không nằm trên thân: nó trông hệt vết chém và che các cú sau của Kiếm Luân (`drawSigns` trong `worldSword.ts`).
-3. **T6** · Đại Trận: cột trắng ngắn lại, thay bằng mực; bỏ sọc trong vết nứt; mỗi hệ một hình lúc trúng, vì Lôi và Thạch gần như một ở +35.
-4. **Bốn sân xưởng của Tháp** · Địch trúng đòn vẫn trắng cả thân (`src/render/workshops/actors.ts`, dòng `fx.flash.value`): vòng 8 chưa chạm tới chúng. Thấy khi chơi thử trang thật. `chup.mjs` chưa chụp được sân xưởng.
-5. **K5 trong Tháp** · Cú trúng đầu ở +4 trước khi thấy kiếm nào.
-6. **V5, K6, K3, V6, T1** rồi **C3, C4**, và cạnh sáng của Phi Kiếm trong Tháp (**K4**).
+1. **K3, cú Khép Nguyệt** · Mực thay ngôi sao, cả ba chế độ. Đạt khi: thân địch thấy được từ +119, trắng quá nửa đỉnh không quá 4 khung, +146 còn mực trên đất.
+2. **Tháp: đủ hình ngay khung đứng lại** · Mở Nguyệt (+17), Khép Nguyệt (+97), Vạn Kiếm (+207); giờ sáng nhất muộn 5, 8 và 15 khung.
+3. **Ba nhát trong Tháp** · Địch thành xám sữa từ +8 tới +13, số che mặt, một sao mềm nở muộn từ +12 tới +19.
+4. **T6** · Đại Trận: cột trắng ngắn lại, thay bằng mực; bỏ sọc trong vết nứt; mỗi hệ một hình lúc trúng, vì Lôi và Thạch gần như một ở +35.
+5. **Bốn sân xưởng của Tháp** · Địch trúng đòn vẫn trắng cả thân (`src/render/workshops/actors.ts`, dòng `fx.flash.value`): vòng 8 chưa chạm tới chúng. Thấy khi chơi thử trang thật. `chup.mjs` chưa chụp được sân xưởng.
+6. **K5 trong Tháp** · Cú trúng đầu ở +4 trước khi thấy kiếm nào.
+7. **K6 ở Thế Giới Mở** · Sao trắng trên đầu người chơi lúc gọi kiếm sáng hơn cú trúng; một đường đen thẳng nằm ngang bên trái hố từ +230 tới +300.
+8. **K1** · Mực của Ba nhát có dáng lá kim và hết sau 20 khung; mẫu giữ ít nhất 45.
+9. **V5, V6, T1** rồi **C3, C4**, và cạnh sáng của Phi Kiếm trong Tháp (**K4**).
 
 ## Mã nằm ở đâu
 
@@ -164,6 +167,20 @@ Không đổi gì trong game. Số đo ở bảng "Chung".
 - **Sửa kèm một lỗi của vòng 1:** trang nhận ra dáng "đi trước máy chủ" bằng cách so đúng đối tượng, mà dáng ném kiếm là bản sao nên bị nhầm. Giờ trang được nói thẳng.
 - **Còn lại:** ở nhịp 50 đốm trắng vẫn che người bị đánh trong một khung, cả bản cũ lẫn mới (việc K1). Đấu hai đánh hai: nhát của đồng đội lên đối thủ cũng được vẽ bằng màu của mình.
 - **Ảnh:** `artifacts/vfx/vong/4`.
+
+### Vòng 14 · Dấu "thế vỡ" và vết chém của Kiếm Luân — GIỮ ở lần chấm thứ hai, 28–0, 11 như nhau
+
+- **Lỗi:** dấu "thế vỡ" là một vạch trắng xanh nằm chéo trên thân, trông như một nhát chém nữa và đè lên nhát sau.
+- **Sửa:** dấu thành một thanh kiếm vẽ bằng bút, treo trên đầu địch, ánh sáng cạn dần từ chuôi xuống mũi. Ba hình thử trước đó trông như hình dán, rồi như đinh ba, đã bỏ.
+- **Phiếu lần một, trượt:** mới 24, cũ 3, như nhau 21. Ba phiếu chống của cùng một giám khảo, đều ở Kiếm Luân: bỏ dấu cũ đi thì lộ ra đốm trắng tròn trên người địch.
+- **Sửa thêm:** mỗi nhát của Kiếm Luân có một vết cắt ngắn trên nền mực, không còn đốm trắng (`grazes` trong `worldDepths.ts`).
+- **Phiếu lần hai, ba giám khảo mới:** Thế Giới Mở 18–0, Tháp 9–0 và 9 như nhau, Võ Đài 1–0 và 2 như nhau.
+- **Cách chia phiếu đổi giữa hai lần:** ba cặp không đổi một điểm ảnh nào không vào phiếu nữa, như đã làm ở mốc 5 vòng. Luật mới viết vào `GIAM-KHAO.md`. Nếu tính cả ba cặp đó là "như nhau" thì bản này được 28 trên 48, chưa tới hai phần ba.
+- **Còn lại:** Kiếm Luân trong Tháp vẫn như cũ.
+
+### Người phê thứ tư, sau vòng 12
+
+`artifacts/vfx/phe/12.md`, chấm bản `857fa909`. Ba nhát khá hẳn, Hộ Thể tốt nhất trong bốn chiêu. Lỗi nặng nhất: cú Khép Nguyệt là một ngôi sao trắng che địch 12 khung rồi không để lại gì, ở cả ba chế độ. Năm việc ông ấy xếp đã vào hàng đợi.
 
 ### Vòng 13 · Hộ Thể lúc xả và Đẩy Sơn: thấy được địch ở khung trúng — GIỮ, 37–0, 11 như nhau
 

@@ -88,7 +88,7 @@ try {
         if (a.heat) state.soul.fervor = 1;
         if (a.intent && since < 0.3) Object.assign(state.intent, { charge: 1, ready: true });
         player.moonLeft = calling === 'sword' && !did.has(one.name) ? 0 : player.moonLeft;
-        if (a.opens && since < 0.3) for (const m of mobs) Object.assign(m, { anim: 'stagger', trait: m.trait ?? 'shade' });
+        if (a.opens && since < 0.3) for (const m of mobs) Object.assign(m, { anim: 'stagger', animTime: since * 0.8, animDuration: 1.6, trait: m.trait ?? 'shade' });
         if (state.seal && a.press === 'q') state.seal.starLeft = 0;
       }
       pressed = keys;

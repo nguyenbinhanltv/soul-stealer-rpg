@@ -278,12 +278,14 @@ export class WorldEffects {
           const nth = struck.get(e.cut!) ?? 0;
           struck.set(e.cut!, nth + 1);
           (e.cut!.type === 'swing' ? this.blows! : this.depths!).lands(e, e.cut!, nth, now);
-        } else if (this.depths && met(e)) this.depths.grazes(e, now);
+        }
+        // Who has a scratch of his own needs no spot of light.
+        const scratched = !deep && !!this.depths && met(e) && this.depths.grazes(e, now) && e.type === 'hit';
         const parry = e.type === 'parry',
           gone = e.type === 'death',
           hit = e.type === 'hit',
           tint = inkFor(e);
-        if (this.light.flash && !deep) {
+        if (this.light.flash && !deep && !scratched) {
           const light = kit.lights.add(
             parry && !e.by ? 'star' : 'halo',
             now,

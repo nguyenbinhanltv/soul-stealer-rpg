@@ -139,9 +139,10 @@ export function createIssen(kit: Kit): SceneSystem {
     if (!sign) return Infinity;
     const { player } = sim;
     sign.x = lerp(enemy.px, enemy.x, alpha);
-    sign.y = lerp(enemy.py, enemy.y, alpha) + enemy.height * 0.55;
     sign.z = lerp(enemy.pz, enemy.z, alpha);
-    sign.size = SIGN.least + SIGN.size * enemy.radius;
+    sign.size = (SIGN.least + SIGN.size * enemy.radius) * (deep ? 0.6 : 1);
+    // In layers it hangs over the bar of his health, and leaves the body to be seen.
+    sign.y = lerp(enemy.py, enemy.y, alpha) + (deep ? enemy.height + 0.55 + 1.5 * sign.size : enemy.height * 0.55);
     sign.left = clamp01(enemy.kneels > 0 ? enemy.kneels / LAST.waits : 1 - enemy.animTime / Math.max(0.01, enemy.animDuration));
     sign.presence = clamp01(sign.presence + (dt / SIGN.comes) * 2);
     const near = player.dashCooldownLeft === 0 && isWithinFlash(player, enemy);
