@@ -60,7 +60,7 @@ Chấm ngày 2/1/2027 từ 208 tờ ở `artifacts/vfx/moc-dau`, mức cao, nhì
 | T3 | E Trận Phong | 8 | 8 | 7 | 7,5 | 8 | 7,7 | 7,7 | Vòng ngoài sáng hơn chỗ địch trúng |
 | T4 | E Trận Lôi | 8 | 8 | 8 | 7 | 8 | 7,8 | 7,8 | Tia phủ kín vòng |
 | T5 | E Trận Thạch | 7,5 | 6,5 | 7,5 | 7,5 | 8 | 7,4 | 7,9 | Vòng 10: đất nứt bằng mực từ giữa ra tới chân đá, đá giữ màu đá, ánh sáng chỉ còn một khe. Còn lại: trong Tháp ánh lam ở nhịp 84 đến 92 che địch |
-| T6 | R Đại Trận | 8,5 | 8 | 8 | 6 | 8 | 7,7 | 8,2 | Vòng 15: mỗi hệ một dấu mực riêng trên đất, cột trắng thấp và tắt nhanh. Còn lại: tia sét của Lôi dày lúc trúng |
+| T6 | R Đại Trận | 8,5 | 8 | 8 | 6 | 8 | 7,7 | 8,4 | Vòng 15: mỗi hệ một dấu mực riêng trên đất, cột trắng thấp và tắt nhanh. Vòng 20: hệ Lôi còn ba tia, nét mực rộng hơn |
 | T7 | F Khai Trận | 8,5 | 8,5 | 8 | 7 | 8 | 8,0 | 8,0 | Tốt |
 
 ### Chung
@@ -165,6 +165,12 @@ Không đổi gì trong game. Số đo ở bảng "Chung".
 - **Sửa kèm một lỗi của vòng 1:** trang nhận ra dáng "đi trước máy chủ" bằng cách so đúng đối tượng, mà dáng ném kiếm là bản sao nên bị nhầm. Giờ trang được nói thẳng.
 - **Còn lại:** ở nhịp 50 đốm trắng vẫn che người bị đánh trong một khung, cả bản cũ lẫn mới (việc K1). Đấu hai đánh hai: nhát của đồng đội lên đối thủ cũng được vẽ bằng màu của mình.
 - **Ảnh:** `artifacts/vfx/vong/4`.
+
+### Mốc 20 vòng · trang thật với bản hôm nay — 42–0
+
+- **Chọn cặp:** 14 cặp, chọn trước khi nhìn ảnh, đủ mọi chiêu đã sửa từ vòng 11 và cả ba chế độ. Bản cũ là `feb114e3`, đúng bản đang chạy trên trang thật.
+- **Phiếu:** 42–0, không cảnh nào thua. Khó thấy người: bản mới 5 lần, bản cũ 19 lần.
+- **Còn bị chê ở bản mới:** Đẩy Sơn trong Tháp ở +30 tới +34 và Hộ Thể lúc xả ở Võ Đài, chớp trắng tím còn che địch; Vạn Kiếm ở +228; Đại Trận hệ Thạch ở +40, cột trắng trong Tháp.
 
 ### Vòng 20 · T6 Đại Trận, hệ Lôi — GIỮ, 18–0
 
