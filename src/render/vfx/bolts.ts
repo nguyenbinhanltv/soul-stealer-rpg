@@ -1,6 +1,8 @@
 /** Burning bolts thrown by wisps and the warden, the flames of the skulls that the giant spits, and those that his cut has sent back. */
 import { BufferGeometry, Float32BufferAttribute, Vector3 } from 'three';
+import { flags } from '../../flags';
 import type { GameEvent, ReturnedState } from '../../game/types';
+import type { Shard } from '../../game/workshops/types';
 import type { SceneSystem } from '../contracts';
 import { REST_COLOR } from '../palette';
 import { seenAt } from '../flight';
@@ -19,6 +21,8 @@ const FLASHES = 8;
 const FLARE_GAP = 0.15;
 /** The flames of a skull stream from behind its face: metres. */
 const BEHIND = 0.26;
+/** A plate out of the kiln flies as a burning sherd: metres of its radius and above the floor, and the ticks that it has to fly. */
+const SHERD = { radius: 0.25, high: 0.5, flies: 154 };
 
 const VERTEX = /* glsl */ `
 attribute vec4 aPlace;  // position, radius
@@ -157,24 +161,34 @@ export function createBolts(kit: Kit): SceneSystem {
     sparks.burst(SMOKE, 2, e.x, e.y, e.z, 0, 0, 0, COLORS.hostile);
   };
 
+  const put = (x: number, y: number, z: number, radius: number, vx: number, vz: number, seed: number, age: number, grown: number, his: 0 | 1) => {
+    const { data } = batch;
+    let i = batch.next();
+    data[i++] = x;
+    data[i++] = y;
+    data[i++] = z;
+    data[i++] = radius;
+    data[i++] = vx;
+    data[i++] = 0;
+    data[i++] = vz;
+    data[i++] = seed;
+    data[i++] = age;
+    data[i++] = grown;
+    data[i++] = his;
+  };
+
+  const sherd = ({ group, life, vx, vz, x, z }: Readonly<Shard>, alpha: number) => {
+    const age = (SHERD.flies - life + alpha) / 60, [sx, sz] = [x - vx * (1 - alpha), z - vz * (1 - alpha)];
+    put(sx, SHERD.high, sz, SHERD.radius, vx, vz, hash(group * 7 + Math.round(vx * 40)), age, smooth(0, 0.1, age), 0);
+    marks.glow(sx, sz, SHERD.radius * 3, COLORS.hostile, 0.42, 0.16);
+  };
+
   const draw = (bolt: Readonly<ReturnedState>, alpha: number, his: 0 | 1) => {
     const { x, y, z } = seenAt(bolt, alpha, his === 1, ctx.giant, at);
     const back = bolt.kind === 'skull' ? BEHIND / Math.hypot(bolt.vx, bolt.vz) : 0;
     const grown = smooth(0, 0.14, bolt.age);
-    const { data } = batch;
-    let i = batch.next();
-    data[i++] = x - bolt.vx * back;
-    data[i++] = y;
-    data[i++] = z - bolt.vz * back;
     // What he sends back sets off at its full size.
-    data[i++] = bolt.radius * (his ? 1.25 : 0.4 + 0.6 * grown);
-    data[i++] = bolt.vx;
-    data[i++] = 0;
-    data[i++] = bolt.vz;
-    data[i++] = hash(bolt.id);
-    data[i++] = bolt.age;
-    data[i++] = grown;
-    data[i++] = his;
+    put(x - bolt.vx * back, y, z - bolt.vz * back, bolt.radius * (his ? 1.25 : 0.4 + 0.6 * grown), bolt.vx, bolt.vz, hash(bolt.id), bolt.age, grown, his);
     // A patch of light on the ground tells where the bolt really is.
     marks.glow(x, z, bolt.radius * 3.4, his ? COLORS.soul : COLORS.hostile, 0.42, 0.16);
   };
@@ -189,6 +203,7 @@ export function createBolts(kit: Kit): SceneSystem {
       const { projectiles, returned } = sim;
       for (const bolt of projectiles) draw(bolt, frame.foeAlpha, 0);
       for (const bolt of returned) draw(bolt, frame.alpha, 1);
+      if (flags.savage && sim.workshop) for (const plate of sim.workshop.shards) sherd(plate, frame.foeAlpha);
       embers += projectiles.length * EMBERS * clock.dt;
       for (; embers >= 1 && projectiles.length; embers--) {
         const bolt = projectiles[Math.floor(Math.random() * projectiles.length)];

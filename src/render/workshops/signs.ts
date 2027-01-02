@@ -1,5 +1,6 @@
 /** A single dynamic batch for all actionable ground marks, on every quality tier. */
 import { BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, Mesh, MeshBasicMaterial, Uint8BufferAttribute, Int16BufferAttribute } from 'three';
+import { flags } from '../../flags';
 import { freeSpot } from '../../game/arena';
 import { PLAYER } from '../../game/config';
 import type { SimState } from '../../game/types';
@@ -593,7 +594,8 @@ function createMarks(ctx: RenderContext) {
         }
       }
     for (const c of s.casts) warning(s, c, state);
-    for (const b of s.shards) {
+    // They burn: `vfx/bolts.ts`.
+    if (!flags.savage) for (const b of s.shards) {
       line(b, { x: b.x - b.vx * 3, z: b.z - b.vz * 3 }, 0.14, red, 0.9, 0.59);
       const angle=Math.atan2(b.vx,b.vz);
       arc(b,.26,.26,ink,1,angle,tau,4,.61);

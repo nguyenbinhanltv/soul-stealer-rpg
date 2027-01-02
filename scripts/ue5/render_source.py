@@ -840,6 +840,61 @@ SAVAGE = {
         ("${flags.savage ? EDGED : ''}\n", ''),
     ],
     'vfx/bolts': [
+        ("import { flags } from '../../flags';\n"
+         "import type { GameEvent, ReturnedState } from '../../game/types';\n"
+         "import type { Shard } from '../../game/workshops/types';\n",
+         "import type { GameEvent, ReturnedState } from '../../game/types';\n"),
+        ('/** A plate out of the kiln flies as a burning sherd: metres of its radius and above the floor, and the ticks that it has to fly. */\n'
+         'const SHERD = { radius: 0.25, high: 0.5, flies: 154 };\n',
+         ''),
+        ('  const put = (x: number, y: number, z: number, radius: number, vx: number, vz: number, seed: number, age: number, grown: number, his: 0 | 1) => {\n'
+         '    const { data } = batch;\n'
+         '    let i = batch.next();\n'
+         '    data[i++] = x;\n'
+         '    data[i++] = y;\n'
+         '    data[i++] = z;\n'
+         '    data[i++] = radius;\n'
+         '    data[i++] = vx;\n'
+         '    data[i++] = 0;\n'
+         '    data[i++] = vz;\n'
+         '    data[i++] = seed;\n'
+         '    data[i++] = age;\n'
+         '    data[i++] = grown;\n'
+         '    data[i++] = his;\n'
+         '  };\n'
+         '\n'
+         '  const sherd = ({ group, life, vx, vz, x, z }: Readonly<Shard>, alpha: number) => {\n'
+         '    const age = (SHERD.flies - life + alpha) / 60, [sx, sz] = [x - vx * (1 - alpha), z - vz * (1 - alpha)];\n'
+         '    put(sx, SHERD.high, sz, SHERD.radius, vx, vz, hash(group * 7 + Math.round(vx * 40)), age, smooth(0, 0.1, age), 0);\n'
+         '    marks.glow(sx, sz, SHERD.radius * 3, COLORS.hostile, 0.42, 0.16);\n'
+         '  };\n'
+         '\n'
+         '  const draw = (bolt: Readonly<ReturnedState>, alpha: number, his: 0 | 1) => {\n'
+         '    const { x, y, z } = seenAt(bolt, alpha, his === 1, ctx.giant, at);\n'
+         "    const back = bolt.kind === 'skull' ? BEHIND / Math.hypot(bolt.vx, bolt.vz) : 0;\n"
+         '    const grown = smooth(0, 0.14, bolt.age);\n'
+         '    // What he sends back sets off at its full size.\n'
+         '    put(x - bolt.vx * back, y, z - bolt.vz * back, bolt.radius * (his ? 1.25 : 0.4 + 0.6 * grown), bolt.vx, bolt.vz, hash(bolt.id), bolt.age, grown, his);\n',
+         '  const draw = (bolt: Readonly<ReturnedState>, alpha: number, his: 0 | 1) => {\n'
+         '    const { x, y, z } = seenAt(bolt, alpha, his === 1, ctx.giant, at);\n'
+         "    const back = bolt.kind === 'skull' ? BEHIND / Math.hypot(bolt.vx, bolt.vz) : 0;\n"
+         '    const grown = smooth(0, 0.14, bolt.age);\n'
+         '    const { data } = batch;\n'
+         '    let i = batch.next();\n'
+         '    data[i++] = x - bolt.vx * back;\n'
+         '    data[i++] = y;\n'
+         '    data[i++] = z - bolt.vz * back;\n'
+         '    // What he sends back sets off at its full size.\n'
+         '    data[i++] = bolt.radius * (his ? 1.25 : 0.4 + 0.6 * grown);\n'
+         '    data[i++] = bolt.vx;\n'
+         '    data[i++] = 0;\n'
+         '    data[i++] = bolt.vz;\n'
+         '    data[i++] = hash(bolt.id);\n'
+         '    data[i++] = bolt.age;\n'
+         '    data[i++] = grown;\n'
+         '    data[i++] = his;\n'),
+        ('      if (flags.savage && sim.workshop) for (const plate of sim.workshop.shards) sherd(plate, frame.foeAlpha);\n',
+         ''),
         ("import { REST_COLOR } from '../palette';\n",
          ''),
         ('attribute vec3 aLook;   // seconds alive, size of the flame, 1 on its way back, and below 0 how much it is at rest\n',

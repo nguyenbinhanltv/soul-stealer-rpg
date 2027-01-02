@@ -113,7 +113,7 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 - A large wave at high quality after round 55: 149 calls, 1,264,501 triangles, 151 programs, as after round 32 (first state: 146 calls). `artifacts/cost55/`.
 - The first state of the foes is built from `f7b9912f` with `savage` off, the models of `deb17f5c`, pull requests 373 and 374 on top and one missing import added to `enemyView.ts` (folder `old` in the scratchpad of this session, build `dist374`).
 - On the live page look for `static/index-….js`: the name `assets/manifest` never changes.
-- Seeds used for votes so far: up to 560; take 571 and up. Critics had 617, 619, 733, 739.
+- Seeds used for votes so far: up to 580; take 591 and up. Critics had 617, 619, 733, 739.
 
 ## Queue
 
@@ -124,8 +124,8 @@ From the sixth critique of 2 January 2027 (a fresh agent, 30 sheets opened, nine
 1. (round 57: done, 12–0–0) under the red moon in summer and winter strikers stay dark on a dark floor: light them there as well, by how dark the floor really is. Test: in `blood`, scenes `moon-pale`, a striker's body at least 30 L lighter than the floor
 2. (round 57: the giant's stroke done, 8–0–1; the buffalo is open) spent ink and live red mix to raspberry: the giant's stroke on snow, and the buffalo's second run, whose lane is filled with the plum streaks of the first. Test: a quarter of the left third of the fan darker than 50 in winter as in spring
 3. the water ghost's mark reads as trousers and white shoes, and she has no face: two black hooks with a core of bone that close on him from both sides, gone by +0.5 s; a pale face with black hair at the rim of the circle during the warning. No fingers
-4. the beetle's shots are icons of a menu, a red ring with a white square: a black shard with a red-hot core and a tail of ink along its lane. Test: one still frame says which way all six fly
-5. the jester's blow is a white stick and some leaves: one black stroke as wide as the plate with a core of bone, and an ink edge round him while he strikes
+4. (round 58: done, 21–0–0) the beetle's shots are icons of a menu, a red ring with a white square: a black shard with a red-hot core and a tail of ink along its lane. Test: one still frame says which way all six fly
+5. (round 59: done, 15–0–0, without the edge round him) the jester's blow is a white stick and some leaves: one black stroke as wide as the plate with a core of bone, and an ink edge round him while he strikes
 6. smaller: the toad's landing is a white crown, a pale ring, red bits and brown twigs on one spot; workshop foes strike from the rim, cut off by the frame
 
 From the fifth critique of 2 January 2027 (a fresh agent, 30 sheets of its own, seeds 617 and 619, the state after round 49; without the workshops), by what they change for the player:
@@ -945,6 +945,20 @@ Tried and taken out: his ink gives way at once to the warning of his next blow. 
 **Votes.** Set p40 (seeds from 531) does not count: every judge happened to find what he liked on one side ten times of eleven, and the counting tool throws such judges out. By their reasons the pale strikers and the ink on snow were liked by all three. Judged anew with other scenes (set p41, seeds from 541 and 551): **red moon 12, 0, 0; ink on snow 8, 0, 1.** Worst loss: none.
 
 **Cost:** none.
+
+### 58 · the kiln: what flies out of the beetle burns (effect)
+
+Fourth of the sixth critique: six flat red rings with a white square on each, like icons of a menu, that did not say which way they fly. They are burning sherds now, drawn in the one batch of burning bolts with the wisp's fire (`SHERD` in `vfx/bolts.ts`): black rim, hot core, a tail that points back to the beetle. The signs (`workshops/signs.ts`) leave out their rings. The potter throws the same ones. Where they fly, how fast and how wide they hit is the rules' and unchanged.
+
+**Votes.** Set p42, seven pairs, all seasons, seeds from 571: **21, 0, 0.** "Flat tags with rings like interface icons". Worst loss: none. A first draft with a radius of 0.3 m instead of 0.25 was left: near the beetle the six ran into one lump.
+
+### 59 · the theatre: the jester's blow has weight (effect)
+
+Fifth of the sixth critique: three thin strings and a small blot, and the blot lay black on a black plate. One pull of a broad brush from his hands to the plate, and the splash of round 49 under it, whose arms reach over the rim of the plate onto the boards.
+
+**Votes.** Set p42, five pairs, seeds from 575: **15, 0, 0.** "In A the blow barely leaves a trace." Worst loss: none. On snow it is weaker than elsewhere, for the boards are in patches there.
+
+**Cost of both:** none; the same batches.
 
 ## Check against the first state after round 55
 

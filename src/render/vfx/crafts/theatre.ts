@@ -4,6 +4,7 @@ import { railPivot } from '../../../game/workshops/minds';
 import type { Cast, Point } from '../../../game/workshops/types';
 import type { Kit } from '../kit';
 import { lerp, rand } from '../math';
+import { splashed, waysOut } from '../reaps';
 import { COLORS } from '../shading';
 import type { ShardRecipe } from '../shards';
 import type { SparkRecipe } from '../sparks';
@@ -23,7 +24,8 @@ const STRING = 0.085;
 /** Seconds for the whole way over the rails, for a pull at the strings, and for the turn of a hand. */
 const RUNS = { rail: 0.13, peg: 0.08, sweep: 0.13 };
 
-export function createTheatre({ clock, marks, shards, sparks, walls }: Kit, { lay, write }: Hand) {
+export function createTheatre({ clock, marks, shards, sparks, walls }: Kit, hand: Hand) {
+  const { lay, write } = hand;
   const chips = (x: number, z: number, dx: number, dz: number, many: number, scale: number, delay = 0) => {
     shards.burst(SPLINTERS, many, x, 0.25, z, dx, 0.5, dz, WOOD, scale, delay);
     shards.burst(SPLINTERS, many * 0.4, x, 0.25, z, dx, 0.5, dz, LACQUER, scale, delay);
@@ -65,20 +67,19 @@ export function createTheatre({ clock, marks, shards, sparks, walls }: Kit, { la
       chips(c.tx, c.tz, Math.sin(end), Math.cos(end), c.calf ? 3 : 7, 1.2, RUNS.rail);
     },
 
-    /** A peg as long as an arm goes through the boards, and the strings it was let down on fall after it. */
+    /** A peg as long as an arm goes through the boards: he pulls it down with one stroke, and ink splashes from under the plate. */
     peg(c: Cast) {
-      const { reach, tx: x, tz: z } = c, back = Math.atan2(c.x - x, c.z - z);
-      for (const turn of [-0.13, 0, 0.13]) {
-        const long = Math.hypot(c.x - x, c.z - z) * rand(0.75, 0.95), a = back + turn;
-        write(STROKE.line, x + Math.sin(a) * long, z + Math.cos(a) * long, STRING, RUNS.peg, 1, { tx: x, tz: z, strength: 0.8 });
-      }
+      const { reach, tx: x, tz: z } = c;
+      // From his hands to the plate, one pull of a broad brush.
+      const long = Math.hypot(c.x - x, c.z - z);
+      if (long > reach) write(STROKE.sweep, c.x, c.z, reach * 0.3, RUNS.peg, 1.2, { tx: x, tz: z, back: true, strength: 0.3 });
       const crack = marks.add('crack', clock.now, 1.9, x, z, reach);
       crack.line = 0.09;
       crack.cover = 0.9;
       crack.power = 0.8;
       crack.tint.copy(COLORS.hostile);
-      lay('blot', x, z, back, reach * 1.5, 1.5).starts = 0.6;
       const turn = rand(0, TAU);
+      splashed(hand, x, z, reach * 1.45, waysOut(8, turn), 2);
       for (let i = 0; i < 6; i++) {
         const a = turn + (i / 6) * TAU, [dx, dz] = [Math.sin(a), Math.cos(a)];
         chips(x + dx * reach * 0.4, z + dz * reach * 0.4, dx, dz, 2, 1.1);
