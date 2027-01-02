@@ -105,25 +105,32 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | theatre: buffalo, jester, master | 9 | 8.5 | 8.6 | 9 | 9 | 7.8 | **8.8** | The puppets on the master's poles do not swing |
 | drums: stork, strongman, keeper | 9 | 8.7 | 8.7 | 9 | 9 | 8.0 | **8.9** | The red waves are quieter than the blue ones |
 
-## Where the work stands (2 January 2027, after round 45)
+## Where the work stands (2 January 2027, after round 46)
 
 - **Rounds 27 to 36 are live** (pull request 372, merge `24a80329`). The live page and its Tower were looked at after the release.
-- **Rounds 37, 38, 40, 42, 43, 44 and 45 are committed and wait for the next pull request,** which is due after round 46. Rounds 39 and 41 kept nothing.
-- The third critic looked after round 40; the next is due now, before round 46. The next comparison with the first state is due after round 47.
+- **Rounds 37, 38, 40 and 42 to 46 are in the next pull request.** Rounds 39 and 41 kept nothing.
+- The fourth critic looked after round 45; the next is due after round 48. The next comparison with the first state is due after round 47.
 - A large wave at high quality after round 45: 149 calls, 1,264,501 triangles, 151 programs (after round 32: 149 calls, 151 programs; first state: 146 calls). `artifacts/cost45/`.
 - Before the release: the edge round every warning (round 42) is also in the Open World and the Arena, and `hides.ts` dresses everybody: pictures of all three modes with all three callings.
-- Seeds used for votes so far: up to 335.
+- Seeds used for votes so far: up to 355.
 
 ## Queue
 
 What players meet most and what lost, first.
 
-0. fox: the red lines of her lash stay on the floor for more than 1.5 s after the blow, longer than in the first state. Critic and a judge of round 32 (`fox.8291`) say so, one by one
+From the fourth critique of 2 January 2027 (a fresh agent, 64 sheets of its own, thirty opened, the state after round 45), by what they change for the player:
+
+1. a red circle has no owner: in a crowd nobody can say who will come down in it, and lightning uses the same circle. One stroke of ink over the floor from the leaper to the edge of his circle, none for what falls from the sky. And life bars cover the heads: no more than the two struck last. Test: a judge points at the owner in 8 of 10; `dark/rain.7943` +0.67 s shows two bars or fewer
+2. the water ghost's mark reads as trousers and white shoes: one black hand, palm, five fingers that taper, hooked claws of bone, gone half a second after the blow. Test: three judges say "hand" or "claw marks" at `mada.8526` +0.18 s
+3. spider, toad and the burst end in threads, specks and red smoke: one flat splash of ink as wide as the circle with few long arms. Test: more than 3,500 dark pixels round the toad at +0.75 s; no more red 0.5 s after a burst than when the foe stands
+4. webs are the brightest thing on a dark floor and stay for 15 s; the spider turns red to spin one, which hurts nobody. Half the threads, thicker, dimmed once they hang; bone light while she spins. Test: fewer than 1,200 pixels brighter than 120 in `covered.1793`. The gate's red mouth is the strongest red while it is the thing to attack (judges did not see its pool in round 46)
+5. the warden's cleave is a comb of orange lines along the rim: one broad black crescent through the whole sector, heavier than the rival's, and an edge of bone on his blade. Test: more than 6,000 dark pixels in the arc at +0.10 s, and judges call his blow the heavier one
+6. smaller: the shade husk is hard to tell from a husk; the jester's blow is two crossed sticks
 
 From the third critique of 2 January 2027 (a fresh agent, 29 sheets of its own, the state after round 40), by what they change for the player:
 
 1. (round 43) the light of the floor, not the weather, decides who lights up before a blow
-2. red ends with the danger: the pool before the gate, the warden's stroke, the ring of the rival and the smoke of a blast turn to ink, and the edge of bone is gone within 0.3 s; a broken shield sends out no ring
+2. (round 46: the shield's ring and the red of the lash are gone; nobody sees the pool before the gate) red ends with the danger: the warden's stroke and the smoke of a blast turn to ink
 3. (round 44: the hands are there, the face after the blow is not) a body for the water ghost: hair and two pale hands rise at the edge of the circle on the side she comes from, and after the blow a pale face clear of his outline. Test: at least 30 pixels in every frame from half a second before the blow to a second after it, and a judge can say from which side she came
 4. (round 45: the strokes are there; the planted blade, the fan and the hat are not) the rival: one figure and one blade. Blades that come home are one broad stroke of ink along the lane, those at rest one dark fan behind his back, the hat stays level through the cut
 5. the jaws of the dragon above the water at the near end of the lane for the last 0.3 s of the warning
@@ -797,6 +804,22 @@ When he called his blades back, the red strip went out and nothing said that the
 **Left:** before the blow the planted blade is still a small pink tuft at the far end of the strip, and the blades he carries are a bundle of twigs over his head.
 
 **Cost of both:** no model, no texture, no program; two strokes a blade in the batch that is drawn anyway.
+
+### 46 · colour that outlasts the danger (effect) · two of three kept
+
+Three parts in scenes of their own, in one set (p27, seeds from 341 and 351, four seasons):
+
+| Change | New, old, the same | |
+| --- | --- | --- |
+| **a broken shield** lies where it was, as six pieces of its circle: gold on ink, gone within a second. No ring of gold runs outwards any more, for a ring that runs outwards is what the brute's fire does, and that one hurts (`splinter` in `traits.ts`) | 18, 0, 0 | kept |
+| **the lash of the fox**: each tail leaves one stroke of ink with an edge of bone, widest where the tip came down, and the furrow in the stone is black at once instead of red for two seconds (`passed` in `reaps.ts`, `whipped` in `scars.ts`) | 11, 1, 0 | kept |
+| the pool of red light before the open gate is gone | 0, 0, 12 | out: nobody sees it |
+
+All in all 29, 1, 12. Worst loss: `fox.9008`, low: "colder blue-white streaks that read like the swordsman's light, while A's traces are warmer". What a judge means there are the edges of bone on the wet floor of spring.
+
+Two things were mended by looking before the vote: eleven small straight pieces of the shield read as crumbs, six long bent ones as a circle that broke; and strokes that begin at the fox's feet run into one blot there, so they begin at the tips. Patch of the third part: `artifacts/votes/r46-gate.patch`.
+
+**Cost:** twelve strokes for a shield, two for a tail, in the batch that is drawn anyway.
 
 ## Check against the first state after round 42
 
