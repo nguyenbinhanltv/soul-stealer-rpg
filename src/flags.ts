@@ -137,6 +137,8 @@ export const DEFAULTS = {
   crags: true,
   /** In the Tower the blows of foes and lords leave their own stroke in the air and their own mark on the ground. */
   savage: true,
+  /** Whoever is played stands in more light than the ground, and his backlight comes from above only. See actors/limelight.ts. */
+  limelight: true,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;

@@ -859,6 +859,20 @@ SAVAGE = {
 }
 
 
+# With the flag `limelight` whoever is played stands in more light than the ground, see src/render/actors/limelight.ts.
+# The desktop draws the swordsman as he was before.
+LIMELIGHT = {
+    'actors/weld': [
+        ("import { limelight } from './limelight';\n", ''),
+        ('    limelight(shader, material);\n', ''),
+    ],
+    'actors/player': [
+        ("import { limelit } from './limelight';\n", ''),
+        ('new Body(ctx, shape, limelit)', 'new Body(ctx, shape)'),
+    ],
+}
+
+
 def digest(text):
     return hashlib.sha256(text.encode('utf-8')).hexdigest()
 
@@ -872,8 +886,8 @@ def undone(text, changes):
 
 
 def without_lords(name, text):
-    """The file as the pond has it, without the layers of the open world, the arc of its lords and what the foes of the Tower wear."""
-    for layer in (SAVAGE, FOILS, DEPTH, LORDS):
+    """The file as the pond has it, without the layers of the open world, the arc of its lords, what the foes of the Tower wear and the light on whoever is played."""
+    for layer in (LIMELIGHT, SAVAGE, FOILS, DEPTH, LORDS):
         text = undone(text, layer.get(name, []))
     return text
 

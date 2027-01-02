@@ -109,6 +109,7 @@ class SharedRendererTests(unittest.TestCase):
         for name, before, after in [
                 ('actors/weld', 'hides(shader, material);', 'hides(shader, plain);'),
                 ('actors/weld', "vSurface.y;'", "vSurface.x;'"),
+                ('actors/weld', 'limelight(shader, material);', 'limelight(shader, plain);'),
                 ('actors/enemyView', 'dressed(kind, familyOf', 'dressed(other, familyOf')]:
             with self.subTest(name=name, change=before):
                 source = (stage.ROOT / 'src/render' / (name + '.ts')).read_text(encoding='utf-8')
