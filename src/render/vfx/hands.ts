@@ -23,27 +23,25 @@ export const HAND = { sheet: 0, threads: 1, dry: 2, nails: 3, brush: 4 } as cons
 export type Hand = (typeof HAND)[keyof typeof HAND];
 
 /** What foes draw through the air, for vfx/arcs.ts as well. Their strokes need no depth, so they are in every mode. */
-export const FOES_GLSL = /* glsl */ `/** Four nails side by side. Each is a furrow of ink with a rim that burns, so it reads as black on snow and as light at night. */
+export const FOES_GLSL = /* glsl */ `/** Three nails side by side, each a furrow of ink. They burn only while they tear: red that stays in the air would be taken for a warning. */
 void nails(float s, float along, float across, float age, float fade, float seed, float power, vec3 tint) {
-  float lane = across * 4.0;
-  float n = min(floor(lane), 3.0);
+  float lane = across * 3.0;
+  float n = min(floor(lane), 2.0);
   float off = abs(lane - n - 0.5);
   float px = fwidth(along) * 2.0 + fwidth(off);
   // The long finger leads; the others set in later and lift off sooner.
   float from = 0.02 + 0.055 * abs(n - 1.0);
-  float t = (s - from) / (0.99 - 0.06 * abs(n - 1.4) - from);
+  float t = (s - from) / (0.99 - 0.08 * abs(n - 1.0) - from);
   float rag = spread(texture2D(uNoise, vec2(along * 0.34 + seed, n * 0.29 + seed * 5.0), -0.6).r);
-  float wide = 0.47 * smoothstep(0.0, 0.3, t) * pow(saturate(1.0 - t), 0.45) * (0.78 + 0.42 * rag);
+  float wide = (0.43 - 0.08 * abs(n - 1.0)) * smoothstep(0.0, 0.3, t) * pow(saturate(1.0 - t), 0.45) * (0.78 + 0.42 * rag);
   float body = (1.0 - smoothstep(wide - px, wide + px, off)) * step(0.02, wide);
-  float rim = body * smoothstep(0.45, 0.95, off / max(wide, 1e-3));
+  float rim = body * smoothstep(0.72, 1.0, off / max(wide, 1e-3));
   float gone = age / fade;
   // It tears from where it began, and its heat goes long before its ink.
   float left_ = smoothstep(gone * 1.35 - 0.35, gone * 1.35, rag * 0.5 + s * 0.5);
   float lead = exp(-age * 22.0);
-  float warm = exp(-age * 9.0);
-  vec3 light = kindle(tint) * (rim * (0.35 * warm + 2.2 * lead) + body * lead * 0.9)
-    + tint * (rim * 1.2 + body * 0.06 + 0.5 * exp(-max(off - wide, 0.0) * 11.0) * step(0.02, wide)) * warm;
-  paint(light * left_ * power, body * (0.94 - 0.35 * lead) * left_);
+  vec3 light = kindle(tint) * rim * (1.3 * lead + 0.12 * exp(-age * 9.0));
+  paint(light * left_ * power, body * 0.97 * left_);
 }
 /** A wide brush full of ink, swung with all its weight: an edge of fire, black behind it, and hairs that part where it runs dry. It stands out from the red of a warning, where light alone is lost. */
 void brushed(float s, float along, float across, float age, float fade, float seed, float side, float power, vec3 tint) {

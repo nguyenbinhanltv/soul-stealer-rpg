@@ -161,6 +161,23 @@ if (uSeams.w != 0.0 && vSurface.w < 0.7) {
 }`;
 
 /**
+ * The hat of the one who is made of ink is bone, and ink has been poured over its crown and runs out towards the brim. Seen
+ * from above it is most of him, and the one he mirrors wears plain straw. `uBone`: the height of its brim at rest, one over
+ * its radius, and its middle.
+ */
+const BONES = /* glsl */ `if (uBone.y > 0.0 && vRest.y > uBone.x) {
+  vec2 boneAt = (vRest.xz - uBone.zw) * uBone.y;
+  float boneOut = length(boneAt);
+  vec2 boneWay = boneAt / max(boneOut, 1e-4);
+  // How far it has run in this direction: a few long tongues, and short ones between them.
+  float boneRuns = smoothstep(0.36, 0.72, texture2D(uNoise, boneWay * 0.43 + 0.23).r);
+  float boneGrain = texture2D(uNoise, boneWay * 1.7 + boneOut * 0.05).r;
+  float boneInk = 1.0 - smoothstep(-0.03, 0.03, boneOut - 0.3 - 0.5 * boneRuns - 0.12 * (boneGrain - 0.5));
+  boneInk = max(boneInk, max(smoothstep(0.9, 0.95, boneOut), 0.3 * smoothstep(0.58, 0.7, boneGrain)));
+  diffuseColor.rgb = mix(vec3(0.72, 0.65, 0.5), vec3(0.018, 0.016, 0.02), boneInk);
+}`;
+
+/**
  * Light that follows the angle alone lies on a wide skirt like the shine on plastic. Who is made of ink burns as paper
  * does instead: in a thin line where he ends, torn by the grain, and in threads that climb his folds from the hem.
  */
@@ -180,6 +197,19 @@ if (uInk > 0.0) {
   stEdge = mix(stEdge, inkLine + inkThread * (0.35 + 0.9 * (1.0 - stFacing)), uInk);
 }`;
 
+/**
+ * Who is about to strike grows pale with heat from the head down and out along the arms. In a crowd a red rim is a pixel
+ * wide, and the ground under all of them is red already: what tells one from the others is that it alone is bright.
+ */
+const KINDLED = /* glsl */ `if (uKindle.w > 0.0) {
+  float kindled = max(smoothstep(0.42, 0.8, vRest.y * uKindle.w), smoothstep(0.16, 0.34, abs(vRest.x) * uKindle.w));
+  // As under ash: palest along the folds, ember between them, and dark where the grain is thick, or he would look dusted with flour.
+  float ash = texture2D(uNoise, vec2(vRest.x * 1.9 + vRest.z * 1.6, vRest.y * 0.5) * uKindle.w + 0.17).r;
+  float hot = smoothstep(0.4, 0.66, ash);
+  vec3 coal = mix(uKindle.rgb * vec3(1.0, 0.62, 0.36), uKindle.rgb, hot);
+  stLit += coal * (kindled * mix(0.45, 1.25, hot) * (0.25 + 0.75 * stFacing) * (0.13 + 1.1 * diffuseColor.rgb));
+}`;
+
 const inkOf = ({ userData }: MeshStandardMaterial): IUniform<number> => (userData.ink ??= { value: 0 });
 
 /** Turns a welded body to ink, see INK_EDGE: 0 is cloth and skin, 1 is ink through and through. */
@@ -188,7 +218,24 @@ export function inked(material: MeshStandardMaterial, share = 1): MeshStandardMa
   return material;
 }
 
+const boneOf = ({ userData }: MeshStandardMaterial): IUniform<Vector4> => (userData.bone ??= { value: new Vector4() });
+
+/** Turns the hat to painted bone, see BONES. */
+export function boned(material: MeshStandardMaterial, hat: Vector4): MeshStandardMaterial {
+  boneOf(material).value = hat;
+  return material;
+}
+
 const seamsOf = ({ userData }: MeshStandardMaterial): IUniform<Vector4> => (userData.seams ??= { value: new Vector4() });
+const kindleOf = ({ userData }: MeshStandardMaterial): IUniform<Vector4> => (userData.kindle ??= { value: new Vector4() });
+const PALE = { r: 1, g: 0.66, b: 0.36 };
+
+/** Lights up a body by `share` of what it has just before a blow, see KINDLED. */
+export function kindle(material: MeshStandardMaterial, share: number, height: number): void {
+  const most = 1.5 * share;
+  kindleOf(material).value.set(PALE.r * most, PALE.g * most, PALE.b * most, share > 0.004 ? 1 / height : 0);
+}
+
 /** How much of a shade is ink. */
 const SHADY = 0.7;
 
@@ -208,16 +255,18 @@ export function bears(material: MeshStandardMaterial, { anim, animTime, height, 
 export function hides(shader: WebGLProgramParametersWithUniforms, material: MeshStandardMaterial): void {
   shader.uniforms.uInk = inkOf(material);
   shader.uniforms.uSeams = seamsOf(material);
+  shader.uniforms.uKindle = kindleOf(material);
+  shader.uniforms.uBone = boneOf(material);
   addAfter(shader, 'vertexShader', '#include <common>', 'varying vec3 vRest;\nvarying vec3 vRestNormal;');
   addAfter(shader, 'vertexShader', 'vSurface = surface;', 'vRest = position;\nvRestNormal = normal;');
-  addAfter(shader, 'fragmentShader', '#include <common>', '// The place on the model at rest, which does not swim when he moves.\nvarying vec3 vRest;\nvarying vec3 vRestNormal;\nuniform float uInk;\nuniform float uTime;\nuniform vec4 uSeams;');
-  addAfter(shader, 'fragmentShader', 'metalnessFactor *= vSurface.y;', `${HAIR}\n${WARTS}\n${SEAMS}`);
+  addAfter(shader, 'fragmentShader', '#include <common>', '// The place on the model at rest, which does not swim when he moves.\nvarying vec3 vRest;\nvarying vec3 vRestNormal;\nuniform float uInk;\nuniform float uTime;\nuniform vec4 uSeams;\nuniform vec4 uKindle;\nuniform vec4 uBone;');
+  addAfter(shader, 'fragmentShader', 'metalnessFactor *= vSurface.y;', `${HAIR}\n${WARTS}\n${SEAMS}\n${BONES}`);
   addAfter(shader, 'fragmentShader', '#include <normal_fragment_maps>', PEBBLES);
   addAfter(shader, 'fragmentShader', 'totalEmissiveRadiance = fire * (0.3 + 0.85 * heart);', `${EYES}\n  totalEmissiveRadiance += seamLight;`);
   // Soot has no gloss at flat angles; the steel in his hand keeps it.
   addAfter(shader, 'fragmentShader', '#include <lights_physical_fragment>', '{ float inkSoot = 1.0 - 0.9 * uInk * step(metalnessFactor, 0.5); material.specularF90 *= inkSoot; material.specularColor *= inkSoot; }');
   // Where stylize() begins to add light at all, and where it lights the silhouette and veils what lies under that light.
-  addAfter(shader, 'fragmentShader', 'float stFacing = saturate(dot(normal, normalize(vViewPosition)));', INK_EDGE);
+  addAfter(shader, 'fragmentShader', 'float stFacing = saturate(dot(normal, normalize(vViewPosition)));', `${INK_EDGE}\n${KINDLED}`);
   rewrite(shader, 'fragmentShader', 'uStAura * pow(1.0 - stFacing, 2.5)', 'uStAura * stEdge');
   rewrite(shader, 'fragmentShader', 'uStAura.b)) * pow(1.0 - stFacing, 2.5)', 'uStAura.b)) * stEdge');
   rewrite(shader, 'fragmentShader', 'stRim * uStRim * vSurface.z', 'stRim * uStRim * vSurface.z * (1.0 - 0.8 * uInk)');
