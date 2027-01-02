@@ -106,7 +106,7 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 
 What players meet most and what lost, first.
 
-1. aegis: nobody sees what was done to it from the camera of the game
+1. aegis: lost twice in round 30; leave the seal alone until the owner has seen both, and look for something else to do for it
 2. wisp and gate: the same
 3. the swordsman is lost in a crowd in both states
 4. black ink on the darkest floors: the claw of round 28 nearly vanishes there
@@ -593,3 +593,13 @@ The budget of 1,490,000 triangles is for the mean of a scene and holds. The mome
 **Votes**, twelve pairs on new seeds: six against round 28, six against the first state. **36 new, 0 old, 0 the same.** Kept. Worst loss: none.
 
 **Files.** `src/render/vfx/slabs.ts`, `pounces.ts`, `scars.ts`; `tower-votes.mjs` has `--many`.
+
+### 30 · aegis: the seal of the shield (effect) · taken out
+
+**Weakness.** Judged the same as the first state 7 times of 9. The seal on the ground is two thin lines of orange gold, which on autumn stone have the colour of the stone; when its bearer falls, two soft yellow hoops swim through the red warning.
+
+**What was tried.** One: the rim of a bronze drum, a band of ink with 44 teeth of gold, which breaks into twelve pieces when the bearer falls. Two, after the critique of the first vote: one broad stroke of ink with a thread of gold and eight leaves, the same leaf as on his banner, gone in 0.4 s. With both of them gold on the silhouettes of the shielded.
+
+**Votes**, twelve pairs each, nine against round 29 and three against the first state: **24 new, 12 old**, which is two thirds and not more; then **23 new, 13 old**. Taken out. Both times two judges were all for it and one all against it: "hard", "boxes in the fight", "competes with the red wedge" against "thin gold strokes leave the floor open". A judge votes the same way in every pair here, so twelve pairs of one shape are hardly more than three opinions; next time such a shape goes to the vote with other scenes between.
+
+**Kept for the owner.** `artifacts/votes/r30-seal.patch` and `artifacts/votes/owner/khien.jpg`, on this machine only.
