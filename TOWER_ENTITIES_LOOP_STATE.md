@@ -110,6 +110,7 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 - **Rounds 27 to 36 are live** (pull request 372, merge `24a80329`). The live page and its Tower were looked at after the release.
 - **Rounds 37, 38, 40, 42, 43, 44 and 45 are committed and wait for the next pull request,** which is due after round 46. Rounds 39 and 41 kept nothing.
 - The third critic looked after round 40; the next is due now, before round 46. The next comparison with the first state is due after round 47.
+- A large wave at high quality after round 45: 149 calls, 1,264,501 triangles, 151 programs (after round 32: 149 calls, 151 programs; first state: 146 calls). `artifacts/cost45/`.
 - Before the release: the edge round every warning (round 42) is also in the Open World and the Arena, and `hides.ts` dresses everybody: pictures of all three modes with all three callings.
 - Seeds used for votes so far: up to 335.
 
