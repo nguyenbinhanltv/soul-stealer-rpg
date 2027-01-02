@@ -312,11 +312,55 @@ it('fades every part of a body between the camera and the player, even one that 
   parts[1].removeFromParent();
   const eye = new T.Vector3(0, 8, 12);
   cover.update(pt(0, 0), eye);
-  for (const { material: faded } of parts) expect(faded).toMatchObject({ transparent: true, opacity: 0.12 });
+  for (const { material: faded } of parts) expect(faded).toMatchObject({ transparent: true, opacity: 0.2 });
   // The light around a lamp is no body.
   expect(lights.material).toBe(material);
   cover.update(pt(8, 0), eye);
   expect(parts.map((part) => part.material)).toEqual([stone, stone]);
+  cover.dispose();
+});
+
+it('takes the leaves off a tree that hides the player or a foe close by, and leaves its shadow', () => {
+  const cover = new WorldCover(),
+    bark = new T.MeshStandardMaterial(),
+    green = new T.MeshStandardMaterial(),
+    trunk = new T.Mesh(box, bark),
+    crown = new T.Mesh(box, green),
+    eye = new T.Vector3(0, 14, 13),
+    hero = pt(0, 0);
+  green.defines = { ST_OWN: '' };
+  crown.castShadow = true;
+  for (const part of [trunk, crown]) part.position.set(0.5, 0, 3);
+  cover.add(trunk, 1.7, 5.6);
+  cover.add(crown, 3.4, 6.1, 1);
+  const gone = { colorWrite: false, depthWrite: false };
+  // It goes grain by grain, and what has been done to its shader stays with it.
+  const steps = new Set<T.Material>();
+  for (let i = 0; i < 20; i++) {
+    cover.update(hero, eye, [], 1 / 60);
+    steps.add(crown.material);
+  }
+  expect(steps.size).toBe(4);
+  for (const step of steps) expect((step as T.MeshStandardMaterial).defines).toHaveProperty('ST_OWN');
+  expect([...steps].filter((step) => step.alphaHash)).toHaveLength(3);
+  expect(crown.material).toMatchObject(gone);
+  expect(crown.visible && crown.castShadow).toBe(true);
+  expect(trunk.material).toMatchObject({ transparent: true });
+  // Out of the way again, both are as they were.
+  cover.update(pt(20, 0), eye.clone().setX(20));
+  expect([trunk.material, crown.material]).toEqual([bark, green]);
+  // Nor does he need to see what is behind him.
+  cover.update(pt(0.5, 5.6), eye.clone().setZ(18.6));
+  expect(crown.material).toBe(green);
+  // He stands free, but not whoever is about to strike him. Somebody far off does not count.
+  const free = pt(-9, 0),
+    beside = eye.clone().setX(-9);
+  cover.update(free, beside);
+  expect(crown.material).toBe(green);
+  cover.update(free, beside, [pt(2, -1)]);
+  expect(crown.material).toMatchObject(gone);
+  cover.update(free, beside, [pt(12, -12)]);
+  expect(crown.material).toBe(green);
   cover.dispose();
 });
 

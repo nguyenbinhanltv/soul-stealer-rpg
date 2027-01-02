@@ -209,7 +209,7 @@ const inTower = async ({ season, from, omen = null, at, fight, blend, wave, titl
   }
 };
 
-const inWorld = async ({ area, at, arena = false, winter = false, foes = false, warn = false, blows = false, ended = false, later = 0, calling, seed = 4321 }) => {
+const inWorld = async ({ area, at, arena = false, winter = false, foes = false, warn = false, blows = false, ended = false, later = 0, calling, seed = 4321, behind, walk }) => {
   const view = window.__HON_KIEM__.world;
   if (!window.really) {
     const draw = view.draw.bind(view);
@@ -222,6 +222,19 @@ const inWorld = async ({ area, at, arena = false, winter = false, foes = false, 
     performance.now = () => window.clock;
   }
   const { link, really } = window;
+  if (behind) {
+    // So many metres east and north of the tree that is nearest: the map has to be there before one can ask for it.
+    const there = { area, winter };
+    if (view.map?.area !== area || !!view.map.winter !== winter) {
+      const frame = { ...link.frame, ...there, iceOpen: true, events: [] };
+      really(Object.assign(Object.create(link), { frame, actors: new Map([[link.me, { ...link.actors.get(link.me), ...at }]]) }), 1 / 60, { x: 0, z: 0 }, '');
+    }
+    const far = (q) => Math.hypot(q.x - at.x, q.z - at.z);
+    // A crown is known by how wide it is for its height.
+    const trees = view.map.land.cover.obstacles.filter((o) => Math.abs(o.height / o.radius - 6.1 / 3.4) < 0.01).map((o) => o.body.position);
+    const near = trees.sort((a, b) => far(a) - far(b))[0];
+    at = { x: near.x + behind.x, z: near.z - behind.z };
+  }
   const mine = { ...link.actors.get(link.me), ...at, face: Math.PI, anim: 'idle', hp: 100, max: 100, until: 0, warn: 0, calling };
   const actors = new Map([[link.me, mine]]);
   const frame = { ...link.frame, area, winter, iceOpen: true, events: [], combat: foes || arena, dead: 0 };
@@ -247,10 +260,14 @@ const inWorld = async ({ area, at, arena = false, winter = false, foes = false, 
   view.lingers = ended;
   view.resume(staged);
   view.restart();
+  at = { ...at };
+  let taken = 0;
   const step = () => {
     window.clock += 1000 / 60;
     frame.tick += 1;
     view.stamp = window.clock;
+    // Metres a second, once all is in its place.
+    if (walk && ++taken > 150) Object.assign(mine, { x: (at.x += walk.x / 60), z: (at.z += walk.z / 60) });
     Object.assign(view.motion.position, at);
     really(staged, 1 / 60, { x: 0, z: 0 }, '');
   };

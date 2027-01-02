@@ -1,12 +1,14 @@
 /** Moments for map-gfx.mjs that nobody has chosen: spots on the trails of every season of the open world, the Tower in every season, and the
  * floor of the arena, all of them drawn by lot. Pictures of two builds at the same moments go before judges who do not know which is which.
  *   node scripts/verify/map-spots.mjs --lot 22 --out artifacts/gfx/spots-22.json [--each 3] [--only ow-spring,tower]
+ * `--behind`: close to the nearest tree, where its crown stands between the camera and the hero, or a foe. `--beside`: where it does not, and
+ * is seen whole.
  * The name of a moment is `<kind>.<number>`, and a kind of moment may not lose. A new lot gives new spots. */
 import { writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { move, ringCenter, stones, trails } from '../../src/world/shore.ts';
 
-const { values } = parseArgs({ options: { lot: { type: 'string', default: '1' }, out: { type: 'string' }, each: { type: 'string', default: '3' }, only: { type: 'string', default: '' } } });
+const { values } = parseArgs({ options: { lot: { type: 'string', default: '1' }, out: { type: 'string' }, each: { type: 'string', default: '3' }, only: { type: 'string', default: '' }, behind: { type: 'boolean' }, beside: { type: 'boolean' } } });
 let state = Number(values.lot) * 7919;
 // Mulberry32. A plain linear one put the spots of the arena all into one corner, because each number told the next.
 const chance = () => {
@@ -43,7 +45,7 @@ for (const season of ['spring', 'summer', 'autumn', 'winter']) {
     if ((area === 'shore' ? seasonOf(p) === season : true) && apart(p, [...stones, ...found.map((f) => f.at)], 9)) {
       const k = found.length;
       // One of them in peace, one among foes, and one with the signs of their blows on the ground.
-      found.push({ area, winter: season === 'winter', at: p, foes: k % 3 > 0, warn: k % 3 === 2, seed: seed() });
+      found.push({ area, winter: season === 'winter', at: p, foes: k % 3 > 0, warn: k % 3 === 2, seed: seed(), ...(values.behind && { behind: { x: between(-2.4, 2.4), z: k % 3 === 2 ? between(-1.5, 1) : between(0.5, 6) } }), ...(values.beside && { behind: { x: (chance() < 0.5 ? -1 : 1) * between(5.5, 7), z: between(-3, 1) } }) });
     }
   }
   found.forEach((f, k) => (world[`ow-${season}.${k + 1}`] = f));

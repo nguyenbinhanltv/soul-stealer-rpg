@@ -127,14 +127,14 @@ export class Shore {
   lent(p: Point) {
     return this.shore?.hall.visible ? undefined : this.shore?.works.label(p);
   }
-  update(p: Point, frame: Frame | undefined, dt: number, lit: boolean, camera: T.Vector3, hero?: Hero) {
+  update(p: Point, frame: Frame | undefined, dt: number, lit: boolean, camera: T.Vector3, hero?: Hero, foes?: readonly Point[]) {
     const time = (this.elapsed += dt),
       { shore, lake } = this,
       { env } = this.context;
     shore?.hall.update(frame, dt);
     const away = !!shore?.hall.visible;
     this.surfaces.kindle(env.palette);
-    this.land.update(p, camera, away);
+    this.land.update(p, camera, away, foes, dt);
     this.people.update(hero, frame, away);
     this.ferry.update(time);
     this.beacon.update(frame);

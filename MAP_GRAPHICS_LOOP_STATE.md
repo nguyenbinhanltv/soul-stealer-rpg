@@ -163,6 +163,7 @@ Từ vòng 22 chấm bằng phiếu mù (mới – cũ – như nhau):
 | 24 | Thế Giới Mở: mặt hồ đông, lần hai (đường mép sắc) | **21–0–6** | giữ, cùng công tắc `calm` |
 | 25 | Lôi Đài: quanh sàn sáng lên, trăng trên băng | 0–27 | bỏ: nền sáng tranh mắt với trận đánh |
 | 25 | Lôi Đài: sàn tối, một vũng sáng hẹp quanh hai người | **26–0–1** | giữ, công tắc `spotlit` |
+| 26 | Thế Giới Mở: tán cây tan đi khi che nhân vật hay quái | 32–1–3, bản cuối **27–1–8** | giữ, công tắc `sightline` |
 
 ### Vòng 0 · mốc gốc
 
@@ -488,6 +489,14 @@ Chủ game chốt sáng 2/1/2027: "Bản dịu hơn. Giữ cỏ và đường m�
 - **Một hướng bỏ trước khi đưa phiếu:** sàn sáng hơn trong đêm sâu. Nhân vật áo nhạt chìm vào đá nhạt.
 - **Lần hai:** đá tối đi nhiều ngoài 2,6 m tính từ giữa hai người, vành ranh giới vẫn sáng, đêm ngoài sàn sâu hơn. Thắng 26–0–1.
 - **File:** `src/render/arena/floor.ts` (`POOL`), `src/render/arena/stage.ts` (`NIGHT`), `tests/world/arenaStage.test.ts`. Không thêm lệnh vẽ nào, không thêm phép đọc ảnh nào.
+
+### Vòng 26 · Thế Giới Mở: cây không che trận đánh
+
+- **Vì sao:** phê bình số 1. Một cây phong che nửa con trùm và 60 % dấu đỏ. Cây mờ đi thì thành cả một lớp cánh hoa nửa trong suốt.
+- **Đã làm:** tán cây nào nằm trên đường từ máy quay tới nhân vật, hay tới quái trong 14 m quanh nhân vật, thì tan hết lá trong 0,24 giây. Bóng của nó ở lại trên đất. Thân cây, đá, đèn chắn đường thì mờ còn 20 %. Bản sao vật liệu nay giữ cả phần shader riêng (trước đây mất).
+- **Phiếu:** 32–1–3 trên 12 cặp cạnh gốc cây. Giám khảo thấy chỗ khó nhìn 26 lần ở bản cũ, 0 lần ở bản mới. Phiếu thua: cây mùa đông mờ đi thì mất nét mực.
+- **Sửa sau phiếu:** dải 8 khung cho thấy cây đứng sau lưng nhân vật cũng rụng lá dù không che gì. Nay chỉ tính tán cây nằm trước mặt. Bỏ phiếu lại bản cuối trên chỗ mới: 27–1–8, chỗ khó nhìn 16 lần ở bản cũ, 0 lần ở bản mới.
+- **File:** `src/render/worldCover.ts`, `src/render/shore/land.ts`, `src/render/shore/index.ts`, `src/render/worldView.ts`, `tests/world/scenery.test.ts`. Công cụ: `map-spots.mjs --behind`, `map-gfx.mjs` có `behind` và `walk`.
 
 ### Phê bình sau vòng 24
 

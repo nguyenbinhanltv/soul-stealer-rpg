@@ -94,6 +94,9 @@ export const DEFAULTS = {
   refusals: true,
   /** In the open world the ground is turf with an edge of ink, bare soil, and trails that are seen as trails. It needs `scenery`. */
   terrain: true,
+  /** No crown of leaves stands between the camera and the hero, or a foe close to him: it comes off in a breath, and its shadow stays. What
+   * else is in the way is seen through. It needs `scenery`. */
+  sightline: true,
   /** In spring, summer and autumn that turf is a wash of ink in whole patches, and no longer strokes, pebbles and leaves all over, and a trail through snow is one stroke. It needs `terrain`. */
   calm: true,
   /** The floor of the arena has a border of pale stone that is seen from afar, signs cut into it, and the light of the moon between the two

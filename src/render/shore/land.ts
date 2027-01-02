@@ -165,6 +165,7 @@ export class Land {
       this.still(surfaces.prop('trees', 'foliage_' + season + '_' + v), p, 0, size, turn),
       3.4 * size,
       6.1 * size,
+      size,
     );
     this.shade(p, 6 * size);
     this.rests.push([p.x, p.z, 4.4 * size, 0.3], [p.x, p.z, 1.1 * size, 0.5]);
@@ -186,8 +187,9 @@ export class Land {
     this.lamps.add({ point: p, light, glow, watch });
     return [stone, light, glow];
   }
-  update(p: Point, camera: T.Vector3, hidden: boolean) {
-    this.cover.update(p, camera);
+  /** `others`: whoever fights there, and must not be hidden either. */
+  update(p: Point, camera: T.Vector3, hidden: boolean, others?: readonly Point[], dt?: number) {
+    this.cover.update(p, camera, others, dt);
     for (const tile of this.tiles.values()) tile.visible = !hidden && distance(p, tile.userData.center) < FAR;
   }
   dispose() {
