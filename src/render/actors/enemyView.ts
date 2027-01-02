@@ -108,6 +108,8 @@ const GULPS = 0.07;
 export const EDGE = 3.2;
 /** White light on the silhouette of whoever is struck, which leaves the shape of the body readable. */
 export const FLASH_RIM = 1.2;
+/** With the flag `shine`, how much is left of the white on the body itself: as little as in the open world. What was struck, and by what, is to be seen. */
+const PALES = 1 / 6;
 /** Heat that is always there on the silhouette of an elite. */
 const ELITE_AURA = 0.75;
 /** The same on whoever stands behind the shield of an aegis. */
@@ -430,7 +432,7 @@ export class EnemyView {
   private flash(enemy: EnemyState, dt: number): void {
     const { fx } = this.body;
     const strength = this.flinch.update(enemy.flash, dt);
-    fx.flash.value = this.character.flash * strength;
+    fx.flash.value = (flags.shine ? PALES : 1) * this.character.flash * strength;
     fx.aura.value.addScalar(FLASH_RIM * strength);
   }
 

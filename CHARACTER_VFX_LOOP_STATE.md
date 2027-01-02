@@ -6,7 +6,7 @@ Ba lớp Kiếm Sĩ, Võ phu, Trận sư ở ba chế độ. Bắt đầu ngày 
 
 ## Đang ở đâu
 
-Chủ game cho chạy và tự phát hành ngày 2/1/2027. Xong vòng 7 (giữ Đẩy Sơn mới) và người phê thứ hai, kế tiếp là vòng 8. Mọi bài kiểm tra đã chạy đủ ở `4f671bf5`: 5236 đạt, 245 bỏ qua, không bài nào hỏng. PR đầu tiên sau vòng 10.
+Chủ game cho chạy và tự phát hành ngày 2/1/2027. Xong vòng 8 (địch trong Tháp không còn trắng đặc), kế tiếp là vòng 9 rồi người phê thứ ba. Mọi bài kiểm tra đã chạy đủ ở `4f671bf5`: 5236 đạt, 245 bỏ qua, không bài nào hỏng. PR đầu tiên sau vòng 10.
 
 ## Thang điểm
 
@@ -76,13 +76,12 @@ Chấm ngày 2/1/2027 từ 208 tờ ở `artifacts/vfx/moc-dau`, mức cao, nhì
 
 Xếp theo: người chơi gặp nhiều tới đâu, rồi kém tới đâu. Ba nhát thường được bấm nhiều nhất trong mọi trận.
 
-1. **C5, Tháp** · Địch bị đánh không còn trắng đặc, chỉ sáng viền, như hai chế độ kia. Lợi cho mọi đòn của cả ba lớp.
-2. **K5** · Kiếm Luân: có kiếm sáng trong Tháp ngay từ cú trúng đầu; đòn kết sáng trên địch, không trên ngực người chơi; cú bung nặng hơn. Giữ vòng mực rộng.
-3. **T5** · Trận Thạch: đá lên trước, ánh sáng chỉ ở khe, mực bật lên quanh chân đá.
-4. **V4, V7 trong Tháp** · Hộ Thể: ánh tím lúc xả bớt phủ sân. Đẩy Sơn: dấu trên từng địch nở đúng khung có số.
-5. **K1** · Ba nhát: chỗ trúng là vết chém, không phải đốm tròn mềm; cú ba để lại liềm treo.
-6. **T6** · Đại Trận: bớt chớp lúc chuông rơi.
-7. **V5, K6, K3, V6, T1** rồi **C3, C4**, và cạnh sáng của Phi Kiếm trong Tháp (**K4**).
+1. **K5** · Kiếm Luân: có kiếm sáng trong Tháp ngay từ cú trúng đầu; đòn kết sáng trên địch, không trên ngực người chơi; cú bung nặng hơn. Giữ vòng mực rộng.
+2. **T5** · Trận Thạch: đá lên trước, ánh sáng chỉ ở khe, mực bật lên quanh chân đá.
+3. **V4, V7 trong Tháp** · Hộ Thể: ánh tím lúc xả bớt phủ sân. Đẩy Sơn: dấu trên từng địch nở đúng khung có số.
+4. **K1** · Ba nhát: chỗ trúng là vết chém, không phải đốm tròn mềm; cú ba để lại liềm treo.
+5. **T6** · Đại Trận: bớt chớp lúc chuông rơi.
+6. **V5, K6, K3, V6, T1** rồi **C3, C4**, và cạnh sáng của Phi Kiếm trong Tháp (**K4**).
 
 ## Mã nằm ở đâu
 
@@ -165,6 +164,13 @@ Không đổi gì trong game. Số đo ở bảng "Chung".
 - **Sửa kèm một lỗi của vòng 1:** trang nhận ra dáng "đi trước máy chủ" bằng cách so đúng đối tượng, mà dáng ném kiếm là bản sao nên bị nhầm. Giờ trang được nói thẳng.
 - **Còn lại:** ở nhịp 50 đốm trắng vẫn che người bị đánh trong một khung, cả bản cũ lẫn mới (việc K1). Đấu hai đánh hai: nhát của đồng đội lên đối thủ cũng được vẽ bằng màu của mình.
 - **Ảnh:** `artifacts/vfx/vong/4`.
+
+### Vòng 8 · C5 Địch bị đánh trong Tháp
+
+- **Sửa:** lượng trắng phủ lên thân địch khi trúng đòn còn một phần sáu, cỡ 0,05 như hai chế độ kia. Viền sáng giữ nguyên. Tám loại quái của Tháp đều theo; rồng, cáo, cổng, tượng lớn có bảng riêng và chưa đổi.
+- **Phiếu:** 9 cặp của cả ba lớp và một cặp giống hệt. Mới 24, cũ 0, như nhau 3. Lỗi thấy ở bản mới 14 lần, ở bản cũ 21 lần.
+- **Còn lại:** hoa lửa ở chỗ trúng vẫn che địch ở nhiều đòn trong Tháp (Đẩy Sơn nhịp 29 đến 34, Trận Thạch nhịp 92).
+- **Kiểm tra:** 123 bài của bản máy tính đạt, 63 bài gần nhất đạt, không lỗi kiểu.
 
 ### Vòng 7 · V7 Đẩy Sơn, và V1 ở Võ Đài
 
