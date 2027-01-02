@@ -1,6 +1,6 @@
 /** Pictures for blind votes over the foes of the Tower: whole frames from the game's own camera, without HUD, eight moments of one blow on a sheet with their times.
  * Two builds run with the same list give pairs that differ in nothing but what was changed, and nothing on a sheet says which build it shows.
- *   node scripts/verify/tower-votes.mjs --group common|fights|arts|spent|who|clear|blood|covered|leaps|dark|fires|elites|crafts|lords --web <build> --out <folder> [--only husk,wave] [--seeds 2] [--many 6] [--quality high] [--try=-flag]
+ *   node scripts/verify/tower-votes.mjs --group common|fights|arts|spent|who|clear|blood|covered|leaps|dark|webs|fires|elites|crafts|lords --web <build> --out <folder> [--only husk,wave] [--seeds 2] [--many 6] [--quality high] [--try=-flag]
  * With --seeds 2 the same scenes come with other seeds and seasons, for a judge's second look; with --many 6 each comes six times. Files are called <scene>.<seed>.png.
  * How a vote is run stands in TOWER_ENTITIES_LOOP_STATE.md. */
 import assert from 'node:assert/strict';
@@ -78,6 +78,11 @@ const GROUPS = {
     { scene: 'eclipse', floor: 11, omen: 'eclipse', warned: true },
     { scene: 'eclipse', floor: 13, omen: 'eclipse', warned: true },
     { scene: 'eclipse', floor: 23, omen: 'eclipse', warned: true },
+  ],
+  // She spins at the same time as she would leap, so the red has to tell one from the other.
+  webs: [
+    { scene: 'spin', kind: 'spider', blow: 'spin' },
+    { scene: 'spider', blow: 'pounce' },
   ],
   fires: [
     { scene: 'wisp', blow: 'bolt' },
