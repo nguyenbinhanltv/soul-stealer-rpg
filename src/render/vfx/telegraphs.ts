@@ -54,6 +54,20 @@ void main() {
 }
 `;
 
+/**
+ * Red on stone is as light as the stone, and in black and white it was gone. An even line of bone runs along the edge, with a brush of ink
+ * outside it that swells and thins, so that the edge can be seen without its colour.
+ */
+const EDGED = /* glsl */ `
+  float bone = inside * smoothstep(-0.062 - px, -0.046 + px, d);
+  light = mix(light, vec3(0.98, 0.90, 0.74), bone);
+  cover = mix(cover, 1.0, bone);
+  float drawn = mix(0.035, 0.135, swell);
+  float ink_ = (1.0 - inside) * (1.0 - smoothstep(drawn - px, drawn + px, d));
+  light *= 1.0 - ink_;
+  cover = max(cover, ink_ * 0.9);
+`;
+
 const FRAGMENT = /* glsl */ `
 varying vec2 vAt;
 varying vec4 vSize;
@@ -141,6 +155,7 @@ void main() {
   cover = mix(cover, 0.96, rim);
   // A dark line outside keeps the rim readable where the ground itself is bright or red.
   cover = max(cover, outline * 0.5);
+${flags.savage ? EDGED : ''}
 
   if (snap > 0.0) {
     // The blow: the shape blazes up and burns away from the middle, with a hot edge where it goes.

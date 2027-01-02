@@ -1,6 +1,6 @@
 /** Pictures for blind votes over the foes of the Tower: whole frames from the game's own camera, without HUD, eight moments of one blow on a sheet with their times.
  * Two builds run with the same list give pairs that differ in nothing but what was changed, and nothing on a sheet says which build it shows.
- *   node scripts/verify/tower-votes.mjs --group common|fights|arts|spent|covered|dark|fires|elites|crafts|lords --web <build> --out <folder> [--only husk,wave] [--seeds 2] [--many 6] [--quality high] [--try=-flag]
+ *   node scripts/verify/tower-votes.mjs --group common|fights|arts|spent|who|covered|dark|fires|elites|crafts|lords --web <build> --out <folder> [--only husk,wave] [--seeds 2] [--many 6] [--quality high] [--try=-flag]
  * With --seeds 2 the same scenes come with other seeds and seasons, for a judge's second look; with --many 6 each comes six times. Files are called <scene>.<seed>.png.
  * How a vote is run stands in TOWER_ENTITIES_LOOP_STATE.md. */
 import assert from 'node:assert/strict';
@@ -51,6 +51,8 @@ const GROUPS = {
     { scene: 'shade', kind: 'toad', trait: 'shade' },
     { scene: 'shade', kind: 'brute', trait: 'shade' },
   ],
+  // Who of them is about to strike, by day. Where everybody stands is written beside the folder.
+  who: [2, 3, 4, 11, 12].map((floor) => ({ scene: 'who', floor, warned: true, least: 4 })),
   // Whenever somebody large comes between him and the camera.
   covered: [
     { scene: 'covered', floor: 11, covered: true },
@@ -112,7 +114,13 @@ function films() {
     t.seed(salt + sim.state.tick * 7919);
     await t.step(drawn);
   };
-  const shot = (words) => ({ picture: t.look(), words });
+  /** Everybody on the picture, in its own pixels from the left and from the top: where the head is, where the feet are, and what they do. */
+  const places = () => {
+    const { camera } = app;
+    const on = (x, y, z) => { const v = camera.position.clone().set(x, y, z).project(camera); return [Math.round((v.x + 1) * 384), Math.round((1 - v.y) * 216)]; };
+    return sim.state.enemies.filter((e) => e.anim !== 'death').map((e) => ({ id: e.id, kind: e.kind, anim: e.anim, attack: e.attack, head: on(e.x, e.y + e.height, e.z), feet: on(e.x, e.y, e.z) }));
+  };
+  const shot = (words) => ({ picture: t.look(), words, places: places() });
   const near = (marks, tick) => marks.some(([at]) => at >= tick && at - tick < 6);
   const spread = (from, lasts) => [1, Math.max(4, lasts * 0.25), Math.max(8, lasts * 0.6), lasts + 2, lasts + 12, lasts + 40].map((n) => from + Math.round(n));
   const time = (ticks) => `${ticks < 0 ? '−' : '+'}${(Math.abs(ticks) / 60).toFixed(2)} s`;
@@ -258,7 +266,7 @@ function films() {
           const { player } = sim.state;
           const covers = enemies.some((e) => ['toad', 'brute', 'warden', 'spider'].includes(e.kind) && !['spawn', 'death'].includes(e.anim) && Math.abs(e.x - player.x) < e.radius && e.z > player.z && e.z - player.z < 2.4);
           if (tick > 200 && covers && !due.some((at) => at > tick - 40)) due.push(tick + 8, tick + 30);
-        } else if (tick > 240 && enemies.length > 2 && !due.some((at) => at > tick - 14)) {
+        } else if (tick > 240 && enemies.length >= (o.least ?? 3) && !due.some((at) => at > tick - 14)) {
           if (o.warned ? strikes('windup', 0.6, 0.6) : enemies.some((e) => e.anim === 'attack' && e.animTime < 0.02)) due.push(...(o.warned ? [tick + 1, tick + 20] : [tick + 6, tick + 22]));
         }
         if (due.includes(tick)) tiles.push(shot(time(tick - (first ||= tick))));
@@ -302,9 +310,9 @@ await Promise.all(
     for (let job = jobs.shift(); job; job = jobs.shift()) {
       const how = job.blow ? 'blow' : job.trait ? 'elite' : job.role ? 'craft' : 'fight', name = `${job.scene}.${job.seed}`;
       try {
-        const sheet = await page.evaluate(async ({ job, how }) => window.films.sheet(await window.films[how](job), [768, 432]), { job, how });
+        const { sheet, places } = await page.evaluate(async ({ job, how }) => { const tiles = await window.films[how](job); return { sheet: window.films.sheet(tiles, [768, 432]), places: tiles.map((tile) => tile.places) }; }, { job, how });
         writeFileSync(`${values.out}/${name}.png`, Buffer.from(sheet.split(',')[1], 'base64'));
-        told.push({ name, ...job });
+        told.push({ name, ...job, ...(job.least && { places }) });
       } catch (error) {
         broken.push(`${name}: ${error.message.split('\n')[0]}`);
       }

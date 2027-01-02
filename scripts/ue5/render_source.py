@@ -800,6 +800,24 @@ SAVAGE = {
          "familyOf(kind) === 'pierce' ? { ...RIMS, M_Cloth: PAPER } : RIMS);"),
     ],
     # What foes throw flies in a stroke of ink.
+    'vfx/telegraphs': [
+        ('/**\n'
+         ' * Red on stone is as light as the stone, and in black and white it was gone. An even line of bone runs along the edge, with a brush of ink\n'
+         ' * outside it that swells and thins, so that the edge can be seen without its colour.\n'
+         ' */\n'
+         'const EDGED = /* glsl */ `\n'
+         '  float bone = inside * smoothstep(-0.062 - px, -0.046 + px, d);\n'
+         '  light = mix(light, vec3(0.98, 0.90, 0.74), bone);\n'
+         '  cover = mix(cover, 1.0, bone);\n'
+         '  float drawn = mix(0.035, 0.135, swell);\n'
+         '  float ink_ = (1.0 - inside) * (1.0 - smoothstep(drawn - px, drawn + px, d));\n'
+         '  light *= 1.0 - ink_;\n'
+         '  cover = max(cover, ink_ * 0.9);\n'
+         '`;\n'
+         '\n',
+         ''),
+        ("${flags.savage ? EDGED : ''}\n", ''),
+    ],
     'vfx/bolts': [
         ('  vAt = vec2(position.x * 2.3, position.y > 0.0 ? position.y * 2.0 : position.y * tail);\n',
          '  vAt = vec2(position.x * 1.9, position.y > 0.0 ? position.y * 1.7 : position.y * tail);\n'),

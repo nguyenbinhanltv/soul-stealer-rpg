@@ -122,10 +122,14 @@ From the second critique of 2 January 2027 (a fresh agent, thirty sheets of its 
 
 1. (round 38) the husk's claws stand upright in the air, as tall as the swordsman, hide him and do not show where the blow lands. Lay them flat on the floor inside the cone, three broad strokes that fill it. Test: near black in his box at `middle.7233` +0.80 s from 29 % to under 10 %, and no stroke of `husk.2317` outside the cone
 2. a toad that lands on him swallows him: his cyan shape breaks into 63 pixels of crumbs, for he stands inside the body. Draw the landing toad half a body further back. Test: at least 340 pixels in one piece at `middle.7233` +2.52 s and on every landing of the group `covered`
-3. by day nobody can tell which of five husks strikes. Not paleness (lost in round 33): one large claw of bone raised above the crowd. Measure the present build first. Test: a judge points to the striker in 8 warnings of 10 with five husks
+3. (round 41: a hand 2.4 times as large, nothing kept) by day nobody can tell which of five husks strikes. Not paleness (lost in round 33): one large claw of bone raised above the crowd. Measure the present build first. Test: a judge points to the striker in 8 warnings of 10 with five husks
 4. (round 40: only the pink of the shades is gone; judges do not see the warden's stroke and like the rival's ring) red that hurts nobody: the stroke the warden's cleave leaves (still there at +1.07 s), the pool of light before the open gate, the ring round the rival after his reap; and pink, which is outside the palette: shades and the cords of the rival's swords
 5. the rival's reap shows its sword as a pink tuft of 10 by 25 pixels, and the sword comes from behind the swordsman. Let it stand upright at the far end, and let one black stroke run the whole strip
 6. weakest of all: the jester of the workshop (brown on brown boards, his blow a white bar), then the keeper's first blow, the fox from behind, the shade toad
+
+From the loop of the maps (`yeu-cau/quai-thap.md`, 2 January 2027):
+
+1. (round 42) the red warnings are as light as the floor, and vanish in black and white. Test: the edge 25 L or more away from the floor
 
 From the critique of 2 January 2027 (a fresh agent, thirty sheets of its own), by what they change for the player, each with the test it must pass:
 
@@ -733,6 +737,27 @@ Three changes that do not touch each other, each in scenes of its own, in the sa
 Six pairs are fewer than the ten a change should have; 16 of 18 is clear enough. Worst loss: `shade.5141`, the pink eyes of the toad mark it as a foe more clearly. Patch of the two that are out: `artifacts/votes/r40-red.patch`. `palette.ts` is held by the desktop record, so the colour is declared in `render_source.py`.
 
 **What it teaches:** what the critic finds with a ruler, judges often do not see. A change has to be seen at 768 by 432 pixels before it is worth a vote.
+
+### 41 · husk: a large hand over the crowd (model) · nothing kept
+
+The hand he strikes with grew to 2.4 times its size while it was raised, the forearm to 1.3 times, and shrank as the blow fell. First the present build was measured: nine pictures of crowds with a number under everybody's feet, and the question who is about to strike (`--group who` writes down where everybody stands; `artifacts/votes/who.py` and `who-count.py`).
+
+| Who strikes, two judges each | Strikers found | Named wrongly | Pictures all right |
+| --- | --- | --- | --- |
+| present | 21 of 30 | 10 | 9 of 18 |
+| large hand | 25 of 30 | 12 | 9 of 18 |
+
+**Votes** (set p21, seeds from 231 and 251): 9 for it, 0 against, 18 the same. Alone in the open 9, 0, 3; in crowds 0, 0, 15, and it was made for crowds. All judges find the striker by the red cone that starts at its feet, not by its body. Patch: `artifacts/votes/r41-grip.patch`.
+
+**What it teaches:** the sign on the floor tells who strikes. Whatever shall tell it better has to be on the floor.
+
+### 42 · an edge of bone round every warning (effect)
+
+Asked for by the loop of the maps. Red on stone was between 7 L darker and 25 L lighter than the stone beside it, in most seasons less than 10: without its colour the edge was gone. Now an even line of bone runs along the inside of the edge, 5 cm wide, and outside it a brush of ink that swells and thins between 3 and 14 cm (`EDGED` in `telegraphs.ts`, behind `savage`). Where it lands, and the red inside, are as before. In grey the edge now is 26 to 63 L lighter than the floor while a blow is being raised (`artifacts/votes/edge-light.py`; single frames in which half of it lies under effects go down to 19).
+
+**Votes** (set p22, seeds from 281, three fresh judges, 15 pairs): **45 for the edge, 0 against, 0 the same**, crowds and single blows alike. Worst loss: none. One judge notes that swordsman and foes are still hard to pick out on dark floors, with the edge and without it.
+
+**Cost:** a few operations more in a shader that was there; no call, no texture. The Open World and the Arena draw their warnings with the same layer, so they get the edge too; both have to be looked at before the release. Declared in `render_source.py`.
 
 ## Check against the first state after round 37
 
