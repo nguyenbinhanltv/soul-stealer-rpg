@@ -1,6 +1,6 @@
 /** Pictures for blind votes over the foes of the Tower: whole frames from the game's own camera, without HUD, eight moments of one blow on a sheet with their times.
  * Two builds run with the same list give pairs that differ in nothing but what was changed, and nothing on a sheet says which build it shows.
- *   node scripts/verify/tower-votes.mjs --group common|fights|arts|spent|who|clear|blood|covered|dark|fires|elites|crafts|lords --web <build> --out <folder> [--only husk,wave] [--seeds 2] [--many 6] [--quality high] [--try=-flag]
+ *   node scripts/verify/tower-votes.mjs --group common|fights|arts|spent|who|clear|blood|covered|leaps|dark|fires|elites|crafts|lords --web <build> --out <folder> [--only husk,wave] [--seeds 2] [--many 6] [--quality high] [--try=-flag]
  * With --seeds 2 the same scenes come with other seeds and seasons, for a judge's second look; with --many 6 each comes six times. Files are called <scene>.<seed>.png.
  * How a vote is run stands in TOWER_ENTITIES_LOOP_STATE.md. */
 import assert from 'node:assert/strict';
@@ -67,6 +67,8 @@ const GROUPS = {
     { scene: 'covered', floor: 21, covered: true },
     { scene: 'covered', floor: 22, covered: true },
   ],
+  // Whenever somebody in a crowd is about to come down somewhere else than where he stands.
+  leaps: [3, 4, 11, 12, 13, 14, 21, 22].map((floor) => ({ scene: 'leap', floor, leaps: true, least: 4 })),
   // Where the sun or the moon is weak. Each blow in the middle of its warning, and as it falls.
   dark: [
     { scene: 'rain', floor: 4, omen: 'storm', warned: true },
@@ -271,6 +273,9 @@ function films() {
           const { player } = sim.state;
           const covers = enemies.some((e) => ['toad', 'brute', 'warden', 'spider'].includes(e.kind) && !['spawn', 'death'].includes(e.anim) && Math.abs(e.x - player.x) < e.radius && e.z > player.z && e.z - player.z < 2.4);
           if (tick > 200 && covers && !due.some((at) => at > tick - 40)) due.push(tick + 8, tick + 30);
+        } else if (o.leaps) {
+          const leaps = sim.state.telegraphs.some((t) => t.shape === 'circle' && t.time >= t.duration * 0.5 && enemies.some((e) => e.id === t.ownerId && Math.hypot(e.x - t.x, e.z - t.z) > t.radius + e.radius + 0.9));
+          if (tick > 240 && enemies.length >= o.least && leaps && !due.some((at) => at > tick - 50)) due.push(tick + 1, tick + 24);
         } else if (tick > 240 && enemies.length >= (o.least ?? 3) && !due.some((at) => at > tick - 14)) {
           if (o.warned ? strikes('windup', 0.6, 0.6) : enemies.some((e) => e.anim === 'attack' && e.animTime < 0.02)) due.push(...(o.warned ? [tick + 1, tick + 20] : [tick + 6, tick + 22]));
         }

@@ -120,7 +120,7 @@ What players meet most and what lost, first.
 
 From the fourth critique of 2 January 2027 (a fresh agent, 64 sheets of its own, thirty opened, the state after round 45), by what they change for the player:
 
-1. a red circle has no owner: in a crowd nobody can say who will come down in it, and lightning uses the same circle. One stroke of ink over the floor from the leaper to the edge of his circle, none for what falls from the sky. And life bars cover the heads: no more than the two struck last. Test: a judge points at the owner in 8 of 10; `dark/rain.7943` +0.67 s shows two bars or fewer
+1. (round 47: a stroke to its owner and fewer bars, nothing kept) a red circle has no owner: in a crowd nobody can say who will come down in it, and lightning uses the same circle. One stroke of ink over the floor from the leaper to the edge of his circle, none for what falls from the sky. And life bars cover the heads: no more than the two struck last. Test: a judge points at the owner in 8 of 10; `dark/rain.7943` +0.67 s shows two bars or fewer
 2. the water ghost's mark reads as trousers and white shoes: one black hand, palm, five fingers that taper, hooked claws of bone, gone half a second after the blow. Test: three judges say "hand" or "claw marks" at `mada.8526` +0.18 s
 3. spider, toad and the burst end in threads, specks and red smoke: one flat splash of ink as wide as the circle with few long arms. Test: more than 3,500 dark pixels round the toad at +0.75 s; no more red 0.5 s after a burst than when the foe stands
 4. webs are the brightest thing on a dark floor and stay for 15 s; the spider turns red to spin one, which hurts nobody. Half the threads, thicker, dimmed once they hang; bone light while she spins. Test: fewer than 1,200 pixels brighter than 120 in `covered.1793`. The gate's red mouth is the strongest red while it is the thing to attack (judges did not see its pool in round 46)
@@ -820,6 +820,14 @@ All in all 29, 1, 12. Worst loss: `fox.9008`, low: "colder blue-white streaks th
 Two things were mended by looking before the vote: eleven small straight pieces of the shield read as crumbs, six long bent ones as a circle that broke; and strokes that begin at the fox's feet run into one blot there, so they begin at the tips. Patch of the third part: `artifacts/votes/r46-gate.patch`.
 
 **Cost:** twelve strokes for a shield, two for a tail, in the batch that is drawn anyway.
+
+### 47 · whose circle is it (effect) · nothing kept
+
+First of the fourth critique. From whoever was about to come down in a circle a stroke ran over the floor to the edge of it, thick at his feet and pointed at the circle, ink with an edge of bone; and of the common foes only the two struck last kept their life bar. Ink alone could not be seen on a dark floor at all.
+
+**Votes** (set p28, twelve pairs of crowds with a leap in them, seeds from 362): **0 for it, 6 against, 6 the same** from the one judge who counts; two judges had nearly always chosen the same side and were struck out. With their votes it would be 5, 17, 14, so nobody was asked again. "Stray spears", "hard clutter in a crowded fight". Nobody was helped by the missing bars, and one liked the old ones better. Patch: `artifacts/votes/r47-leashes.patch`.
+
+**What it teaches:** a long straight stroke that has not struck anybody is a weapon to who sees it. In a crowd nothing new may be laid on the floor; what tells the owner would have to be the owner. New in `tower-votes.mjs`: the group `leaps`, crowds in which somebody is about to come down elsewhere.
 
 ## Check against the first state after round 42
 
