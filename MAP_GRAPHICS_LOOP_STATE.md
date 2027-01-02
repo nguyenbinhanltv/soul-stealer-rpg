@@ -158,6 +158,9 @@ Từ vòng 22 chấm bằng phiếu mù (mới – cũ – như nhau):
 | 22 | So 21 vòng với bản đầu | Thế Giới Mở 24–12: thu 8–1, đông 9–0, **xuân 3–6, hạ 4–5**. Tháp 4–9–11: **xuân 0–3–3, hạ 0–4–2**, thu 4–2, đông 0–0–6. **Lôi Đài 5–7** | tìm ra ba chỗ phải sửa |
 | 22 | Thế Giới Mở: mặt đất êm cho xuân và hạ | với bản đang chạy **18–0**; với bản đầu **21–9** (xuân 10–5, hạ 11–4) | giữ, công tắc `calm` |
 | 23 | Tháp: cuội dưới nước và vệt trăng nhạt hơn | 4–0–23 | bỏ: nhỏ quá, không ai thấy |
+| 24 | Thế Giới Mở: mặt đất êm cho thu | **15–0** | giữ, cùng công tắc `calm` |
+| 24 | Thế Giới Mở: mặt hồ đông, lần một (tuyết loang mềm) | 1–8–6 | bỏ: giám khảo thấy như phủ sương |
+| 24 | Thế Giới Mở: mặt hồ đông, lần hai (đường mép sắc) | **21–0–6** | giữ, cùng công tắc `calm` |
 
 ### Vòng 0 · mốc gốc
 
@@ -463,6 +466,18 @@ Từ đây bộ kiểm của mỗi lần phát hành chạy thêm ba mục này.
 - **Vì sao thử:** cuội dưới nước nông và vệt trăng làm Tháp mùa xuân, hạ kém bản đầu.
 - **Đã thử:** cuội chìm gần bằng màu đáy, vệt trăng nhạt đi một nửa. Độ gắt từ +10% còn +4% so với bản đầu.
 - **Phiếu** 4–0–23. Không ai chê, nhưng hầu hết không thấy khác. Không giữ. Lần sau phải đổi thứ thấy được ngay, không chỉnh vặt.
+
+### Vòng 24 · mặt đất êm cho thu và mặt hồ đông
+
+Chủ game chốt sáng 2/1/2027: "Bản dịu hơn. Giữ cỏ và đường mòn mới, bớt chi tiết vụn; vẫn qua bỏ phiếu." Vòng 22 đã xong xuân và hạ, vòng này làm hai cảnh còn lại.
+
+- **Thu:** cỏ là mảng mực sẫm, hơi lạnh; đất mòn bên cạnh giữ ánh nắng; lá rơi chỉ còn từng chiếc trong vài chỗ trũng. Độ gắt so với bản đầu từ +115% còn +46%. Không cặp nào thua.
+- **Đã thử và bỏ ở mùa thu:** gom lá thành mảng nâu đỏ. Nhìn như vải loang, tôi bỏ trước khi đưa phiếu.
+- **Mặt hồ, lần một:** mép đường và vệt trống trên tuyết làm mềm. Thua 1–8–6, lời chê: "grey veil", "blurred".
+- **Mặt hồ, lần hai:** đường qua tuyết là một nét mực liền, mép sắc, trong lòng sẫm hơn; không còn vụn tuyết dọc mép. Thắng 21–0–6, sáu phiếu "như nhau" là hai chỗ không có đường.
+- **Giờ một khung** (đo xen kẽ với bản đang chạy, 1920×1080, mức cao, lượt tốt nhất, máy đang bận): thu 4,6 so với 4,7 ms, mặt hồ 5,2 so với 5,2 ms.
+- **Điều rút ra:** "êm" không phải là "mờ". Bớt mảnh vụn, giữ mép sắc.
+- **File:** `src/render/terrain.ts`, `tests/world/terrain.test.ts`. `scripts/verify/map-spots.mjs` có bộ bốc thăm tốt hơn: bộ cũ dồn các chỗ ở Lôi Đài vào một góc.
 
 ## Cách đo lại
 

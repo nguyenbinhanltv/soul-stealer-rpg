@@ -8,8 +8,13 @@ import { move, ringCenter, stones, trails } from '../../src/world/shore.ts';
 
 const { values } = parseArgs({ options: { lot: { type: 'string', default: '1' }, out: { type: 'string' }, each: { type: 'string', default: '3' }, only: { type: 'string', default: '' } } });
 let state = Number(values.lot) * 7919;
-const chance = () => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296);
-for (let i = 0; i < 8; i++) chance();
+// Mulberry32. A plain linear one put the spots of the arena all into one corner, because each number told the next.
+const chance = () => {
+  let t = (state = (state + 0x6d2b79f5) | 0);
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
 const between = (a, b) => a + (b - a) * chance();
 const each = Number(values.each);
 const seed = () => 1000 + Math.floor(chance() * 1e6);

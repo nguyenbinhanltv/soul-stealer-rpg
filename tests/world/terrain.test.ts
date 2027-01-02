@@ -57,10 +57,13 @@ it('is a surface of its own, and only where the scenery is', () => {
   // One colour for each of the three seasons of the shore.
   expect(program(true, true).uniforms.uGround_turf.value).toHaveLength(3);
 });
-it('holds the brush back in spring and summer, and there alone', () => {
-  // What judges chose who did not know which picture was which: see MAP_GRAPHICS_LOOP_STATE.md, round 22.
-  expect(terrainUniforms({ plan, size: EXTENT }).uCalm.value.toArray()).toEqual([1, 1, 0]);
+it('holds the brush back in spring, summer and autumn, and not on snow', () => {
+  // What judges chose who did not know which picture was which: see MAP_GRAPHICS_LOOP_STATE.md, rounds 22 and 24.
+  expect(terrainUniforms({ plan, size: EXTENT }).uCalm.value.toArray()).toEqual([1, 1, 1]);
   expect(terrainUniforms({ plan, size: EXTENT, only: 'winter' }).uCalm.value.toArray()).toEqual([0, 0, 0]);
   // Strokes, pale tips, the edge of the turf, pebbles and what has fallen all ask for it, or one of them goes on shouting.
   expect(TERRAIN_SURFACE.split('stCalm').length - 1).toBeGreaterThan(11);
+  // A trail through snow keeps one edge, and it is a hard one.
+  const [, from, to] = /#ifdef ST_SNOW[^]*?stPath = 1\.0 - smoothstep\(([\d.]+), ([\d.]+), stFrom\)/.exec(TERRAIN_SURFACE)!;
+  expect(Number(to) - Number(from)).toBeLessThan(0.2);
 });

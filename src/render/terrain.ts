@@ -20,11 +20,11 @@ export const TERRAIN: Record<BiomeId, { shade: string; turf: string; tip: string
   winter: { shade: '#3a4c5e', turf: '#7289a0', tip: '#b4c6d6', path: '#5d6873', stone: '#7c8996', fallen: '#8b9cae' },
 };
 /**
- * How far the brush holds back in a season. Green strokes and pebbles all over took the eye from the hero and from his foes, so the turf of
- * spring and summer is laid on as a wash of ink with soft edges, in whole patches. Judges who did not know which was which took that 18 times
- * out of 18. In autumn and on snow it made no difference to them.
+ * How far the brush holds back in a season. Strokes, pebbles and fallen leaves all over took the eye from the hero and from his foes, so the
+ * turf of these three seasons is laid on as a wash of ink with soft edges, in whole patches. Judges who did not know which was which took
+ * that 33 times out of 33. Snow is another matter: soft edges on it looked like a grey veil to them, so there a trail has a hard one.
  */
-const CALM: Record<BiomeId, number> = { spring: 1, summer: 1, autumn: 0, winter: 0 };
+const CALM: Record<BiomeId, number> = { spring: 1, summer: 1, autumn: 1, winter: 0 };
 const PARTS = ['shade', 'turf', 'tip', 'path', 'stone', 'fallen'] as const;
 
 /** What a surface needs to be drawn as such ground. `size`: metres that the plan covers from edge to edge. */
@@ -82,6 +82,7 @@ export const TERRAIN_SURFACE = /* glsl */ `
   stSeasons.x = 1.0 - stSeasons.y - stSeasons.z;
   float stSeasonFall = 0.7 * stSeasons.x + stSeasons.z;
   float stCalm = dot(uCalm, stSeasons);
+  float stStill = stCalm * stSeasons.z;
 
   // Short strokes of a fine brush, in two ways that take turns.
   vec2 stWay = vec2(stP.x * 0.88 + stP.z * 0.47, stP.z * 0.88 - stP.x * 0.47);
@@ -93,6 +94,11 @@ export const TERRAIN_SURFACE = /* glsl */ `
 
   float stFrom = stPlan.r * ${PLAN.reach.toFixed(1)} + (stClods.r - 0.5) * 2.2 + (stBlades - 0.5) * 0.7;
   stPath = 1.0 - smoothstep(1.05, 1.5, stFrom);
+  ${flags.calm ? `#ifdef ST_SNOW
+  // On snow it is one stroke of ink with a hard edge, and not crumbs of it.
+  stFrom = stPlan.r * ${PLAN.reach.toFixed(1)} + (stClods.r - 0.5) * 2.0 + (stBroad.g - 0.5) * 1.6;
+  stPath = 1.0 - smoothstep(1.28, 1.42, stFrom);
+  #endif` : ''}
   float stHigh = stPlan.g + (stClods.r - 0.5) * mix(0.62, 0.36, stCalm) + (stBlades - 0.5) * mix(0.3, 0.07, stCalm) - 0.5 * (1.0 - smoothstep(1.2, 2.6, stFrom));
   float stTurf = smoothstep(0.445 - 0.02 * stCalm, 0.475 + 0.03 * stCalm, stHigh);
   // Just before the turf begins the brush has left its ink.
@@ -108,6 +114,8 @@ export const TERRAIN_SURFACE = /* glsl */ `
   stGreen *= 0.90 + 0.30 * smoothstep(0.34, 0.66, stBroad.r);
   // Its green is half ink.
   stGreen = mix(stGreen, dot(stGreen, vec3(0.30, 0.59, 0.11)) * vec3(0.94, 1.02, 1.0), 0.42 * stCalm);
+  // At dusk it is the dark of the picture, and the worn soil beside it has the light.
+  stGreen *= mix(vec3(1.0), vec3(0.66, 0.74, 0.86), stStill);
 
   vec4 stSet = texture2D(uNoise, stWay * 0.30 + 0.13 + (stClods.ba - 0.5) * 0.045);
   // Bare soil shows the brush as well, and here and there it has dried and split.
@@ -133,6 +141,7 @@ export const TERRAIN_SURFACE = /* glsl */ `
   // Petals in spring and leaves in autumn lie in drifts, and never where somebody is warned of a blow.
   ${flags.drifts ? MEETS : 'const float stMeet = 0.0;'}
   float stDrifts = smoothstep(0.50 + 0.06 * stCalm, 0.64 + 0.04 * stCalm, stClods.g * 0.55 + stBroad.b * 0.45 + 0.13 * stMeet) * smoothstep(0.02, 0.30, stPlan.g) * max(stSeasonFall, stMeet);
+  stDrifts = mix(stDrifts, smoothstep(0.55, 0.60, stBroad.b * 0.7 + stClods.g * 0.3 + 0.13 * stMeet) * smoothstep(0.10, 0.34, stPlan.g), stStill);
   if (stDrifts > 0.0) {
     vec4 stLeaf = texture2D(uNoise, stWay.yx * 0.72 + 0.57 + (stClods.ba - 0.5) * 0.11);
     float stLying = (1.0 - smoothstep(0.16, 0.20, stLeaf.g)) * step(0.62 - 0.30 * stDrifts, stLeaf.r + 0.1 * stDrifts);
@@ -140,8 +149,10 @@ export const TERRAIN_SURFACE = /* glsl */ `
     ${flags.drifts ? `stLitter = mix(stLitter, stAcross, step(0.5, stLeaf.b + 0.1 * (stMeet - 1.0)) * step(0.02, stMeet));
     // What lies below it has lost its colour, or so much gold at dusk would be as red as a warning.
     diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(dot(stLitter, vec3(0.34))), stLitter, 0.6) * 0.30, 0.6 * stMeet * stDrifts);` : ''}
-    diffuseColor.rgb = mix(diffuseColor.rgb, stLitter * (0.45 + 1.0 * stLeaf.r), stLying * mix(0.9, 0.6, stCalm));
-    diffuseColor.rgb *= 1.0 - 0.35 * (smoothstep(0.30, 0.20, stLeaf.g) - stLying) * stDrifts;
+    // Gold on the dark of autumn is seen at once, so that few of them are enough.
+    float stFew = mix(1.0, 0.42 * smoothstep(0.50, 0.58, stLeaf.r), stStill);
+    diffuseColor.rgb = mix(diffuseColor.rgb, stLitter * (0.45 + 1.0 * stLeaf.r), stLying * mix(0.9, 0.6, stCalm) * stFew);
+    diffuseColor.rgb *= 1.0 - 0.35 * (smoothstep(0.30, 0.20, stLeaf.g) - stLying) * stDrifts * stFew;
   }
   // The low sun comes in between the trunks: long streaks of it on the ground, and cool shade beside them. Never as bright
   // where there is fighting.
@@ -162,6 +173,6 @@ export const TERRAIN_SURFACE = /* glsl */ `
 /** On a trail the snow is trodden away. */
 export const TERRAIN_SNOW = /* glsl */ `
   #ifdef ST_TERRAIN
-  stCover *= 1.0 - 0.8 * stPath;
+  stCover *= 1.0 - ${flags.calm ? '0.95' : '0.8'} * stPath;
   #endif
 `;
