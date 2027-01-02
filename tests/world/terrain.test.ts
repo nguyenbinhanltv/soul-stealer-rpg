@@ -67,3 +67,11 @@ it('holds the brush back in spring, summer and autumn, and not on snow', () => {
   const [, from, to] = /#ifdef ST_SNOW[^]*?stPath = 1\.0 - smoothstep\(([\d.]+), ([\d.]+), stFrom\)/.exec(TERRAIN_SURFACE)!;
   expect(Number(to) - Number(from)).toBeLessThan(0.2);
 });
+it('has the light of the picture on the ground of a fight: bleached straw in autumn, white snow in winter', () => {
+  // Straw only where autumn is, and never under snow.
+  expect(TERRAIN_SURFACE).toMatch(/#ifndef ST_SNOW\s+stSoilColour = mix\(stSoilColour, vec3\(0\.56, 0\.56, 0\.52\).*stSeasons\.z/);
+  const material = stylize(new MeshStandardMaterial(), new Environment('winter'), { detail: 1, grain: 'earth' });
+  const shader = { uniforms: {}, vertexShader: ShaderLib.physical.vertexShader, fragmentShader: ShaderLib.physical.fragmentShader } as unknown as WebGLProgramParametersWithUniforms;
+  material.onBeforeCompile(shader, undefined as never);
+  expect(shader.fragmentShader).toContain('#define ST_WHITE vec3(0.84, 0.77, 0.71)');
+});

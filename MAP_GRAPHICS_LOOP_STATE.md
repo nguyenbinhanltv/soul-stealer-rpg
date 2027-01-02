@@ -517,6 +517,14 @@ Chủ game chốt sáng 2/1/2027: "Bản dịu hơn. Giữ cỏ và đường m�
 - **Giờ một khung** (so với bản đang trên trang, 1920×1080, mức cao, lượt tốt nhất): thu 7,1 / 6,8 ms; xuân 5,8 / 5,9; hạ 6,3 / 6,1; đông 7,3 / 7,3. P95 xấu nhất 15,2 (bản trên trang 16,6).
 - **File:** `src/render/world/water.ts`, `tests/inkpool.test.ts` (mới), số đã duyệt ghi lại trong `scripts/verify/map-look.json`.
 
+### Vòng 29 — Đất thu như rơm bạc, tuyết trắng (giữ, `bleached`)
+
+- **Lỗi:** cả hai người phê bình: mùa thu 63 đến 67 % khung hình dưới L 20, quỷ L 12 đứng trên đất L 15; mùa đông cả khung chỉ L 25 đến 55, tuyết xám xanh.
+- **Cách làm:** đất trống mùa thu pha 82 % màu rơm bạc, mép cỏ chỉ còn theo mảng lớn (bớt nhiễu nhỏ từ 0,36 còn 0,14); hệ số trắng của tuyết trên đất từ 0,30 lên (0,84; 0,77; 0,71), hơi ấm để bớt xanh. Thử nhẹ (0,40 / 0,66) và mạnh (0,60 / 1,02), lấy gần bản mạnh.
+- **Bỏ phiếu:** bộ chỗ chụp 47 (10 cặp, thu và đông). **30–0–0**. Cảnh thua nặng nhất: không có. Hai lần giám khảo ghi lỗi ở bản mới: thu 2 "hơi mờ sương", thu 4 tán cây che người chơi (bản cũ cũng vậy).
+- **Số đo:** sáng +82 % (thu), +37 % (đông); tương phản +80 % và +82 %.
+- **File:** `src/render/terrain.ts`, `src/render/grain.ts`, `tests/world/terrain.test.ts`.
+
 ### Phê bình sau vòng 24
 
 Một agent mới tự chụp 48 ảnh và xem hết, không biết gì về nhật ký này. Kết luận: CONTINUE. Năm việc, xếp theo ích lợi cho người chơi:

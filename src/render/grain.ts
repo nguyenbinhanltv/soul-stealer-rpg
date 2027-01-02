@@ -28,7 +28,7 @@ float stDamp = 0.0;
 #endif
 #ifdef ST_EARTH
 #define ST_BARE 0.40
-#define ST_WHITE 0.30
+#define ST_WHITE ${flags.bleached ? 'vec3(0.84, 0.77, 0.71)' : '0.30'}
 #else
 #define ST_BARE 0.50
 #define ST_WHITE 0.98

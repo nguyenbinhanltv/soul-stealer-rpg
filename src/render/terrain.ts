@@ -99,7 +99,7 @@ export const TERRAIN_SURFACE = /* glsl */ `
   stFrom = stPlan.r * ${PLAN.reach.toFixed(1)} + (stClods.r - 0.5) * 2.0 + (stBroad.g - 0.5) * 1.6;
   stPath = 1.0 - smoothstep(1.28, 1.42, stFrom);
   #endif` : ''}
-  float stHigh = stPlan.g + (stClods.r - 0.5) * mix(0.62, 0.36, stCalm) + (stBlades - 0.5) * mix(0.3, 0.07, stCalm) - 0.5 * (1.0 - smoothstep(1.2, 2.6, stFrom));
+  float stHigh = stPlan.g + (stClods.r - 0.5) * mix(0.62, ${flags.bleached ? 'mix(0.36, 0.14, stSeasons.z)' : '0.36'}, stCalm) + (stBlades - 0.5) * mix(0.3, 0.07, stCalm)${flags.bleached ? ' + (stBroad.g - 0.5) * 0.3 * stStill' : ''} - 0.5 * (1.0 - smoothstep(1.2, 2.6, stFrom));
   float stTurf = smoothstep(0.445 - 0.02 * stCalm, 0.475 + 0.03 * stCalm, stHigh);
   // Just before the turf begins the brush has left its ink.
   float stInk = smoothstep(0.35 - 0.10 * stCalm, 0.44 + 0.02 * stCalm, stHigh) * (1.0 - stTurf);
@@ -134,7 +134,11 @@ export const TERRAIN_SURFACE = /* glsl */ `
   float stRim = (1.0 - smoothstep(0.29, 0.37, stSet.g)) * stLaid - stStone;
   stSoilColour = mix(stSoilColour * (1.0 - 0.5 * stRim), ST_OF(uGround_stone) * (0.86 + 0.4 * (stBlades - 0.5)), stStone);
 
-  diffuseColor.rgb = mix(stSoilColour, stGreen, stTurf);
+${flags.bleached ? `  // Straw, bleached by a summer: in the light of dusk it is the light of the picture, and who fights on it stands dark before it.
+  #ifndef ST_SNOW
+  stSoilColour = mix(stSoilColour, vec3(0.56, 0.56, 0.52) * (0.80 + 0.24 * stClods.r + 0.16 * (stBlades - 0.5)) * (1.0 - 0.5 * stInk), 0.82 * stSeasons.z * (1.0 - 0.7 * stStone));
+  #endif
+` : ''}  diffuseColor.rgb = mix(stSoilColour, stGreen, stTurf);
   stTone *= 1.0 - 0.75 * max(stTurf, stStone);
   stDamp *= 1.0 - max(stTurf, stPath);
   #ifdef ST_FALLEN
