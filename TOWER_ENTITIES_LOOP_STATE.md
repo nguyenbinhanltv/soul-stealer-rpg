@@ -105,11 +105,27 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | theatre: buffalo, jester, master | 9 | 8.5 | 8.6 | 9 | 9 | 7.8 | **8.8** | The puppets on the master's poles do not swing |
 | drums: stork, strongman, keeper | 9 | 8.7 | 8.7 | 9 | 9 | 8.0 | **8.9** | The red waves are quieter than the blue ones |
 
+## Where the work stands (2 January 2027, stopped by the usage limit)
+
+- **Rounds 33 to 36 are done and committed, nothing is pushed.** Next: the pull request of rounds 27 to 36. Its text lies in `artifacts/pr36.md`; `CHECKS` in it is still to be filled in.
+- **Checked on the sources of round 36:** types, 5,232 tests (245 skipped), `pnpm assets:check`, the 123 checks of the desktop record, `world-wardrobe.mjs --part=look` with all three callings. **Still running or not read:** `world-arena.mjs` (`artifacts/log/world-arena.txt`) and `verify:web` (`artifacts/log/c36-web.txt`).
+- **Round 37, bamboo of the warden in ink,** is drawn and not voted on, so it is not in the sources: `artifacts/votes/r37-bamboo.patch`, built in `artifacts/web34`, six pairs being filmed into `artifacts/votes/r37/{new,prev}`. Mix them with pairs against the first state, then three judges (next set is p18).
+- A Postgres of this loop runs on port 5587 (data in the scratch folder, `pgdata`); stop it when the arena has been checked.
+
 ## Queue
 
 What players meet most and what lost, first.
 
 0. fox: the red lines of her lash stay on the floor for more than 1.5 s after the blow, longer than in the first state. Critic and a judge of round 32 (`fox.8291`) say so, one by one
+
+From the second critique of 2 January 2027 (a fresh agent, thirty sheets of its own, the state after round 35), by what they change for the player:
+
+1. the husk's claws stand upright in the air, as tall as the swordsman, hide him and do not show where the blow lands. Lay them flat on the floor inside the cone, three broad strokes that fill it. Test: near black in his box at `middle.7233` +0.80 s from 29 % to under 10 %, and no stroke of `husk.2317` outside the cone
+2. a toad that lands on him swallows him: his cyan shape breaks into 63 pixels of crumbs, for he stands inside the body. Draw the landing toad half a body further back. Test: at least 340 pixels in one piece at `middle.7233` +2.52 s and on every landing of the group `covered`
+3. by day nobody can tell which of five husks strikes. Not paleness (lost in round 33): one large claw of bone raised above the crowd. Measure the present build first. Test: a judge points to the striker in 8 warnings of 10 with five husks
+4. red that hurts nobody: the stroke the warden's cleave leaves (still there at +1.07 s), the pool of light before the open gate, the ring round the rival after his reap; and pink, which is outside the palette: shades and the cords of the rival's swords
+5. the rival's reap shows its sword as a pink tuft of 10 by 25 pixels, and the sword comes from behind the swordsman. Let it stand upright at the far end, and let one black stroke run the whole strip
+6. weakest of all: the jester of the workshop (brown on brown boards, his blow a white bar), then the keeper's first blow, the fox from behind, the shade toad
 
 From the critique of 2 January 2027 (a fresh agent, thirty sheets of its own), by what they change for the player, each with the test it must pass:
 
