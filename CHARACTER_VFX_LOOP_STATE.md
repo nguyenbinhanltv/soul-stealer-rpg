@@ -6,7 +6,7 @@ Ba lớp Kiếm Sĩ, Võ phu, Trận sư ở ba chế độ. Bắt đầu ngày 
 
 ## Đang ở đâu
 
-Chủ game cho chạy và tự phát hành ngày 2/1/2027. Xong vòng 10 (giữ Trận Thạch mới). So với bản trước khi có vòng lặp: 36–0. PR 373 mang vòng 1 đến 10, lên trang thật ngày 2 tháng 1 năm 2027 lúc 16:46. Đã chơi thử trên trang thật ba lớp ở bốn sân xưởng, không lỗi trang; chưa thử điện thoại thật. Vòng 11, 12, 13 đã giữ, chưa phát hành. Kế tiếp: vòng 14, dấu "thế vỡ". Mọi bài kiểm tra đã chạy đủ ở `2a67523f`: 5236 đạt, 245 bỏ qua, không bài nào hỏng.
+Chủ game cho chạy và tự phát hành ngày 2/1/2027. Xong vòng 10 (giữ Trận Thạch mới). So với bản trước khi có vòng lặp: 36–0. PR 373 mang vòng 1 đến 10, lên trang thật ngày 2 tháng 1 năm 2027 lúc 16:46. Đã chơi thử trên trang thật ba lớp ở bốn sân xưởng, không lỗi trang; chưa thử điện thoại thật. Vòng 11 đến 15 đã giữ, chưa phát hành. Kế tiếp: so với nhánh chính, rồi vòng 16, cú Khép Nguyệt. Mọi bài kiểm tra đã chạy đủ ở `2a67523f`: 5236 đạt, 245 bỏ qua, không bài nào hỏng.
 
 ## Thang điểm
 
@@ -60,7 +60,7 @@ Chấm ngày 2/1/2027 từ 208 tờ ở `artifacts/vfx/moc-dau`, mức cao, nhì
 | T3 | E Trận Phong | 8 | 8 | 7 | 7,5 | 8 | 7,7 | 7,7 | Vòng ngoài sáng hơn chỗ địch trúng |
 | T4 | E Trận Lôi | 8 | 8 | 8 | 7 | 8 | 7,8 | 7,8 | Tia phủ kín vòng |
 | T5 | E Trận Thạch | 7,5 | 6,5 | 7,5 | 7,5 | 8 | 7,4 | 7,9 | Vòng 10: đất nứt bằng mực từ giữa ra tới chân đá, đá giữ màu đá, ánh sáng chỉ còn một khe. Còn lại: trong Tháp ánh lam ở nhịp 84 đến 92 che địch |
-| T6 | R Đại Trận | 8,5 | 8 | 8 | 6 | 8 | 7,7 | 7,7 | Chớp nhiều lúc chuông rơi; cột trắng che người |
+| T6 | R Đại Trận | 8,5 | 8 | 8 | 6 | 8 | 7,7 | 8,2 | Vòng 15: mỗi hệ một dấu mực riêng trên đất, cột trắng thấp và tắt nhanh. Còn lại: tia sét của Lôi dày lúc trúng |
 | T7 | F Khai Trận | 8,5 | 8,5 | 8 | 7 | 8 | 8,0 | 8,0 | Tốt |
 
 ### Chung
@@ -79,7 +79,7 @@ Xếp theo: người chơi gặp nhiều tới đâu, rồi kém tới đâu. Ba
 1. **K3, cú Khép Nguyệt** · Mực thay ngôi sao, cả ba chế độ. Đạt khi: thân địch thấy được từ +119, trắng quá nửa đỉnh không quá 4 khung, +146 còn mực trên đất.
 2. **Tháp: đủ hình ngay khung đứng lại** · Mở Nguyệt (+17), Khép Nguyệt (+97), Vạn Kiếm (+207); giờ sáng nhất muộn 5, 8 và 15 khung.
 3. **Ba nhát trong Tháp** · Địch thành xám sữa từ +8 tới +13, số che mặt, một sao mềm nở muộn từ +12 tới +19.
-4. **T6** · Đại Trận: cột trắng ngắn lại, thay bằng mực; bỏ sọc trong vết nứt; mỗi hệ một hình lúc trúng, vì Lôi và Thạch gần như một ở +35.
+4. **T6, hệ Lôi** · Bớt tia sét lúc +35 tới +40 để thấy địch.
 5. **Bốn sân xưởng của Tháp** · Địch trúng đòn vẫn trắng cả thân (`src/render/workshops/actors.ts`, dòng `fx.flash.value`): vòng 8 chưa chạm tới chúng. Thấy khi chơi thử trang thật. `chup.mjs` chưa chụp được sân xưởng.
 6. **K5 trong Tháp** · Cú trúng đầu ở +4 trước khi thấy kiếm nào.
 7. **K6 ở Thế Giới Mở** · Sao trắng trên đầu người chơi lúc gọi kiếm sáng hơn cú trúng; một đường đen thẳng nằm ngang bên trái hố từ +230 tới +300.
@@ -167,6 +167,15 @@ Không đổi gì trong game. Số đo ở bảng "Chung".
 - **Sửa kèm một lỗi của vòng 1:** trang nhận ra dáng "đi trước máy chủ" bằng cách so đúng đối tượng, mà dáng ném kiếm là bản sao nên bị nhầm. Giờ trang được nói thẳng.
 - **Còn lại:** ở nhịp 50 đốm trắng vẫn che người bị đánh trong một khung, cả bản cũ lẫn mới (việc K1). Đấu hai đánh hai: nhát của đồng đội lên đối thủ cũng được vẽ bằng màu của mình.
 - **Ảnh:** `artifacts/vfx/vong/4`.
+
+### Vòng 15 · T6 Đại Trận — GIỮ, 30–0
+
+- **Lỗi:** lúc chuông rơi, một cột trắng cao che địch, tám cột quanh vành, sân bạc đi; vết nứt bị sọc ngang; ba hệ gần như một.
+- **Sửa:** cột trắng thấp và tắt sau 5 khung, đèn yếu đi, màn sáng quanh vành thấp còn 2,4 m. Mỗi hệ viết một dấu mực riêng lên đất, sinh trước lúc trúng 5 khung và nằm lại hơn một giây: Phong một vòng xoáy, Lôi sáu nét gãy khúc, Thạch một chùm nứt từ giữa.
+- **Sọc ngang, chữa tận gốc:** số ngẫu nhiên của vết nứt lệch một chút giữa hai dòng điểm ảnh, nên mỗi dòng ra một hình khác. Nay làm tròn trước khi dùng (`cracks()` trong `vfx/marks.ts`), nên vết nứt của mọi chiêu đều hết sọc.
+- **Thử rồi bỏ trong vòng:** Lôi bằng nét nhỏ rời trông như lá cây rụng; hai nét song song trông như vết bánh xe.
+- **Phiếu:** 10 cặp chọn trước khi chấm, đủ ba hệ: Thế Giới Mở 18–0, Tháp 9–0, Võ Đài 3–0. Cả ba nhận ra cặp giống hệt.
+- **Còn lại:** ở Lôi, tia sét lúc +35 tới +40 còn dày, hai giám khảo ghi khó thấy địch ở cả hai bản. Võ Đài chưa chụp được Lôi và Thạch. `jets()` trong `vfx/walls.ts` có cùng kiểu lỗi số ngẫu nhiên, chưa sửa.
 
 ### Vòng 14 · Dấu "thế vỡ" và vết chém của Kiếm Luân — GIỮ ở lần chấm thứ hai, 28–0, 11 như nhau
 

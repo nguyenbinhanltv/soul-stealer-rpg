@@ -33,15 +33,17 @@ const LIFT = 0.045;
 export const CRACKS_GLSL = /* glsl */ `
 float dice(float a, float b) { return fract(sin(a * 91.7 + b * 47.3) * 4375.5); }
 
-/** Fissures that run outwards in straight pieces, wide in the middle and pointed at their ends. */
+/** Fissures that run outwards in straight pieces, wide in the middle and pointed at their ends. The seed comes from the corners and is a hair off on every
+ * line of the picture, which the dice would make into other fissures on every line: so it is rounded first. */
 float cracks(vec2 p, float radius, float wide, float count, float start, float seed) {
   float l = length(p);
   float cell = (atan(p.y, p.x) / 6.28318 + 0.5) * count;
   float px = fwidth(p.x) + fwidth(p.y);
   float found = 0.0;
+  float own = floor(seed * 89.0 + 0.5);
   for (int i = -1; i <= 1; i++) {
     float place = floor(cell) + float(i);
-    float id = mod(place, count) + seed * 13.0;
+    float id = mod(place, count) + own;
     float reach = radius * (0.55 + 0.45 * dice(id, 1.0));
     float s = l / radius * 7.0 + dice(id, 2.0);
     float piece = floor(s);

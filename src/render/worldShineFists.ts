@@ -13,7 +13,7 @@ import { rand, smooth } from './vfx/math';
 import type { ShardRecipe } from './vfx/shards';
 import { AIR, DUST } from './worldFists';
 import { CHEST, embers, Glow, IVORY, PALE, THUNDER } from './worldGlow';
-import { frames, FULL, slivers, TAU } from './worldLayers';
+import { frames, FULL, INKED, slivers, TAU } from './worldLayers';
 
 type Quake = Point & { face: number; born: number; turn: number; struck?: number; beats: number; beat: number; answered?: number; gone?: number };
 /** Liên Hoàn on its way. `landed`: how many of its two low blows have met somebody. */
@@ -27,8 +27,6 @@ const plates: ShardRecipe = { ...slivers, life: [0.28, 0.5], size: [0.022, 0.05]
 const BELL = { radius: 1, high: 1.95, over: 0.12 } as const;
 /** The last blow of Liên Hoàn. For so many frames before it all is still, and what the two before it have left runs back into his fist. */
 const LAST = skills.chain_push.marks.hits[2];
-/** Seconds before a blow lands in which its ink sets off. The picture stands still when it lands, and what is not there yet is missed. */
-const INKED = frames(5);
 const STILL = 4;
 
 export class ShineFists extends Glow {

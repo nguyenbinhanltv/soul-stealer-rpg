@@ -28,6 +28,8 @@ export const GREY = new Color('#9fa6a6');
 /** Dust with the light of the blow in it. */
 export const HAZE = DUST.clone().lerp(AIR, 0.4);
 export const frames = (n: number) => n / HZ;
+/** Seconds before a blow lands in which its ink sets off. The picture stands still when it lands, and what is not there yet is missed. */
+export const INKED = frames(5);
 export const TAU = Math.PI * 2;
 
 export type Look = {

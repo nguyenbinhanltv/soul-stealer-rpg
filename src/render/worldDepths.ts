@@ -20,7 +20,7 @@ import { AIR, CHEST, DUST, MIST } from './worldFists';
 import { CarvedHand } from './worldArrays';
 import { HeavyFists } from './worldHeavy';
 import { inkFor } from './worldInk';
-import { blots, boulders, chips, clouds, frames, FULL, GREY, HAZE, Layers, LOOKS, motes, plumes, slabs, slivers, STONE, stones, TAU } from './worldLayers';
+import { blots, boulders, chips, clouds, frames, FULL, GREY, HAZE, INKED, Layers, LOOKS, motes, plumes, slabs, slivers, STONE, stones, TAU } from './worldLayers';
 import { JADE } from './worldSeals';
 
 /** What he does, and not what comes of it. */
@@ -433,15 +433,14 @@ export class WorldDepths extends Layers {
       // All that hung over it comes down at once, and a ring runs through the air itself, out of the array and over everybody.
       this.known.field.gives?.('ring', e, e, 1, 0);
       this.burn(e, 0, LOOKS.seal, { at: now + frames(2), size: 1.2, holds: 1, long: 0, heart: 0.35 });
-      // The wall of the array: strokes that climb where its rim is, and higher ones inside, a little later.
-      this.curtain(now + frames(2), 0.85, e, [grand.radius, grand.radius], 4.6, 5, MOSS, 1.1);
-      this.curtain(now + frames(7), 0.8, e, [array.radius, array.radius * 1.04], 6.2, 4, MOSS, 0.75);
-      Object.assign(this.mark('ring', now, 0.9, e, grand.radius + 0.4, INK, 0, 0.95), { from: 0.12, line: 0.2 });
-      // A second ring of strokes stands up inside the first, one after the other, and higher.
+      // The wall of the array: low strokes that climb where its rim is.
+      this.curtain(now - INKED, 0.7, e, [grand.radius, grand.radius], 2.4, 5, MOSS, 0.6);
+      Object.assign(this.mark('ring', now - INKED, 0.9, e, grand.radius + 0.4, INK, 0, 0.95), { from: 0.12, line: 0.2 });
+      // A second ring of strokes stands up inside the first, one after the other, and falls in towards the middle.
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * TAU + 0.26,
           foot = offset(e, a, grand.radius * 0.78);
-        this.streak('brushed', now + frames(2 + i * 0.7), 0.46, foot, 0, offset(foot, a, 0.35), i % 2 ? 3.2 : 2.3, 0.24, i % 2 ? tint : MOSS, 0.9, 0.95);
+        this.streak('brushed', now - INKED + frames(i * 0.5), 0.5, foot, 0, offset(foot, a, -0.7), i % 2 ? 2.1 : 1.5, 0.3, i % 2 ? tint : MOSS, 0.5, 1);
         if (i % 2) this.vein(now + frames(3), offset(e, a, 1), a, 2.3, 2, i % 4 === 1 ? 1 : -1);
       }
       this.pool(now, e, 4.2, 2.2);
