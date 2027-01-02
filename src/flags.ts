@@ -105,6 +105,8 @@ export const DEFAULTS = {
   inkpool: true,
   /** The worn ground of autumn is bleached straw and the snow is white, so that whoever fights on them stands dark before them. It needs `scenery` and `calm`. */
   bleached: true,
+  /** In spring and summer the turf lies as a few large shapes of ink on pale ground. It needs `scenery`, `calm` and `bleached`. */
+  inkland: true,
   /** The floor of the arena has a border of pale stone that is seen from afar, signs cut into it, and the light of the moon between the two
    * who fight. It needs `scenery`. */
   ring: true,

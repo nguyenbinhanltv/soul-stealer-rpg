@@ -99,7 +99,7 @@ export const TERRAIN_SURFACE = /* glsl */ `
   stFrom = stPlan.r * ${PLAN.reach.toFixed(1)} + (stClods.r - 0.5) * 2.0 + (stBroad.g - 0.5) * 1.6;
   stPath = 1.0 - smoothstep(1.28, 1.42, stFrom);
   #endif` : ''}
-  float stHigh = stPlan.g + (stClods.r - 0.5) * mix(0.62, ${flags.bleached ? 'mix(0.36, 0.14, stSeasons.z)' : '0.36'}, stCalm) + (stBlades - 0.5) * mix(0.3, 0.07, stCalm)${flags.bleached ? ' + (stBroad.g - 0.5) * 0.3 * stStill' : ''} - 0.5 * (1.0 - smoothstep(1.2, 2.6, stFrom));
+  float stHigh = stPlan.g + (stClods.r - 0.5) * mix(0.62, ${flags.inkland ? '0.14' : flags.bleached ? 'mix(0.36, 0.14, stSeasons.z)' : '0.36'}, stCalm) + (stBlades - 0.5) * mix(0.3, 0.07, stCalm)${flags.inkland ? ' + ((stBroad.g - 0.5) * 0.3 + 0.03 * stSeasons.x - 0.035 * stSeasons.y) * stCalm' : flags.bleached ? ' + (stBroad.g - 0.5) * 0.3 * stStill' : ''} - 0.5 * (1.0 - smoothstep(1.2, 2.6, stFrom));
   float stTurf = smoothstep(0.445 - 0.02 * stCalm, 0.475 + 0.03 * stCalm, stHigh);
   // Just before the turf begins the brush has left its ink.
   float stInk = smoothstep(0.35 - 0.10 * stCalm, 0.44 + 0.02 * stCalm, stHigh) * (1.0 - stTurf);
@@ -116,7 +116,9 @@ export const TERRAIN_SURFACE = /* glsl */ `
   stGreen = mix(stGreen, dot(stGreen, vec3(0.30, 0.59, 0.11)) * vec3(0.94, 1.02, 1.0), 0.42 * stCalm);
   // At dusk it is the dark of the picture, and the worn soil beside it has the light.
   stGreen *= mix(vec3(1.0), vec3(0.66, 0.74, 0.86), stStill);
-
+${flags.inkland ? `  // In spring and summer it is large shapes of ink on pale ground, and nobody is lost between the two.
+  stGreen *= mix(vec3(1.0), mix(vec3(0.44, 0.50, 0.58), vec3(0.54, 0.60, 0.68), stSeasons.y), stCalm * (1.0 - stSeasons.z));
+` : ''}
   vec4 stSet = texture2D(uNoise, stWay * 0.30 + 0.13 + (stClods.ba - 0.5) * 0.045);
   // Bare soil shows the brush as well, and here and there it has dried and split.
   float stDry = smoothstep(0.50, 0.62, stClods.g) * (1.0 - stDamp) * stNear;
@@ -137,7 +139,14 @@ export const TERRAIN_SURFACE = /* glsl */ `
 ${flags.bleached ? `  // Straw, bleached by a summer: in the light of dusk it is the light of the picture, and who fights on it stands dark before it.
   #ifndef ST_SNOW
   stSoilColour = mix(stSoilColour, vec3(0.56, 0.56, 0.52) * (0.80 + 0.24 * stClods.r + 0.16 * (stBlades - 0.5)) * (1.0 - 0.5 * stInk), 0.82 * stSeasons.z * (1.0 - 0.7 * stStone));
-  #endif
+${flags.inkland ? `  {
+    // Spring and summer have pale ground as well. In spring there is less light to it, and a broad brush has swept over it with what ink it had left.
+    float stSweep = texture2D(uNoise, stWay * vec2(0.045, 0.13) + 0.31).r + (stClods.g - 0.5) * 0.22 + (stBlades - 0.5) * 0.12;
+    vec3 stPale = mix(vec3(0.37, 0.39, 0.38), vec3(0.42, 0.42, 0.34), stSeasons.y) * (0.80 + 0.24 * stClods.r + 0.16 * (stBlades - 0.5));
+    stPale *= 1.0 - 0.6 * smoothstep(0.53, 0.66, stSweep) * (1.0 - stSeasons.y) * (1.0 - 0.7 * stPath);
+    stSoilColour = mix(stSoilColour, stPale * (1.0 - 0.5 * stInk), 0.78 * stCalm * (1.0 - stSeasons.z) * (1.0 - 0.7 * stStone));
+  }
+` : ''}  #endif
 ` : ''}  diffuseColor.rgb = mix(stSoilColour, stGreen, stTurf);
   stTone *= 1.0 - 0.75 * max(stTurf, stStone);
   stDamp *= 1.0 - max(stTurf, stPath);

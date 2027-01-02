@@ -525,6 +525,15 @@ Chủ game chốt sáng 2/1/2027: "Bản dịu hơn. Giữ cỏ và đường m�
 - **Số đo:** sáng +82 % (thu), +37 % (đông); tương phản +80 % và +82 %.
 - **File:** `src/render/terrain.ts`, `src/render/grain.ts`, `tests/world/terrain.test.ts`.
 
+### Vòng 30 — Cỏ xuân và hạ là mảng mực lớn trên đất sáng (giữ, `inkland`)
+
+- **Lỗi:** người phê bình thứ hai, việc 4: đất hạ L 21 đến 57 "như vải mờ"; cỏ xuân "loang lổ xanh đen" là chỗ duy nhất còn thua bản đầu tiên (0–3).
+- **Cách làm:** mép cỏ chỉ theo mảng lớn, cỏ sẫm còn khoảng nửa độ sáng, đất trống sáng lên. Hai hướng đã thử: cỏ mực trên đất sáng (chọn), và cỏ cũng nhạt như đất (bỏ ngay khi xem ảnh: bạc màu).
+- **Bỏ phiếu lần 1:** bộ 49, 10 cặp: 20–4–6, không quá hai phần ba. Hạ 14–1–0 (giữ nguyên bản này). Xuân 6–3–6: chê "màn xám nhạt, mất mực"; hai chỗ đứng trên nước nên không thấy khác.
+- **Sửa một lần:** chỉ mùa xuân: đất sẫm hơn, cỏ sẫm hơn, thêm vệt mực lớn quét ngang. Bản sửa đầu có vệt dày ở cả hai mùa trông như vải rằn ri, bỏ.
+- **Bỏ phiếu lần 2:** bộ 50, chỉ xuân, 10 cặp đầu tiên có đất chiếm từ 20 % khung trở lên (chọn bằng số đo, trước khi ai chấm): **30–0–0**. Cảnh thua nặng nhất còn lại: hạ 2, một phiếu ("trống, bạc màu").
+- **File:** `src/render/terrain.ts`, `tests/world/terrain.test.ts`.
+
 ### Phê bình sau vòng 24
 
 Một agent mới tự chụp 48 ảnh và xem hết, không biết gì về nhật ký này. Kết luận: CONTINUE. Năm việc, xếp theo ích lợi cho người chơi:

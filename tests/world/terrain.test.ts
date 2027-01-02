@@ -75,3 +75,7 @@ it('has the light of the picture on the ground of a fight: bleached straw in aut
   material.onBeforeCompile(shader, undefined as never);
   expect(shader.fragmentShader).toContain('#define ST_WHITE vec3(0.84, 0.77, 0.71)');
 });
+it('lays the turf of spring and summer as ink on pale ground, and sweeps ink over the ground of spring only', () => {
+  expect(TERRAIN_SURFACE).toMatch(/stGreen \*= mix\(vec3\(1\.0\), mix\(vec3\(0\.44, 0\.50, 0\.58\), vec3\(0\.54, 0\.60, 0\.68\), stSeasons\.y\), stCalm \* \(1\.0 - stSeasons\.z\)\);/);
+  expect(TERRAIN_SURFACE).toMatch(/stPale \*= .*\(1\.0 - stSeasons\.y\)/);
+});
