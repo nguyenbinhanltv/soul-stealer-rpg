@@ -79,6 +79,8 @@ python scripts/verify/vfx/sang.py artifacts/vfx/vong/N phim
 
 Lệnh cuối chỉ cần khi sửa `src/render/vfx/`. Nó trượt nghĩa là bản máy tính ghim tệp đó: khai trong `scripts/ue5/render_source.py`, không sửa tay bản ghim.
 
+Lệnh ấy **không chạy lõi C++**. Các bài `scripts/ue5/native/*.check.mjs` so số đo của trang web với lõi C++ và chỉ chạy trên CI, vì máy này không có trình biên dịch. Trước khi đẩy, tìm xem tệp vừa sửa có được bài nào gọi tới không: `grep -l "render/vfx/TÊN" scripts/ue5/native/*.check.mjs`. Nếu có và bản máy tính giữ cách cũ, ghi khác biệt đó vào bài bằng một hằng số có tên (vòng 18: `RAISED` trong `digits.check.mjs`).
+
 ## 5. Phán quyết
 
 Theo [GIAM-KHAO.md](GIAM-KHAO.md). Không có phiếu thì không giữ.

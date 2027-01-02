@@ -5,7 +5,7 @@ import { WorldEffects } from '../../src/render/worldEffects';
 import { withCuts } from '../../src/world/feel';
 import type { Effect } from '../../src/world/protocol';
 import { pt } from '../../src/world/shore';
-import { count, stage, tints } from './backdrop';
+import { alight, count, stage, tints } from './backdrop';
 
 export type Setting = { level?: string; flash?: number; still?: boolean; layers?: boolean; seen?: boolean; shine?: boolean };
 const pieces = ['arcs', 'glints', 'marks', 'sparks', 'inks', 'faces'] as const;
@@ -20,6 +20,8 @@ export function layered(told: Readonly<Record<number, readonly Effect[]>>, { lev
     // Two runs of the same are the same.
     lots = { n: 77 },
     shown: Record<Piece, number>[] = [],
+    /** Strokes in the air that give light, frame by frame. */
+    light: number[] = [],
     seen: { name: string; tint: Color }[] = [];
   vi.spyOn(Math, 'random').mockImplementation(() => (lots.n = (lots.n * 16807) % 2147483647) / 2147483647);
   fx.field = { ...fx.field, tip: () => new Vector3(-1, 1, 0.5), lit };
@@ -33,9 +35,10 @@ export function layered(told: Readonly<Record<number, readonly Effect[]>>, { lev
     if (told[i]) fx.receive(layers ? withCuts(told[i]) : [...told[i]], pt(0, 0));
     frame();
     shown.push(Object.fromEntries(pieces.map((name) => [name, count(scene, name === 'faces' ? 'seals' : name)])) as Record<Piece, number>);
+    light.push(alight(scene));
     if (i < colours) seen.push(...tints(scene));
   }
-  return { colours: seen, fx, lit, shown, most: (name: Piece) => Math.max(...shown.map((s) => s[name])), sum: (name: Piece) => shown.reduce((n, s) => n + s[name], 0) };
+  return { colours: seen, fx, light, lit, shown, most: (name: Piece) => Math.max(...shown.map((s) => s[name])), sum: (name: Piece) => shown.reduce((n, s) => n + s[name], 0) };
 }
 /** Dust is pale and brown, and gives hardly any light. */
 export const earth = (c: Color) => c.getHSL({ h: 0, s: 0, l: 0 }).s < 0.4;

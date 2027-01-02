@@ -1,7 +1,8 @@
-import type { InterleavedBufferAttribute, Mesh, Scene } from 'three';
+import { Color, type InterleavedBufferAttribute, type Mesh, type Scene } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BUNDLES, HAND, RINGS } from '../../src/render/vfx/hands';
 import { whose } from '../../src/render/vfx/pool';
+import { INK } from '../../src/render/vfx/shading';
 import { WorldEffects } from '../../src/render/worldEffects';
 import type { Calling } from '../../src/world/callings';
 import { withCuts } from '../../src/world/feel';
@@ -30,7 +31,7 @@ function all(by: Calling, more: Partial<Effect> = {}, layers = true) {
   const { ctx, scene } = stage(),
     fx = new WorldEffects(ctx, { flash: 1 }, { track() {} } as unknown as ConstructorParameters<typeof WorldEffects>[2]),
     told: Record<number, Effect[]> = {},
-    found = { arcs: new Set<number>(), glints: new Set<number>(), walls: new Set<number>(), rings: 0 };
+    found = { arcs: new Set<number>(), glints: new Set<number>(), walls: new Set<number>(), rings: 0, lit: new Set<number>() };
   let at = 1;
   for (const e of blows(by)) (told[at] = [e, { type: 'hit', amount: 12, ...FOE }]), (at += 30);
   if (by === 'seal') (told[at] = [{ type: 'cast', by, skill: 'inscribe', amount: 1, ...HOME, to: FOE, ...seal }]), (at += 40);
@@ -46,13 +47,17 @@ function all(by: Calling, more: Partial<Effect> = {}, layers = true) {
   }
   return found;
 }
-function look(scene: Scene, found: { arcs: Set<number>; glints: Set<number>; walls: Set<number>; rings: number }) {
+function look(scene: Scene, found: { arcs: Set<number>; glints: Set<number>; walls: Set<number>; rings: number; lit: Set<number> }) {
   const rows = (name: string, key: string, pick: 'getX' | 'getW', then: (n: number, geometry: Mesh['geometry'], i: number) => void) => {
     const { geometry, visible } = scene.children.find((o) => o.name === 'vfx.' + name) as Mesh,
       values = geometry.getAttribute(key) as InterleavedBufferAttribute;
     for (let i = 0, many = visible ? (geometry as unknown as { instanceCount: number }).instanceCount : 0; i < many; i++) then(values[pick](i), geometry, i);
   };
-  rows('arcs', 'aHand', 'getX', (n) => found.arcs.add(n));
+  rows('arcs', 'aHand', 'getX', (n, geometry, i) => {
+    found.arcs.add(n);
+    // Whatever is as dark as ink gives no light, in whichever hand it is drawn.
+    if (new Color().fromBufferAttribute(geometry.getAttribute('aTint') as InterleavedBufferAttribute, i).r > INK.r + 1e-4) found.lit.add(n);
+  });
   rows('glints', 'aTo', 'getW', (n) => found.glints.add(n));
   rows('walls', 'aShape', 'getW', (n) => found.walls.add(n));
   // Closed rings of light on the ground: thin, and with power. A stroke of ink is neither.
@@ -64,18 +69,19 @@ const RING_OF_LIGHT = 2,
 const has = (all: Set<number>, ...any: number[]) => any.some((kind) => all.has(kind));
 
 describe('what each calling draws with', () => {
-  it('is threads for a sword, and never a ring in the air', () => {
-    const { arcs, glints, walls } = all('sword');
-    expect(arcs).toContain(HAND.threads);
-    expect(arcs).not.toContain(HAND.dry);
+  it('is threads for a sword, over strokes of a dry brush that are ink and give no light, and never a ring in the air', () => {
+    const { arcs, glints, lit, walls } = all('sword');
+    expect(lit).toContain(HAND.threads);
+    expect(arcs).toContain(HAND.dry);
+    expect(lit).not.toContain(HAND.dry);
     expect(has(glints, BUNDLES.sheaf)).toBe(true);
     expect(has(glints, BUNDLES.burst)).toBe(true);
     expect(has(glints, BUNDLES.dry, BUNDLES.bloom)).toBe(false);
     expect(has(walls, RINGS.dial, RINGS.curtain, RINGS.dust)).toBe(false);
   });
   it('is a dry brush and dust for a fist, and never a ring', () => {
-    const { arcs, glints, rings, walls } = all('fist');
-    expect(arcs).toContain(HAND.dry);
+    const { arcs, glints, lit, rings, walls } = all('fist');
+    expect(lit).toContain(HAND.dry);
     expect(arcs).not.toContain(HAND.threads);
     expect(has(glints, BUNDLES.dry)).toBe(true);
     expect(has(glints, BUNDLES.bloom)).toBe(true);

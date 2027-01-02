@@ -4,6 +4,9 @@ import { PerspectiveCamera, Scene, Vector3 } from 'three';
 import { it, vi } from 'vitest';
 import { createNumbers } from '../../../src/render/vfx/numbers';
 
+// A number over a struck foe stands half a metre higher on the web, clear of the ink; the desktop keeps the height it had (`render_source.py`).
+const RAISED = .5;
+
 // Same 11 measurements for both paths. The actual atlas is made offline by digits.mjs.
 const { advance } = vi.hoisted(() => ({
   advance: Float32Array.from([.5986875, .3858124, .567, .581625, .610875, .58325, .5970625, .510125, .575125, .5970625, .52]),
@@ -44,7 +47,7 @@ it('matches damage numbers, outlines, joins, re-strikes and pool reuse across a 
         const hurt = e.type === 'playerHit';
         const at = hurt ? hat : e;
         const cold = !hurt && ['myriad', 'slash'].includes(e.source);
-        rows.push([hurt ? -1 : e.enemyId, e.damage, +!!e.crit, +!!e.strong, +cold, at.x, at.y, at.z, .7 * e.dirX].join(' '));
+        rows.push([hurt ? -1 : e.enemyId, e.damage, +!!e.crit, +!!e.strong, +cold, at.x, at.y + (hurt ? 0 : RAISED), at.z, .7 * e.dirX].join(' '));
       }
       numbers.update();
       const { array, stride } = geometry.attributes.aPlace.data;

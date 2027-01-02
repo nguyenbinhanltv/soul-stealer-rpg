@@ -10,17 +10,18 @@ import { WHEEL } from '../game/config';
 import { array } from '../world/callings';
 import { chain, isChain, notchesOf, out, quake, stages as fists } from '../world/crafts/fist';
 import { grand, stages as seals } from '../world/crafts/seal';
-import { myriad, stages as swords, wheel } from '../world/crafts/sword';
+import { moon, myriad, stages as swords, wheel } from '../world/crafts/sword';
 import type { Effect } from '../world/protocol';
 import { distance, offset, toward, type Point } from '../world/shore';
 import { GOLD } from './palette';
+import { HAND } from './vfx/hands';
 import { COLORS, INK } from './vfx/shading';
 import type { Stamp } from './vfx/stamps';
 import { AIR, CHEST, DUST, MIST } from './worldFists';
 import { CarvedHand } from './worldArrays';
 import { HeavyFists } from './worldHeavy';
 import { inkFor } from './worldInk';
-import { blots, boulders, chips, clouds, frames, FULL, GREY, HAZE, Layers, LOOKS, motes, plumes, slabs, slivers, STONE, stones, TAU } from './worldLayers';
+import { blots, boulders, chips, clouds, frames, FULL, GREY, HAZE, INKED, Layers, LOOKS, motes, plumes, slabs, slivers, STONE, stones, TAU } from './worldLayers';
 import { JADE } from './worldSeals';
 
 /** What he does, and not what comes of it. */
@@ -141,13 +142,19 @@ export class WorldDepths extends Layers {
     this.kit.splinters.burst(slivers, this.few(5), hit.x, 0.9, hit.z, x, 0.35, z, by === 'fist' ? STONE : INK, 1);
   }
 
-  /** One of the many small ones of a skill that goes on for a while: a scratch across him, and never a flash. */
+  /** One of the many small ones of a skill that goes on for a while: a scratch on ink across him, and never a flash. Says whether there is one. */
   grazes(hit: Point, now: number) {
     const { look, middle } = this,
       way = middle ? toward(middle, hit) + 1.2 : 0;
     this.known.field.lit?.(hit, look.light);
-    if (middle) this.burn(hit, way, look, { at: now, whole: false, size: 0.5, long: 0.45 });
+    if (middle) {
+      // Both are on him before the picture stands still.
+      if (!this.kit.plain) this.streak('brushed', now - frames(4), 0.42, offset(hit, way, -1.05), 1.35, offset(hit, way, 1.2), 0.6, 0.24, INK, 0, 0.94).pull = -0.3;
+      // It lasts until the next one comes, so whoever is in the wheel always bears one.
+      this.burn(hit, way, look, { at: now - frames(3), whole: false, size: 1.5, long: 0.68, holds: 6 });
+    }
     this.kit.sparks.burst(chips, this.few(4), hit.x, 1, hit.z, Math.sin(way), 0.2, Math.cos(way), look.light, 0.9);
+    return !!middle;
   }
 
   private vein(at: number, p: Point, way: number, size: number, life: number, hand: 1 | -1 = 1) {
@@ -169,7 +176,7 @@ export class WorldDepths extends Layers {
         from = offset(e, a, 0.9),
         [x, z] = [Math.sin(a), Math.cos(a)];
       this.furrow(now + frames(1), 2, from, offset(e, a, reach * (i % 2 ? 0.86 : 1.02)), 0.11, INK, 0.6);
-      sparks.burst(clouds, this.few(5 * strong), from.x, 0.25, from.z, x, 0.12, z, HAZE, 1);
+      sparks.burst(clouds, this.few(2 * strong), from.x, 0.25, from.z, x, 0.12, z, HAZE, 0.8);
       splinters.burst(stones, this.few(3 * strong), from.x, 0.15, from.z, x, 0.5, z, STONE, 1);
     }
   }
@@ -191,7 +198,7 @@ export class WorldDepths extends Layers {
   private gale(from: Point, face: number, reach: number, half: number, many: number, now: number) {
     for (let i = 0; i < many; i++) {
       const a = face + half * 0.85 * ((2 * i) / (many - 1) - 1);
-      this.sheaf('dry', now + frames(i % 2), 0.55, from, CHEST - 0.05, offset(from, a, reach), 0.55 + 0.5 * (i % 2), 0.62, MIST, 1, -0.9);
+      this.sheaf('dry', now + frames(i % 2), 0.55, from, CHEST - 0.05, offset(from, a, reach), 0.55 + 0.5 * (i % 2), 0.46, MIST, 1, -0.9);
     }
   }
   private around(p: Point, far: number, places: number, recipe: typeof clouds, many: number, late = 0) {
@@ -251,7 +258,7 @@ export class WorldDepths extends Layers {
       const notches = notchesOf(distance(e, e.to ?? e)),
         palms = offset(e, face, 0.95);
       this.burn(palms, face, LOOKS.fist, { at: now, size: 1 + 0.2 * notches, holds: notches, long: 0, heart: CHEST });
-      this.gale(palms, face, out.reach[notches] - 0.95, out.half[notches], 3 + notches, now);
+      this.gale(palms, face, out.reach[notches] - 0.95, out.half[notches], 2, now);
       this.fan(e, face, out.reach[notches], out.half[notches], 1 + 0.35 * notches, now);
       return;
     }
@@ -311,15 +318,16 @@ export class WorldDepths extends Layers {
     if (skill === 'chain_push') {
       this.known.field.gives?.('dent', offset(e, face, 1.4), e, 1, 0.04);
       this.burn(offset(e, face, 1), face, LOOKS.fist, { at: now, size: 1.75, holds: 4, long: 0, heart: CHEST });
-      this.gale(offset(e, face, 0.7), face, chain.push.reach - 0.7, chain.push.half, 5, now);
+      this.gale(offset(e, face, 0.7), face, chain.push.reach - 0.7, chain.push.half, 2, now);
       this.fan(e, face, chain.push.reach, chain.push.half, 2, now);
-      // The mountain moves after the wind has gone: a wall of dust from one side to the other, which stands up where the push ends.
+      // The mountain is of ink, and what it drives before it is low dust that is gone with it. Any larger it would be cut off straight by
+      // the ground, and brighter than the blow.
       for (let i = 0; i < 7; i++) {
         const a = face + chain.push.half * 0.95 * (i / 3 - 1),
           p = offset(e, a, chain.push.reach * 0.5),
           foot = offset(e, a, chain.push.reach * 0.92),
           [dx, dz] = [Math.sin(a), Math.cos(a)];
-        sparks.burst({ ...clouds, size: [0.34, 0.8], speed: [5, 9], lift: [0.2, 1.5], life: [0.55, 1.1], drag: 3 }, this.few(8), p.x, 0.35, p.z, dx, 0.1, dz, HAZE, 1, frames(4));
+        sparks.burst({ ...clouds, size: [0.16, 0.36], speed: [5, 9], lift: [0.2, 1.2], life: [0.35, 0.65], drag: 3 }, this.few(5), p.x, 0.4, p.z, dx, 0.1, dz, HAZE, 0.8, frames(2));
         if (i % 3 !== 1) this.heave(foot, a, 1.1, frames(5 + i));
       }
     } else if (skill === 'chain_thrust') {
@@ -427,15 +435,14 @@ export class WorldDepths extends Layers {
       // All that hung over it comes down at once, and a ring runs through the air itself, out of the array and over everybody.
       this.known.field.gives?.('ring', e, e, 1, 0);
       this.burn(e, 0, LOOKS.seal, { at: now + frames(2), size: 1.2, holds: 1, long: 0, heart: 0.35 });
-      // The wall of the array: strokes that climb where its rim is, and higher ones inside, a little later.
-      this.curtain(now + frames(2), 0.85, e, [grand.radius, grand.radius], 4.6, 5, MOSS, 1.1);
-      this.curtain(now + frames(7), 0.8, e, [array.radius, array.radius * 1.04], 6.2, 4, MOSS, 0.75);
-      Object.assign(this.mark('ring', now, 0.9, e, grand.radius + 0.4, INK, 0, 0.95), { from: 0.12, line: 0.2 });
-      // A second ring of strokes stands up inside the first, one after the other, and higher.
+      // The wall of the array: low strokes that climb where its rim is.
+      this.curtain(now - INKED, 0.7, e, [grand.radius, grand.radius], 2.4, 5, MOSS, 0.6);
+      Object.assign(this.mark('ring', now - INKED, 0.9, e, grand.radius + 0.4, INK, 0, 0.95), { from: 0.12, line: 0.2 });
+      // A second ring of strokes stands up inside the first, one after the other, and falls in towards the middle.
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * TAU + 0.26,
           foot = offset(e, a, grand.radius * 0.78);
-        this.streak('brushed', now + frames(2 + i * 0.7), 0.46, foot, 0, offset(foot, a, 0.35), i % 2 ? 3.2 : 2.3, 0.24, i % 2 ? tint : MOSS, 0.9, 0.95);
+        this.streak('brushed', now - INKED + frames(i * 0.5), 0.5, foot, 0, offset(foot, a, -0.7), i % 2 ? 2.1 : 1.5, 0.3, i % 2 ? tint : MOSS, 0.5, 1);
         if (i % 2) this.vein(now + frames(3), offset(e, a, 1), a, 2.3, 2, i % 4 === 1 ? 1 : -1);
       }
       this.pool(now, e, 4.2, 2.2);
@@ -525,6 +532,14 @@ export class WorldDepths extends Layers {
       }
       return;
     }
+    if (skill === 'moon' && stage === swords.moon.shuts) {
+      // The moon falls to the ground: its rim is one turn of a broad brush, and what was in it a splash under whoever stood there.
+      const rim = this.arc(now - INKED, 0.09, 1.1, e, 0.06, face + 2.4, INK, 1);
+      Object.assign(rim, { hand: HAND.dry, from: 0, to: TAU * 0.96, reach: moon.shut * 1.25, width: 0.8, thick: 0.04 });
+      Object.assign(this.print('blot', now - INKED, frames(56), e, 0.05, moon.shut * 2.5, face, soul, { flat: true }), { starts: 0.5, grows: 0.08, cover: 0.97, seams: 0.55, cools: 5, wears: 0.45, near: 0.25 });
+      this.spatter(e, moon.shut * 0.9, 8);
+      return;
+    }
     if (skill === 'wheel' && stage === swords.wheel.flies) {
       // What went round flies off straight ahead, wherever each thread is just then.
       const many = this.kit.plain ? 5 : 10;
@@ -543,18 +558,25 @@ export class WorldDepths extends Layers {
       this.around(e, WHEEL.reach * 0.6, 10, clouds, 3, frames(5));
       return;
     }
+    if (skill === 'myriad' && stage === swords.myriad.begins) {
+      // He writes one turn round himself, and out of that the swords rise.
+      Object.assign(this.print('swirl', now - INKED, frames(100), e, 0.05, 6.2, face, soul, { flat: true }), { starts: 0.5, grows: 0.2, cover: 1, seams: 0.9, cools: 1.5, wears: 0.4, near: 0.9 });
+      return;
+    }
     if (skill !== 'myriad' || stage !== swords.myriad.falls) return;
     // It is the dark before it and the ground after it that make it great, not the light: this is thin, and soon gone.
     this.known.field.gives?.('slit', to, to, 0.8, 0.07);
     this.burn(to, 0, LOOKS.sword, { at: now, size: 1.5, holds: 3, long: 0, heart: 0.5 });
-    this.star(now, 0.2, to, 1, 2.2, soul, 0.9, 0);
+    this.star(now - frames(1), 0.13, to, 1, 2.2, soul, 0.9, 0);
+    // A splash as wide as the blow, and the cracks in it. Both are there when the picture stands still, and the sword stands in them.
+    Object.assign(this.print('blot', now - INKED, frames(110), to, 0.045, myriad.radius * 2.5, face, soul, { flat: true }), { starts: 0.55, grows: 0.08, cover: 0.97, seams: 1.1, cools: 1.8, wears: 0.4, near: 0.75 });
     // One pillar as thin as a blade, and one level line from edge to edge. Then nothing for a moment, and the ground comes after.
     const eye = this.eye(to) + Math.PI / 2;
-    this.sheaf('sheaf', now, 0.7, to, 0, to, 12, 0.5, soul, 1.15, 0.72, 0.4);
-    this.streak('cut', now, 0.4, to, 12, to, 0, 0.1, soul, 2.2).pull = 0.4;
+    this.sheaf('sheaf', now - frames(3), 0.34, to, 0, to, 12, 0.5, soul, 1.15, 0.72, 0.4);
+    this.streak('cut', now - frames(3), 0.17, to, 12, to, 0, 0.1, soul, 2.2).pull = 0.4;
     this.streak('cut', now + frames(2), 0.24, offset(to, eye, -10), 1.3, offset(to, eye, 10), 1.3, 0.035, soul, 2);
-    this.burst(now + frames(2), 0.75, to, 1.1, 3.6, soul, 0.75);
-    this.crack(now, 3, to, myriad.radius * 1.25, 0.18);
+    this.burst(now - frames(2), 0.22, to, 1.1, 3.6, soul, 0.75);
+    this.crack(now - INKED, 3, to, myriad.radius * 1.25, 0.18);
     // What the ten thousand have come down as goes up again as splinters of steel, stands in the air, and falls.
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * TAU + 0.13,

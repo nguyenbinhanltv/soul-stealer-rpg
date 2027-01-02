@@ -6,6 +6,7 @@
 // Ảnh cũ và mới cùng tên: <loại-cảnh>.<hạt>.png. Mỗi giám khảo chỉ được đưa thư mục gkN của mình, và ghi phieu.txt vào đó:
 //   01 | A, B hoặc same | low hoặc high | lỗi ở A, B, both hoặc none | lý do
 // Khóa nằm ở <ra>.khoa.json, ngoài các thư mục của giám khảo. Không đưa đường dẫn đó cho họ.
+import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { randomInt } from 'node:crypto';
 import { extname, join, resolve } from 'node:path';
@@ -26,6 +27,19 @@ const shuffled = (all) => {
   return out;
 };
 
+/** The pictures in which nothing has changed: no point of them is off by more than the noise of two runs. There is nothing to choose between. */
+function unchanged(old, fresh, names) {
+  const look = `import sys, os
+from PIL import Image, ImageChops
+a, b, *names = sys.argv[1:]
+for n in names:
+    d = ImageChops.difference(Image.open(os.path.join(a, n)).convert('L'), Image.open(os.path.join(b, n)).convert('L')).histogram()
+    if not sum(d[13:]): print(n)`;
+  const { status, stdout, stderr } = spawnSync('python', ['-c', look, old, fresh, ...names], { encoding: 'utf8' });
+  if (status) throw new Error(`Không so được ảnh, cần Python với Pillow: ${stderr}`);
+  return stdout.split(/\r?\n/).filter(Boolean);
+}
+
 if (what === 'chia') {
   const old = resolve(arg('cu'));
   const fresh = resolve(arg('moi'));
@@ -34,9 +48,12 @@ if (what === 'chia') {
   if (!(judges >= 3)) throw new Error('Cần ít nhất 3 giám khảo');
   if (existsSync(out)) throw new Error(`${out} đã có, hãy chọn thư mục mới`);
   const pictures = (dir) => readdirSync(dir).filter((name) => /\.(png|jpe?g|webp)$/i.test(name)).sort();
-  const names = pictures(old);
-  const lost = [...names.filter((n) => !pictures(fresh).includes(n)), ...pictures(fresh).filter((n) => !names.includes(n))];
+  const all = pictures(old);
+  const lost = [...all.filter((n) => !pictures(fresh).includes(n)), ...pictures(fresh).filter((n) => !all.includes(n))];
   if (lost.length) throw new Error(`Không đủ cặp: ${lost.join(', ')}`);
+  const still = unchanged(old, fresh, all);
+  const names = all.filter((n) => !still.includes(n));
+  if (still.length) console.log(`Không đổi, không vào phiếu: ${still.join(', ')}`);
   if (names.length < 6) throw new Error(`Chỉ có ${names.length} cặp; nên có khoảng 10`);
   const twin = names[randomInt(names.length)];
   // Half of the pairs have the new picture on side A, so that a judge who always takes one side gives himself away.

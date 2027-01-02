@@ -180,6 +180,8 @@ export function createImpacts(kit: Kit): SceneSystem {
     if (e.crit) critical(e);
   };
 
+  /** When somebody last fell in a light of his own. */
+  let lamp = -1;
   const kill = (e: Event<'kill'>) => {
     if (isBoss(e)) return;
     const size = Math.sqrt(ENEMIES[e.kind].radius / ENEMIES.husk.radius) * (e.trait ? 1.25 : 1);
@@ -195,7 +197,9 @@ export function createImpacts(kit: Kit): SceneSystem {
     ring.power = 0.55;
     ring.cover = 0.25;
     debris.burst(5, e.x, e.z, 0.6, 3.6);
-    if (e.trait) env.flash(e.x, e.y, e.z, COLORS.soul, 1.4, 0.35, 4.5);
+    // One lamp is enough for all who fall in the same moment.
+    if (e.trait && lamp !== clock.now) env.flash(e.x, e.y, e.z, COLORS.soul, 1.4, 0.35, 4.5);
+    if (e.trait) lamp = clock.now;
   };
 
   /** The same particle all the way round a circle, each flying outwards. */

@@ -123,7 +123,7 @@ export function createNumbers(kit: Kit): SceneSystem {
   };
 
   const hit = (e: Extract<GameEvent, { type: 'hit' }>) => {
-    show(e.enemyId, e.damage, e.crit, e.strong, e.x, e.y + 0.45, e.z, e.dirX < 0 ? -1 : 1, e.warded ? WARD_FACE : HANDS.has(e.source) ? FACE : BLADE_FACE);
+    show(e.enemyId, e.damage, e.crit, e.strong, e.x, e.y + 0.95, e.z, e.dirX < 0 ? -1 : 1, e.warded ? WARD_FACE : HANDS.has(e.source) ? FACE : BLADE_FACE);
   };
 
   return {

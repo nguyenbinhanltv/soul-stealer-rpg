@@ -69,3 +69,7 @@ Mỗi dòng: ngày, vòng, điều đã thử, số phiếu, ảnh.
 - 2/1/2027, vòng 2: bóng mực nhiều cánh to phía sau thì giống lá cây. Mực phải có hướng và đuôi tẽ.
 - 2/1/2027, vòng 4: **người bị đánh không bao giờ được thành mảng trắng**; viền sáng và một vết chém đọc tốt hơn. 6–0 ở Kiếm Luân, cả ba chắc chắn.
 - 2/1/2027, vòng 4: đòn lặp lại y hệt thì đọc như một đòn; đổi phía hoặc đổi dấu là đủ để thành đòn mới. 16–0–2.
+- 2/1/2027, vòng 16 và 18: **Kiếm Sĩ dùng cọ khô chỉ cho mực**; ánh sáng của lớp này chỉ là sợi. Một nét bút rộng dưới lưỡi chém: 39–0. `tests/world/hands.test.ts` giữ luật này.
+- 2/1/2027, vòng 17 và 20: trên đá Võ Đài và cỏ tối, **mực chỉ đọc được khi mép nét sáng lên lúc còn mới** rồi nguội (`seams` khoảng 1,6, `cools` khoảng 2,4). Cùng cảnh: 1–2 khi không có, 3–0 khi có.
+- 2/1/2027, vòng 17: thắng vòng liền trước chưa chắc thắng trang thật. Kiếm Luân 9–0 ở vòng 14 rồi thua trang thật 0–3, vì vết trúng quá mảnh.
+- 2/1/2027, vòng 20: **bớt ánh sáng thì mực phải gánh**. Bỏ năm tia sét mà không thêm mực thì nhìn yếu hẳn; thêm nét rộng và vết tóe thì 18–0.

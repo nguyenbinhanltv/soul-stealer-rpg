@@ -5,7 +5,7 @@ import { LiveBatch } from './batch';
 import { inkGlsl, marksGlsl, type Brush, type BrushMark } from './brush';
 import { effectMaterial, ORDER } from './shading';
 
-const SHOWN = ['head', 'star', 'blot', 'spray', 'vein', 'plume', 'curl', 'quill', 'crown', 'swirl', 'turtle', 'bird', 'wing'] as const satisfies readonly BrushMark[];
+const SHOWN = ['head', 'star', 'blot', 'spray', 'vein', 'plume', 'curl', 'quill', 'crown', 'swirl', 'turtle', 'bird', 'wing', 'torn'] as const satisfies readonly BrushMark[];
 export type Shown = (typeof SHOWN)[number];
 /** Enough for three swords that go through five enemies each, and for what the others leave. */
 const MOST = 240;

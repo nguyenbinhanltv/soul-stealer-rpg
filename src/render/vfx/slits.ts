@@ -55,6 +55,28 @@ void main() {
     paint((uTint * 0.9 + hot * line * 0.8) * line * power, line * 0.4 * power);
     return;
   }
+#ifdef DEEP
+  // Three strokes of the brush: a small sword that hangs point down over the head, off the body. The light in it runs out from the guard to the point.
+  float fine = fwidth(vAt.y) * 1.2;
+  // For one out of reach it is dimmer, but never dark.
+  float shown = power * (1.0 + 0.7 * (1.0 - smoothstep(0.45, 1.0, power)));
+  float down = (0.36 - vAt.y) / 1.32;
+  float hair = spread(texture2D(uNoise, vec2(vAt.x * 1.9 + vState.w, vAt.y * 0.13 + vState.w * 3.0)).r) - 0.5;
+  float blade = 0.15 * smoothstep(-0.04, 0.05, down) * pow(max(1.0 - down, 0.0), 0.5) - abs(vAt.x - 0.03 * sin(down * 3.4)) + hair * 0.04;
+  if (down < -0.04 || down > 1.0) blade = -1.0;
+  float along = (vAt.x + 0.03) / 0.46;
+  float guard = 0.085 * sqrt(max(1.0 - along * along, 0.0)) * (1.0 - 0.35 * along) - abs(vAt.y - 0.44 - 0.14 * vAt.x - 0.3 * vAt.x * vAt.x) + hair * 0.03;
+  float up = (vAt.y - 0.46) / 0.48;
+  float hilt = 0.062 * sqrt(saturate(1.0 - up)) - abs(vAt.x + 0.02) + hair * 0.03;
+  if (abs(along) > 1.0) guard = -1.0;
+  if (up < 0.0 || up > 1.0) hilt = -1.0;
+  float ink = smoothstep(-0.045 - fine, -0.045 + fine, max(blade, max(guard, hilt)));
+  float full = 1.0 - smoothstep(left - 0.03, left + 0.03, 1.0 - down);
+  float lively = 0.88 + 0.12 * sin(vState.z * 21.0 + vState.w * 6.0);
+  float core = smoothstep(0.02, 0.02 + fine * 2.0, blade) * (0.5 + 0.5 * smoothstep(-0.25, 0.15, hair + down - 0.2));
+  float line = smoothstep(0.03, 0.03 + fine * 2.0, guard);
+  paint((mix(uTint * 1.3, hot * 2.0, smoothstep(0.1, 0.7, down)) * core * full * lively + uTint * (line * 0.8 + core * 0.06)) * shown, ink * 0.94 * saturate(power * 2.2));
+#else
   float s = sin(${TILT.toFixed(3)});
   float k = cos(${TILT.toFixed(3)});
   vec2 p = vec2(vAt.x * k - vAt.y * s, vAt.x * s + vAt.y * k);
@@ -66,21 +88,15 @@ void main() {
   float w = (0.03 + 0.075 * left) * x + 0.002;
   float slit = x * exp(-p.y * p.y / (w * w));
   float sheath = x * exp(-p.y * p.y / (w * w * 7.0));
-#ifdef DEEP
-  // Two threads along it, for no ring is a sword's. They burn down towards the middle, and what has burnt can still be told.
-  float rail = 1.0 - smoothstep(0.009, 0.009 + px * 1.5, abs(abs(p.y) - 0.21));
-  float ends = 1.0 - smoothstep(0.7, 0.86, abs(p.x));
-  float ring = rail * ends * mix(0.05, 1.0, 1.0 - smoothstep(0.86 * left - 0.05, 0.86 * left, abs(p.x)));
-#else
   // The ring round it burns down like a fuse, from both ends of the slit at once.
   float a = abs(atan(p.y, p.x)) / 3.14159;
   float quarter = 1.0 - abs(a * 2.0 - 1.0);
   float lit = smoothstep(1.0 - left - 0.04, 1.0 - left + 0.02, quarter);
   float ring = (1.0 - smoothstep(0.018, 0.018 + px * 1.5, abs(l - 0.66))) * lit;
-#endif
   float beat = 0.88 + 0.12 * sin(vState.z * 21.0 + vState.w * 6.0);
   vec3 light = hot * (slit * 2.6 * beat + ring * 0.8) + uTint * (sheath * 0.8 + ring * 0.9);
   paint(light * power, saturate(slit * 0.8 + sheath * 0.35 + ring * 0.6) * saturate(power));
+#endif
 }
 `;
 

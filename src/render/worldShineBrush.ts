@@ -12,7 +12,7 @@ import type { Effect } from '../world/protocol';
 import { distance, offset, toward, type Point } from '../world/shore';
 import { rand, smooth } from './vfx/math';
 import { SYSTEMS } from './worldGlow';
-import { chips, frames, motes, TAU, WHITE } from './worldLayers';
+import { chips, frames, INKED, motes, TAU, WHITE } from './worldLayers';
 import { ShineFists } from './worldShineFists';
 
 /** Seconds between two beats of a circle, and how long it is remembered without one. */
@@ -384,16 +384,17 @@ export class ShineBrush extends ShineFists {
       { tint } = g,
       { radius } = grand,
       power = 0.4 + 0.6 * this.light.flash;
-    this.white(now, g, 1.1, 1.35);
-    this.pillar(now, 9, g, 8.5, 0.45, WHITE, 1.7);
-    this.pillar(now + frames(1), 26, g, 7.6, 1.25, tint, 1.4);
+    // A thin white core for a moment. What stays is ink, and each system writes its own on the ground: a turn of wind, forks, or a star.
+    this.white(now, g, 1.1, 0.45);
+    this.pillar(now, 5, g, 5.4, 0.2, WHITE, 1.4);
+    this.pillar(now, 11, g, 4.6, 0.5, tint, 1);
+    this.carves(g, radius, now - INKED);
     // Short, and not far past its own rim: what is announced beside it has to be seen.
-    this.lights(g, 1.6, tint, 3.6, frames(18), radius + 2.5);
-    this.cracked(now, 1.5, g, radius * 0.95, tint, 1.5);
-    this.curtain(now, frames(18), g, [radius, radius * 1.03], 1.7, 6, tint, 1);
+    this.lights(g, 1.6, tint, 2, frames(10), radius + 1.5);
+    this.curtain(now, frames(12), g, [radius, radius * 1.03], 0.9, 6, tint, 0.9);
     let i = 0;
     for (const { way: _, ...foot } of this.feet(g)) {
-      if (!plain || i % 2 === 0) this.pillar(now + frames(i % 4), 22, foot, 3.1 + 0.7 * ((i * 0.618) % 1), 0.4, SYSTEMS[g.families[i % g.families.length]], 1.25);
+      if (!plain || i % 2 === 0) this.pillar(now + frames(i % 4), 12, foot, 1.5 + 0.5 * ((i * 0.618) % 1), 0.24, SYSTEMS[g.families[i % g.families.length]], 1.1);
       i++;
     }
     for (const family of g.families) {
@@ -404,18 +405,46 @@ export class ShineBrush extends ShineFists {
         this.funnel(now, 0.68, g, radius * 0.38, 5.8, 0.9, own, 0.9, 3);
         this.hoop(now, frames(18), g, 0.4, 0, radius, 1.2 * power, own, true, 0.4, 0.12);
       } else if (family === 'pierce') {
-        const many = plain ? 4 : 8;
-        for (let n = 0; n < many; n++) {
-          const at = offset(g, g.face + (n / many) * TAU + 0.2, radius * (n % 2 ? 0.52 : 0.84));
-          this.strikes(now + frames(1 + (n % 4)), at, rand(4.6, 6.2), 0.75, own, 1.65, 17);
-        }
+        // One comes down at the end of every second stroke of ink, and is gone before whoever stands there has to move.
+        for (let n = 0; n < ARMS[plain ? 'plain' : 'rich']; n += 2) this.forked(now - frames(3 - (n % 3)), 11, this.stroke(g, radius, n)[2], 0.02, offset(this.stroke(g, radius, n)[2], g.face + n, 0.5), rand(4.6, 5.8), 0.75, own, 1.65);
       } else
         for (let n = 0; n < (plain ? 5 : 9); n++) {
           const foot = offset(g, n * 2.4, radius * (0.24 + 0.62 * ((n * 0.618) % 1)));
           rings?.jump(foot, n, rand(1.1, 1.8), frames(n % 4), now, own, rand(0.45, 0.72));
-          this.pillar(now + frames(n % 4), 20, foot, rand(2.4, 3.8), 0.42, own, 1.1);
+          this.pillar(now + frames(n % 4), 10, foot, rand(1.2, 1.9), 0.14, own, 1);
         }
     }
+  }
+  /** Ink on the ground, by the system that began it. */
+  private carves(g: Great, radius: number, at: number) {
+    const [family] = g.families,
+      look = { starts: 0.5, grows: 0.12, cover: 1, seams: 0.7, cools: 4, wears: 0.45, near: 0.25 },
+      // On dark stone ink is hard to see, so its edges glow while it is fresh, and a splash in the middle says where the star came down.
+      fresh = { seams: 1.6, cools: 2.4 },
+      splash = (size: number) => Object.assign(this.print('blot', at + frames(2), frames(50), g, 0.06, size, g.face, g.tint, { flat: true }), look, fresh);
+    if (family === 'slash') {
+      Object.assign(this.print('swirl', at, frames(78), g, 0.05, radius * 2.08, g.face, g.tint, { flat: true }), look, fresh);
+      splash(3.6);
+    } else if (family === 'crush') Object.assign(this.print('star', at, frames(78), g, 0.05, radius * 2.5, g.face, g.tint, { flat: true }), look);
+    else {
+      // Lightning that has struck the ground: a dry stroke out from the middle, and from where it ends another that breaks away to the side.
+      // Each is laid down twice, one half on the other, or it would be as thin as a crack.
+      splash(5);
+      for (let i = 0; i < ARMS[this.kit.plain ? 'plain' : 'rich']; i++) {
+        const bends = this.stroke(g, radius, i);
+        for (const n of [0, 1])
+          for (const hand of [1, -1] as const) {
+            const along = toward(bends[n], bends[n + 1]);
+            Object.assign(this.print('torn', at + frames(n), frames(78), offset(bends[n], along + Math.PI / 2, 0.1 * hand), 0.05, distance(bends[n], bends[n + 1]) * (n ? 1.5 : 1.3), along, g.tint, { flat: true, root: 0.04, hand }), look, fresh, { near: 0.7 });
+          }
+      }
+    }
+  }
+  /** Where one of its strokes begins, breaks, and ends. */
+  private stroke(g: Great, radius: number, i: number) {
+    const way = g.face + (i / ARMS[this.kit.plain ? 'plain' : 'rich']) * TAU,
+      side = i % 2 ? 1 : -1;
+    return [offset(g, way, 0.3), offset(g, way + 0.24 * side, radius * 0.52), offset(g, way - 0.14 * side, radius * (i % 2 ? 0.86 : 0.78))];
   }
   /** Somebody stands where it strikes. */
   seized(p: Point, family: Family | undefined, now: number) {
@@ -454,3 +483,5 @@ export class ShineBrush extends ShineFists {
 /** Lôi Trận has five posts, Thạch Trận five pillars. */
 const POSTS = 5;
 const PILLARS = 5;
+/** So many strokes does the lightning of the great circle leave on the ground. */
+const ARMS = { plain: 4, rich: 6 } as const;

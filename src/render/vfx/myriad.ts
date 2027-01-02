@@ -67,9 +67,9 @@ export function createMyriad(kit: Kit): SceneSystem {
       crown(walls, clock.now, x, z, 1.4, 1.5, 0.6, 0);
       crown(walls, clock.now, x, z, 4.6, 1.1, 0.8, 0.05);
     }
-    const star = glints.add('star', clock.now, 0.45, x, 2.75, z, 2.6);
+    const star = glints.add('star', clock.now, deep ? 0.16 : 0.45, x, 2.75, z, deep ? 1 : 2.6);
     star.tint.copy(COLORS.soul);
-    star.power = 1.5;
+    star.power = deep ? 1 : 1.5;
     star.pull = 1;
     env.flash(x, 3.5, z, COLORS.soul, 2.2, 1.6, 10);
   };

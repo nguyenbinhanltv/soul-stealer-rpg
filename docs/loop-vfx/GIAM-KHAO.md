@@ -44,6 +44,7 @@ Your last message: only "done".
 node scripts/verify/vfx/bo-phieu.mjs dem --ra artifacts/vfx/vong/N/phieu
 ```
 
+- **Cặp không đổi:** cặp giống nhau từng điểm ảnh thì không có gì để chọn, nên không vào phiếu (`bo-phieu.mjs chia` tự bỏ ra và in tên); nhật ký ghi "không đổi". Vẫn luôn có một cặp giống hệt để bắt giám khảo chọn bừa.
 - **Luật thường:** giữ khi bản mới được hơn 2/3 tổng số phiếu, được đa số giám khảo, và không chế độ nào thua.
 - `--luat hoa`: chỉ cho sửa lỗi hoặc tăng tốc không nhằm đổi vẻ ngoài. Hòa là đủ.
 - Lỗi vỡ hình thấy ngay: một agent mới xem là đủ.

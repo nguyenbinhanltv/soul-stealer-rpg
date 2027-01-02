@@ -74,8 +74,10 @@ interface Craft {
   clear?(): void;
   draw?(now: number, still: boolean): void;
 }
-/** Seconds before a cut lands in which its light sets off, if that is known. */
+/** Seconds before a cut lands in which its light sets off, if that is known, and for the third, which comes from behind his shoulder and
+ * has twice as far to go before it reaches anybody. */
 const AHEAD = 3 / HZ;
+const FALLS = 6 / HZ;
 /** For whoever draws without a place where anybody stands. */
 const nobody: Field = { where: () => undefined, face: () => undefined, hands: () => undefined, foes: () => [], pair: () => [], systems: () => [], shaken() {} };
 /** Cuts, and hits, of one kind of people that are seen in one frame. */
@@ -276,12 +278,14 @@ export class WorldEffects {
           const nth = struck.get(e.cut!) ?? 0;
           struck.set(e.cut!, nth + 1);
           (e.cut!.type === 'swing' ? this.blows! : this.depths!).lands(e, e.cut!, nth, now);
-        } else if (this.depths && met(e)) this.depths.grazes(e, now);
+        }
+        // Who has a scratch of his own needs no spot of light.
+        const scratched = !deep && !!this.depths && met(e) && this.depths.grazes(e, now) && e.type === 'hit';
         const parry = e.type === 'parry',
           gone = e.type === 'death',
           hit = e.type === 'hit',
           tint = inkFor(e);
-        if (this.light.flash && !deep) {
+        if (this.light.flash && !deep && !scratched) {
           const light = kit.lights.add(
             parry && !e.by ? 'star' : 'halo',
             now,
@@ -338,7 +342,7 @@ export class WorldEffects {
       form: CutForm = e.form === 'narrow' ? 'thrust' : 'fall',
       { start, travel } = swingOf({ combo, drawn: false, form }),
       // One that is told of before it lands has nearly gone through by then. Told of late, it is on its way already.
-      delay = e.lands === undefined ? seconds * (start - lands) : e.lands - AHEAD,
+      delay = e.lands === undefined ? seconds * (start - lands) : e.lands - (combo === 2 && !e.form ? FALLS : AHEAD),
       facing = toward(e, to),
       range = reachOf(e, to),
       tint = inkFor(e),

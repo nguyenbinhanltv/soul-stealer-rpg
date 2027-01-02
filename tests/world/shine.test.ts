@@ -348,7 +348,7 @@ describe('the Q of every calling with light', () => {
     for (let i = FALLS; i < 150; i++) expect(shown[i].marks, `${i}`).toBeGreaterThan(0);
     expect(shown[200]).toMatchObject({ glints: 0 });
   });
-  it('is made of threads for a sword, and hangs there until it is shut or fades', () => {
+  it('is a stroke of ink under threads for a sword, and hangs there until it is shut or fades', () => {
     const hands = (told: Record<number, Effect[]>) => {
       const seen = vi.spyOn(Arcs.prototype, 'add');
       seen.mockClear();
@@ -357,11 +357,12 @@ describe('the Q of every calling with light', () => {
     };
     for (const shuts of [true, false]) {
       const { kinds, shown } = hands(moon(shuts));
-      expect([...kinds]).toEqual([HAND.threads]);
+      expect([...kinds].sort()).toEqual([HAND.threads, HAND.dry]);
       for (let i = 22; i < 120; i++) expect(shown[i].arcs, `${i}`).toBeGreaterThan(0);
       expect(shown[235]).toMatchObject({ arcs: 0, glints: 0 });
     }
-    expect(hands(moon(true, { hostile: true, remote: true, actor: 'you' })).kinds).not.toContain(HAND.threads);
+    const rival = hands(moon(true, { hostile: true, remote: true, actor: 'you' })).kinds;
+    for (const mine of [HAND.threads, HAND.dry]) expect(rival).not.toContain(mine);
   });
   it('is drawn as before if a rival does it', () => {
     const rival: Partial<Effect> = { remote: true, hostile: true, actor: 'you' };
