@@ -558,18 +558,25 @@ export class WorldDepths extends Layers {
       this.around(e, WHEEL.reach * 0.6, 10, clouds, 3, frames(5));
       return;
     }
+    if (skill === 'myriad' && stage === swords.myriad.begins) {
+      // He writes one turn round himself, and out of that the swords rise.
+      Object.assign(this.print('swirl', now - INKED, frames(100), e, 0.05, 6.2, face, soul, { flat: true }), { starts: 0.5, grows: 0.2, cover: 1, seams: 0.9, cools: 1.5, wears: 0.4, near: 0.9 });
+      return;
+    }
     if (skill !== 'myriad' || stage !== swords.myriad.falls) return;
     // It is the dark before it and the ground after it that make it great, not the light: this is thin, and soon gone.
     this.known.field.gives?.('slit', to, to, 0.8, 0.07);
     this.burn(to, 0, LOOKS.sword, { at: now, size: 1.5, holds: 3, long: 0, heart: 0.5 });
-    this.star(now, 0.2, to, 1, 2.2, soul, 0.9, 0);
+    this.star(now - frames(1), 0.13, to, 1, 2.2, soul, 0.9, 0);
+    // A splash as wide as the blow, and the cracks in it. Both are there when the picture stands still, and the sword stands in them.
+    Object.assign(this.print('blot', now - INKED, frames(110), to, 0.045, myriad.radius * 2.5, face, soul, { flat: true }), { starts: 0.55, grows: 0.08, cover: 0.97, seams: 1.1, cools: 1.8, wears: 0.4, near: 0.75 });
     // One pillar as thin as a blade, and one level line from edge to edge. Then nothing for a moment, and the ground comes after.
     const eye = this.eye(to) + Math.PI / 2;
-    this.sheaf('sheaf', now, 0.7, to, 0, to, 12, 0.5, soul, 1.15, 0.72, 0.4);
-    this.streak('cut', now, 0.4, to, 12, to, 0, 0.1, soul, 2.2).pull = 0.4;
+    this.sheaf('sheaf', now - frames(3), 0.34, to, 0, to, 12, 0.5, soul, 1.15, 0.72, 0.4);
+    this.streak('cut', now - frames(3), 0.17, to, 12, to, 0, 0.1, soul, 2.2).pull = 0.4;
     this.streak('cut', now + frames(2), 0.24, offset(to, eye, -10), 1.3, offset(to, eye, 10), 1.3, 0.035, soul, 2);
-    this.burst(now + frames(2), 0.75, to, 1.1, 3.6, soul, 0.75);
-    this.crack(now, 3, to, myriad.radius * 1.25, 0.18);
+    this.burst(now - frames(2), 0.22, to, 1.1, 3.6, soul, 0.75);
+    this.crack(now - INKED, 3, to, myriad.radius * 1.25, 0.18);
     // What the ten thousand have come down as goes up again as splinters of steel, stands in the air, and falls.
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * TAU + 0.13,

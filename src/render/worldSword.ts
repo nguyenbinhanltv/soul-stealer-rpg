@@ -490,9 +490,10 @@ export class WorldSword {
     if (this.threads) pillar(lights, now, at, this.hue.soul, power, plain);
     else if (!plain && share === 1) crown(walls, now, at.x, at.z, 1.4, 0.8, 0.45, 0, 0.7 * power);
     if (this.light.flash) {
-      const star = lights.add('star', now, 0.45, at.x, 2.75, at.z, 2.6);
+      // The brightest moment is when they fall, so this is no more than a spark over him.
+      const star = lights.add('star', now, this.threads ? 0.16 : 0.45, at.x, 2.75, at.z, this.threads ? 1 : 2.6);
       star.tint.copy(COLORS.soul);
-      star.power = 1.5 * power;
+      star.power = (this.threads ? 1 : 1.5) * power;
       star.pull = 1;
     }
     this.flare(at, 3.5, 2.2, 1.6, 10);
