@@ -6,7 +6,7 @@ Ba lớp Kiếm Sĩ, Võ phu, Trận sư ở ba chế độ. Bắt đầu ngày 
 
 ## Đang ở đâu
 
-Chủ game cho chạy và tự phát hành ngày 2/1/2027. Xong vòng 5 (bỏ bản mới), kế tiếp là vòng 6, Hộ Thể. Dừng giữa chừng ngày 2/1/2027 vì chạm hạn mức. Còn nợ của mốc vòng 5: so bản đầu với bản hôm nay trên `artifacts/vfx/moc-nen`, và chạy đủ mọi bài kiểm tra. PR đầu tiên sau vòng 10.
+Chủ game cho chạy và tự phát hành ngày 2/1/2027. Xong vòng 5 (bỏ bản mới), kế tiếp là vòng 6, Hộ Thể. Dừng giữa chừng ngày 2/1/2027 vì chạm hạn mức. Mọi bài kiểm tra đã chạy đủ ở `4f671bf5`: 5236 đạt, 245 bỏ qua, không bài nào hỏng. Còn nợ của mốc vòng 5: so bản đầu với bản hôm nay trên `artifacts/vfx/moc-nen`. Vòng 6 chưa sửa dòng nào. PR đầu tiên sau vòng 10.
 
 ## Thang điểm
 
