@@ -4,7 +4,7 @@
  */
 import { Color } from 'three';
 import { FANG } from '../../game/enemies/fangs';
-import type { GameEvent, SimState } from '../../game/types';
+import type { EnemyState, GameEvent, SimState } from '../../game/types';
 import type { SceneSystem } from '../contracts';
 import { createHand, type Hand } from './crafts/lines';
 import type { Kit } from './kit';
@@ -23,6 +23,9 @@ const EDGE = 0.21;
 const DRIES = { ink: 0.95, edge: 0.55 };
 /** The blade is quicker at the end than at the beginning, and the ink must not run ahead of the blow. */
 const RUNS = FANG.home * 0.6;
+
+/** The warden's blade goes round him: shares of what it reaches for the middle of the crescent, for its half width, and for its edge of bone, which lies outside where the point went. */
+const CLEAVE = { radius: 0.68, half: 0.24, edge: 0.9, thin: 0.035, begins: 0.03, runs: 0.2, dries: 1.05, glows: 0.7 } as const;
 
 /** One such stroke, `half` metres to either side, written within `runs` seconds. */
 export function passed(hand: Hand, x: number, z: number, tx: number, tz: number, half: number, runs: number): void {
@@ -73,11 +76,30 @@ export function createReaps(kit: Kit): SceneSystem {
     passed(hand, x + dx * length, z + dz * length, x + dx * TAIL.short, z + dz * TAIL.short, width * TAIL.half, TAIL.runs);
   };
 
+  /** One broad crescent over all that his blade went through. */
+  const cleave = (foe: EnemyState, { telegraphs }: Readonly<SimState>) => {
+    const warning = telegraphs.find((t) => t.ownerId === foe.id && t.shape === 'sector');
+    const facing = warning?.facing ?? foe.facing, reach = warning?.radius ?? foe.radius + 3.6, half = warning?.halfAngle ?? 1.05;
+    // His right hand leads the first cut, and the one that comes back goes the other way.
+    const way = foe.encore ? -1 : 1, round = { from: facing - way * half, to: facing + way * half, };
+    const mine = whose.own;
+    whose.own = false;
+    const ink = hand.write(STROKE.sweep, foe.x, foe.z, reach * CLEAVE.half, CLEAVE.runs, CLEAVE.dries, { ...round, swells: true, radius: reach * CLEAVE.radius, tint: COLORS.hostile, strength: 0.16, cools: 12 });
+    const edge = hand.write(STROKE.line, foe.x, foe.z, reach * CLEAVE.thin, CLEAVE.runs, CLEAVE.glows, { ...round, radius: reach * CLEAVE.edge, tint: BONE, strength: 1.5, cools: 0.6 });
+    ink.born += CLEAVE.begins;
+    edge.born += CLEAVE.begins;
+    whose.own = mine;
+  };
+
   return {
     name: 'vfx.reaps',
     onEvent(event, sim) {
       if (event.type === 'fangRecall') home(event, sim);
       else if (event.type === 'lash') tail(event);
+      else if (event.type === 'enemyAttack' && event.attack === 'cleave') {
+        const foe = sim.enemies.find(({ id }) => id === event.enemyId);
+        if (foe) cleave(foe, sim);
+      }
     },
     update() {
       hand.draw();

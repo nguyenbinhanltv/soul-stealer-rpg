@@ -125,7 +125,7 @@ From the fourth critique of 2 January 2027 (a fresh agent, 64 sheets of its own,
 2. (round 48: one joined hand, lost 1–5–3) the water ghost's mark reads as trousers and white shoes: one black hand, palm, five fingers that taper, hooked claws of bone, gone half a second after the blow. Test: three judges say "hand" or "claw marks" at `mada.8526` +0.18 s
 3. (round 49: done, 27–0–0) spider, toad and the burst end in threads, specks and red smoke: one flat splash of ink as wide as the circle with few long arms. Test: more than 3,500 dark pixels round the toad at +0.75 s; no more red 0.5 s after a burst than when the foe stands
 4. (round 50: tried twice, lost) webs are the brightest thing on a dark floor and stay for 15 s; the spider turns red to spin one, which hurts nobody. Half the threads, thicker, dimmed once they hang; bone light while she spins. Test: fewer than 1,200 pixels brighter than 120 in `covered.1793`. The gate's red mouth is the strongest red while it is the thing to attack (judges did not see its pool in round 46)
-5. the warden's cleave is a comb of orange lines along the rim: one broad black crescent through the whole sector, heavier than the rival's, and an edge of bone on his blade. Test: more than 6,000 dark pixels in the arc at +0.10 s, and judges call his blow the heavier one
+5. (round 51: done, 27–0–0) the warden's cleave is a comb of orange lines along the rim: one broad black crescent through the whole sector, heavier than the rival's, and an edge of bone on his blade. Test: more than 6,000 dark pixels in the arc at +0.10 s, and judges call his blow the heavier one
 6. smaller: the shade husk is hard to tell from a husk; the jester's blow is two crossed sticks
 
 From the third critique of 2 January 2027 (a fresh agent, 29 sheets of its own, the state after round 40), by what they change for the player:
@@ -854,6 +854,16 @@ Fourth of the fourth critique: webs are the brightest thing on a dark floor and 
 | mended (set p32, seeds from 411): as white as before, no dew | 0, 0, 18: nobody sees a difference | 6, 12, 0: "flushes red, so one sees better who is casting" |
 
 **What it teaches:** what hangs there white is liked white, and grey on stone is dirt. Number and thickness of fine threads cannot be seen from the game's camera. Her red while she spins helps to see who is at work, so red is not only for what hurts. The two votes on that part contradict each other (13 to 0, then 6 to 12), which means it is not worth a third. New in `tower-votes.mjs`: the group `webs`.
+
+### 51 · warden: one black crescent (effect)
+
+Fifth of the fourth critique. His cleave was a comb of glossy orange and brown lines in the air along the rim of the red sector, and a red furrow lay in the stone for a second after it. Now one broad crescent of ink on the floor through the whole sector, thin at both ends and fullest a little after the middle, with its back on a white edge of bone where the point of the blade went (`cleave` in `vfx/reaps.ts`; `swells` in `vfx/crafts/lines.ts` lets a stroke round a middle be a crescent). The furrow under it is narrow and dark, the red sparks along it are gone; dust, chips and water stay.
+
+Mended by looking before the vote: of one width and without a shared rim it was a puddle of shadow with a white line beside it.
+
+**Votes** (set p33, nine pairs, seeds from 431, all four seasons): **27, 0, 0**, most of them sure. "Decided and clear"; of the old one "looks harsh, and its red leftover line stays like a warning", "foreign". Worst loss: none.
+
+**Cost:** two strokes in the batch that is drawn anyway instead of two arcs.
 
 ## Check against the first state after round 49
 
