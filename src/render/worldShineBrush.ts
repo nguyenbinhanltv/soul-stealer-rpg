@@ -422,8 +422,12 @@ export class ShineBrush extends ShineFists {
   private carves(g: Great, radius: number, at: number) {
     const [family] = g.families,
       look = { starts: 0.5, grows: 0.12, cover: 1, seams: 0.7, cools: 4, wears: 0.45, near: 0.25 };
-    if (family === 'slash') Object.assign(this.print('swirl', at, frames(78), g, 0.05, radius * 2.08, g.face, g.tint, { flat: true }), look);
-    else if (family === 'crush') Object.assign(this.print('star', at, frames(78), g, 0.05, radius * 2.5, g.face, g.tint, { flat: true }), look);
+    if (family === 'slash') {
+      // On dark stone ink is hard to see, so its edges glow while it is fresh, and a splash in the middle says where the star came down.
+      const fresh = { seams: 1.6, cools: 2.4 };
+      Object.assign(this.print('swirl', at, frames(78), g, 0.05, radius * 2.08, g.face, g.tint, { flat: true }), look, fresh);
+      Object.assign(this.print('blot', at + frames(2), frames(50), g, 0.06, 3.6, g.face, g.tint, { flat: true }), look, fresh);
+    } else if (family === 'crush') Object.assign(this.print('star', at, frames(78), g, 0.05, radius * 2.5, g.face, g.tint, { flat: true }), look);
     else {
       // Lightning that has struck the ground: a dry stroke out from the middle, and from where it ends another that breaks away to the side.
       // Each is laid down twice, one half on the other, or it would be as thin as a crack.

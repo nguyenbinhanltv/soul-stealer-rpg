@@ -149,8 +149,9 @@ export class WorldDepths extends Layers {
     this.known.field.lit?.(hit, look.light);
     if (middle) {
       // Both are on him before the picture stands still.
-      if (!this.kit.plain) this.streak('brushed', now - frames(4), 0.42, offset(hit, way, -0.85), 1.3, offset(hit, way, 0.95), 0.65, 0.15, INK, 0, 0.88).pull = -0.3;
-      this.burn(hit, way, look, { at: now - frames(3), whole: false, size: 0.5, long: 0.55 });
+      if (!this.kit.plain) this.streak('brushed', now - frames(4), 0.42, offset(hit, way, -1.05), 1.35, offset(hit, way, 1.2), 0.6, 0.24, INK, 0, 0.94).pull = -0.3;
+      // It lasts until the next one comes, so whoever is in the wheel always bears one.
+      this.burn(hit, way, look, { at: now - frames(3), whole: false, size: 1.5, long: 0.68, holds: 6 });
     }
     this.kit.sparks.burst(chips, this.few(4), hit.x, 1, hit.z, Math.sin(way), 0.2, Math.cos(way), look.light, 0.9);
     return !!middle;

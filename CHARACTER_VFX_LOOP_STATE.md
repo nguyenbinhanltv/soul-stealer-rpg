@@ -6,7 +6,7 @@ Ba lớp Kiếm Sĩ, Võ phu, Trận sư ở ba chế độ. Bắt đầu ngày 
 
 ## Đang ở đâu
 
-Chủ game cho chạy và tự phát hành ngày 2/1/2027. Xong vòng 10 (giữ Trận Thạch mới). So với bản trước khi có vòng lặp: 36–0. PR 373 mang vòng 1 đến 10, lên trang thật ngày 2 tháng 1 năm 2027 lúc 16:46. Đã chơi thử trên trang thật ba lớp ở bốn sân xưởng, không lỗi trang; chưa thử điện thoại thật. Vòng 11 đến 16 đã giữ, chưa phát hành. So với trang thật ở mốc 15 vòng: 30–5, hai cảnh thua. Kế tiếp: vòng 17 sửa hai cảnh đó. Mọi bài kiểm tra đã chạy đủ ở `2a67523f`: 5236 đạt, 245 bỏ qua, không bài nào hỏng.
+Chủ game cho chạy và tự phát hành ngày 2/1/2027. Xong vòng 10 (giữ Trận Thạch mới). So với bản trước khi có vòng lặp: 36–0. PR 373 mang vòng 1 đến 10, lên trang thật ngày 2 tháng 1 năm 2027 lúc 16:46. Đã chơi thử trên trang thật ba lớp ở bốn sân xưởng, không lỗi trang; chưa thử điện thoại thật. Vòng 11 đến 17 đã giữ, chưa phát hành. So với trang thật ở mốc 15 vòng: 30–5; hai cảnh thua đã sửa ở vòng 17 và thắng 24–0. Kế tiếp: vòng 18, Ba nhát. Mọi bài kiểm tra đã chạy đủ ở `2a67523f`: 5236 đạt, 245 bỏ qua, không bài nào hỏng.
 
 ## Thang điểm
 
@@ -76,15 +76,14 @@ Chấm ngày 2/1/2027 từ 208 tờ ở `artifacts/vfx/moc-dau`, mức cao, nhì
 
 Xếp theo: người chơi gặp nhiều tới đâu, rồi kém tới đâu. Ba nhát thường được bấm nhiều nhất trong mọi trận.
 
-1. **Hai cảnh thua ở mốc 15 vòng** · Kiếm Luân ở Thế Giới Mở, Phong trận ở Võ Đài.
-2. **Vạn Kiếm trong Tháp** · Hình đứng lại chín khung ở +207 mà gần như không có ánh sáng; sáng nhất muộn 15 khung.
-3. **Ba nhát trong Tháp** · Địch thành xám sữa từ +8 tới +13, số che mặt, một sao mềm nở muộn từ +12 tới +19.
-4. **T6, hệ Lôi** · Bớt tia sét lúc +35 tới +40 để thấy địch.
-5. **Bốn sân xưởng của Tháp** · Địch trúng đòn vẫn trắng cả thân (`src/render/workshops/actors.ts`, dòng `fx.flash.value`): vòng 8 chưa chạm tới chúng. Thấy khi chơi thử trang thật. `chup.mjs` chưa chụp được sân xưởng.
-6. **K5 trong Tháp** · Cú trúng đầu ở +4 trước khi thấy kiếm nào.
-7. **K6 ở Thế Giới Mở** · Sao trắng trên đầu người chơi lúc gọi kiếm sáng hơn cú trúng; một đường đen thẳng nằm ngang bên trái hố từ +230 tới +300.
-8. **K1** · Mực của Ba nhát có dáng lá kim và hết sau 20 khung; mẫu giữ ít nhất 45.
-9. **V5, V6, T1** rồi **C3, C4**, và cạnh sáng của Phi Kiếm trong Tháp (**K4**).
+1. **Vạn Kiếm trong Tháp** · Hình đứng lại chín khung ở +207 mà gần như không có ánh sáng; sáng nhất muộn 15 khung.
+2. **Ba nhát trong Tháp** · Địch thành xám sữa từ +8 tới +13, số che mặt, một sao mềm nở muộn từ +12 tới +19.
+3. **T6, hệ Lôi** · Bớt tia sét lúc +35 tới +40 để thấy địch.
+4. **Bốn sân xưởng của Tháp** · Địch trúng đòn vẫn trắng cả thân (`src/render/workshops/actors.ts`, dòng `fx.flash.value`): vòng 8 chưa chạm tới chúng. Thấy khi chơi thử trang thật. `chup.mjs` chưa chụp được sân xưởng.
+5. **K5 trong Tháp** · Cú trúng đầu ở +4 trước khi thấy kiếm nào.
+6. **K6 ở Thế Giới Mở** · Sao trắng trên đầu người chơi lúc gọi kiếm sáng hơn cú trúng; một đường đen thẳng nằm ngang bên trái hố từ +230 tới +300.
+7. **K1** · Mực của Ba nhát có dáng lá kim và hết sau 20 khung; mẫu giữ ít nhất 45.
+8. **V5, V6, T1** rồi **C3, C4**, và cạnh sáng của Phi Kiếm trong Tháp (**K4**).
 
 ## Mã nằm ở đâu
 
@@ -167,6 +166,14 @@ Không đổi gì trong game. Số đo ở bảng "Chung".
 - **Sửa kèm một lỗi của vòng 1:** trang nhận ra dáng "đi trước máy chủ" bằng cách so đúng đối tượng, mà dáng ném kiếm là bản sao nên bị nhầm. Giờ trang được nói thẳng.
 - **Còn lại:** ở nhịp 50 đốm trắng vẫn che người bị đánh trong một khung, cả bản cũ lẫn mới (việc K1). Đấu hai đánh hai: nhát của đồng đội lên đối thủ cũng được vẽ bằng màu của mình.
 - **Ảnh:** `artifacts/vfx/vong/4`.
+
+### Vòng 17 · Hai cảnh thua ở mốc 15 vòng — GIỮ, 24–0
+
+- **Kiếm Luân:** vết chém trên từng địch dày gấp rưỡi và ở lại tới nhát kế tiếp, nên địch trong vòng luôn có dấu bị chém. Nét mực dưới nó rộng hơn.
+- **Phong trận:** mép của vòng xoáy mực sáng lên lúc còn mới rồi nguội dần, và giữa vòng có một vết tóe mực chỉ chỗ chuông rơi. Trên nền đá tối của Võ Đài, mực chỉ đọc được khi có mép sáng.
+- **Phiếu:** chấm thẳng với bản đang chạy trên trang thật, tám cặp của đúng hai chiêu này: Thế Giới Mở 18–0, Võ Đài 6–0.
+- **Giá:** bốn Kiếm Sĩ ở Quỷ Môn, nhiều nhất 95 lệnh vẽ ở mức cao (trần 96), 62 ở mức thấp (trần 62). Bốn Trận sư ở mức thấp 58. Như trước vòng 11.
+- **Bài học:** so với vòng liền trước là chưa đủ. Kiếm Luân thắng 9–0 ở vòng 14 mà vẫn thua trang thật 0–3.
 
 ### Vòng 16 · K3 Huyền Nguyệt, mở và khép — GIỮ, 21–0, 3 như nhau
 
