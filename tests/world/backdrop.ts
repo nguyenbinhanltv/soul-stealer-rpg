@@ -29,6 +29,14 @@ export const count = (scene: Scene, name: string, nth = 0) => {
   const mesh = scene.children.filter((o) => o.name === 'vfx.' + name)[nth] as Mesh;
   return mesh.visible ? (mesh.geometry as unknown as { instanceCount: number }).instanceCount : 0;
 };
+/** How many of the strokes in the air give light. The others are ink. */
+export const alight = (scene: Scene) => {
+  const { geometry } = scene.children.find((o) => o.name === 'vfx.glints') as Mesh,
+    { aPhase } = geometry.attributes;
+  let n = 0;
+  for (let i = 0; i < count(scene, 'glints'); i++) n += +(aPhase.getY(i) > 0.01);
+  return n;
+};
 /** Red, orange and amber belong to danger. */
 export const warm = (c: Color) => {
   const { h, s, l } = c.getHSL({ h: 0, s: 0, l: 0 });

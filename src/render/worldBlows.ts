@@ -21,6 +21,8 @@ const ACROSS = 1.15;
 /** Seconds for which a cut can still be woken by the next one, and metres that he may have gone meanwhile. */
 const WOUND = { lasts: 1.1, near: 1.3 } as const;
 const MOST = 16;
+/** Frames before a cut lands in which its line sets off, for it takes them to go through him. */
+const SCORED = 4;
 
 /** Which way an earlier blow of the same chain went through somebody, and which it was. */
 type Wound = { at: Point; way: number; nth: number; when: number };
@@ -57,7 +59,8 @@ export class WorldBlows extends Layers {
   private sword(e: Effect, to: Point, face: number, met: number, wait: number) {
     const reach = Math.min(3.1, distance(e, to) + 0.2),
       { amount = 1, form } = e,
-      sets = met - frames(3),
+      // The third comes from behind his shoulder, and has twice as far to go as the others.
+      sets = met - frames(amount === 3 && !form ? 6 : 3),
       tip = this.known.field.tip?.('');
     if (wait && tip) this.streak('comet', met - frames(4), frames(4), { x: (e.x + tip.x) / 2, z: (e.z + tip.z) / 2 }, (1 + tip.y) / 2, tip, tip.y, 0.05, COLORS.soul, 1.4).pull = 0.3;
     if (form === 'narrow') {
@@ -214,8 +217,9 @@ export class WorldBlows extends Layers {
     else this.written(hit, cut, face, whole, now);
   }
 
-  /** A line through him the way of the blade, a thinner one a little aside, splinters, and a scratch of ink across the ground. What the
-   * cuts before it have left lights up once more, and under the last one it breaks open. */
+  /** A line through him the way of the blade on a broad stroke of ink, a thinner one a little aside, splinters, and a scratch of ink across
+   * the ground. No light lies round it, or he would be a white ball for as long as the picture stands still. What the cuts before it have
+   * left lights up once more, and under the last one it breaks open. */
   private slashed(p: Point, { amount = 1, form, rises }: Told, ahead: number, face: number, whole: boolean, now: number) {
     const { sparks, splinters, stamps } = this.kit,
       last = amount === 3,
@@ -225,10 +229,12 @@ export class WorldBlows extends Layers {
       way = form === 'wide' ? face + ACROSS : last ? ahead : amount === 2 ? ahead - ACROSS : ahead + ACROSS,
       [x, z] = [Math.sin(way), Math.cos(way)],
       many = last ? 1.5 : 1;
-    this.burn(p, way, LOOKS.sword, {
-      ...{ at: now, whole, size: last ? 1.25 : 1, holds: last ? 2 : 0 },
-      ...(falls ? { long: 0.5, high: rises ? [0.12, 2.9] : [2.75, 0.12] } : through ? { long: 1.25, high: [1.05, 0.98] } : amount === 2 ? { high: [0.72, 1.35] } : {}),
-    });
+    // Both are as long as they will be in the frame in which the blow lands.
+    const met = now - frames(SCORED),
+      long = falls ? 0.5 : through ? 1.25 : 1,
+      high = falls ? (rises ? [0.12, 2.9] as const : [2.75, 0.12] as const) : through ? [1.05, 0.98] as const : amount === 2 ? [0.72, 1.35] as const : [1.15, 0.8] as const;
+    if (whole) this.streak('brushed', met, last ? 0.62 : 0.55, offset(p, way, -1.6 * long), high[0], offset(p, way, 2.1 * long), high[1], last ? 0.32 : 0.27, INK, 0, 0.92).pull = -0.35;
+    this.burn(p, way, LOOKS.sword, { at: met, whole: false, size: last ? 1.25 : 1, holds: SCORED + (last ? 2 : 0), long, high });
     const old = this.wound(p, way, amount, now);
     for (const w of old) {
       const strong = last ? 1 : 0.4;
@@ -243,7 +249,7 @@ export class WorldBlows extends Layers {
     this.furrow(now + frames(2), last ? 1.1 : 0.8, offset(p, way, -before), offset(p, way, behind), last ? 0.19 : 0.15, INK, 0.75);
     if (last) this.furrow(now + frames(2), 0.4, offset(p, way, -before * 0.9), offset(p, way, behind * 0.95), 0.05, COLORS.soul, 0.2, 1.1);
     if (!whole) return;
-    this.star(now, 0.13, p, 1.05, last ? 1.1 : 0.8, COLORS.soul, 1.6);
+    this.star(now, 0.1, p, 1.05, last ? 0.6 : 0.42, COLORS.soul, 1.2);
     if (through) {
       // It has come out on the other side.
       const out = offset(p, way, 0.85);

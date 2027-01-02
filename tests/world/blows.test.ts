@@ -102,8 +102,9 @@ describe.each(callings)('the blows of a %s in layers', (calling) => {
     expect(deep.most('marks')).toBeGreaterThan(now.most('marks'));
     // Light is gone long before what lies on the ground.
     const gone = (name: 'glints' | 'marks') => deep.shown.findLastIndex((s) => s[name] > 0);
-    // The ink that a fist throws up is no light, and takes a little longer to come down.
-    expect(gone('glints')).toBeLessThan(calling === 'fist' ? 27 : 18);
+    expect(deep.light.findLastIndex((n) => n > 0)).toBeLessThan(calling === 'fist' ? 27 : 18);
+    // Ink gives none. What a fist throws up and what lies under the line of a sword takes a little longer to go.
+    expect(gone('glints')).toBeLessThan(calling === 'seal' ? 18 : 30);
     // What she leaves there is ink of the brush, which is no mark.
     if (calling !== 'seal') expect(gone('marks')).toBeGreaterThan(gone('glints'));
     expect(deep.shown.at(-1)).toMatchObject({ arcs: 0, glints: 0, marks: 0 });
