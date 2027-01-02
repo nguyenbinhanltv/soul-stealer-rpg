@@ -1,6 +1,7 @@
 /** Sheets of eight moments, whole frames from the camera of the game, of blows and skills in all three modes, for the blind vote:
  *   node scripts/verify/vfx/chup.mjs --ra DIR --chieu sword:issen,fist:quake [--goc artifacts/vfx/moc] [--che-do mo,thap,dau] [--them] [--song-song 3]
  * --goc: the checkout to draw with, this one if it is left out. --them: other seeds, seasons and bodies than the usual ones.
+ * sword:out is the end of the wheel, in the arena alone: there it turns on long after the other sheet is over.
  * Writes DIR/<play>-<mode>.<variant>.jpg, as bo-phieu.mjs wants them. Same names for every checkout. */
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
@@ -10,7 +11,7 @@ const out = resolve(arg('ra')), root = resolve(arg('goc', '.')), modes = arg('ch
 if (!existsSync(join(root, 'src/render'))) throw new Error(root + ' is no checkout of the game');
 /** What the arena calls the plays of the other two modes. */
 const whos = more ? ['own2', 'other2'] : ['own', 'other'];
-const DUEL = { sword: { cuts: 'cut', q: 'moon', cast: 'flyblade', wheel: 'wheel', issen: 'issen' }, fist: { cuts: 'punch', q: 'thunder', ward: 'ward', quake: 'quake', thrust: 'chain_thrust', push: 'chain_push', whirl: 'chain_whirl' }, seal: { cuts: 'stroke', q: 'star', wind: 'array', wind_f: 'unseal', gwind_f: 'grand' } };
+const DUEL = { sword: { cuts: 'cut', q: 'moon', cast: 'flyblade', wheel: 'wheel', out: 'wheel_out', issen: 'issen' }, fist: { cuts: 'punch', q: 'thunder', ward: 'ward', quake: 'quake', thrust: 'chain_thrust', push: 'chain_push', whirl: 'chain_whirl' }, seal: { cuts: 'stroke', q: 'star', wind: 'array', wind_f: 'unseal', gwind_f: 'grand' } };
 const MO = more ? [['camp', 'female'], ['snow', 'male'], ['spring', 'female']] : [['spring', 'male'], ['camp', 'male'], ['snow', 'female']], THAP = more ? [['summer', 'female', 11, 6], ['winter', 'male', 12, 0], ['autumn', 'female', 13, 0]] : [['spring', 'male', 3, 0], ['autumn', 'female', 4, 0], ['winter', 'male', 5, 6]];
 const by = {}; for (const one of arg('chieu').split(',')) { const [c, p] = one.split(':'); (by[c] ??= []).push(p); }
 const wip = join(out, '.dang-chup'); mkdirSync(wip, { recursive: true });

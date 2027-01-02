@@ -14,7 +14,7 @@ const usualOf = (calling, play) => own[`${calling}:${play}`] ?? own[play] ?? (ca
 /** The same in the arena, in ticks after the key: every first blow lands there on the 50th, since the other one has to see it coming. */
 const duel = {
   ...Object.fromEntries(['cut', 'punch', 'stroke'].map((play) => [play, [44, 50, 54, 110, 114, 170, 174, 186]])),
-  moon: [30, 44, 50, 53, 66, 112, 123, 132], wheel: [30, 44, 50, 62, 86, 122, 150, 174], issen: [20, 36, 46, 54, 57, 60, 68, 84], thunder: [30, 46, 50, 56, 74, 90, 93, 104], ward: [10, 20, 40, 60, 76, 80, 84, 96], quake: [32, 42, 50, 54, 66, 126, 140, 148],
+  moon: [30, 44, 50, 53, 66, 112, 123, 132], wheel: [30, 44, 50, 62, 86, 122, 150, 174], wheel_out: [100, 134, 140, 143, 146, 150, 158, 172], issen: [20, 36, 46, 54, 57, 60, 68, 84], thunder: [30, 46, 50, 56, 74, 90, 93, 104], ward: [10, 20, 40, 60, 76, 80, 84, 96], quake: [32, 42, 50, 54, 66, 126, 140, 148],
   chain_thrust: [30, 44, 50, 58, 66, 68, 74, 92], chain_push: [30, 44, 50, 58, 66, 68, 74, 92], chain_whirl: [30, 44, 50, 58, 66, 70, 76, 92], array: [12, 27, 38, 50, 53, 66, 110, 120], grand: [11, 20, 31, 40, 50, 53, 62, 84], unseal: [10, 20, 39, 50, 52, 56, 66, 88], star: [20, 34, 44, 50, 53, 62, 80, 110],
   // The sword is on its way from 36 on, and before the loop it only set off as it struck.
   flyblade: [26, 37, 41, 46, 50, 54, 62, 74],
