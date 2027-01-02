@@ -199,7 +199,8 @@ if (uInk > 0.0) {
 
 /**
  * Who is about to strike grows pale with heat from the head down and out along the arms. In a crowd a red rim is a pixel
- * wide, and the ground under all of them is red already: what tells one from the others is that it alone is bright.
+ * wide, and the ground under all of them is red already: what tells one from the others is that it alone is bright. By day that
+ * takes more than light on dark cloth: `uBleach` turns the cloth itself to bone.
  */
 const KINDLED = /* glsl */ `if (uKindle.w > 0.0) {
   float kindled = max(smoothstep(0.42, 0.8, vRest.y * uKindle.w), smoothstep(0.16, 0.34, abs(vRest.x) * uKindle.w));
@@ -207,7 +208,7 @@ const KINDLED = /* glsl */ `if (uKindle.w > 0.0) {
   float ash = texture2D(uNoise, vec2(vRest.x * 1.9 + vRest.z * 1.6, vRest.y * 0.5) * uKindle.w + 0.17).r;
   float hot = smoothstep(0.4, 0.66, ash);
   vec3 coal = mix(uKindle.rgb * vec3(1.0, 0.62, 0.36), uKindle.rgb, hot);
-  stLit += coal * (kindled * mix(0.45, 1.25, hot) * (0.25 + 0.75 * stFacing) * (0.13 + 1.1 * diffuseColor.rgb));
+  stLit += coal * (kindled * mix(0.45, 1.25, hot) * (0.25 + 0.75 * stFacing) * mix(0.13 + 1.1 * diffuseColor.rgb, 0.34 + 0.6 * diffuseColor.rgb, uBleach));
 }`;
 
 const inkOf = ({ userData }: MeshStandardMaterial): IUniform<number> => (userData.ink ??= { value: 0 });
@@ -228,12 +229,17 @@ export function boned(material: MeshStandardMaterial, hat: Vector4): MeshStandar
 
 const seamsOf = ({ userData }: MeshStandardMaterial): IUniform<Vector4> => (userData.seams ??= { value: new Vector4() });
 const kindleOf = ({ userData }: MeshStandardMaterial): IUniform<Vector4> => (userData.kindle ??= { value: new Vector4() });
+const bleachOf = ({ userData }: MeshStandardMaterial): IUniform<number> => (userData.bleach ??= { value: 0 });
 const PALE = { r: 1, g: 0.66, b: 0.36 };
+/** The same by day. */
+const BLEACHED = { r: 1, g: 0.82, b: 0.58 };
 
-/** Lights up a body by `share` of what it has just before a blow, see KINDLED. */
-export function kindle(material: MeshStandardMaterial, share: number, height: number): void {
+/** Lights up a body by `share` of what it has just before a blow, see KINDLED. `day`: how much light there is beside it, 0 to 1. */
+export function kindle(material: MeshStandardMaterial, share: number, height: number, day: number): void {
   const most = 1.5 * share;
-  kindleOf(material).value.set(PALE.r * most, PALE.g * most, PALE.b * most, share > 0.004 ? 1 / height : 0);
+  const of = (key: 'r' | 'g' | 'b') => most * (PALE[key] + (BLEACHED[key] - PALE[key]) * day);
+  kindleOf(material).value.set(of('r'), of('g'), of('b'), share > 0.004 ? 1 / height : 0);
+  bleachOf(material).value = day;
 }
 
 /** How much of a shade is ink. */
@@ -256,10 +262,11 @@ export function hides(shader: WebGLProgramParametersWithUniforms, material: Mesh
   shader.uniforms.uInk = inkOf(material);
   shader.uniforms.uSeams = seamsOf(material);
   shader.uniforms.uKindle = kindleOf(material);
+  shader.uniforms.uBleach = bleachOf(material);
   shader.uniforms.uBone = boneOf(material);
   addAfter(shader, 'vertexShader', '#include <common>', 'varying vec3 vRest;\nvarying vec3 vRestNormal;');
   addAfter(shader, 'vertexShader', 'vSurface = surface;', 'vRest = position;\nvRestNormal = normal;');
-  addAfter(shader, 'fragmentShader', '#include <common>', '// The place on the model at rest, which does not swim when he moves.\nvarying vec3 vRest;\nvarying vec3 vRestNormal;\nuniform float uInk;\nuniform float uTime;\nuniform vec4 uSeams;\nuniform vec4 uKindle;\nuniform vec4 uBone;');
+  addAfter(shader, 'fragmentShader', '#include <common>', '// The place on the model at rest, which does not swim when he moves.\nvarying vec3 vRest;\nvarying vec3 vRestNormal;\nuniform float uInk;\nuniform float uTime;\nuniform vec4 uSeams;\nuniform vec4 uKindle;\nuniform float uBleach;\nuniform vec4 uBone;');
   addAfter(shader, 'fragmentShader', 'metalnessFactor *= vSurface.y;', `${HAIR}\n${WARTS}\n${SEAMS}\n${BONES}`);
   addAfter(shader, 'fragmentShader', '#include <normal_fragment_maps>', PEBBLES);
   addAfter(shader, 'fragmentShader', 'totalEmissiveRadiance = fire * (0.3 + 0.85 * heart);', `${EYES}\n  totalEmissiveRadiance += seamLight;`);

@@ -8,7 +8,8 @@ export const modules = {
 const linked = (by) => (p, t) => (p.craft.link = { by, until: t + 400, family: 'slash' }),
   charged = (p) => (p.craft.charge = 100);
 /** What is shown of each: whose it is, the slot (or `slash`), how far the other one stands off, what has to be there until he
- * presses it, the slots that come before and after with their ticks from there, and the ticks at which there is a picture. */
+ * presses it, the slots that come before and after with their ticks from there, the ticks at which his ward takes a blow, and those
+ * at which there is a picture. */
 export const scenes = {
   cut: { calling: 'sword', slot: 'slash', apart: 1.8, frames: [10, 24, 36, 44, 52, 64] },
   moon: { calling: 'sword', slot: 'q', apart: 4, more: [[70, 'q']], frames: [10, 24, 36, 46, 60, 80, 100, 112, 124] },
@@ -18,7 +19,7 @@ export const scenes = {
   issen: { calling: 'sword', slot: 'f', apart: 4, needs: (p, t, foe, zone) => zone.openUntil.set(foe.id, t + 90), frames: [6, 18, 30, 42, 50, 62] },
   punch: { calling: 'fist', slot: 'slash', apart: 1.5, frames: [10, 24, 36, 44, 52, 64] },
   thunder: { calling: 'fist', slot: 'q', apart: 3, frames: [10, 24, 36, 44, 56, 70, 78, 84, 96] },
-  ward: { calling: 'fist', slot: 'e', apart: 1.8, more: [[30, 'e']], frames: [10, 24, 40, 56, 70, 84] },
+  ward: { calling: 'fist', slot: 'e', apart: 1.8, more: [[30, 'e']], blows: [24, 44, 62], frames: [10, 24, 40, 56, 70, 84] },
   quake: { calling: 'fist', slot: 'r', apart: 2.4, needs: (p) => (p.craft.blows = 100), frames: [10, 24, 36, 48, 80, 100, 124, 134, 146] },
   chain_thrust: { calling: 'fist', slot: 'f', apart: 2, needs: linked('rush'), frames: [10, 24, 36, 46, 56, 68] },
   chain_push: { calling: 'fist', slot: 'f', apart: 2, needs: linked('ward_out'), frames: [10, 24, 36, 46, 56, 68] },

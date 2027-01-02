@@ -1,6 +1,6 @@
 /** Pictures for blind votes over the foes of the Tower: whole frames from the game's own camera, without HUD, eight moments of one blow on a sheet with their times.
  * Two builds run with the same list give pairs that differ in nothing but what was changed, and nothing on a sheet says which build it shows.
- *   node scripts/verify/tower-votes.mjs --group common|fights|arts|covered|dark|fires|elites|crafts|lords --web <build> --out <folder> [--only husk,wave] [--seeds 2] [--many 6] [--quality high] [--try=-flag]
+ *   node scripts/verify/tower-votes.mjs --group common|fights|arts|spent|who|clear|blood|covered|leaps|dark|fires|elites|crafts|lords --web <build> --out <folder> [--only husk,wave] [--seeds 2] [--many 6] [--quality high] [--try=-flag]
  * With --seeds 2 the same scenes come with other seeds and seasons, for a judge's second look; with --many 6 each comes six times. Files are called <scene>.<seed>.png.
  * How a vote is run stands in TOWER_ENTITIES_LOOP_STATE.md. */
 import assert from 'node:assert/strict';
@@ -43,6 +43,21 @@ const GROUPS = {
   ],
   // The art of the warden belongs to the season.
   arts: ['spring', 'summer', 'autumn', 'winter'].map((season) => ({ scene: season, kind: 'warden', blow: 'art', phase: 2, season })),
+  // What is left where nobody is in danger any more, and the shades, who have a colour of their own.
+  spent: [
+    { scene: 'cleave', kind: 'warden', blow: 'cleave' },
+    { scene: 'reap', kind: 'rival', blow: 'reap', phase: 2 },
+    { scene: 'shade', kind: 'husk', trait: 'shade' },
+    { scene: 'shade', kind: 'toad', trait: 'shade' },
+    { scene: 'shade', kind: 'brute', trait: 'shade' },
+  ],
+  // Who of them is about to strike, by day. Where everybody stands is written beside the folder.
+  who: [2, 3, 4, 11, 12].map((floor) => ({ scene: 'who', floor, warned: true, least: 4 })),
+  // The same under a clear sky in all four seasons: brown leaves and moss are darker than summer stone and snow.
+  clear: [[3, 'autumn'], [11, 'autumn'], [13, 'autumn'], [21, 'autumn'], [2, 'spring'], [4, 'spring'], [12, 'spring'], [22, 'spring'], [3, 'summer'], [12, 'summer'], [21, 'summer'], [4, 'winter'], [11, 'winter'], [22, 'winter']]
+    .map(([floor, season]) => ({ scene: season, floor, season, omen: null, warned: true, least: 3 })),
+  // Under the red moon, where the floor is darker and the warnings have red water round them.
+  blood: [[3, 'autumn'], [12, 'spring'], [13, 'summer'], [21, 'winter']].map(([floor, season]) => ({ scene: season === 'summer' || season === 'winter' ? 'moon-pale' : 'moon', floor, season, omen: 'blood', warned: true, least: 3 })),
   // Whenever somebody large comes between him and the camera.
   covered: [
     { scene: 'covered', floor: 11, covered: true },
@@ -52,6 +67,8 @@ const GROUPS = {
     { scene: 'covered', floor: 21, covered: true },
     { scene: 'covered', floor: 22, covered: true },
   ],
+  // Whenever somebody in a crowd is about to come down somewhere else than where he stands.
+  leaps: [3, 4, 11, 12, 13, 14, 21, 22].map((floor) => ({ scene: 'leap', floor, leaps: true, least: 4 })),
   // Where the sun or the moon is weak. Each blow in the middle of its warning, and as it falls.
   dark: [
     { scene: 'rain', floor: 4, omen: 'storm', warned: true },
@@ -104,7 +121,13 @@ function films() {
     t.seed(salt + sim.state.tick * 7919);
     await t.step(drawn);
   };
-  const shot = (words) => ({ picture: t.look(), words });
+  /** Everybody on the picture, in its own pixels from the left and from the top: where the head is, where the feet are, and what they do. */
+  const places = () => {
+    const { camera } = app;
+    const on = (x, y, z) => { const v = camera.position.clone().set(x, y, z).project(camera); return [Math.round((v.x + 1) * 384), Math.round((1 - v.y) * 216)]; };
+    return sim.state.enemies.filter((e) => e.anim !== 'death').map((e) => ({ id: e.id, kind: e.kind, anim: e.anim, attack: e.attack, head: on(e.x, e.y + e.height, e.z), feet: on(e.x, e.y, e.z) }));
+  };
+  const shot = (words) => ({ picture: t.look(), words, places: places() });
   const near = (marks, tick) => marks.some(([at]) => at >= tick && at - tick < 6);
   const spread = (from, lasts) => [1, Math.max(4, lasts * 0.25), Math.max(8, lasts * 0.6), lasts + 2, lasts + 12, lasts + 40].map((n) => from + Math.round(n));
   const time = (ticks) => `${ticks < 0 ? '−' : '+'}${(Math.abs(ticks) / 60).toFixed(2)} s`;
@@ -233,7 +256,7 @@ function films() {
       sim.startRun({ seed: o.seed, biome: o.season });
       await t.turn(o.season);
       sim.debug.gotoWave(o.floor);
-      if (o.omen) sim.debug.omen(o.omen);
+      if (o.omen !== undefined) sim.debug.omen(o.omen);
       sim.debug.setInvulnerable(true);
       const tiles = [], due = [];
       let first = 0;
@@ -250,7 +273,10 @@ function films() {
           const { player } = sim.state;
           const covers = enemies.some((e) => ['toad', 'brute', 'warden', 'spider'].includes(e.kind) && !['spawn', 'death'].includes(e.anim) && Math.abs(e.x - player.x) < e.radius && e.z > player.z && e.z - player.z < 2.4);
           if (tick > 200 && covers && !due.some((at) => at > tick - 40)) due.push(tick + 8, tick + 30);
-        } else if (tick > 240 && enemies.length > 2 && !due.some((at) => at > tick - 14)) {
+        } else if (o.leaps) {
+          const leaps = sim.state.telegraphs.some((t) => t.shape === 'circle' && t.time >= t.duration * 0.5 && enemies.some((e) => e.id === t.ownerId && Math.hypot(e.x - t.x, e.z - t.z) > t.radius + e.radius + 0.9));
+          if (tick > 240 && enemies.length >= o.least && leaps && !due.some((at) => at > tick - 50)) due.push(tick + 1, tick + 24);
+        } else if (tick > 240 && enemies.length >= (o.least ?? 3) && !due.some((at) => at > tick - 14)) {
           if (o.warned ? strikes('windup', 0.6, 0.6) : enemies.some((e) => e.anim === 'attack' && e.animTime < 0.02)) due.push(...(o.warned ? [tick + 1, tick + 20] : [tick + 6, tick + 22]));
         }
         if (due.includes(tick)) tiles.push(shot(time(tick - (first ||= tick))));
@@ -294,9 +320,9 @@ await Promise.all(
     for (let job = jobs.shift(); job; job = jobs.shift()) {
       const how = job.blow ? 'blow' : job.trait ? 'elite' : job.role ? 'craft' : 'fight', name = `${job.scene}.${job.seed}`;
       try {
-        const sheet = await page.evaluate(async ({ job, how }) => window.films.sheet(await window.films[how](job), [768, 432]), { job, how });
+        const { sheet, places } = await page.evaluate(async ({ job, how }) => { const tiles = await window.films[how](job); return { sheet: window.films.sheet(tiles, [768, 432]), places: tiles.map((tile) => tile.places) }; }, { job, how });
         writeFileSync(`${values.out}/${name}.png`, Buffer.from(sheet.split(',')[1], 'base64'));
-        told.push({ name, ...job });
+        told.push({ name, ...job, ...(job.least && { places }) });
       } catch (error) {
         broken.push(`${name}: ${error.message.split('\n')[0]}`);
       }

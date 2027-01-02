@@ -350,7 +350,7 @@ export class WorldActor {
   private duration = 0;
   private hp: number;
   private flash = 0;
-  private readonly edge = { tint: new Color(), left: 0 };
+  private readonly edge = { tint: new Color(), share: 1, left: 0 };
   private open = 0;
   private age = 0;
   /** Seconds and metres since his bones were last moved. */
@@ -473,8 +473,9 @@ export class WorldActor {
   }
 
   /** Somebody has struck him: his outline is lit in this colour for a moment, and he does not go white all over. */
-  struck(tint: Color) {
+  struck(tint: Color, share = 1) {
     this.edge.tint.copy(tint);
+    this.edge.share = share;
     this.edge.left = EDGE.lasts;
   }
   /** For every picture, after his pose. `warned`: he is about to strike, and whoever looks at him has to see that and nothing else. */
@@ -482,7 +483,7 @@ export class WorldActor {
     const { body, edge } = this;
     if (edge.left <= 0) return;
     edge.left = warned ? 0 : edge.left - dt;
-    body.setAura(edge.tint, EDGE.power * Math.max(0, edge.left / EDGE.lasts) ** 0.6);
+    body.setAura(edge.tint, edge.share * EDGE.power * Math.max(0, edge.left / EDGE.lasts) ** 0.6);
     if (!warned) body.fx.flash.value = Math.min(body.fx.flash.value, EDGE.flash);
   }
 
