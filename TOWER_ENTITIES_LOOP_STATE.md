@@ -105,11 +105,12 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | theatre: buffalo, jester, master | 9 | 8.5 | 8.6 | 9 | 9 | 7.8 | **8.8** | The puppets on the master's poles do not swing |
 | drums: stork, strongman, keeper | 9 | 8.7 | 8.7 | 9 | 9 | 8.0 | **8.9** | The red waves are quieter than the blue ones |
 
-## Where the work stands (2 January 2027, stopped by the usage limit)
+## Where the work stands (2 January 2027, after round 40)
 
-- **Rounds 33 to 36 are done and committed, nothing is pushed.** Next: the pull request of rounds 27 to 36. Its text lies in `artifacts/pr36.md`; `CHECKS` in it is still to be filled in.
-- **Checked on the sources of round 36:** types, 5,232 tests (245 skipped), `pnpm assets:check`, the 123 checks of the desktop record, `world-wardrobe.mjs --part=look` with all three callings. `world-arena.mjs` passes too. **`verify:web` failed in two of its checks**, `language` and `fight`, both by running out of 30 s while the processor was at 100 % (films, critic and arena ran beside it). That load is the cause is a guess: run it again with nothing beside it before the release, and do not release while it fails.
-- **Round 37, bamboo of the warden in ink,** is drawn and not voted on, so it is not in the sources: `artifacts/votes/r37-bamboo.patch`, built in `artifacts/web34`, six pairs being filmed into `artifacts/votes/r37/{new,prev}`. Mix them with pairs against the first state, then three judges (next set is p18).
+- **Rounds 27 to 36 are live** (pull request 372, merge `24a80329`). The live page and its Tower were looked at after the release.
+- **Rounds 37, 38 and 40 are committed and wait for the next pull request,** which is due after round 46. Round 39 kept nothing.
+- A fresh critic is due after round 41. The next comparison with the first state is due after round 42.
+- Seeds used for votes so far: up to 224.
 
 ## Queue
 
@@ -119,10 +120,10 @@ What players meet most and what lost, first.
 
 From the second critique of 2 January 2027 (a fresh agent, thirty sheets of its own, the state after round 35), by what they change for the player:
 
-1. the husk's claws stand upright in the air, as tall as the swordsman, hide him and do not show where the blow lands. Lay them flat on the floor inside the cone, three broad strokes that fill it. Test: near black in his box at `middle.7233` +0.80 s from 29 % to under 10 %, and no stroke of `husk.2317` outside the cone
+1. (round 38) the husk's claws stand upright in the air, as tall as the swordsman, hide him and do not show where the blow lands. Lay them flat on the floor inside the cone, three broad strokes that fill it. Test: near black in his box at `middle.7233` +0.80 s from 29 % to under 10 %, and no stroke of `husk.2317` outside the cone
 2. a toad that lands on him swallows him: his cyan shape breaks into 63 pixels of crumbs, for he stands inside the body. Draw the landing toad half a body further back. Test: at least 340 pixels in one piece at `middle.7233` +2.52 s and on every landing of the group `covered`
 3. by day nobody can tell which of five husks strikes. Not paleness (lost in round 33): one large claw of bone raised above the crowd. Measure the present build first. Test: a judge points to the striker in 8 warnings of 10 with five husks
-4. red that hurts nobody: the stroke the warden's cleave leaves (still there at +1.07 s), the pool of light before the open gate, the ring round the rival after his reap; and pink, which is outside the palette: shades and the cords of the rival's swords
+4. (round 40: only the pink of the shades is gone; judges do not see the warden's stroke and like the rival's ring) red that hurts nobody: the stroke the warden's cleave leaves (still there at +1.07 s), the pool of light before the open gate, the ring round the rival after his reap; and pink, which is outside the palette: shades and the cords of the rival's swords
 5. the rival's reap shows its sword as a pink tuft of 10 by 25 pixels, and the sword comes from behind the swordsman. Let it stand upright at the far end, and let one black stroke run the whole strip
 6. weakest of all: the jester of the workshop (brown on brown boards, his blow a white bar), then the keeper's first blow, the fox from behind, the shade toad
 
@@ -132,7 +133,7 @@ From the critique of 2 January 2027 (a fresh agent, thirty sheets of its own), b
 2. (round 35 gave him a hat of bone and a lunge) the rival still wears the outline of the swordsman, and the hat takes the colour of straw in warm light. Test: a judge is as sure as with the old look who the foe is (4.8 of 5)
 3. (round 34; not yet called a hand by a judge) mada: one big hand that closes, and no loose scraps. Test: a judge says "a hand from the ground" unasked
 4. (round 36: two tries, nothing kept; what is left belongs to `shade.ts`) the swordsman is lost under toads and claws. Test: no stroke of a claw on his hat or chest, and 400 pixels of his cyan shape wherever more than half of him is hidden
-5. the warden's bamboo is fresh green, covers 8 % of the picture and hides the ground between the two after the lanes are gone
+5. (round 37) the warden's bamboo is fresh green, covers 8 % of the picture and hides the ground between the two after the lanes are gone
 6. aegis: lost twice in round 30; leave the seal alone until the owner has seen both
 7. black ink on the darkest floors: the claw of round 28 nearly vanishes there
 
@@ -698,6 +699,44 @@ The budget of 1,490,000 triangles is for the mean of a scene and holds. The mome
 **What was learned.** His cyan shape does the work when a body covers him whole. Where he is half covered only flakes of it remain, and the rest of him is dark on dark. To show the whole shape whenever a large foe stands before him would be the next thing to try, but it is part of his own figure (`actors/shade.ts`), which is not for this loop to change.
 
 **Files.** `scripts/verify/tower-votes.mjs` (the group `covered`). Patches: `artifacts/votes/r36-claws.patch`, `r36-gap.patch`.
+
+### 37 · warden: bamboo of ink (effect)
+
+His art of summer set rows of fresh green stalks, the only green on the pond, over 8 % of the picture, and they stand for more than a second after the lanes are gone. The model keeps its shape. Its colours are made anew by how light they were: what was dark is wet black ink, the brightest twentieth stays as thin grey. It glows a sixth as much (`inkedOver` in `arts.ts`, behind `savage`).
+
+**Votes** (set p18, seeds from 172, three fresh judges): 18 for the ink, 0 for the green, 0 the same. All three say that the green stole the eye and that the black reads as painting. Worst loss: none.
+
+**Cost:** nothing, the same model in the same batch.
+
+New in `tower-votes.mjs`: the group `arts` asks for the art of one season.
+
+### 38 · husk: claws flat in the cone (effect)
+
+The critic measured it: the claws of round 28 stood upright, as tall as the swordsman, covered 29 % of his box with near black, and rose 40 pixels beyond the cone. Now the same three strokes lie 7 cm over the floor, go from the right edge of the cone to its left, and end where it ends (`rake` in `slashes.ts`; radius and half angle come from the telegraph).
+
+**Votes** (set p19, seeds from 201): **24 for the flat claws, 6 for the upright ones, 0 the same.** Crowds 18 to 0. Alone in the open it is a draw of 6 to 6. Worst loss: `husk.8454` and its like, where "the long black strokes leave a high-contrast trace that the cuts inside the fan barely give". In the critic's own picture (`middle.7233`, +0.80 s) the swordsman is free.
+
+### 39 · husk: stronger strokes in the cone (effect) · nothing kept
+
+To mend that draw: strokes that run out beyond both edges, lie farther from the body and stay 0.62 s instead of 0.38. **Votes** (set p20): 3 for it, 0 against, 12 the same. Nobody sees it at the size of the game. Patch: `artifacts/votes/r39-claws.patch`.
+
+### 40 · colour that means danger where there is none (effect) · one of three kept
+
+Three changes that do not touch each other, each in scenes of its own, in the same set p20 as round 39. The set as a whole did not pass (20, 5, 20), so each change was judged by its own scenes:
+
+| Change | New, old, the same | |
+| --- | --- | --- |
+| shades burn in dusk (`#8f88c4`) instead of hot pink, their bar too | 16, 2, 0 | kept |
+| the warden's cleave leaves a dull stroke instead of a red one | 1, 0, 5 | out |
+| no red ring round the rival when his swords come home | 0, 3, 3 | out: "shows more plainly who strikes and when" |
+
+Six pairs are fewer than the ten a change should have; 16 of 18 is clear enough. Worst loss: `shade.5141`, the pink eyes of the toad mark it as a foe more clearly. Patch of the two that are out: `artifacts/votes/r40-red.patch`. `palette.ts` is held by the desktop record, so the colour is declared in `render_source.py`.
+
+**What it teaches:** what the critic finds with a ruler, judges often do not see. A change has to be seen at 768 by 432 pixels before it is worth a vote.
+
+## Check against the first state after round 37
+
+Nine pairs with new seeds (from 181), the first of each scene by name, mixed into set p18: **26 for the present, 1 for the first state, 0 the same.** The one loss is `high.1082` (judge 1, low confidence): a toad of ink with red eyes stands out well on grey stone, and the claws at +2.73 s are noise. Round 38 is about those claws.
 
 ## Check against the first state after round 32
 

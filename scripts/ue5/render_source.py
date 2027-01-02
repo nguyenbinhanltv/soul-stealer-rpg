@@ -741,6 +741,11 @@ FOILS = {
 # With the flag `savage` the foes of the Tower wear hair, hide, scales and ink, see src/render/actors/hides.ts, and their
 # strokes have looks of their own, see FOES_GLSL in hands.ts. The desktop has none of it yet and is given these files without.
 SAVAGE = {
+    'palette': [
+        ('/** Hostile, so they are warm: the gold of a shield, an ember about to burst, the rose at the hem of a shadow. A shade of ink has a hem of dusk. */\n',
+         '/** Hostile, so all of them are warm: the gold of a shield, an ember about to burst, the rose at the hem of a shadow. */\n'),
+        ("shade: flags.savage ? c('#8f88c4') : c('#ff2a78') };", "shade: c('#ff2a78') };"),
+    ],
     'actors/weld': [
         ("import { hides, mark } from './hides';\n", ''),
         ('      mark(surface, color, to, material.name, rims, RIM, glows ? paint : undefined, i);\n', ''),

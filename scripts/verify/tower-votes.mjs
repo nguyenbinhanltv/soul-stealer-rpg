@@ -1,6 +1,6 @@
 /** Pictures for blind votes over the foes of the Tower: whole frames from the game's own camera, without HUD, eight moments of one blow on a sheet with their times.
  * Two builds run with the same list give pairs that differ in nothing but what was changed, and nothing on a sheet says which build it shows.
- *   node scripts/verify/tower-votes.mjs --group common|fights|arts|covered|dark|fires|elites|crafts|lords --web <build> --out <folder> [--only husk,wave] [--seeds 2] [--many 6] [--quality high] [--try=-flag]
+ *   node scripts/verify/tower-votes.mjs --group common|fights|arts|spent|covered|dark|fires|elites|crafts|lords --web <build> --out <folder> [--only husk,wave] [--seeds 2] [--many 6] [--quality high] [--try=-flag]
  * With --seeds 2 the same scenes come with other seeds and seasons, for a judge's second look; with --many 6 each comes six times. Files are called <scene>.<seed>.png.
  * How a vote is run stands in TOWER_ENTITIES_LOOP_STATE.md. */
 import assert from 'node:assert/strict';
@@ -43,6 +43,14 @@ const GROUPS = {
   ],
   // The art of the warden belongs to the season.
   arts: ['spring', 'summer', 'autumn', 'winter'].map((season) => ({ scene: season, kind: 'warden', blow: 'art', phase: 2, season })),
+  // What is left where nobody is in danger any more, and the shades, who have a colour of their own.
+  spent: [
+    { scene: 'cleave', kind: 'warden', blow: 'cleave' },
+    { scene: 'reap', kind: 'rival', blow: 'reap', phase: 2 },
+    { scene: 'shade', kind: 'husk', trait: 'shade' },
+    { scene: 'shade', kind: 'toad', trait: 'shade' },
+    { scene: 'shade', kind: 'brute', trait: 'shade' },
+  ],
   // Whenever somebody large comes between him and the camera.
   covered: [
     { scene: 'covered', floor: 11, covered: true },
