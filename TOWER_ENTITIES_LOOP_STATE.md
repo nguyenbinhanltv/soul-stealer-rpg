@@ -1,10 +1,28 @@
 # Tower entities loop state
 
-Loop over the looks of all foes and lords of the Infinite Tower: models, motion, effects and warnings. Started 1 January 2027 from `11fb9f91`, scored again on `deb17f5c` after the four workshops came in. One small slice per round, one commit per round that held, one pull request after every tenth round. A slice stays only if it scores at least 8.5 on average and nothing else got worse. The loop ends when every line of the table of scores stands at 8.5 or more.
+Loop over the looks of all foes and lords of the Infinite Tower: models, motion, effects and warnings. Started 1 January 2027 from `11fb9f91`, scored again on `deb17f5c` after the four workshops came in. One small slice per round, one commit per round that held, one pull request after every tenth round.
+
+**Since round 27 blind votes decide, not my own scores.** Rounds 1 to 26 were kept on scores that their maker gave them, and the loop was to end at 8.5. It does not end any more by itself. Scores are only good for choosing what comes next. See [Votes](#votes).
 
 **Out of reach:** `src/game/` and `server/` stay as they are, because ranked runs are played again by the same rules. Lengths of warnings, blows and recoveries are theirs, and clips and effects are fitted to them. Maps, signs of the Tower and the six characters of the players belong to other work.
 
 **Switch:** `savage` (open). `?try=-savage` shows the effects as they were before the loop. Changes of a model have no switch.
+
+## Votes
+
+What changes the look stays only if fresh judges who do not know which side is new choose it with more than two thirds of all votes and no scene loses; "the same" counts against it. What only repairs or speeds up may draw. Every fifth round the first state of the foes is put against the present one in the same way.
+
+- `scripts/verify/tower-votes.mjs` takes the pairs: whole frames from the game's camera without HUD, eight moments of one blow on a sheet with their times, or a fight with the sword on its own. Seeds come from the names of the scenes, so nobody picks them. Two builds give sheets that differ in nothing else.
+- Three judges, each a fresh agent, about ten pairs and one pair of identical pictures each. Sides and order are dealt out by a script of its own, the key lies outside their folders.
+- The question is which side is closer to the taste of the owner, with both ways to fail in it: cluttered or harsh, and dull. Tried first on spoiled controls: 18 of 18 votes went against pictures that had been sharpened too much or blurred under a veil, and 3 of 3 judges saw that the identical pair was one.
+- The first state of the foes is the present game with `savage` off and with the models of `deb17f5c`, because the maps, the HUD and the players have changed since as well.
+
+| Against the first state | New | Old | Same | |
+| --- | ---: | ---: | ---: | --- |
+| Lords (round 27) | 26 | 1 | 3 | stays: warden 6–0, giant 6–0, rival 5–0, fox 5–0, dragon 4–1 |
+| Workshop foes (27) | 32 | 0 | 4 | stays; the beetle looks the same to all three |
+| Elites (27) | 13 | 1 | 13 | no win: volatile 7–0, shade 4–1, aegis the same to seven of nine |
+| Common foes (27) | 14 | 7 | 9 | **no win**: husk, umbrella, toad and ghost 3–0 each, but a crowded fight 1–4 and the brute 0–3; wisp and gate the same to all |
 
 ## How a score is given
 
@@ -86,9 +104,13 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 
 ## Queue
 
-Lords and frequent foes first, then the lowest score.
+What players meet most and what lost, first.
 
-1. measure every lord again with all their blows, then all checks and the release of rounds 21 to 26
+1. the crowded fight: strokes and marks of common foes pile up, and red stays on the ground after the blow
+2. brute: the crags muddy the ring and the floor
+3. aegis: nobody sees what was done to it from the camera of the game
+4. wisp and gate: the same
+5. the swordsman is lost in a crowd in both states
 
 ## Notes for whoever goes on
 
@@ -536,3 +558,15 @@ Lords and frequent foes first, then the lowest score.
 The budget of 1,490,000 triangles is for the mean of a scene and holds. The moments in which rival and fox go beyond it are their mirror images and doubles; for the rival it is the same number with `savage` off. Runs begun again and again leave 96 geometries, 79 textures and 179.1 MB with giant, dragon and warden, the same every time. The bow waves of round 24 made new objects in every frame of a bite; they no longer do.
 
 **Not seen.** The gnaw on ice in winter, and the giant's first phase.
+
+### 27 · all: the first state against the present one
+
+**What was done.** The rules changed (see [Votes](#votes)), so the twenty-six rounds were put before judges who knew nothing of them: 41 pairs, twelve judges, 123 votes.
+
+**What came out.** The loop is not as good as its scores. Lords and workshop foes won clearly. Elites drew. The common foes, which every floor is full of, did not win: alone against one foe most changes please, but in a crowd the same strokes are clutter. Words of the judges: "adds white shards and orange claw fans to an already crowded melee", "red scratch marks beside the swordsman that borrow the colour of danger", "scatters hazy slabs and small shards that muddy the ring". My own pictures had been taken close by and of one foe at a time, so I never saw it.
+
+**Measured** over all sheets, first state to present: light +0.3, −0.1, +0.3, +0.7 % (common, elites, workshops, lords), contrast +0.3, 0, +0.8, +0.7 %, contrast within 17 pixels +0.4, −0.1, +0.9, +1.0 %, edges +1.3, +0.4, +1.0, +2.0 %, nearly black pixels +0.1, 0, −0.1, −0.9 %. No single sheet moved by more than 5 %. So nothing drifted over the whole frame; what judges object to is small and lies in the middle of the fight.
+
+**Cost** in turns on a PC with other work: twenty mixed foes P50 12.5 and 10.7 ms before, 12.1 and 10.3 ms now; 146 (152) and 149 (156) calls; 1,264,884 and 1,264,501 triangles; 180.5 and 180.7 MB. In a first pass the present build took 15 to 28 ms, while another program held the card.
+
+**Files.** `scripts/verify/tower-votes.mjs` (new), `tower-stage.mjs` (new, taken out of `tower-foes.mjs`).

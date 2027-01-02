@@ -1,0 +1,259 @@
+/** Pictures for blind votes over the foes of the Tower: whole frames from the game's own camera, without HUD, eight moments of one blow on a sheet with their times.
+ * Two builds run with the same list give pairs that differ in nothing but what was changed, and nothing on a sheet says which build it shows.
+ *   node scripts/verify/tower-votes.mjs --group common|elites|crafts|lords --web <build> --out <folder> [--only husk,wave] [--seeds 2] [--quality high] [--try=-flag]
+ * With --seeds 2 the same scenes come with other seeds and seasons, for a judge's second look. Files are called <scene>.<seed>.png.
+ * How a vote is run stands in TOWER_ENTITIES_LOOP_STATE.md. */
+import assert from 'node:assert/strict';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { parseArgs } from 'node:util';
+import { stageOf } from './tower-stage.mjs';
+
+const text = (value) => ({ type: 'string', default: value });
+const { values } = parseArgs({
+  options: { group: text('common'), web: text('dist'), out: text('artifacts/votes/new'), only: text(''), seeds: text('1'), quality: text('high'), try: text(''), pages: text('2') },
+});
+
+const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
+/** Who does what: a blow by its name, a work of a workshop, an elite by its trait, or a fight on a floor with the sword on its own. */
+const GROUPS = {
+  common: [
+    { scene: 'husk', blow: 'claw' },
+    { scene: 'wisp', blow: 'bolt' },
+    { scene: 'kasa', blow: 'rush' },
+    { scene: 'brute', blow: 'slam' },
+    { scene: 'toad', blow: 'pounce' },
+    { scene: 'spider', blow: 'pounce' },
+    { scene: 'mada', blow: 'grasp' },
+    { scene: 'gate', blow: 'exhale' },
+    { scene: 'fight', floor: 4 },
+    { scene: 'fight', floor: 13 },
+  ],
+  elites: [
+    { scene: 'aegis', kind: 'husk', trait: 'aegis' },
+    { scene: 'aegis', kind: 'brute', trait: 'aegis' },
+    { scene: 'aegis', kind: 'spider', trait: 'aegis' },
+    { scene: 'volatile', kind: 'husk', trait: 'volatile' },
+    { scene: 'volatile', kind: 'brute', trait: 'volatile' },
+    { scene: 'volatile', kind: 'kasa', trait: 'volatile' },
+    { scene: 'shade', kind: 'husk', trait: 'shade' },
+    { scene: 'shade', kind: 'toad', trait: 'shade' },
+    { scene: 'shade', kind: 'brute', trait: 'shade' },
+  ],
+  crafts: ['marten', 'brush-elite', 'painter', 'fan', 'beetle-elite', 'potter', 'buffalo-elite', 'jester', 'master', 'stork-elite', 'strongman', 'keeper'].map((role) => ({ scene: role.split('-')[0], role })),
+  lords: [
+    { scene: 'warden', blow: 'cleave' },
+    { scene: 'warden', blow: 'art', phase: 2 },
+    { scene: 'rival', blow: 'cut' },
+    { scene: 'rival', blow: 'reap', phase: 2 },
+    { scene: 'dragon', blow: 'bite' },
+    { scene: 'dragon', blow: 'breach' },
+    { scene: 'giant', blow: 'sweep' },
+    { scene: 'giant', blow: 'palm', phase: 2 },
+    { scene: 'fox', blow: 'lash' },
+    { scene: 'fox', blow: 'pounce' },
+  ],
+};
+
+/** Lives in the page, beside `tools`. */
+function films() {
+  const { app, sim } = window.__HON_KIEM__, t = window.tools;
+  const STILL = ['idle', 'move', 'windup'];
+  let salt = 0;
+  /** One tick. Chance begins anew with each, so that an effect of one build that asks for more numbers does not stir the petals of the other. */
+  const step = async (drawn) => {
+    t.seed(salt + sim.state.tick * 7919);
+    await t.step(drawn);
+  };
+  const shot = (words) => ({ picture: t.look(), words });
+  const near = (marks, tick) => marks.some(([at]) => at >= tick && at - tick < 6);
+  const spread = (from, lasts) => [1, Math.max(4, lasts * 0.25), Math.max(8, lasts * 0.6), lasts + 2, lasts + 12, lasts + 40].map((n) => from + Math.round(n));
+  const time = (ticks) => `${ticks < 0 ? '−' : '+'}${(Math.abs(ticks) / 60).toFixed(2)} s`;
+  window.films = {
+    async blow(o) {
+      const { player } = sim.state;
+      const begin = async () => { salt = o.seed; await t.begin({ ...o, kind: o.scene }); };
+      const foe = () => t.foe(o.scene);
+      await begin();
+      let windup = 0, hit = 0, lasts = 0;
+      for (let before = ''; !hit && sim.state.tick < 60 * 60; ) {
+        sim.state.player.autoSlash = false;
+        sim.step(t.idle);
+        sim.drainEvents();
+        const it = foe();
+        if (!it) break;
+        const now = `${it.anim}:${it.attack}`;
+        if (now !== before && it.attack === o.blow) {
+          if (it.anim === 'windup') windup = sim.state.tick;
+          if (it.anim === 'attack') [hit, lasts] = [sim.state.tick, Math.round(it.animDuration * 60)];
+        }
+        before = now;
+      }
+      if (!hit) throw Error(`${o.scene} never did ${o.blow}`);
+      windup ||= hit - 30;
+      const marks = [windup + Math.round((hit - windup) * 0.4), hit - 3, ...spread(hit, lasts)].map((at) => [at, time(at - hit)]);
+      await begin();
+      const tiles = [];
+      // Every other seed they step out of the way as the blow falls, as a player would.
+      const way = Math.atan2(player.x - foe().x, player.z - foe().z) + 1.4;
+      while (sim.state.tick < marks.at(-1)[0]) {
+        const next = sim.state.tick + 1;
+        if (o.dodge && next > hit - 8 && next <= hit) Object.assign(sim.state.player, { x: sim.state.player.x + Math.sin(way) * 0.32, z: sim.state.player.z + Math.cos(way) * 0.32 });
+        await step(near(marks, next));
+        const mark = marks.find(([at]) => at === sim.state.tick);
+        if (mark) tiles.push(shot(mark[1]));
+      }
+      return tiles;
+    },
+
+    async elite(o) {
+      salt = o.seed;
+      await t.begin(o);
+      const { enemies, player } = sim.state;
+      enemies.length = 0;
+      Object.assign(player, { x: 0, z: 3.4, facing: Math.PI });
+      const id = sim.debug.spawn(o.kind, 0, -1.2, o.trait), it = () => sim.state.enemies.find((e) => e.id === id);
+      for (const [x, z] of [[-2.4, -2.2], [2.5, -2], [0.4, -3.6]]) sim.debug.spawn('husk', x, z);
+      const hold = () => {
+        sim.state.telegraphs = sim.state.telegraphs.filter(({ ownerId }) => !sim.state.enemies.some((e) => e.id === ownerId));
+        for (const e of sim.state.enemies) if (STILL.includes(e.anim)) Object.assign(e, { anim: 'idle', attack: null, animTime: 0, animDuration: 0, rest: 9, vx: 0, vz: 0 });
+      };
+      const tiles = [];
+      let gone = 0;
+      const wait = async (ticks, words, held = true) => {
+        for (let i = 0; i < ticks; i++) { await step(i > ticks - 7); if (held) hold(); }
+        gone += ticks;
+        tiles.push(shot(words ?? time(gone)));
+      };
+      await wait(90, 'stands');
+      await wait(50, 'stands');
+      gone = 0;
+      if (o.trait === 'shade') {
+        Object.assign(it(), { slipRest: 0, x: 0, z: -3, px: 0, pz: -3 });
+        for (let i = 0; i < 400 && it()?.anim !== 'slip'; i++) { await step(false); if (it() && it().anim !== 'slip') Object.assign(it(), { rest: 0, slipRest: 0 }); }
+        for (const ticks of [6, 10, 20, 22, 14, 14]) await wait(ticks, undefined, false);
+      } else {
+        const foe = it();
+        foe.hp = 1;
+        Object.assign(player, { x: foe.x, z: foe.z + 1.5, facing: Math.PI });
+        for (let i = 0; i < 240 && it() && it().anim !== 'death'; i++) { sim.state.player.autoSlash = true; t.seed(salt + sim.state.tick * 7919); app.frame(1 / 60, false); }
+        Object.assign(player, { x: 0, z: 5 });
+        for (const ticks of o.trait === 'aegis' ? [2, 6, 10, 16, 30, 40] : [20, 36, 18, 6, 8, 40]) await wait(ticks);
+      }
+      return tiles;
+    },
+
+    async craft(o) {
+      const [role, elite] = o.role.split('-');
+      const site = Object.entries({ paper: ['marten', 'brush', 'painter'], kiln: ['fan', 'beetle', 'potter'], puppet: ['buffalo', 'jester', 'master'], drum: ['stork', 'strongman', 'keeper'] }).find(([, all]) => all.includes(role))[0];
+      const lord = ['painter', 'potter', 'master', 'keeper'].includes(role);
+      salt = o.seed;
+      t.seed(salt);
+      app.start();
+      await t.turn(o.season);
+      let id = 0;
+      for (const stage of lord ? [5] : elite ? [4] : [3, 2, 4, 1]) {
+        if (id) break;
+        app.startWorkshop({ site, step: stage, biome: o.season, calling: 'sword', seed: o.seed });
+        sim.debug.setInvulnerable(true);
+        for (let i = 0; i < 1500 && !id; i++) {
+          await step(i % 120 === 119);
+          id = sim.state.enemies.find((e) => e.workshopRole === role && !!e.workshopElite === !!elite && e.anim !== 'spawn')?.id ?? 0;
+        }
+      }
+      if (!id) throw Error('Nobody of that role came');
+      const it = () => sim.state.enemies.find((e) => e.id === id);
+      const alone = async (drawn) => {
+        await step(drawn);
+        const { enemies, player } = sim.state;
+        for (let i = enemies.length; i--; ) if (enemies[i].id !== id) enemies.splice(i, 1);
+        player.hp = player.maxHp;
+        if (it()) it().hp = Math.max(it().hp, it().maxHp * 0.9);
+      };
+      for (let i = 0; i < 2400; i++) {
+        await alone(i % 30 === 0);
+        const cast = it()?.anim === 'windup' && it().animTime < 0.05 && sim.state.workshop.casts.find((c) => c.owner === id);
+        if (!cast) continue;
+        const lasts = cast.due - sim.state.workshop.clock;
+        const marks = [Math.round(lasts * 0.4), lasts - 3, ...[1, 5, 11, 20, 34, 56].map((n) => lasts + n)].map((at) => [at, time(at - lasts)]), tiles = [];
+        for (let tick = 1; tick <= marks.at(-1)[0]; tick++) {
+          await alone(near(marks, tick));
+          const mark = marks.find(([at]) => at === tick);
+          if (mark) tiles.push(shot(mark[1]));
+        }
+        return tiles;
+      }
+      throw Error('It never struck');
+    },
+
+    /** As it is played: the sword strikes on its own, and eight moments a third of a second apart are kept. */
+    async fight(o) {
+      salt = o.seed;
+      t.seed(salt);
+      app.start();
+      sim.startRun({ seed: o.seed, biome: o.season });
+      await t.turn(o.season);
+      sim.debug.gotoWave(o.floor);
+      sim.debug.setInvulnerable(true);
+      const tiles = [];
+      for (let tick = 1, next = o.after ?? 420; tiles.length < 8 && tick < 2400; tick++) {
+        t.seed(salt + sim.state.tick * 7919);
+        // The last five hold out, for a quiet floor says nothing.
+        if (sim.state.enemies.length <= 5) for (const e of sim.state.enemies) e.hp = Math.max(e.hp, e.maxHp * 0.4);
+        sim.state.player.autoSlash = true;
+        app.frame(1 / 60, next - tick < 6);
+        if (tick < next) continue;
+        if (sim.state.enemies.length < 3) next += 30;
+        else { next += 22; tiles.push(shot(time(tiles.length * 22))); }
+      }
+      if (tiles.length < 8) throw Error('The floor was empty before there were eight moments');
+      return tiles;
+    },
+
+    /** Two in a row, four rows, each with its time. */
+    sheet(tiles, [w, h]) {
+      const sheet = document.createElement('canvas'), ctx = sheet.getContext('2d');
+      sheet.width = w * 2 + 4;
+      sheet.height = (h + 4) * Math.ceil(tiles.length / 2) - 4;
+      ctx.font = '16px sans-serif';
+      tiles.forEach(({ picture, words }, i) => {
+        const x = (i % 2) * (w + 4), y = Math.floor(i / 2) * (h + 4);
+        ctx.drawImage(picture, x, y, w, h);
+        ctx.fillStyle = 'rgba(0,0,0,.6)';
+        ctx.fillRect(x, y, ctx.measureText(words).width + 12, 22);
+        ctx.fillStyle = '#fff';
+        ctx.fillText(words, x + 6, y + 16);
+      });
+      return sheet.toDataURL('image/png');
+    },
+  };
+}
+
+mkdirSync(values.out, { recursive: true });
+const round = +values.seeds, only = values.only ? values.only.split(',') : null;
+/** Seeds nobody chose: they come from the name of the scene, its place and the number of the round. */
+const seedOf = (words) => [...words].reduce((n, c) => (Math.imul(n, 31) + c.charCodeAt(0)) >>> 0, 17) % 9000 + 1000;
+const jobs = GROUPS[values.group].map((each, i) => ({ ...each, seed: seedOf(`${values.group}${i}:${round}`), season: each.season ?? SEASONS[(i + round) % 4], dodge: (i + round) % 2 === 0, phase: each.phase ?? 1 })).filter(({ scene }) => !only || only.includes(scene));
+const stage = await stageOf({ web: values.web, width: 1280, height: 720, quality: values.quality, tries: values.try });
+const { broken } = stage, told = [];
+await Promise.all(
+  Array.from({ length: Math.min(jobs.length, +values.pages) }, async () => {
+    const page = await stage.open();
+    await page.evaluate(films);
+    for (let job = jobs.shift(); job; job = jobs.shift()) {
+      const how = job.blow ? 'blow' : job.trait ? 'elite' : job.role ? 'craft' : 'fight', name = `${job.scene}.${job.seed}`;
+      try {
+        const sheet = await page.evaluate(async ({ job, how }) => window.films.sheet(await window.films[how](job), [768, 432]), { job, how });
+        writeFileSync(`${values.out}/${name}.png`, Buffer.from(sheet.split(',')[1], 'base64'));
+        told.push({ name, ...job });
+      } catch (error) {
+        broken.push(`${name}: ${error.message.split('\n')[0]}`);
+      }
+    }
+    await page.context().close();
+  }),
+);
+await stage.close();
+// Beside the folder and not in it, where a judge would read it.
+writeFileSync(`${values.out}.${values.group}.json`, JSON.stringify(told, null, 1));
+console.log(`${told.length} sheets in ${values.out}`);
+assert.deepEqual(broken, []);
