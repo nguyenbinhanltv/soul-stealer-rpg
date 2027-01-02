@@ -81,10 +81,10 @@ export function createReaps(kit: Kit): SceneSystem {
     const warning = telegraphs.find((t) => t.ownerId === foe.id && t.shape === 'sector');
     const facing = warning?.facing ?? foe.facing, reach = warning?.radius ?? foe.radius + 3.6, half = warning?.halfAngle ?? 1.05;
     // His right hand leads the first cut, and the one that comes back goes the other way.
-    const way = foe.encore ? -1 : 1, round = { from: facing - way * half, to: facing + way * half, };
+    const way = foe.encore ? -1 : 1, round = { from: facing - way * half, to: facing + way * half };
     const mine = whose.own;
     whose.own = false;
-    const ink = hand.write(STROKE.sweep, foe.x, foe.z, reach * CLEAVE.half, CLEAVE.runs, CLEAVE.dries, { ...round, swells: true, radius: reach * CLEAVE.radius, tint: COLORS.hostile, strength: 0.16, cools: 12 });
+    const ink = hand.write(STROKE.sweep, foe.x, foe.z, reach * CLEAVE.half, CLEAVE.runs, CLEAVE.dries, { ...round, swells: 1, radius: reach * CLEAVE.radius, tint: COLORS.hostile, strength: 0.16, cools: 12 });
     const edge = hand.write(STROKE.line, foe.x, foe.z, reach * CLEAVE.thin, CLEAVE.runs, CLEAVE.glows, { ...round, radius: reach * CLEAVE.edge, tint: BONE, strength: 1.5, cools: 0.6 });
     ink.born += CLEAVE.begins;
     edge.born += CLEAVE.begins;

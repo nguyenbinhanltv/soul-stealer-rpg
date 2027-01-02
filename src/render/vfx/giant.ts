@@ -1,5 +1,6 @@
 /** What Vạn Cốt does to the pond and the stone: the pits his claws come out of, the dust his arm drives before it, the ground that gives way to ribs. */
 import { Color, Vector3 } from 'three';
+import { flags } from '../../flags';
 import { GIANT } from '../../game/config';
 import type { EnemyState, GameEvent, GiantState, SimState } from '../../game/types';
 import type { FrameInfo, SceneSystem } from '../contracts';
@@ -177,7 +178,10 @@ export function createGiantEffects(kit: Kit): SceneSystem {
     if (!giant) return;
     if (attack === 'dig') comeUp(giant);
     else if (attack === 'clap') meet(giant);
-    else if (attack === 'sweep') swing(giant, SWEEP.time);
+    // With `savage` his arm writes one stroke of ink instead, see rakes.ts.
+    else if (attack === 'sweep') {
+      if (!flags.savage) swing(giant, SWEEP.time);
+    }
     else if (attack === 'gnaw') shards.burst(CHIPS, 10, giant.x, 0.4, giant.z, 0, 0.7, 0, BONE);
     else if (attack === 'palm') {
       sparks.burst(GUST, 16, giant.x, 0.25, giant.z, 0, 0.1, 0, DUST_COLOR, 1.3);
@@ -256,7 +260,7 @@ export function createGiantEffects(kit: Kit): SceneSystem {
       const [x, z] = [HOME.x + along[0] * away, SWEEP.z + along[1] * away];
       if (isWet(x, z) === wet) sparks.burst(recipe, 1, x, rand(0.1, 0.9), z, across[0], 0.15, across[1], color, 0.6 + away * 0.06);
     };
-    clouds += WAKE.clouds * dt;
+    clouds += (flags.savage ? WAKE.clouds / 6 : WAKE.clouds) * dt;
     for (; clouds >= 1; clouds--) blow(GUST, DUST_COLOR, false);
     drops += WAKE.drops * dt;
     for (; drops >= 1; drops--) blow(SPURT, COLORS.slash, true);

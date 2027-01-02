@@ -17,6 +17,7 @@ import { Phantoms } from './phantoms';
 import { Ribbons } from './ribbons';
 import { Seals } from './seals';
 import { Shards } from './shards';
+import { ORDER } from './shading';
 import { Sparks } from './sparks';
 import { Stamps } from './stamps';
 import { Strokes } from './strokes';
@@ -37,6 +38,8 @@ export interface Kit {
   /** Everything in ink: the picture its marks come from, strokes in the air, single pictures, and what they may not hide. */
   readonly brush: Brush;
   readonly strokes: Strokes;
+  /** The same over the warnings, for a blow that wipes its own away as it goes. */
+  readonly spent: Strokes;
   readonly inks: Inks;
   readonly stamps: Stamps;
   readonly clear: Clear;
@@ -79,6 +82,7 @@ export function createKit(ctx: RenderContext): Kit {
     phantoms: new Phantoms(ctx, uniforms),
     ribbons: new Ribbons(ctx, uniforms),
     strokes: new Strokes(ctx, uniforms, brush),
+    spent: new Strokes(ctx, uniforms, brush, ORDER.spent, 400),
     inks: new Inks(ctx, uniforms, brush),
     stamps: new Stamps(),
     clear: new Clear(),
@@ -136,9 +140,9 @@ export function createOpening(kit: Kit): SceneSystem {
 
 /** Runs after every other effect: hands what they wrote to the graphics card. */
 export function createClosing(kit: Kit): SceneSystem {
-  const { clear, clock, ctx, deep, stamps, arcs, walls, marks, glints, seals, phantoms, ribbons, strokes, inks, sparks, shards, rubble, scraps, debris } = kit;
+  const { clear, clock, ctx, deep, stamps, arcs, walls, marks, glints, seals, phantoms, ribbons, strokes, spent, inks, sparks, shards, rubble, scraps, debris } = kit;
   const pools = [arcs, walls, marks, glints, seals, phantoms, ...(deep ? [deep.arcs, deep.walls, deep.marks, deep.glints, deep.seals] : [])];
-  const streams = [ribbons, strokes, inks, sparks, shards, rubble, scraps, debris, ...(deep?.heavy ? [deep.heavy] : []), ...(deep?.carved ? [deep.carved] : [])];
+  const streams = [ribbons, strokes, spent, inks, sparks, shards, rubble, scraps, debris, ...(deep?.heavy ? [deep.heavy] : []), ...(deep?.carved ? [deep.carved] : [])];
   return {
     name: 'vfx.close',
     update() {
