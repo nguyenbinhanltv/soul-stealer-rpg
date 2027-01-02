@@ -106,10 +106,15 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 
 What players meet most and what lost, first.
 
-1. aegis: lost twice in round 30; leave the seal alone until the owner has seen both, and look for something else to do for it
-2. gate: the same as in the first state
-3. the swordsman is lost in a crowd in both states
-4. black ink on the darkest floors: the claw of round 28 nearly vanishes there
+From the critique of 2 January 2027 (a fresh agent, thirty sheets of its own), by what they change for the player, each with the test it must pass:
+
+1. who strikes must differ in light and not in outline: in a crowd the red rim is a pixel wide, and toad and spider are red at rest. Test: on 24 new pictures of crowds, 320 pixels wide, a judge names the striker in 20
+2. the rival has no body: 24 by 47 pixels, black with red speckle, the hat and robe of the swordsman, the same pose through the whole cut. Test: warning, blow and rest can be told apart with effects hidden
+3. mada: one big hand that closes, and no loose scraps. Test: a judge says "a hand from the ground" unasked
+4. the swordsman is lost under toads and claws. Test: no stroke of a claw on his hat or chest, and 400 pixels of his cyan shape wherever more than half of him is hidden
+5. the warden's bamboo is fresh green, covers 8 % of the picture and hides the ground between the two after the lanes are gone
+6. aegis: lost twice in round 30; leave the seal alone until the owner has seen both
+7. black ink on the darkest floors: the claw of round 28 nearly vanishes there
 
 ## Notes for whoever goes on
 
@@ -613,3 +618,15 @@ The budget of 1,490,000 triangles is for the mean of a scene and holds. The mome
 **Votes** against round 29, twelve pairs on new seeds, three each of wisp, warden (barrage), giant (spit) and fox (fires): **36 new, 0 old, 0 the same.** Kept. Worst loss: none.
 
 **Files.** `src/render/vfx/bolts.ts`; `tower-votes.mjs` has the group `fires`.
+
+### 32 · red ends with the danger (effect)
+
+**Weakness.** From the critique: the pink hole of the shade looks like a circle of danger, the crescents behind the umbrella's wheel read as broken horns, the marks of lords glow on after the blow, the open gate burns red while nothing but men comes out.
+
+**Tried together.** The hole of the shade is ink with a rim of bone; the crescents of the wheel are black and gone in 0.27 s; the marks of lords glow as little as those of common foes; the fire behind the gate sinks to old bronze once its breath is out.
+
+**First vote**, thirteen pairs: **16 new, 1 old, 22 the same.** Not enough. Shade 9–0 and umbrella 3–0, but the marks of the lords the same to all but two votes of 24, and the gate 2–1 (`gate.4690`: "one sees where the foes come from" in the red one). Marks and gate taken out (`artifacts/votes/r32-red.patch`). Shade and wheel go to a vote of their own on new seeds, because parts picked out after the count prove nothing.
+
+**Second vote**, ten new pairs (six of the shade, four of the umbrella): **30 new, 0 old, 0 the same.** Both stay. No loss.
+
+**Tests.** The full run begun in round 31 ended with 18 failures in 12 files: 17 ran out of time and one was refused a temporary folder (`EPERM`), while three other programs held the processor at 100 %. The same 12 files alone, with a limit of 90 s: 288 passed, 3 skipped.
