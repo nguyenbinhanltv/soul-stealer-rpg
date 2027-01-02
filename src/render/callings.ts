@@ -22,7 +22,7 @@ export async function fetchCalling(calling: CallingId): Promise<void> {
   if (view) here[calling] = view;
 }
 
-const arrived = (ctx: RenderContext, models: readonly AssetName[]) => models.every((model) => ctx.assets.has?.(model) ?? true);
+export const arrived = (ctx: RenderContext, models: readonly AssetName[]) => models.every((model) => ctx.assets.has?.(model) ?? true);
 
 /** What is drawn of a calling whoever of the two plays it. It is there at once if all of it came with the title, and else once it has been asked for. */
 export function ofCalling(ctx: RenderContext, calling: CallingId, name: string, build: (ctx: RenderContext) => SceneSystem): Latecomer {

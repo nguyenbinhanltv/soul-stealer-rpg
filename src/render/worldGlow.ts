@@ -28,7 +28,7 @@ const drawnIn: SparkRecipe = { ...puffs, life: [0.09, 0.15], size: [0.05, 0.12],
 export const embers: SparkRecipe = { ...chips, life: [0.12, 0.3], size: [0.014, 0.03], speed: [6, 15], spread: 0.3, lift: [0, 2], glow: 2.8 };
 
 export class Glow extends Layers {
-  constructor(kit: Kit, light: { readonly flash: number }, protected readonly full: Pick<RenderContext, 'camera' | 'env'>, known: { readonly field: Field }, glare: Glare) {
+  constructor(kit: Kit, light: { readonly flash: number }, protected readonly full: Pick<RenderContext, 'camera' | 'env'>, known: { readonly field: Field; readonly match?: boolean }, glare: Glare) {
     super(kit, light, full, known, glare);
   }
 

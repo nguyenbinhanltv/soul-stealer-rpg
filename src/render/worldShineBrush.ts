@@ -86,10 +86,11 @@ export class ShineBrush extends ShineFists {
     const { amount = 1, form } = e,
       family = this.systemOf(e),
       tint = SYSTEMS[family],
-      last = amount === 3 && !form;
-    this.answersAt(p, family, now, last ? 1.35 : whole ? 1 : 0.75);
+      last = amount === 3 && !form,
+      even = !!this.known.match && !last;
+    this.answersAt(p, family, now, last ? 1.35 : !whole ? 0.75 : even ? 1.2 : 1);
     if (!whole) return;
-    this.lights(p, 1.2, tint, last ? 2.6 : 0.9, frames(12), last ? 4.5 : 3.2);
+    this.lights(p, 1.2, tint, last ? 2.6 : even ? 1.7 : 0.9, frames(12), last ? 4.5 : even ? 3.8 : 3.2);
     if (!last) return;
     // A seal comes down on him out of the air, and stays on the ground.
     this.white(now, p, 1, 0.5);
@@ -115,9 +116,9 @@ export class ShineBrush extends ShineFists {
         const a = i * 2.1 + now,
           foot = offset(p, a, 0.5 * size);
         rings?.jump(foot, a, 0.85 * size * rand(0.8, 1.15), 0.012 * i, now, tint, 0.34);
-        this.pillar(now + frames(i), 13, foot, 1.5 * size, 0.2, tint, 1.2);
+        this.pillar(now + frames(i), 10, foot, 1.2 * size, 0.1, tint, 1.2);
       }
-      rings?.puff(p, 0.2 * size, 0, plain ? 0 : 3);
+      rings?.puff(p, 0.2 * size, 0, plain ? 0 : 1);
       this.mark('glow', now, frames(20), p, 0.9 * size, tint, 0.9 * power, 0.1);
     }
   }
@@ -192,7 +193,8 @@ export class ShineBrush extends ShineFists {
         this.streak('cut', now + (opening ? 0 : frames(i * 0.5)), frames(opening ? 13 : 9), from, 0.16, to, 0.16, opening ? 0.16 : 0.1, tint, (opening ? 2.6 : 1.5) * power, 0.2).pull = 0;
       }
       // While she calls the great one it only ticks: that blow is to be the one flash.
-      if (!this.great) this.lights(a, 1, tint, opening ? 3.4 : 1.5, frames(opening ? 24 : 16), radius + 2.6);
+      // In the light of stone the stones themselves would be pale.
+      if (!this.great) this.lights(a, 1, tint, (opening ? 3.4 : 1.5) * (family === 'crush' ? 0.5 : 1), frames(opening ? 24 : 16), radius + 2.6);
       if (opening) this.curtain(now, frames(16), a, [radius, radius * 1.03], 1.5, 5, tint, 1.3);
     }
     if (this.great) return;
@@ -207,12 +209,18 @@ export class ShineBrush extends ShineFists {
       }
       this.strikes(now + frames(2), offset(a, rand(0, TAU), radius * rand(0, 0.4)), opening ? 5.4 : 4.4, 0.75, tint, opening ? 1.8 : 1.3, 16);
       if (opening && !plain) for (let i = 0; i < 2; i++) this.strikes(now + frames(4 + 2 * i), this.foot(a, i * 2 + 1), 5, 0.6, tint, 1.3, 14);
-    } else
+    } else {
+      // The stone is what comes up. Of light there is only a seam in front of it. The ground breaks in ink, at first from the middle as
+      // far as the stones, and then with every beat round some of their feet.
+      const breaks = (at: Point, size: number, way: number, life: number) =>
+        Object.assign(this.print('star', now, frames(life), at, 0.05, size, way, tint, { flat: true }), { starts: 0.3, grows: 0.12, cover: 0.95, seams: 0.9, cools: 4, wears: 0.35, near: 0.12 });
+      if (opening) breaks(a, radius * 2.3, a.seed * TAU, 46);
       for (let i = 0; i < PILLARS; i++) {
         const foot = this.base(a, i);
-        this.pillar(now + frames(i % 3), opening ? 24 : 16, foot, opening ? 3 : 2.5, 0.42, tint, opening ? 1.35 : 1);
-        if (opening) this.kit.carved?.rings.puff(foot, 0.24, frames(i % 3), plain ? 0 : 2);
+        this.pillar(now + frames(i % 3), opening ? 14 : 10, foot, opening ? 2 : 1.7, 0.15, tint, opening ? 1.35 : 1);
+        if (!opening && (i + a.beats) % 2 === 0) breaks(foot, 2.6, a.seed * TAU + i * 1.9, 26);
       }
+    }
   }
   /** What a beat does to one of those inside. */
   touch(p: Point, family: Family, now: number) {
