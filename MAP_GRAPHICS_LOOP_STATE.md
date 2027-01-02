@@ -599,7 +599,18 @@ Bộ chỗ chụp số 55 (15 cặp, chưa dùng khi làm), ba giám khảo mớ
 | Tháp, thu | 3 : 0 : 0 | −10 % | +15 % | +13 % |
 | Tháp, đông | 3 : 0 : 0 | −25 % | +22 % | −20 % |
 
-Số đã duyệt trong `map-look.json` ghi lại trên bản này.
+Số đã duyệt trong `map-look.json` ghi lại trên bản này, và lần nữa sau vòng 32.
+
+**Giờ mỗi khung**, sau vòng 32, đã gộp `main` có PR 372, 373, 375; so với đúng `main` đó, hai bản chạy xen kẽ. 1920×1080, mức cao, RTX 3060 Ti, ms; máy đang bận việc của các phiên khác. Apple Silicon: chưa đo.
+
+| Cảnh | P50 nay / `main` | P95 nay / `main` | Tốt nhất nay / `main` |
+|---|---|---|---|
+| Lôi Đài (3 chỗ) | 6,9 đến 7,6 / 6,9 đến 7,3 | 9,0 / 11,8 | 6,1 đến 6,9 / 6,2 đến 6,4 |
+| Thế Giới Mở, xuân | 6,3 đến 8,3 / 6,3 đến 8,5 | 12,5 / 14,9 | 5,2 đến 6,6 / 4,9 đến 6,6 |
+| Thế Giới Mở, hạ | 4,9 đến 5,9 / 4,9 đến 5,7 | 8,8 / 8,1 | 4,4 đến 5,2 / 4,3 đến 5,0 |
+| Thế Giới Mở, thu | 5,8 đến 6,2 / 5,6 đến 6,0 | 7,7 / 7,5 | 5,1 đến 5,4 / 5,0 đến 5,2 |
+| Thế Giới Mở, hồ đông | 5,7 đến 8,5 / 5,6 đến 8,2 | 10,5 / 10,0 | 5,1 đến 7,5 / 5,0 đến 6,9 |
+| Tháp, bốn mùa | 9,0 đến 9,6 / 8,9 đến 9,6 | 13,3 / 12,3 | 7,5 đến 8,4 / 7,5 đến 8,4 |
 
 ### So với bản đầu tiên, sau vòng 26
 
