@@ -10,10 +10,11 @@ import { WHEEL } from '../game/config';
 import { array } from '../world/callings';
 import { chain, isChain, notchesOf, out, quake, stages as fists } from '../world/crafts/fist';
 import { grand, stages as seals } from '../world/crafts/seal';
-import { myriad, stages as swords, wheel } from '../world/crafts/sword';
+import { moon, myriad, stages as swords, wheel } from '../world/crafts/sword';
 import type { Effect } from '../world/protocol';
 import { distance, offset, toward, type Point } from '../world/shore';
 import { GOLD } from './palette';
+import { HAND } from './vfx/hands';
 import { COLORS, INK } from './vfx/shading';
 import type { Stamp } from './vfx/stamps';
 import { AIR, CHEST, DUST, MIST } from './worldFists';
@@ -528,6 +529,14 @@ export class WorldDepths extends Layers {
         // They hang in the air while it is already over.
         sparks.burst({ ...blots, life: [0.7, 1.3], speed: [0.2, 1.2], lift: [1, 2.4], gravity: 3.2, scatter: 0.3 }, this.few(4), p.x, 1.1, p.z, 0, 1, 0, INK, 1, frames(3));
       }
+      return;
+    }
+    if (skill === 'moon' && stage === swords.moon.shuts) {
+      // The moon falls to the ground: its rim is one turn of a broad brush, and what was in it a splash under whoever stood there.
+      const rim = this.arc(now - INKED, 0.09, 1.1, e, 0.06, face + 2.4, INK, 1);
+      Object.assign(rim, { hand: HAND.dry, from: 0, to: TAU * 0.96, reach: moon.shut * 1.25, width: 0.8, thick: 0.04 });
+      Object.assign(this.print('blot', now - INKED, frames(56), e, 0.05, moon.shut * 2.5, face, soul, { flat: true }), { starts: 0.5, grows: 0.08, cover: 0.97, seams: 0.55, cools: 5, wears: 0.45, near: 0.25 });
+      this.spatter(e, moon.shut * 0.9, 8);
       return;
     }
     if (skill === 'wheel' && stage === swords.wheel.flies) {

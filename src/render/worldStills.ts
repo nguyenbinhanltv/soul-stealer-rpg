@@ -15,7 +15,6 @@ import { notice } from '../world/moves';
 import type { Effect } from '../world/protocol';
 import { distance, offset, toward, type Point } from '../world/shore';
 import type { Arc } from './vfx/arcs';
-import { longCut } from './vfx/cuts';
 import { HAND } from './vfx/hands';
 import { rand, smooth } from './vfx/math';
 import { whose } from './vfx/pool';
@@ -25,6 +24,7 @@ import { bundle } from './vfx/threads';
 import { AIR, beside, CHEST, chips, DUST, puffs, type WorldFists } from './worldFists';
 import { SYSTEMS, THUNDER } from './worldGlow';
 import { inkFor } from './worldInk';
+import { frames, INKED } from './worldLayers';
 import type { WorldKit } from './worldKit';
 import { drops, type WorldSeals } from './worldSeals';
 import type { Shine } from './worldShine';
@@ -173,8 +173,10 @@ export class WorldStills {
       // As with every cut: a line, and what it pulls after it are threads. Only a rival's is a sheet.
       threads = (!!this.known.shine || !!this.known.threads) && !e.hostile,
       face = toward(e, e.to ?? e),
+      // The picture stands still when it lands, and then the whole of it is to be seen.
+      opens = threads ? now - INKED : now,
       crescent = (reach: number, half: number, sweep: number, fade: number, roll: number, width: number, bright: number, side = 1): Arc => {
-        const arc = arcs.add(now, sweep, fade),
+        const arc = arcs.add(opens, sweep, fade),
           middle = offset(e, face + Math.PI, CRESCENT.behind);
         arc.at.set(middle.x, CRESCENT.high, middle.z);
         Object.assign(arc, { facing: face, from: -half * side, to: half * side, reach, width, roll, thick: 0.16, gather: 0.1, power: bright * power });
@@ -207,6 +209,12 @@ export class WorldStills {
           : [crescent(CRESCENT.reach, CRESCENT.half, 0.09, lasts, CRESCENT.leans, 0.62, 1.25)],
         // How far it takes them when it shuts.
         ground = this.ring(e, moon.shut * 0.98, moon.shut, lasts, 0.05, tint, 0.5 * power, 0.22 * share, now, 0.04);
+      if (threads) {
+        // The moon itself is one broad stroke of ink, and the threads are the light on it.
+        const body = crescent(CRESCENT.reach - 0.12, CRESCENT.half * 1.04, 0.07, lasts * 1.6, CRESCENT.leans, 1.05, 1);
+        body.hand = HAND.dry;
+        bodies.unshift(body);
+      }
       crescent(CRESCENT.reach + 0.12, CRESCENT.half + 0.1, 0.07, 0.24, CRESCENT.leans, 1, 1.5);
       if (!plain) crescent(CRESCENT.reach - 0.5, CRESCENT.half * 0.8, 0.08, 0.3, CRESCENT.leans + 0.1, 0.34, 0.8, -1);
       for (const side of [-1, 1]) {
@@ -222,19 +230,17 @@ export class WorldStills {
       this.drop(this.who(e), 'moon', now, 0);
       // Its two horns meet, and for a moment it is full.
       for (const side of [-1, 1]) {
-        const arc = arcs.add(now, 0.08, 0.32);
+        const arc = arcs.add(opens, 0.08, 0.32);
         arc.at.set(e.x, CRESCENT.high, e.z);
         Object.assign(arc, { facing: face, from: side * 0.15, to: side * (Math.PI + 0.1), reach: moon.shut, width: 0.85, roll: CRESCENT.leans * 0.6, thick: 0.16, gather: 0.05, power: 1.5 * power });
         arc.tint.copy(tint);
         if (!threads) continue;
-        Object.assign(arc, { hand: HAND.threads, width: 1.15, thick: 0.34, fade: 0.46 });
-        // And what was between them is cut, across the way he looks and along it.
-        const way = face + side * 0.72;
-        longCut({ clock: this.kit, glints: lights, marks: this.kit.marks, sparks }, { ...offset(e, way, -moon.shut * 1.15), facing: way, length: moon.shut * 2.3, delay: 0.02 + 0.02 * side, weight: 0.9, tint, power });
+        Object.assign(arc, { hand: HAND.threads, width: 0.6, thick: 0.34, fade: 0.4 });
       }
       if (!threads) this.ring(e, 0.3, moon.shut * 1.25, 0.45, 0.16, tint, 1.1 * power, 0.4 * share, now);
       if (this.light.flash) {
-        const flash = lights.add('star', now, 0.28, e.x, CRESCENT.high, e.z, 1.7);
+        // With threads it falls in as thorns of ink, see worldDepths.ts, and nothing white lies over whoever stands in it.
+        const flash = lights.add('star', now, threads ? frames(6) : 0.28, e.x, CRESCENT.high, e.z, threads ? 0.75 : 1.7);
         flash.tint.copy(tint);
         Object.assign(flash, { power: 1.7 * power, pull: 1, turn: 0.4 });
       }
@@ -242,7 +248,8 @@ export class WorldStills {
         const a = (i / many) * TAU;
         sparks.burst(splinters, 2, e.x + Math.sin(a) * 0.5, CRESCENT.high, e.z + Math.cos(a) * 0.5, Math.sin(a), 0.15, Math.cos(a), tint, power);
       }
-      this.flare(e, 1.3, tint, 1.9, 0.35, 8);
+      if (threads) this.flare(e, 1.3, tint, 1, 0.17, 4);
+      else this.flare(e, 1.3, tint, 1.9, 0.35, 8);
     } else if (stage === s.fades) {
       this.drop(this.who(e), 'moon', now, 0.35);
       sparks.burst(dust, share < 1 ? 3 : 10, e.x, CRESCENT.high, e.z, 0, 1, 0, tint, power);
