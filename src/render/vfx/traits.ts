@@ -13,6 +13,7 @@ import { whose } from './pool';
 import { BRUSH_GLSL, COLORS, effectMaterial, INK, ORDER } from './shading';
 import type { ShardRecipe } from './shards';
 import type { SparkRecipe } from './sparks';
+import { splashed, waysOut } from './reaps';
 import { STROKE } from './strokes';
 
 type Event<T extends GameEvent['type']> = Extract<GameEvent, { type: T }>;
@@ -164,11 +165,13 @@ const SPLINTERS: ShardRecipe = { life: [0.5, 1], size: [0.03, 0.08], stretch: [1
 const DRAWN_IN: SparkRecipe = { kind: 'mote', life: [0.25, 0.45], size: [0.03, 0.06], speed: [2.2, 3.6], spread: 0.1, lift: [-0.2, 0.2], drag: 0.2, gravity: 0, glow: 2.2, cover: 0.4 };
 const FLINGS: SparkRecipe = { kind: 'spark', life: [0.2, 0.45], size: [0.07, 0.14], speed: [8, 18], spread: 1, lift: [1, 6], scatter: 0.3, drag: 4, gravity: 9, glow: 2.4, cover: 0.5 };
 const FUMES: SparkRecipe = { kind: 'puff', life: [0.5, 1], size: [0.6, 1.1], speed: [2, 5], spread: 1, lift: [1, 3], scatter: 0.6, drag: 3, gravity: -0.6, glow: 0.4, cover: 0.55 };
+/** What a shade has instead of legs: it stays low and behind it. */
+const TRAIN: SparkRecipe = { kind: 'puff', life: [0.35, 0.8], size: [0.28, 0.5], speed: [0.05, 0.4], spread: 1, lift: [0, 0.25], scatter: 0.16, drag: 2.5, gravity: -0.05, glow: 1, cover: 0.9 };
 const SMOKE: SparkRecipe = { kind: 'puff', life: [0.45, 0.95], size: [0.35, 0.7], speed: [0.3, 1.3], spread: 1, lift: [0.3, 1.8], scatter: 0.35, drag: 2.2, gravity: -0.5, glow: 1, cover: 0.85 };
 const CINDERS: SparkRecipe = { kind: 'mote', life: [0.4, 0.9], size: [0.025, 0.05], speed: [0.3, 1.4], spread: 1, lift: [0.6, 2.4], scatter: 0.4, drag: 1.4, gravity: -0.6, glow: 2.1, cover: 0.4 };
 
 /** Per second: motes drawn into a core, smoke and cinders of a shade on its way, and cinders it sheds at all other times. */
-const RATE = { motes: 40, smoke: 46, cinders: 30, hem: 7 };
+const RATE = { motes: 40, smoke: 46, cinders: 30, hem: 7, train: 34 };
 /** Where a shade takes shape the rim of the ink is of bone. He harms nobody by arriving, so it has no colour of danger. */
 const OMEN = new Color(0.62, 0.55, 0.42);
 /** Seconds in which a seal is painted, and half the size of a core at its birth and at its end, flames included. */
@@ -212,7 +215,7 @@ export function createTraits(kit: Kit): SceneSystem {
     reflect: true,
   });
   const seals: Seal[] = Array.from({ length: 6 }, () => ({ id: 0, seen: false, age: 0 }));
-  const owed = { motes: 0, smoke: 0, cinders: 0, hem: 0 };
+  const owed = { motes: 0, smoke: 0, cinders: 0, hem: 0, train: 0 };
   const at = new Vector3();
   let nextClang = 0;
 
@@ -258,7 +261,7 @@ export function createTraits(kit: Kit): SceneSystem {
     ring.pull = 0.9;
   };
 
-  const hand = createHand(kit, PIECES.count * 4);
+  const hand = createHand(kit, 60);
   const splinter = ({ x, z, radius }: Event<'wardBreak'>) => {
     const { aside, count, gap, glows, half, lasts, out } = PIECES, first = rand(0, Math.PI * 2);
     whose.own = false;
@@ -312,14 +315,16 @@ export function createTraits(kit: Kit): SceneSystem {
     star.turn = rand(0, 1.5);
     star.tint.copy(tint);
     star.power = 1.5;
-    const ring = glints.add('ring', now, 0.4, e.x, e.y, e.z, e.radius * 0.8);
+    // What is left of it is ink: the danger is over with the blast.
+    if (flags.savage) splashed(hand, e.x, e.z, e.radius, waysOut(8));
+    const ring = glints.add('ring', now, flags.savage ? 0.22 : 0.4, e.x, e.y, e.z, e.radius * 0.8);
     ring.start = 0.4;
     ring.line = 0.2;
     ring.stroke = 0.25;
     ring.tint.copy(tint);
     ring.power = 1.1;
     sparks.burst(FLINGS, 26, e.x, e.y, e.z, 0, 0.2, 0, tint);
-    sparks.burst(FUMES, 12, e.x, e.y, e.z, 0, 0.2, 0, tint);
+    sparks.burst(FUMES, 12, e.x, e.y, e.z, 0, 0.2, 0, flags.savage ? INK : tint);
     debris.burst(14, e.x, e.z, 1.4, 6);
   };
 
@@ -395,6 +400,7 @@ export function createTraits(kit: Kit): SceneSystem {
       const smoke = due('smoke');
       const cinders = due('cinders');
       const hem = due('hem');
+      const train = due('train');
       for (const enemy of enemies) {
         const { trait, anim, radius, height } = enemy;
         if (!trait || anim === 'spawn' || anim === 'death') continue;
@@ -410,7 +416,8 @@ export function createTraits(kit: Kit): SceneSystem {
           else glints.draw('halo', at, radius * (1.5 + 0.5 * beat), 0, TRAIT_COLORS.volatile, 0.55 + 0.75 * beat, 0.2, radius * 1.2);
           sparks.burst(CINDERS, hem, x, y + height * 0.5, z, 0, 0.5, 0, TRAIT_COLORS.volatile);
         } else if (trait === 'shade') {
-          sparks.burst(CINDERS, enemy.slipTo ? cinders : hem, x, y + 0.2, z, 0, 0.5, 0, TRAIT_COLORS.shade);
+          if (flags.savage) sparks.burst(TRAIN, train, x, y + rand(0.05, height * 0.22), z, 0, 0.1, 0, INK, 0.7 + radius * 0.5);
+          else sparks.burst(CINDERS, enemy.slipTo ? cinders : hem, x, y + 0.2, z, 0, 0.5, 0, TRAIT_COLORS.shade);
           if (!enemy.slipTo) continue;
           sparks.burst(SMOKE, smoke, x, y + rand(0.1, height * 0.8), z, 0, 0.2, 0, INK, 0.8 + radius * 0.4);
           const progress = Math.min(1, enemy.animTime / enemy.animDuration);

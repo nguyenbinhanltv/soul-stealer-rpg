@@ -105,26 +105,45 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | theatre: buffalo, jester, master | 9 | 8.5 | 8.6 | 9 | 9 | 7.8 | **8.8** | The puppets on the master's poles do not swing |
 | drums: stork, strongman, keeper | 9 | 8.7 | 8.7 | 9 | 9 | 8.0 | **8.9** | The red waves are quieter than the blue ones |
 
-## Where the work stands (2 January 2027, after round 46)
+## Where the work stands (2 January 2027, after round 57)
 
-- **Rounds 27 to 36 are live** (pull request 372, merge `24a80329`). The live page and its Tower were looked at after the release.
-- **Rounds 37, 38, 40 and 42 to 46 are in the next pull request.** Rounds 39 and 41 kept nothing.
-- The fourth critic looked after round 45; the next is due after round 48. The next comparison with the first state is due after round 47.
-- A large wave at high quality after round 45: 149 calls, 1,264,501 triangles, 151 programs (after round 32: 149 calls, 151 programs; first state: 146 calls). `artifacts/cost45/`.
-- Before the release: the edge round every warning (round 42) is also in the Open World and the Arena, and `hides.ts` dresses everybody: pictures of all three modes with all three callings.
-- Seeds used for votes so far: up to 355.
+- **Rounds 27 to 47 are live**: 27 to 36 with pull request 372, 37 to 47 with pull request 375 (merge `feb114e3`, on the page since 2 January 2027, 17:22). The live page and its Tower were looked at after both.
+- **Rounds 49 and 51 to 57 are on the branch** and go out now. Rounds 39, 41, 47, 48 and 50 kept nothing; of round 54 the fox stays and the gate does not.
+- The next comparison with the first state is due after round 60, the next critic after round 58.
+- A large wave at high quality after round 55: 149 calls, 1,264,501 triangles, 151 programs, as after round 32 (first state: 146 calls). `artifacts/cost55/`.
+- The first state of the foes is built from `f7b9912f` with `savage` off, the models of `deb17f5c`, pull requests 373 and 374 on top and one missing import added to `enemyView.ts` (folder `old` in the scratchpad of this session, build `dist374`).
+- On the live page look for `static/index-….js`: the name `assets/manifest` never changes.
+- Seeds used for votes so far: up to 560; take 571 and up. Critics had 617, 619, 733, 739.
 
 ## Queue
 
 What players meet most and what lost, first.
 
+From the sixth critique of 2 January 2027 (a fresh agent, 30 sheets opened, nine of them workshop foes, seeds 733 and 739, the state after round 55), by what they change for the player:
+
+1. (round 57: done, 12–0–0) under the red moon in summer and winter strikers stay dark on a dark floor: light them there as well, by how dark the floor really is. Test: in `blood`, scenes `moon-pale`, a striker's body at least 30 L lighter than the floor
+2. (round 57: the giant's stroke done, 8–0–1; the buffalo is open) spent ink and live red mix to raspberry: the giant's stroke on snow, and the buffalo's second run, whose lane is filled with the plum streaks of the first. Test: a quarter of the left third of the fan darker than 50 in winter as in spring
+3. the water ghost's mark reads as trousers and white shoes, and she has no face: two black hooks with a core of bone that close on him from both sides, gone by +0.5 s; a pale face with black hair at the rim of the circle during the warning. No fingers
+4. the beetle's shots are icons of a menu, a red ring with a white square: a black shard with a red-hot core and a tail of ink along its lane. Test: one still frame says which way all six fly
+5. the jester's blow is a white stick and some leaves: one black stroke as wide as the plate with a core of bone, and an ink edge round him while he strikes
+6. smaller: the toad's landing is a white crown, a pale ring, red bits and brown twigs on one spot; workshop foes strike from the rim, cut off by the frame
+
+From the fifth critique of 2 January 2027 (a fresh agent, 30 sheets of its own, seeds 617 and 619, the state after round 49; without the workshops), by what they change for the player:
+
+1. the swordsman drowns in bars and numbers once there are eight foes: no bar for a foe at full life unless it is an elite, a lord or the target; what crosses his outline fades to a quarter. Test: no opaque bar or number on him in `covered` and `fights`. (Most of what hides him there are his own slashes, which are not ours. Fewer bars lost in round 47.)
+2. (round 53: done, 12–0–0) the giant's sweep has no stroke while it happens: ink above the red, growing behind the hand from the first moment, without streaks, specks and smoke. Test: darker than 50 at +0.37 s, in winter as in spring
+3. (round 55: done, 18–0–0) the shade looks like any husk: a torn trail of ink instead of legs, a bone mask twice as large, a bar in bone or ink. Test: judges pick it out of four husks with the bars hidden
+4. (round 54: the fox's flames done, 14–0–1; the gate lost, 4–8–0) red is brightest when nothing strikes: the gate's mouth and the fox's flames in old gold, vermilion only from warning to blow. Test: fewer than 200 red pixels without a warning on the floor
+5. (round 51: done) the warden's cleave
+6. smaller: (round 56: the post done, 12–0–0; the lump is wanted, since it shows where he is) a headless lump before the dragon breaches, and his body stands like a post from +0.75 s; the rival's recalled swords are a pink scrawl at the edge of the frame; the landings of toad and spider pile up too much; the burst leaves a red-brown blot; the water ghost is a dark tuft behind the swordsman
+
 From the fourth critique of 2 January 2027 (a fresh agent, 64 sheets of its own, thirty opened, the state after round 45), by what they change for the player:
 
 1. (round 47: a stroke to its owner and fewer bars, nothing kept) a red circle has no owner: in a crowd nobody can say who will come down in it, and lightning uses the same circle. One stroke of ink over the floor from the leaper to the edge of his circle, none for what falls from the sky. And life bars cover the heads: no more than the two struck last. Test: a judge points at the owner in 8 of 10; `dark/rain.7943` +0.67 s shows two bars or fewer
-2. the water ghost's mark reads as trousers and white shoes: one black hand, palm, five fingers that taper, hooked claws of bone, gone half a second after the blow. Test: three judges say "hand" or "claw marks" at `mada.8526` +0.18 s
-3. spider, toad and the burst end in threads, specks and red smoke: one flat splash of ink as wide as the circle with few long arms. Test: more than 3,500 dark pixels round the toad at +0.75 s; no more red 0.5 s after a burst than when the foe stands
-4. webs are the brightest thing on a dark floor and stay for 15 s; the spider turns red to spin one, which hurts nobody. Half the threads, thicker, dimmed once they hang; bone light while she spins. Test: fewer than 1,200 pixels brighter than 120 in `covered.1793`. The gate's red mouth is the strongest red while it is the thing to attack (judges did not see its pool in round 46)
-5. the warden's cleave is a comb of orange lines along the rim: one broad black crescent through the whole sector, heavier than the rival's, and an edge of bone on his blade. Test: more than 6,000 dark pixels in the arc at +0.10 s, and judges call his blow the heavier one
+2. (round 48: one joined hand, lost 1–5–3) the water ghost's mark reads as trousers and white shoes: one black hand, palm, five fingers that taper, hooked claws of bone, gone half a second after the blow. Test: three judges say "hand" or "claw marks" at `mada.8526` +0.18 s
+3. (round 49: done, 27–0–0) spider, toad and the burst end in threads, specks and red smoke: one flat splash of ink as wide as the circle with few long arms. Test: more than 3,500 dark pixels round the toad at +0.75 s; no more red 0.5 s after a burst than when the foe stands
+4. (round 50: tried twice, lost) webs are the brightest thing on a dark floor and stay for 15 s; the spider turns red to spin one, which hurts nobody. Half the threads, thicker, dimmed once they hang; bone light while she spins. Test: fewer than 1,200 pixels brighter than 120 in `covered.1793`. The gate's red mouth is the strongest red while it is the thing to attack (judges did not see its pool in round 46)
+5. (round 51: done, 27–0–0) the warden's cleave is a comb of orange lines along the rim: one broad black crescent through the whole sector, heavier than the rival's, and an edge of bone on his blade. Test: more than 6,000 dark pixels in the arc at +0.10 s, and judges call his blow the heavier one
 6. smaller: the shade husk is hard to tell from a husk; the jester's blow is two crossed sticks
 
 From the third critique of 2 January 2027 (a fresh agent, 29 sheets of its own, the state after round 40), by what they change for the player:
@@ -828,6 +847,116 @@ First of the fourth critique. From whoever was about to come down in a circle a 
 **Votes** (set p28, twelve pairs of crowds with a leap in them, seeds from 362): **0 for it, 6 against, 6 the same** from the one judge who counts; two judges had nearly always chosen the same side and were struck out. With their votes it would be 5, 17, 14, so nobody was asked again. "Stray spears", "hard clutter in a crowded fight". Nobody was helped by the missing bars, and one liked the old ones better. Patch: `artifacts/votes/r47-leashes.patch`.
 
 **What it teaches:** a long straight stroke that has not struck anybody is a weapon to who sees it. In a crowd nothing new may be laid on the floor; what tells the owner would have to be the owner. New in `tower-votes.mjs`: the group `leaps`, crowds in which somebody is about to come down elsewhere.
+
+### 48 · the water ghost's mark as one hand (effect) · nothing kept
+
+Second of the fourth critique. Palm and five curved fingers as strokes that run into one another, with small hooked claws of bone, instead of five separate quills with white tips. Patch: `artifacts/votes/r48-mada.patch`.
+
+**Votes** (in set p29, three pairs, seeds from 372): **1 for it, 5 against, 3 the same.** All five were given for the same thing: the old quills are longer and stay a little longer. From the game's camera nobody takes them for trousers, and nobody saw a hand in the new ones either. Not tried again: whoever goes back to it has to make the mark larger, not better drawn.
+
+### 49 · who comes down leaves a splash (effect) · three of three kept
+
+Third of the fourth critique: toad, spider and the burst of a volatile foe ended in threads, specks and red smoke. Now one flat splash of ink with few long arms, as wide as the circle that warned of it (`splashed` and `waysOut` in `vfx/reaps.ts`): seven arms for the toad, one under each leg of the spider, eight for the burst. Under a body only thick arms that reach beyond the circle are seen, so the toad's are twice as thick and the spider's 1.6 times. The red ring of the burst is gone after 0.22 s instead of 0.4, its smoke is ink, and the cracks they leave in the stone do not glow any more.
+
+**Votes** (set p29, seeds from 372): toad **9, 0, 0**, spider **9, 0, 0**, burst **9, 0, 0**. Worst loss: none.
+
+**Cost:** seven to nine strokes and a blot in the batch that is drawn anyway; a wave of twenty at high quality as before: 149 calls, 1,264,501 triangles, 151 programs (`artifacts/cost50/`).
+
+### 50 · quieter webs (effect) · nothing kept
+
+Fourth of the fourth critique: webs are the brightest thing on a dark floor and hang there for fifteen seconds, and the spider turns red to spin one, which hurts nobody. Tried: 11 spokes instead of 17, rings twice as far apart, threads 1.6 to 1.75 times as thick, and no red on her body while she spins. Patch of the second try: `artifacts/votes/r50-webs.patch`.
+
+| | Web that hangs | While she spins |
+| --- | --- | --- |
+| first try (set p31, seeds from 401): half the light once it hangs, a third of the dew | 0, 15, 0: "a faint grey dotted net", "washed out" | 13, 0, 2 |
+| mended (set p32, seeds from 411): as white as before, no dew | 0, 0, 18: nobody sees a difference | 6, 12, 0: "flushes red, so one sees better who is casting" |
+
+**What it teaches:** what hangs there white is liked white, and grey on stone is dirt. Number and thickness of fine threads cannot be seen from the game's camera. Her red while she spins helps to see who is at work, so red is not only for what hurts. The two votes on that part contradict each other (13 to 0, then 6 to 12), which means it is not worth a third. New in `tower-votes.mjs`: the group `webs`.
+
+### 51 · warden: one black crescent (effect)
+
+Fifth of the fourth critique. His cleave was a comb of glossy orange and brown lines in the air along the rim of the red sector, and a red furrow lay in the stone for a second after it. Now one broad crescent of ink on the floor through the whole sector, thin at both ends and fullest a little after the middle, with its back on a white edge of bone where the point of the blade went (`cleave` in `vfx/reaps.ts`; `swells` in `vfx/crafts/lines.ts` lets a stroke round a middle be a crescent). The furrow under it is narrow and dark, the red sparks along it are gone; dust, chips and water stay.
+
+Mended by looking before the vote: of one width and without a shared rim it was a puddle of shadow with a white line beside it.
+
+**Votes** (set p33, nine pairs, seeds from 431, all four seasons): **27, 0, 0**, most of them sure. "Decided and clear"; of the old one "looks harsh, and its red leftover line stays like a warning", "foreign". Worst loss: none.
+
+**Cost:** two strokes in the batch that is drawn anyway instead of two arcs.
+
+### 52 · brute: black before his blow (model)
+
+The only vote lost against the first state after round 49. Before a blow the stones of his body lit up to a pale beige on dark floors, like all foes do since round 46, but he is the one whose shape is made of black boulders. Now he keeps his stone (`kindles: 0` for the brute in `actors/enemyView.ts`); the red seams and the circle on the ground still tell.
+
+**Votes.** First (set p34, nine pairs, seeds from 441): 15, 0, 12. The twelve were four pairs in summer and winter, where he never lit up, so nothing had changed there. Second (set p35, nine new pairs, seeds from 451, chosen by season before any vote: spring and autumn): **26, 1, 0.** "A dark, firm shape", "a washed-out grey ghost". Worst loss: `brute.9099`, where the judge described the black body as the better one and then wrote down the other letter.
+
+**Cost:** none, one light less.
+
+### 53 · giant: a sweep as one stroke of a brush (effect)
+
+Second of the fifth critique. While his arm swept the red field away there was no stroke: streaks of light, grey puffs and specks on bare stone. Now a stroke of ink follows the palm over the field, drawn above the red so that it wipes the warning away as it goes (`vfx/rakes.ts`, the batch `kit.spent`, `ORDER.spent`); it splits into the grain of the brush and dries out towards its tail, and three thin lines of bone run where the tips of the fingers go. A sixth of the smoke, no specks. While he winds up the next blow the ink lies under the new red, or it would hide the warning.
+
+**Votes.** First (set p36, eleven pairs): 11, 22, 0. It was one solid patch of an even black: "a flat cut-out", "a decal", "a dead shape". The same blow as a split stroke that follows the hand (set p37, four pairs, seeds from 461): **12, 0, 0.** Worst loss: none.
+
+**What it teaches:** a large black shape needs the grain of a brush, a dry tail and a way it went. The bright lines of the old sweep showed the way and stay.
+
+**Cost:** one draw call while the ink lies there, the program is shared with the other strokes: 151 as before.
+
+### 54 · what burns at rest is old bronze (effect) · fox kept, gate not
+
+Fourth of the fifth critique: red is strongest when nobody strikes. Tried on both: bronze (`REST_COLOR`) while nothing comes, vermilion from the warning to the blow.
+
+| | Votes |
+| --- | --- |
+| gate (set p37, four pairs) | 4, 8, 0: "the red mouth shows where they come from"; taken out, patch `artifacts/votes/r54-gate-bronze.patch` |
+| fox, lash and pounce (set p37, four pairs) | 6, 0, 6: all six at the lash, where she rests within the sheet; at the pounce nothing differs |
+| fox, lash and the rest after it (set p38, five new pairs, seeds from 481, new group `rests`) | **14, 0, 1** |
+
+She burns red from the first moment of a warning until 15 % of the blow are over, and all through her maze. The fox of the open world stays as she was.
+
+**Cost:** none.
+
+### 55 · shade: black, with a mask of bone (model and effect)
+
+Third of the fifth critique: a shade looked like any husk with lilac seams. Now whatever it copies is black through and through but for what is bone on it, which is as pale as a mask; below the knees it is torn into tongues and smoke stays there instead of legs (`SHADE` in `actors/hides.ts`, `TRAIN` in `vfx/traits.ts`). Its bar and the edge where it dissolves are bone instead of lilac, and it sheds no cinders.
+
+Mended by looking before the vote: the threads of light that the ink of the rival has looked like scratches on black, a quarter of them is left.
+
+**Votes** (set p38, six pairs, three kinds of body, seeds from 481): **18, 0, 0.** "A decided ink-black figure with bone touches", "one clear shape, the other a busy mottle of orange, green and lilac". Worst loss: none. Two judges add that on a brown floor in autumn the black giant lies darker on the ground than the old one.
+
+**Cost:** none on the card's side: a wave of twenty at high quality 149 calls (P95 156), 1,264,501 triangles, 151 programs, as after round 50 (`artifacts/cost55/`).
+
+### 56 · dragon: the body follows the head into the water (motion)
+
+Sixth of the fifth critique. After a leap the rules keep his head still under the water for half a second and more, and since the body lies where the head has been, it stood in the air like a post until he swam on. Now it goes on behind the head and winds itself up in a ring below the surface (`POUR` in `actors/dragon.ts`), fast at first and then slower, and the tail throws up water of its own where it goes in (`TAIL` in `vfx/dragon.ts`).
+
+**Votes.** First (set p40, seeds from 531): the body went under before the leap as well, and after it twice as fast. All three judges took the old one in all four pairs: "the foe has all but vanished", "one cannot tell where it is". Mended: before a leap he stays as he lies, and after it he goes in at less than half the speed. Second (set p41, four new pairs, seeds from 551, eight moments 0.1 s apart from +0.57 to +1.40 s, new group `plunges`, because what stands still looks right in a single picture): **12, 0, 0.** "The swordsman and the ring read clearly". Worst loss: none.
+
+**What it teaches:** a foe that is hidden still has to be seen somewhere. And motion is only judged by moments close together.
+
+### 57 · the red moon, and ink on snow (effect)
+
+First and second of the sixth critique.
+
+- Under the red moon in summer and winter nobody lit up before a blow, because the light there counted as strong. It is so red that stone looks as dark under it as autumn's: 0.85 of it counts now (`REDDENED` in `actors/enemyView.ts`).
+- The giant's stroke was raspberry in winter: all strokes of ink are a fifth thinner on snow, and the red came through this one. It has all of its ink now (`kit.spent` has a snow of its own, and it is none).
+
+Tried and taken out: his ink gives way at once to the warning of his next blow. All three judges missed the trace (set p40).
+
+**Votes.** Set p40 (seeds from 531) does not count: every judge happened to find what he liked on one side ten times of eleven, and the counting tool throws such judges out. By their reasons the pale strikers and the ink on snow were liked by all three. Judged anew with other scenes (set p41, seeds from 541 and 551): **red moon 12, 0, 0; ink on snow 8, 0, 1.** Worst loss: none.
+
+**Cost:** none.
+
+## Check against the first state after round 55
+
+Ten pairs, seeds from 501, the first of each scene by name: fights on low, middle and high floors, shade, burst, the giant's sweep, fox, rival, water ghost, brute (set p39): **30 for the present, 0 for the first state, 0 the same.** The brute, lost once after round 49, won all three. The first state has pull request 374 (the light on whoever is played) in it as well, build `dist374`.
+
+**Drift** over 40 scenes: light −1.3 to +1.6 % (mean 0.0), contrast −2.7 to +3.2 % (mean +0.8), near black −0.1 to +0.2 points. After round 49 it was +1.0 and +1.3: rounds 51 to 55 took the light away again.
+
+## Check against the first state after round 49
+
+Ten pairs, seeds from 381, the first of each scene by name: fights on low, middle and high floors, shield, burst, brute, gate, dragon, fox, warden (set p30): **29 for the present, 1 for the first state, 0 the same.** The one loss is `brute.8225` (low): his body in the first state is "a darker and more solid ink shape", now it is paler while he strikes. The first state has been built anew with what the loop of the players' effects has released since (pull request 373), so only these foes differ.
+
+**Drift** over 51 scenes: light −1.3 to +3.3 % (mean +1.0), contrast −2.5 to +3.7 % (mean +1.3), near black −0.4 to +0.1 points. Inside the limits (mean 1.5), but after round 42 it was +0.2 and +0.4: the edge of bone round the warnings and the bone in the strokes add up. What comes next should rather take light away than add it.
 
 ## Check against the first state after round 42
 

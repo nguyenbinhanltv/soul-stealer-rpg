@@ -178,6 +178,18 @@ const BONES = /* glsl */ `if (uBone.y > 0.0 && vRest.y > uBone.x) {
 }`;
 
 /**
+ * A shade is black through and through but for what is bone on it, and has no legs: below its knees it is torn into tongues,
+ * and what comes out there is smoke, see vfx/traits.ts. So it is told from the one it looks like by its outline alone.
+ */
+const SHADE = /* glsl */ `if (uShade > 0.0) {
+  float shadeUp = vRest.y * uShade;
+  float shadeTongue = texture2D(uNoise, vec2(atan(vRest.z, vRest.x) * 0.48, 0.37)).r;
+  if (shadeUp < 0.14 + 0.5 * (shadeTongue - 0.3)) discard;
+  float shadeBone = smoothstep(0.26, 0.42, dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2))) * step(0.05, abs(vSurface.w - ${HAIRY.toFixed(1)}));
+  diffuseColor.rgb = mix(vec3(0.010, 0.014, 0.022) + 0.10 * diffuseColor.rgb, vec3(0.86, 0.80, 0.66), shadeBone);
+}`;
+
+/**
  * Light that follows the angle alone lies on a wide skirt like the shine on plastic. Who is made of ink burns as paper
  * does instead: in a thin line where he ends, torn by the grain, and in threads that climb his folds from the hem.
  */
@@ -194,6 +206,8 @@ if (uInk > 0.0) {
     * smoothstep(0.015, 0.06, fwidth(stFacing));
   // Where the grain passes through its middle lies a thread, and only some patches are hot.
   float inkThread = (1.0 - smoothstep(0.008, 0.03, abs(inkHair - 0.5))) * smoothstep(0.46, 0.62, inkPatch);
+  // On a shade, which is black, the same threads would be scratches.
+  inkThread *= uShade > 0.0 ? 0.25 : 1.0;
   stEdge = mix(stEdge, inkLine + inkThread * (0.35 + 0.9 * (1.0 - stFacing)), uInk);
 }`;
 
@@ -211,6 +225,8 @@ const KINDLED = /* glsl */ `if (uKindle.w > 0.0) {
   stLit += coal * (kindled * mix(0.45, 1.25, hot) * (0.25 + 0.75 * stFacing) * mix(0.13 + 1.1 * diffuseColor.rgb, 0.34 + 0.6 * diffuseColor.rgb, uBleach));
 }`;
 
+/** One over its height, if it is a shade. */
+const shadeOf = ({ userData }: MeshStandardMaterial): IUniform<number> => (userData.shade ??= { value: 0 });
 const inkOf = ({ userData }: MeshStandardMaterial): IUniform<number> => (userData.ink ??= { value: 0 });
 
 /** Turns a welded body to ink, see INK_EDGE: 0 is cloth and skin, 1 is ink through and through. */
@@ -249,6 +265,7 @@ const SHADY = 0.7;
 export function bears(material: MeshStandardMaterial, { anim, animTime, height, id, radius, trait }: Readonly<EnemyState>, time: number): void {
   const seams = seamsOf(material).value.set(0, 0, 0, 0);
   inkOf(material).value = trait === 'shade' ? SHADY : 0;
+  shadeOf(material).value = trait === 'shade' ? ELITE.size / Math.max(height, radius) : 0;
   if (trait !== 'aegis' && trait !== 'volatile') return;
   const { r, g, b } = TRAIT_COLORS[trait];
   // The fire goes out with the life, and the heart beats as the light around it does.
@@ -260,14 +277,15 @@ export function bears(material: MeshStandardMaterial, { anim, animTime, height, 
 /** Adds all of it to the shader of a welded material, which weld.ts has just made. */
 export function hides(shader: WebGLProgramParametersWithUniforms, material: MeshStandardMaterial): void {
   shader.uniforms.uInk = inkOf(material);
+  shader.uniforms.uShade = shadeOf(material);
   shader.uniforms.uSeams = seamsOf(material);
   shader.uniforms.uKindle = kindleOf(material);
   shader.uniforms.uBleach = bleachOf(material);
   shader.uniforms.uBone = boneOf(material);
   addAfter(shader, 'vertexShader', '#include <common>', 'varying vec3 vRest;\nvarying vec3 vRestNormal;');
   addAfter(shader, 'vertexShader', 'vSurface = surface;', 'vRest = position;\nvRestNormal = normal;');
-  addAfter(shader, 'fragmentShader', '#include <common>', '// The place on the model at rest, which does not swim when he moves.\nvarying vec3 vRest;\nvarying vec3 vRestNormal;\nuniform float uInk;\nuniform float uTime;\nuniform vec4 uSeams;\nuniform vec4 uKindle;\nuniform float uBleach;\nuniform vec4 uBone;');
-  addAfter(shader, 'fragmentShader', 'metalnessFactor *= vSurface.y;', `${HAIR}\n${WARTS}\n${SEAMS}\n${BONES}`);
+  addAfter(shader, 'fragmentShader', '#include <common>', '// The place on the model at rest, which does not swim when he moves.\nvarying vec3 vRest;\nvarying vec3 vRestNormal;\nuniform float uInk;\nuniform float uShade;\nuniform float uTime;\nuniform vec4 uSeams;\nuniform vec4 uKindle;\nuniform float uBleach;\nuniform vec4 uBone;');
+  addAfter(shader, 'fragmentShader', 'metalnessFactor *= vSurface.y;', `${HAIR}\n${WARTS}\n${SEAMS}\n${BONES}\n${SHADE}`);
   addAfter(shader, 'fragmentShader', '#include <normal_fragment_maps>', PEBBLES);
   addAfter(shader, 'fragmentShader', 'totalEmissiveRadiance = fire * (0.3 + 0.85 * heart);', `${EYES}\n  totalEmissiveRadiance += seamLight;`);
   // Soot has no gloss at flat angles; the steel in his hand keeps it.

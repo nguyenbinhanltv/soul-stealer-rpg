@@ -12,6 +12,8 @@ export const ORDER = {
   stroke: 0.6,
   ink: 0.62,
   telegraph: 1,
+  /** Ink over ground that was in danger and is no longer: a blow has gone over it. */
+  spent: 1.5,
   mark: 2,
   reticle: 3,
   wall: 4,

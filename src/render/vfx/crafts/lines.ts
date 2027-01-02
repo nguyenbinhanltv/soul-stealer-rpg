@@ -7,7 +7,7 @@ import { lerp, rand, smooth } from '../math';
 import { Pool } from '../pool';
 import { RUNG } from '../ribbons';
 import { COLORS } from '../shading';
-import { STROKE } from '../strokes';
+import { STROKE, type Strokes } from '../strokes';
 
 export const TAU = Math.PI * 2;
 /** Above the floor of every workshop, and above what is painted on it. */
@@ -36,6 +36,8 @@ export interface Line {
   opens: number;
   /** Metres that it swings to either side on its way, as fire does. */
   sways: number;
+  /** Round a middle: thin at both ends and full between them, with its back on the outer rim, as a crescent is. 1 is a slim one, less is fuller, and 0 is none. */
+  swells: number;
   runs: number;
   /** Share of its way that is written, if that follows something else than the time it runs for. */
   gone: number | null;
@@ -56,14 +58,14 @@ export type Hand = ReturnType<typeof createHand>;
 
 export function createHand(kit: Kit, most = LINES) {
   const { clock, stamps, strokes } = kit;
-  const lines = new Pool<Line>(most, () => ({ born: 0, life: 1, style: 0, x: 0, z: 0, tx: 0, tz: 0, radius: 0, from: 0, to: 0, half: 1, opens: 1, sways: 0, runs: 0.1, gone: null, gaps: 0, strength: 1, cools: COOLS, tint: COLORS.hostile, back: false, seed: 0 }));
+  const lines = new Pool<Line>(most, () => ({ born: 0, life: 1, style: 0, x: 0, z: 0, tx: 0, tz: 0, radius: 0, from: 0, to: 0, half: 1, opens: 1, sways: 0, swells: 0, runs: 0.1, gone: null, gaps: 0, strength: 1, cools: COOLS, tint: COLORS.hostile, back: false, seed: 0 }));
   const rung = new Float64Array(RUNG.floats);
   const look = { style: 0, tint: COLORS.hostile, strength: 1, seed: 0 };
   const way = new Vector3();
 
-  const draw = (line: Line) => {
+  const draw = (line: Line, strokes: Strokes) => {
     const age = clock.now - line.born;
-    const { back, gaps, gone, half, opens, radius, runs, seed, style, sways } = line;
+    const { back, gaps, gone, half, opens, radius, runs, seed, style, sways, swells } = line;
     if (age < 0 || age >= line.life || !strokes.fits(RUNGS + 6)) return;
     const reached = gone ?? Math.min(1, age / runs);
     look.style = style;
@@ -82,11 +84,13 @@ export function createHand(kit: Kit, most = LINES) {
       // It is set down round, not cut off.
       const inner = back ? (reached - share) * long : share * long;
       const wide = half * lerp(opens, 1, share) * Math.sqrt(1 - (1 - Math.min(1, (inner + 0.02) / (half * opens * 0.9))) ** 2);
+      // Fullest a little after the middle, where the blow is heaviest.
+      const full = swells ? Math.sin(Math.PI * share ** 1.2) ** swells : 1, aback = swells ? (1 - full) * half : 0;
       const aside = sways * share * Math.sin(share * 9 + seed * 40 - age * 5);
-      const x = straight ? lerp(line.x, line.tx, share) + way.z * aside : line.x + Math.sin(a) * radius;
-      const z = straight ? lerp(line.z, line.tz, share) - way.x * aside : line.z + Math.cos(a) * radius;
-      const sx = (straight ? way.z : Math.sin(a)) * wide;
-      const sz = (straight ? -way.x : Math.cos(a)) * wide;
+      const x = straight ? lerp(line.x, line.tx, share) + way.z * aside : line.x + Math.sin(a) * (radius + aback);
+      const z = straight ? lerp(line.z, line.tz, share) - way.x * aside : line.z + Math.cos(a) * (radius + aback);
+      const sx = (straight ? way.z : Math.sin(a)) * wide * full;
+      const sz = (straight ? -way.x : Math.cos(a)) * wide * full;
       rung[1] = x - sx;
       rung[3] = z - sz;
       rung[4] = x + sx;
@@ -109,7 +113,7 @@ export function createHand(kit: Kit, most = LINES) {
     /** A stroke from here on. Without an end or a radius it is a dot, so whoever writes says where it goes. */
     write(style: number, x: number, z: number, half: number, runs: number, life: number, rest: Partial<Line>): Line {
       const line = lines.take(clock.now, life);
-      return Object.assign(line, { style, x, z, half, runs, radius: 0, opens: 1, sways: 0, gone: null, gaps: 0, strength: 0.5, cools: COOLS, tint: COLORS.hostile, back: false, seed: Math.random() }, rest);
+      return Object.assign(line, { style, x, z, half, runs, radius: 0, opens: 1, sways: 0, swells: 0, gone: null, gaps: 0, strength: 0.5, cools: COOLS, tint: COLORS.hostile, back: false, seed: Math.random() }, rest);
     },
 
     /** One picture that lies on the ground and points away from the middle. */
@@ -144,8 +148,8 @@ export function createHand(kit: Kit, most = LINES) {
       }
     },
 
-    draw() {
-      for (const line of lines.items) draw(line);
+    draw(onto: Strokes = strokes) {
+      for (const line of lines.items) draw(line, onto);
     },
   };
 }

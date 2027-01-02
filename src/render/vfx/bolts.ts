@@ -2,6 +2,7 @@
 import { BufferGeometry, Float32BufferAttribute, Vector3 } from 'three';
 import type { GameEvent, ReturnedState } from '../../game/types';
 import type { SceneSystem } from '../contracts';
+import { REST_COLOR } from '../palette';
 import { seenAt } from '../flight';
 import { LiveBatch } from './batch';
 import type { Kit } from './kit';
@@ -22,18 +23,20 @@ const BEHIND = 0.26;
 const VERTEX = /* glsl */ `
 attribute vec4 aPlace;  // position, radius
 attribute vec4 aMotion; // velocity, seed
-attribute vec3 aLook;   // seconds alive, size of the flame, 1 on its way back
+attribute vec3 aLook;   // seconds alive, size of the flame, 1 on its way back, and below 0 how much it is at rest
 varying vec2 vAt;
 varying vec3 vLook;     // time, seed, length of the tail
 varying float vPower;
 varying float vHis;
+varying float vRest;
 void main() {
   vec4 c = viewMatrix * vec4(aPlace.xyz, 1.0);
   vec3 v = normalize((viewMatrix * vec4(aMotion.xyz, 0.0)).xyz + vec3(1e-4, 0.0, 0.0));
   float seen = length(v.xy);
   vec2 axis = v.xy / max(seen, 1e-3);
-  float tail = max(5.2 * seen, 2.2) * aLook.y * (1.0 + 1.1 * aLook.z);
-  vHis = aLook.z;
+  vHis = max(aLook.z, 0.0);
+  vRest = max(-aLook.z, 0.0);
+  float tail = max(5.2 * seen, 2.2) * aLook.y * (1.0 + 1.1 * vHis);
   vAt = vec2(position.x * 2.3, position.y > 0.0 ? position.y * 2.0 : position.y * tail);
   c.xy += (axis * vAt.y + vec2(axis.y, -axis.x) * vAt.x) * aPlace.w;
   vLook = vec3(aLook.x, aMotion.w, tail);
@@ -49,8 +52,10 @@ varying vec2 vAt;
 varying vec3 vLook;
 varying float vPower;
 varying float vHis;
+varying float vRest;
 uniform vec3 uTint;
 uniform vec3 uDeep;
+uniform vec3 uRest;
 uniform vec3 uHis;
 uniform vec3 uHisDeep;
 void main() {
@@ -74,9 +79,9 @@ void main() {
   float ink = smoothstep(1.0, 0.82, wide + (1.0 - hair) * smoothstep(0.1, 0.9, far) * 1.1) * (1.0 - smoothstep(0.8, 1.0, far)) * (1.0 - vHis);
   if (max(shape, ink) <= 0.0) discard;
   float core = exp(-dot(vAt, vAt) * 5.0);
-  vec3 c = mix(mix(uDeep, uHisDeep, vHis), mix(uTint, uHis, vHis) * 1.15, smoothstep(-0.05, 0.35, heat));
-  c = mix(c, mix(vec3(1.0, 0.24, 0.045) * 1.7, kindle(uHis) * 1.3, vHis), smoothstep(0.35, 0.95, heat) * (0.55 + 0.45 * lick));
-  c += mix(vec3(1.0, 0.62, 0.22), vec3(0.75, 0.95, 1.0), vHis) * core * 2.8;
+  vec3 c = mix(mix(mix(uDeep, uRest * 0.16, vRest), uHisDeep, vHis), mix(mix(uTint, uRest * 0.6, vRest), uHis, vHis) * 1.15, smoothstep(-0.05, 0.35, heat));
+  c = mix(c, mix(mix(vec3(1.0, 0.24, 0.045) * 1.7, uRest * 1.1, vRest), kindle(uHis) * 1.3, vHis), smoothstep(0.35, 0.95, heat) * (0.55 + 0.45 * lick));
+  c += mix(mix(vec3(1.0, 0.62, 0.22), vec3(0.5, 0.42, 0.3), vRest), vec3(0.75, 0.95, 1.0), vHis) * core * 2.8;
   paint(c * shape * vPower, max(shape * (0.80 + 0.18 * core), ink * 0.9) * vPower);
 }
 `;
@@ -89,7 +94,7 @@ const SMOKE: SparkRecipe = { kind: 'puff', life: [0.4, 0.7], size: [0.28, 0.42],
 /** A flame that streams away from where it flies, drawn as `boltShape`; whoever wants to burn may have one. */
 export const FLAME_LAYOUT = { aPlace: 4, aMotion: 4, aLook: 3 } as const;
 export const flameMaterial = ({ uniforms }: Pick<Kit, 'uniforms'>) =>
-  effectMaterial('bolts', { uNoise: uniforms.uNoise, uTint: { value: COLORS.hostile }, uDeep: { value: EMBER_DEEP }, uHis: { value: COLORS.soul }, uHisDeep: { value: SOUL_DEEP } }, VERTEX, FRAGMENT);
+  effectMaterial('bolts', { uNoise: uniforms.uNoise, uTint: { value: COLORS.hostile }, uDeep: { value: EMBER_DEEP }, uRest: { value: REST_COLOR }, uHis: { value: COLORS.soul }, uHisDeep: { value: SOUL_DEEP } }, VERTEX, FRAGMENT);
 
 export function boltShape(): BufferGeometry {
   return new BufferGeometry().setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 0, 0, 1, 0, 0, -1, 1, 0, 1, 1, 0], 3)).setIndex([0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5]);

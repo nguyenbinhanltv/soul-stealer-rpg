@@ -8,7 +8,7 @@ import { FOX } from '../../game/config';
 import { leapAt } from '../../game/maze';
 import type { DenState, EnemyState, SimState, TelegraphState } from '../../game/types';
 import { LAYER_REFLECT, type FrameInfo, type RenderContext, type SceneSystem, type TailFire } from '../contracts';
-import { HOSTILE_COLOR, SOUL_COLOR } from '../palette';
+import { HOSTILE_COLOR, REST_COLOR, SOUL_COLOR } from '../palette';
 import { Body, type Shape } from './body';
 import { withoutRestTracks } from './clips';
 import { drawnAge } from './clock';
@@ -422,7 +422,10 @@ export function createFox(ctx: RenderContext, shape: Shape): SceneSystem {
       const warning = den && den.gone < 0 ? warningOf(sim, den) : undefined;
       const wanted = warning ? (warning.time / warning.duration) ** 2 : attack === 'maze' ? 0 : anim === 'windup' ? t * t : anim === 'attack' ? 1 - 0.5 * t : 0;
       const dying = anim === 'death';
-      lamp.copy(HOSTILE_COLOR);
+      // Red says that a blow is coming. In the maze all of them burn alike, or the light would give her away.
+      const strikes = !flags.savage || !!maze || anim === 'windup' || (anim === 'attack' && (attack === 'fires' || t < 0.15)) || sim.telegraphs.some(({ ownerId }) => ownerId === enemy.id);
+      ctx.fox.angry += ((strikes ? 1 : 0) - ctx.fox.angry) * (1 - Math.exp(-(strikes ? 16 : 7) * dt));
+      lamp.copy(REST_COLOR).lerp(HOSTILE_COLOR, ctx.fox.angry);
       if (dying) lamp.lerp(SOUL_COLOR, smooth(t, 0, 0.35));
       const share = enemy.kneels > 0 ? gutter(enemy.kneels, time) : anim === 'stagger' ? 0.45 + 0.15 * Math.sin(time * 31) : 1;
       glow(fox, lamp, wanted, sim, time, dt, Math.min(1, gone), flinch.update(enemy.flash, frame.simDt), share);

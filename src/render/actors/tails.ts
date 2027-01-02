@@ -33,7 +33,7 @@ const lerp = MathUtils.lerp;
 /** Room for the fires of everybody who has such tails. Whoever wears them says where they are. */
 export function foxAnchors(): FoxAnchors {
   const fires = (foxes: number): TailFire[] => Array.from({ length: foxes * COUNT }, () => ({ at: new Vector3(), size: 0 }));
-  return { present: false, own: fires(1), shades: fires(Math.max(...FOX.maze.counts) - 1), soul: fires(1) };
+  return { present: false, angry: 1, own: fires(1), shades: fires(Math.max(...FOX.maze.counts) - 1), soul: fires(1) };
 }
 
 /** Which of them goes out when so many are left. */

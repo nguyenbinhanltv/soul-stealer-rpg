@@ -5,6 +5,7 @@
  * The head, the jaws, the feelers and the legs follow what the rules say.
  */
 import { Color, MathUtils, Vector3 } from 'three';
+import { flags } from '../../flags';
 import { DRAGON } from '../../game/config';
 import type { EnemyState, SimState } from '../../game/types';
 import type { FrameInfo, RenderContext, SceneSystem } from '../contracts';
@@ -27,6 +28,13 @@ const NECK = 3;
 const ARCH = { lies: -0.42, high: 0.6, bend: 1.02, drift: 0.55 };
 /** Metres round the ronin in which the body goes under his feet instead of through him. */
 const SHY = 1.7;
+/**
+ * After a leap the rules keep his head still under the water, and his body would stand in the air like a post. So it goes on behind him and
+ * winds itself up below: metres a second, as it comes down and after that, over how many metres it comes to rest, and how wide and how much
+ * deeper the ring is. Before a leap he stays as he lies, for where he is has to be seen.
+ */
+const POUR = { falls: 20, pace: 8, slows: 6, eases: 5, round: 1.5, below: 0.9 };
+const LENGTH = POINTS * STEP;
 const FLASH = 0.16;
 const BURNS_FROM = 0.45;
 /** Heat on the silhouette at rest, in the second phase, and at the end of a windup. */
@@ -93,6 +101,10 @@ export function createDragon(ctx: RenderContext, shape: Shape): SceneSystem {
   let heat = 0;
   let alarm = 0;
   let rehearsed = false;
+  /** How much of him has gone down after his head, and how far from the head of the rules the one he is drawn by is. */
+  let poured = 0;
+  let sunk = 0;
+  const lead = new Vector3();
 
   // Drawn once at a size nobody can see, so it does not arrive with a hitch.
   model.scale.setScalar(1e-4);
@@ -104,9 +116,25 @@ export function createDragon(ctx: RenderContext, shape: Shape): SceneSystem {
     model.scale.setScalar(1);
     wake.begin(dragon.x, dragon.y, dragon.z, facing);
     flinch.reset();
-    heat = alarm = 0;
+    heat = alarm = poured = sunk = 0;
     bearingOf(dragon, 0, 0, held);
     scene.add(model);
+  };
+
+  /** Where his body is drawn to: his head, or a ring below it as long as he waits there after a leap, see POUR. */
+  const pour = ({ anim, animTime, attack, encore }: EnemyState, t: number, dt: number): Vector3 => {
+    const waits = attack === 'breach' && (anim === 'recover' || (anim === 'windup' && encore && t < 0.82)) && nose.y < 0.1 - DRAGON.depth;
+    if (waits) {
+      const pace = POUR.pace + (POUR.falls - POUR.pace) * Math.exp(-POUR.slows * animTime);
+      poured += pace * Math.min(1, (LENGTH - poured) / POUR.eases) * dt;
+      sunk = Math.min(1, sunk + dt / 0.12);
+    } else {
+      poured = 0;
+      sunk = Math.max(0, sunk - dt / 0.14);
+    }
+    const angle = facing + poured / POUR.round;
+    lead.set(nose.x + Math.sin(angle) * POUR.round, nose.y - POUR.below, nose.z + Math.cos(angle) * POUR.round);
+    return lead.lerp(nose, 1 - sunk);
   };
 
   /** From where the head has been to where the body is: neck, arches, bends, and out of the way of the ronin's feet. */
@@ -198,7 +226,7 @@ export function createDragon(ctx: RenderContext, shape: Shape): SceneSystem {
       const age = drawnAge(dragon.animTime, alpha);
       const t = dragon.animDuration > 0 ? Math.min(1, age / dragon.animDuration) : 0;
       bearingOf(dragon, t, time, bearing);
-      wake.follow(nose);
+      wake.follow(flags.savage ? pour(dragon, t, dt) : nose);
       lay(sim, time);
       serpent.bend(facing);
       pose(dragon, dt, time);

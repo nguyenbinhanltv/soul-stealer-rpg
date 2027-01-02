@@ -4,6 +4,7 @@ import { flags } from '../../flags';
 import { FOX, GUARD } from '../../game/config';
 import type { GameEvent, GuardianState } from '../../game/types';
 import type { SceneSystem, TailFire } from '../contracts';
+import { REST_COLOR } from '../palette';
 import { tailThatLeaves } from '../actors/tails';
 import { LiveBatch } from './batch';
 import { boltShape, FLAME_LAYOUT, flameMaterial } from './bolts';
@@ -41,8 +42,9 @@ export function createFoxEffects(kit: Kit): SceneSystem {
   let sent = 0;
   /** Fires of her soul that have set out. */
   let flown = 0;
+  const ember = new Color();
 
-  const flame = (batch: LiveBatch, { x, y, z }: Readonly<{ x: number; y: number; z: number }>, radius: number, stream: number, seed: number, his: 0 | 1) => {
+  const flame = (batch: LiveBatch, { x, y, z }: Readonly<{ x: number; y: number; z: number }>, radius: number, stream: number, seed: number, his: number) => {
     const { data } = batch;
     let i = batch.next();
     data[i++] = x;
@@ -58,9 +60,9 @@ export function createFoxEffects(kit: Kit): SceneSystem {
     data[i++] = stream;
     data[i++] = his;
   };
-  const burn = (batch: LiveBatch, fires: readonly TailFire[], his: 0 | 1) => {
+  const burn = (batch: LiveBatch, fires: readonly TailFire[], his: number) => {
     fires.forEach(({ at, size }, i) => {
-      if (size > 0.02) flame(batch, at, FIRE.radius * (0.4 + 0.6 * size) * (his ? 1.3 : 1), FIRE.stream * size, ((i * 0.618) % 1) * 0.9, his);
+      if (size > 0.02) flame(batch, at, FIRE.radius * (0.4 + 0.6 * size) * (his > 0 ? 1.3 : 1), FIRE.stream * size, ((i * 0.618) % 1) * 0.9, his);
     });
   };
 
@@ -284,9 +286,9 @@ export function createFoxEffects(kit: Kit): SceneSystem {
     },
     update({ foeDt }, sim) {
       const { guardian } = sim.guard;
-      burn(real, body.own, 0);
+      burn(real, body.own, body.angry - 1);
       burn(real, body.soul, 1);
-      burn(false_, body.shades, 0);
+      burn(false_, body.shades, body.angry - 1);
       for (const den of sim.fox?.maze?.dens ?? []) {
         if (den.gone < 0 || den.by !== 'steel') continue;
         // Nothing but fire is left where it sat, and it draws itself together.
@@ -302,7 +304,7 @@ export function createFoxEffects(kit: Kit): SceneSystem {
         embers += FIRE.embers * foeDt * body.own.length;
         for (; embers >= 1; embers--) {
           const { at, size } = body.own[Math.floor(Math.random() * body.own.length)];
-          if (size > 0.5) sparks.burst(EMBER, 1, at.x, at.y, at.z, 0, 0.3, 0, COLORS.hostile);
+          if (size > 0.5) sparks.burst(EMBER, 1, at.x, at.y, at.z, 0, 0.3, 0, ember.copy(REST_COLOR).lerp(COLORS.hostile, body.angry));
         }
       }
       if (guardian?.kind === 'fox') serve(guardian);

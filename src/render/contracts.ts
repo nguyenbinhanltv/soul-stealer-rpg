@@ -164,6 +164,8 @@ export interface TailFire {
 /** The same on the fox: the fires on her own nine tails, those on the tails of her shadows, and those on the tails of her soul. */
 export interface FoxAnchors {
   present: boolean;
+  /** How red her light is, 0 to 1: only while a blow of hers is coming or falls. */
+  angry: number;
   readonly own: readonly TailFire[];
   readonly shades: readonly TailFire[];
   readonly soul: readonly TailFire[];
