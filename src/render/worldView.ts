@@ -57,6 +57,7 @@ import { Run } from './worldFists';
 import { Lens } from './worldLens';
 import { WorldLords } from './worldLords';
 import { WorldThreats } from './worldThreats';
+import { Thrown } from './worldThrown';
 import type { WorldLink } from '../net/world';
 import { boons, trigger } from '../world/huntingGrounds';
 import { current, patterns, type Family, type Hero } from '../world/build';
@@ -131,6 +132,14 @@ export class WorldView {
   readonly hand = new SwingLead();
   readonly skills = new SkillLead();
   private readonly feel?: WorldFeel;
+  /** The swords that are on their way in a match. */
+  private readonly thrown = new Thrown({
+    throws: (e, seconds) => {
+      this.effects.throws(e, seconds + this.passed, this.allies(this.shown));
+      this.hears(e, this.shown!);
+    },
+    fails: (e) => this.effects.drops(e),
+  });
   private readonly falls = new Falls();
   /** What his own page shows ahead of the region is heard at once too. */
   onLead?: (e: Effect, self: Point, winter: boolean) => void;
@@ -563,8 +572,10 @@ export class WorldView {
     let animals = link.frame?.animals?.find((row) => row[0] === a.id);
     // His own strike takes him off at once. The region says so a moment later.
     if (own && animals?.[1] && !this.motion.riding(link.frame!)) animals = [a.id, null, animals[2], 0, animals[4]];
+    // Whoever throws a sword in a match lets go of it as it leaves, and not as it strikes.
+    const shown = link.frame?.duel && !link.staged ? this.thrown.follow(a, link.me, link.frame, tick, this.about, (b) => this.stands(b, link.me)) : a;
     v.actor.pose(
-      own && link.frame ? this.handed(a, link.frame) : a,
+      own && link.frame ? this.handed(shown, link.frame) : shown,
       dt,
       tick,
       dx,
@@ -576,7 +587,7 @@ export class WorldView {
         goes: own && link.frame ? this.motion.goes(link.frame, stick) : undefined,
         preview: own && a !== v.target,
         riding: !!animals?.[1],
-        ...(this.feel && link.frame && !link.staged && this.felt(this.feel, a, own ? goal : root.position, tick, link)),
+        ...(this.feel && link.frame && !link.staged && this.felt(this.feel, shown, own ? goal : root.position, tick, link)),
         ...(flags.clips && a.kind === 'ronin' && { ...this.mood(a, link), stick: own ? Math.hypot(stick.x, stick.z) : undefined }),
       },
     );
@@ -614,6 +625,10 @@ export class WorldView {
       warned: this.threats.covers(goal, 1.2),
     });
     if (hoof) this.effects.hoof(root.position, v.actor.body.model.rotation.y, hoof, !!this.map?.winter);
+  }
+  /** Where somebody is drawn. */
+  private stands(a: Pose, me: string): Point {
+    return a.id === me ? this.predicted : (this.actors.get(a.id)?.root.position ?? a);
   }
   /** How he strikes and is struck. Nothing that moves him or says what is to come knows of it. */
   private felt(feel: WorldFeel, a: Pose, at: Point, tick: number, { frame, me }: WorldLink) {
@@ -687,6 +702,7 @@ export class WorldView {
       this.skills.reset();
       this.warnings.reset();
       this.feel?.reset();
+      this.thrown.reset();
       this.impact = -Infinity;
       this.lastArea = sceneId;
       this.flashes = [];
@@ -703,6 +719,7 @@ export class WorldView {
     this.shown = frame;
     if (flags.layers) frame = { ...frame, events: withCuts(frame.events, flags.shine) };
     const { feel } = this;
+    if (frame.duel) frame = { ...frame, events: this.thrown.receive(frame, self.id, all) };
     if (feel) frame = { ...frame, events: feel.receive(frame, self, all) };
     else if (frame.areaPreview && !frame.duel) {
       const heavy = frame.events.find(e => e.type === 'swing' && !e.remote && e.amount === 3);
@@ -1092,6 +1109,7 @@ export class WorldView {
         this.remove(v);
         this.actors.delete(id);
         this.feel?.forget(id);
+        this.thrown.forget(id);
         this.falls.forget(id);
       }
     }

@@ -180,6 +180,17 @@ export class WorldEffects {
     this.inks = this.inksOf(e) ? whose : this.inks === whose ? undefined : this.inks;
     if (this.traces.crowd(own, now) < CROWD.cuts) this.traces.add(whose, own, now, now + (e.lands ?? 0), () => this.receive([e], self, allies));
   }
+  /** A sword sets off ahead of the word of the region, see worldThrown.ts, and has to be there in so many seconds. */
+  throws(e: Effect, seconds: number, allies?: Strength) {
+    if (!shareFor(e, allies)) return;
+    whose.own = !e.remote || !!e.hostile;
+    this.flights.launch(e, this.kit.now, allies, seconds);
+    whose.own = true;
+  }
+  /** It does not get there. */
+  drops(e: Effect) {
+    this.flights.stop(e);
+  }
   /** It does not land after all. */
   fails(whose: string) {
     this.traces.fails(whose, this.kit.now);
@@ -256,7 +267,9 @@ export class WorldEffects {
         this.cut(e, e.to, visibility * (0.55 + 0.45 * this.light.flash), d < 0.85 ? 1 : close ? 0.62 : 0.35);
       if (this.inksOf(e) && e.to)
         this.stroke.cut(e, toward(e, e.to), now + (e.lands ?? 0), reachOf(e, e.to), e.form === 'wide');
-      if ((e.type === 'cast' && !seal) || e.type === 'soul' || e.type === 'bolt') this.flights.launch(e, now, allies);
+      if (e.type === 'cast' && e.told) {
+        if (side === 'own' && !e.hostile) this.depths?.arrives(e, now);
+      } else if ((e.type === 'cast' && !seal) || e.type === 'soul' || e.type === 'bolt') this.flights.launch(e, now, allies);
       if (e.type === 'hit' || e.type === 'death' || e.type === 'parry' || e.type === 'heal' || e.type === 'fall') {
         if (hits[side]++ >= CROWD.hits) continue;
         if (deep) {

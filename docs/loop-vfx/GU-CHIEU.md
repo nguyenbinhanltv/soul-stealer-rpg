@@ -62,3 +62,6 @@ Ghi nhớ khi làm:
 ## Đã học được
 
 Mỗi dòng: ngày, vòng, điều đã thử, số phiếu, ảnh.
+
+- 2/1/2027, vòng 1: vật bay phải **tới nơi đúng lúc trúng**; bay tới sau khi địch đã trắng lên là lỗi ai cũng thấy. 5–1 ở Võ Đài, cả ba giám khảo chắc chắn. `artifacts/vfx/vong/1`
+- 2/1/2027, vòng 1: vật bay cần một cạnh sáng mảnh đi trước, vệt mực theo sau. 12–0–6 ở Thế Giới Mở, nhưng ai cũng ghi "ít chắc": chỉ khác một khung.

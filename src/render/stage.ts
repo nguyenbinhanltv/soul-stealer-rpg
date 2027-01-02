@@ -101,6 +101,9 @@ export class Stage {
   private faced = true;
   private awake = false;
 
+  /** `leaves`: seconds in which a blade slips out of its shown place. */
+  constructor(private readonly leaves = LEAVES) {}
+
   /** Once a frame, before anything asks. `clear` are those whom no blade may hide before it leaves. */
   update(dt: number, alpha: number, bearer: Bearer, formation: FormationId, blades: readonly BladeState[], camera: PerspectiveCamera, clear: readonly Body[]): void {
     this.x = bearer.x;
@@ -157,7 +160,7 @@ export class Stage {
         Object.assign(entry, { id: blade.id, share: home ? 1 : 0, thin: 0 });
       }
       entry.seen = true;
-      entry.share = MathUtils.clamp(entry.share + (home ? dt / COMES : -dt / LEAVES), 0, 1);
+      entry.share = MathUtils.clamp(entry.share + (home ? dt / COMES : -dt / this.leaves), 0, 1);
       // One that takes aim hangs over them for up to three seconds, and hides as much.
       const mayHide = home || blade.phase === 'aim';
       let hides = false;
