@@ -6,7 +6,7 @@ Ba lớp Kiếm Sĩ, Võ phu, Trận sư ở ba chế độ. Bắt đầu ngày 
 
 ## Đang ở đâu
 
-Chủ game cho chạy và tự phát hành ngày 2/1/2027. Xong vòng 10 (giữ Trận Thạch mới). Kế tiếp: đọc người phê thứ ba, so với bản trước khi có vòng lặp, rồi PR đầu tiên. Mọi bài kiểm tra đã chạy đủ ở `4f671bf5`: 5236 đạt, 245 bỏ qua, không bài nào hỏng. PR đầu tiên sau vòng 10.
+Chủ game cho chạy và tự phát hành ngày 2/1/2027. Xong vòng 10 (giữ Trận Thạch mới). So với bản trước khi có vòng lặp: 36–0. Kế tiếp: PR đầu tiên, rồi vòng 11 (ba nhát của Kiếm Sĩ). Mọi bài kiểm tra đã chạy đủ ở `2a67523f`: 5236 đạt, 245 bỏ qua, không bài nào hỏng.
 
 ## Thang điểm
 
@@ -76,10 +76,13 @@ Chấm ngày 2/1/2027 từ 208 tờ ở `artifacts/vfx/moc-dau`, mức cao, nhì
 
 Xếp theo: người chơi gặp nhiều tới đâu, rồi kém tới đâu. Ba nhát thường được bấm nhiều nhất trong mọi trận.
 
-1. **V4, V7 trong Tháp** · Hộ Thể: ánh tím lúc xả bớt phủ sân. Đẩy Sơn: dấu trên từng địch nở đúng khung có số.
-2. **K1** · Ba nhát: chỗ trúng là vết chém, không phải đốm tròn mềm; cú ba để lại liềm treo.
-3. **T6** · Đại Trận: bớt chớp lúc chuông rơi.
-4. **V5, K6, K3, V6, T1** rồi **C3, C4**, và cạnh sáng của Phi Kiếm trong Tháp (**K4**).
+1. **K1** · Ba nhát của Kiếm Sĩ, mọi chế độ: thay quả cầu trắng mềm trên địch bằng vết chém và viền sáng, hiện đúng khung trúng; mực nằm lại dọc vết chém lâu hơn. Đạt khi phần tối của thân địch không xuống dưới 40% quá 3 khung.
+2. **K1, cú ba ở Thế Giới Mở**: lưỡi kiếm phải tới cùng đòn. Trúng ở +68, vòng cung đi qua địch ở +76 đến +78. Trong Tháp đã đúng.
+3. **V4, V7 trong Tháp** · Hộ Thể: ánh tím lúc xả ở +124 phủ sân, cả ba giám khảo của mốc 10 vòng đều nêu. Đẩy Sơn: bỏ mép bụi thẳng đơ ở +29 đến +46, bớt bụi, dấu trên từng địch nở đúng khung có số.
+4. **Dấu phá thế ở Thế Giới Mở** · Hình riêng, không nằm trên thân: nó trông hệt vết chém và che các cú sau của Kiếm Luân (`drawSigns` trong `worldSword.ts`).
+5. **T6** · Đại Trận: cột trắng ngắn lại, thay bằng mực; bỏ sọc trong vết nứt; mỗi hệ một hình lúc trúng, vì Lôi và Thạch gần như một ở +35.
+6. **K5 trong Tháp** · Cú trúng đầu ở +4 trước khi thấy kiếm nào.
+7. **V5, K6, K3, V6, T1** rồi **C3, C4**, và cạnh sáng của Phi Kiếm trong Tháp (**K4**).
 
 ## Mã nằm ở đâu
 
@@ -162,6 +165,25 @@ Không đổi gì trong game. Số đo ở bảng "Chung".
 - **Sửa kèm một lỗi của vòng 1:** trang nhận ra dáng "đi trước máy chủ" bằng cách so đúng đối tượng, mà dáng ném kiếm là bản sao nên bị nhầm. Giờ trang được nói thẳng.
 - **Còn lại:** ở nhịp 50 đốm trắng vẫn che người bị đánh trong một khung, cả bản cũ lẫn mới (việc K1). Đấu hai đánh hai: nhát của đồng đội lên đối thủ cũng được vẽ bằng màu của mình.
 - **Ảnh:** `artifacts/vfx/vong/4`.
+
+### Kiểm tra trước PR đầu tiên, sau vòng 10
+
+- **Bài kiểm tra:** 5236 đạt, 245 bỏ qua, không bài nào hỏng. Một tệp không khởi động được lần đầu vì máy hết bộ nhớ; chạy lại nửa đó thì đủ.
+- **Bản dựng trong Tháp:** Võ phu (mở, mất tệp, phím, trận phát lại) và Trận sư (cả năm trùm) đạt. Cảnh gốc lệch nhiều nhất 0,75, mức cho phép 4.
+- **Võ Đài:** 22 chiêu nhìn từ hai phía, không lỗi trang.
+- **Giá ở Quỷ Môn, nhiều nhất:** Kiếm Sĩ 95 và 62 lệnh vẽ, Võ phu 82 và 58, Trận sư 78 và 58 (trần 96 và 62). Kiếm Sĩ ở mức thấp **không còn chỗ trống**.
+- **Chưa kiểm:** điện thoại thật, máy yếu, mạng chậm giữa hai người chơi, hai đấu hai, lệnh vẽ ở Võ Đài, chớp đo từ phim.
+
+### Người phê thứ ba, sau vòng 9
+
+`artifacts/vfx/phe/9.md`. Kiếm Luân giờ là một chiêu ở cả ba chế độ; địch trúng nó trong Tháp giữ 44% thân tối lúc trúng, lần trước 14%. Lỗi lớn nhất: ba nhát của Kiếm Sĩ vẫn phủ một quả cầu trắng mềm lên địch. Trong Tháp phần tối của thân rơi từ 67% ở +8 xuống 5% ở +9, và dưới 20% trong 32 trên 64 khung. Ở Thế Giới Mở, "vết chém dồn đống" của lần phê trước là dấu phá thế. Cả năm điều đã vào hàng đợi.
+
+### Mốc 10 vòng · nhánh chính với bản hôm nay
+
+- **Bản cũ** là nhánh chính ở `24a80329`: vòng lặp chưa gộp gì vào đó, nên nó vừa là bản đầu vừa có đủ việc của người khác.
+- **Chọn cặp:** 64 tờ, với mùa, hạt giống và dáng người khác lúc làm. Đo điểm ảnh trước khi chấm, lấy 12 cảnh đổi nhiều nhất, mỗi chiêu mỗi chế độ một ảnh.
+- **Phiếu:** mới 36, cũ 0, như nhau 0. Cặp giống hệt thì cả ba nhận ra.
+- **Còn lại, cả ba cùng nêu:** Hộ Thể trong Tháp ở nhịp 124, ánh tím lúc xả che địch ở cả hai bản. Đang đứng đầu hàng đợi.
 
 ### Vòng 10 · T5 Trận Thạch
 
