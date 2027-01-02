@@ -508,9 +508,31 @@ Một agent mới tự chụp 48 ảnh và xem hết, không biết gì về nh�
 4. Mặt hồ của Tháp phải tối hơn sàn ở mọi mùa (đông và hạ kém nhất).
 5. Vành Lôi Đài bị một khe đá cắt dọc; vạch ngắn trong đó trông như chữ.
 
+### So với bản đầu tiên, sau vòng 26
+
+Bộ chỗ chụp số 39 (15 cặp, chưa dùng khi làm), ba giám khảo mới. **35–6–4** cho bản nay. Sau vòng 21 là 33–28–11 trên bộ khác.
+
+| Cảnh | Phiếu (nay : đầu : như nhau) | Sáng | Tương phản | Mép | ms mỗi khung, nay / đầu |
+|---|---|---|---|---|---|
+| Lôi Đài | 9 : 0 : 0 | −29 % | −26 % | −15 % | 5,3 / 4,9 |
+| Thế Giới Mở, xuân | 3 : 3 : 0 | +2 % | −5 % | +26 % | 4,9 / 4,9 |
+| Thế Giới Mở, hạ | 6 : 0 : 0 | −3 % | −5 % | +17 % | 4,2 / 4,0 |
+| Thế Giới Mở, thu | 6 : 0 : 0 | +1 % | +21 % | +45 % | 4,2 / 4,0 |
+| Thế Giới Mở, hồ đông | 6 : 0 : 0 | −7 % | +25 % | +12 % | 4,9 / 4,5 |
+| Tháp, xuân | 1 : 2 : 0 | 0 % | 0 % | +9 % | 7,1 / 7,1 |
+| Tháp, hạ | 1 : 1 : 1 | 0 % | +2 % | +8 % | 6,2 / 6,0 |
+| Tháp, thu | 3 : 0 : 0 | +5 % | +6 % | +22 % | 7,0 / 6,6 |
+| Tháp, đông | 0 : 0 : 3 | −1 % | −1 % | +1 % | 7,1 / 6,9 |
+
+- Giờ mỗi khung: 1920×1080, mức cao, RTX 3060 Ti, hai bản chạy xen kẽ, lấy số tốt nhất của 6 lượt; máy đang bận 100 % CPU. P95 xấu nhất 12,4 ms (bản đầu 14,1 ms). Apple Silicon: chưa đo.
+- Bộ nhớ đồ họa: thêm 0 đến 2 MB. Lệnh vẽ: thêm 0 đến 14.
+- **Còn thua:** cỏ mùa xuân "loang lổ xanh đen, nhiều vụn" (0–3 ở một cặp), và vệt trăng với cuội ở Tháp mùa xuân "kéo mắt khỏi sàn". Là việc của các vòng tới.
+- **Bài kiểm tra mới:** `scripts/verify/map-look.mjs` chụp lại bộ 39 và so sáng, tương phản, mép với số đã duyệt trong `map-look.json`. Hỏng khi một loại cảnh lệch nhiều, hoặc khi mọi loại cùng lệch ít về một phía. Thay đổi nào thắng phiếu thì ghi số mới bằng `--write`.
+
 ## Cách đo lại
 
 ```bash
+HK_POSTGRES=postgresql://… node scripts/verify/map-look.mjs --web artifacts/world-web   # có lệch khỏi số đã duyệt không
 pnpm build:world                                            # gói máy chủ
 VITE_WORLD=1 npx vite build --outDir artifacts/world-web    # bản web có đủ ba chế độ
 HK_POSTGRES=postgresql://… node scripts/verify/map-gfx.mjs --out artifacts/gfx/sau

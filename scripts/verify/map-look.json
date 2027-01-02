@@ -1,0 +1,47 @@
+{
+  "arena": {
+    "bright": 49.44,
+    "contrast": 21.49,
+    "edges": 7.94
+  },
+  "ow-autumn": {
+    "bright": 51.17,
+    "contrast": 18.66,
+    "edges": 7.09
+  },
+  "ow-spring": {
+    "bright": 72.76,
+    "contrast": 27.43,
+    "edges": 11.25
+  },
+  "ow-summer": {
+    "bright": 99.35,
+    "contrast": 25.07,
+    "edges": 11.05
+  },
+  "ow-winter": {
+    "bright": 100.38,
+    "contrast": 20.4,
+    "edges": 6.3
+  },
+  "tower-autumn": {
+    "bright": 67.39,
+    "contrast": 28.35,
+    "edges": 8.98
+  },
+  "tower-spring": {
+    "bright": 95.79,
+    "contrast": 30.53,
+    "edges": 12.8
+  },
+  "tower-summer": {
+    "bright": 112.54,
+    "contrast": 28.67,
+    "edges": 11.38
+  },
+  "tower-winter": {
+    "bright": 110.73,
+    "contrast": 32.36,
+    "edges": 13.04
+  }
+}

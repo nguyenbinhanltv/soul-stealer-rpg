@@ -16,6 +16,7 @@ import { chromium } from 'playwright';
 import { preview } from 'vite';
 import { camps, lakePlaces, places, towerDoor } from '../../src/world/shore.ts';
 import { launch, watched } from './world-browser.mjs';
+import { lookOf } from './look.mjs';
 import { graphics } from './memory.mjs';
 
 /** The same as in src/world/versus.ts, which Node cannot read by itself. */
@@ -366,7 +367,7 @@ async function pictures({ page }, scenes, place, quality, rows, out) {
     });
     const file = `${out}/${name}-${quality}.jpg`;
     writeFileSync(file, Buffer.from(url.split(',')[1], 'base64'));
-    rows.push({ name, quality, calls: cost.calls, thousands: Math.round(cost.triangles / 1000), MB: graphics(quality, held).total });
+    rows.push({ name, quality, calls: cost.calls, thousands: Math.round(cost.triangles / 1000), MB: graphics(quality, held).total, look: await page.evaluate(lookOf, url) });
   }
 }
 /** Milliseconds for so many frames in a row, each of them finished by the card. */
