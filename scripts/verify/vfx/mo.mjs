@@ -22,6 +22,7 @@ const bad = [], PLAYS = 'q qfade qmiss cuts cuts2 narrow wide cast wheel issen m
 try {
   const [width, height] = ca ? [1920, 1080] : strip.length ? [1600, 900] : [2560, 1440];
   const page = await (await browser.newContext({ viewport: { width, height }, locale: 'vi-VN' })).newPage();
+  page.setDefaultTimeout(180000);
   process.env.GIO && page.on('console', (m) => /^(view|dau|cuoi)/.test(m.text()) && tick(m.text())); page.on('pageerror', (e) => (bad.push(e.message), bad.length < 4 && console.log('Page:', e.message.slice(0, 300))));
   page.on('console', (m) => m.type() === 'error' && /shader|WebGL|Three/i.test(m.text()) && bad.push(m.text().slice(0, 300)));
   await page.addInitScript(() => { const now = performance.now.bind(performance); performance.now = () => window.clock ?? now(); let lots = 77; Math.random = () => (lots = (lots * 16807) % 2147483647) / 2147483647; });

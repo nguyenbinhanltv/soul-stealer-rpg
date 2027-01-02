@@ -217,8 +217,8 @@ describe.each(names)('%s', (name) => {
     expect(broken.length).toBeGreaterThan(0);
     expect(rocks.length).toBeGreaterThan(0);
     if (!shine) expect([most('arcs'), most('glints'), most('inks')]).toEqual([0, 0, 0]);
-    // Behind whoever a plain blow strikes there is one splash of ink. The skills have none.
-    else expect(most('inks')).toBe(name.endsWith('blow') || name.includes('blow,') ? 1 : 0);
+    // Behind whoever a plain blow strikes there is one splash of ink, and what the ward gives back is written on the ground in two. The other skills have none.
+    else expect(most('inks')).toBe(name === 'E' ? 2 : name.endsWith('blow') || name.includes('blow,') ? 1 : 0);
   });
   it('has the colour of the ground', () => {
     const { colours } = run(all[name]),

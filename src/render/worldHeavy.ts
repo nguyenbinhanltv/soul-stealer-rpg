@@ -157,16 +157,16 @@ export class HeavyFists extends Layers {
       this.exhale(now + frames(3), e, face, 0.7 + 0.2 * k);
     }
   }
-  /** Several of them side by side: they go out as one, the middle farthest. */
-  private wall(e: Point, face: number, reach: number, half: number, many: number, size: number, now: number) {
+  /** Several of them side by side: they go out as one, the middle farthest. `lies`: less than 1 if its dust is to go before he strikes again. */
+  private wall(e: Point, face: number, reach: number, half: number, many: number, size: number, now: number, lies = 1) {
     for (let i = 0; i < many; i++) {
       const across = many > 1 ? (2 * i) / (many - 1) - 1 : 0,
         a = face + half * 0.8 * across,
         middle = 1 - 0.35 * Math.abs(across);
-      this.through('strike', now + frames(i % 2), offset(e, a, 0.7), a, size * middle, 1.05 + 0.1 * (i % 2), { heat: 0.45 * middle, y: CHEST - 0.12 * (i % 2) });
+      this.through('strike', now + frames(i % 2), offset(e, a, 0.7), a, size * middle, (1.05 + 0.1 * (i % 2)) * lies, { heat: 0.45 * middle, y: CHEST - 0.12 * (i % 2) });
     }
     this.breaks('rift', now, offset(e, face, 0.4), face, reach / 3.2, 3);
-    this.puff('slam', now + frames(2), offset(e, face, reach * 0.5), 0, { size: 0.3 + reach * 0.13, life: 1.35, tint: EARTH, cover: 0.9, ink: 0.3, from: 0.16, pace: 0.5 });
+    this.puff('slam', now + frames(2), offset(e, face, reach * 0.5), 0, { size: (0.3 + reach * 0.13) * (0.4 + 0.6 * lies), life: 1.35 * lies, tint: EARTH, cover: 0.9 * (0.3 + 0.7 * lies), ink: 0.3, from: 0.16, pace: 0.5 });
   }
   /** All around him, as he turns. */
   private turns(at: number, e: Point, face: number, reach: number, strong: number) {
@@ -181,7 +181,7 @@ export class HeavyFists extends Layers {
       if (stage !== fists.ward_out.opens) return;
       const n = notchesOf(distance(e, e.to ?? e));
       this.stamp(now, offset(e, face, 0.25), face, 1.3 + 0.2 * n);
-      this.wall(e, face, out.reach[n], out.half[n], 2 + n, (out.reach[n] + 1) / 6.4, now);
+      this.wall(e, face, out.reach[n], out.half[n], 2 + n, (out.reach[n] + 1) / 6.4, now, 0.5);
       this.throws(stones, 8 + 5 * n, now, offset(e, face, 0.8), face, out.half[n], 1, 0.4);
       this.throws(grit, 12 + 6 * n, now, offset(e, face, 0.8), face, out.half[n], 1.1, 0.4, 5);
       if (n > 1) this.throws(blocks, n, now + frames(1), offset(e, face, 1), face, out.half[n], 0.9, 0.4, 3);

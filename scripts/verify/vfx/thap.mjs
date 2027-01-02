@@ -21,6 +21,7 @@ try {
   for (const [season, body, seed, crowd] of (arg('bien', '') || [arg('season', 'spring'), first, arg('seed', 3), arg('crowd', 0)].join('-')).split(',').map((v) => v.split('-').map((x, i) => (i > 1 ? +x : x)))) {
   tag = arg('bien', '') && [season, body, seed].join('-');
   const page = await (await browser.newContext({ viewport: { width, height }, locale: 'vi-VN' })).newPage();
+  page.setDefaultTimeout(180000);
   page.on('pageerror', (e) => (bad.push(e.message), bad.length < 4 && console.log('Page:', (e.stack ?? e.message).slice(0, 500))));
   page.on('console', (m) => m.type() === 'error' && /shader|WebGL|Three/i.test(m.text()) && bad.push(m.text().slice(0, 300)));
   await page.addInitScript(([calling, body, quality, flashes]) => {

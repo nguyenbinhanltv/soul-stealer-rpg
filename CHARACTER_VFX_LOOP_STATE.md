@@ -6,7 +6,7 @@ Ba lớp Kiếm Sĩ, Võ phu, Trận sư ở ba chế độ. Bắt đầu ngày 
 
 ## Đang ở đâu
 
-Chủ game cho chạy và tự phát hành ngày 2/1/2027. Xong vòng 5 (bỏ bản mới), kế tiếp là vòng 6, Hộ Thể. Dừng giữa chừng ngày 2/1/2027 vì chạm hạn mức. Mọi bài kiểm tra đã chạy đủ ở `4f671bf5`: 5236 đạt, 245 bỏ qua, không bài nào hỏng. Còn nợ của mốc vòng 5: so bản đầu với bản hôm nay trên `artifacts/vfx/moc-nen`. Vòng 6 chưa sửa dòng nào. PR đầu tiên sau vòng 10.
+Chủ game cho chạy và tự phát hành ngày 2/1/2027. Xong vòng 6 (giữ Hộ Thể mới), kế tiếp là người phê thứ hai, rồi vòng 7. Mọi bài kiểm tra đã chạy đủ ở `4f671bf5`: 5236 đạt, 245 bỏ qua, không bài nào hỏng. PR đầu tiên sau vòng 10.
 
 ## Thang điểm
 
@@ -45,7 +45,7 @@ Chấm ngày 2/1/2027 từ 208 tờ ở `artifacts/vfx/moc-dau`, mức cao, nhì
 | V1 | Ba đấm | 6 | 6 | 6,5 | 8 | 7 | 6,7 | 7,8 | Vòng 2: mực bắn ra sau lưng địch theo hướng đấm, cú ba to gấp đôi cú một, bụi tan trước cú kế. Vòng 4: ở Võ Đài hoa to hơn, mực có khe sáng, hai tay thay nhau |
 | V2 | Nhánh dài, nhánh quét | 6,5 | 7 | 7 | 8 | 7,5 | 7,2 | 7,2 | Đo lại sau vòng 3: trong Tháp cú ba có nét thẳng hoặc liềm riêng, như Thế Giới Mở. Điểm gốc 6,3 là đo sai. Còn lại: bụi của nhánh quét che người |
 | V3 | Q Thốn Lôi | 8 | 8 | 8 | 8 | 8,5 | 8,1 | 8,1 | Tốt ở cả ba |
-| V4 | E Hộ Thể, Phát Kình | 7 | 6,5 | 6,5 | 7,5 | 6,5 | 6,8 | 6,8 | Chuông mờ; chưa chặn đòn nào thì phát ra một đốm nhỏ |
+| V4 | E Hộ Thể, Phát Kình | 7 | 6,5 | 6,5 | 7,5 | 6,5 | 6,8 | 7,7 | Vòng 6: một nét bút rộng khép quanh chân, mỗi đòn chặn thêm một vòng lớn hơn; lúc xả để lại nan quạt mực trên đất. Còn lại: trong Tháp ánh tím lúc xả phủ cả sân |
 | V5 | R Địa Chấn | 8 | 7 | 8 | 7 | 8 | 7,6 | 7,6 | Quyền ảnh như chồng khối xám; bụi nâu che người |
 | V6 | F Xuyên Tâm | 7,5 | 7,5 | 7,5 | 7 | 8 | 7,5 | 7,5 | Ba đốm trắng dính nhau thành mảng |
 | V7 | F Đẩy Sơn | 7 | 7 | 7 | 6 | 7,5 | 6,9 | 6,9 | Trong Tháp là một quầng trắng che địch, không ra bức tường đẩy |
@@ -76,13 +76,14 @@ Chấm ngày 2/1/2027 từ 208 tờ ở `artifacts/vfx/moc-dau`, mức cao, nhì
 
 Xếp theo: người chơi gặp nhiều tới đâu, rồi kém tới đâu. Ba nhát thường được bấm nhiều nhất trong mọi trận.
 
-1. **V4** · Hộ Thể: lúc gom phải có chuyển động; đốm trắng lúc xả nhỏ hơn người; cục bụi ở khung cuối thay bằng dấu trên đất, để đếm được đủ địch.
-2. **K5** · Kiếm Luân: giữ vòng mực rộng. Chỉ còn việc làm cú bung trong Tháp nặng hơn lúc xoay.
-3. **V7** · Đẩy Sơn: bức tường đẩy thay cho quầng trắng.
-4. **K1** · Ba nhát: chỗ trúng là vết chém, không phải đốm tròn mềm; cú ba để lại liềm treo.
-5. **T5** · Trận Thạch: đá có khối, ánh sáng nằm trong khe.
-6. **T6** · Đại Trận: bớt chớp lúc chuông rơi.
-7. **V5, K6, K3, V6, T1** rồi **C3, C4**, và cạnh sáng của Phi Kiếm trong Tháp (**K4**).
+1. **V1, Võ Đài** · Ba đấm: hoa lửa ở chỗ trúng nhỏ lại và tắt nhanh, để thấy đối thủ.
+2. **V4, Tháp** · Hộ Thể: ánh tím lúc xả (nhịp 124) bớt phủ sân, để thấy địch.
+3. **K5** · Kiếm Luân: giữ vòng mực rộng. Chỉ còn việc làm cú bung trong Tháp nặng hơn lúc xoay.
+4. **V7** · Đẩy Sơn: bức tường đẩy thay cho quầng trắng.
+5. **K1** · Ba nhát: chỗ trúng là vết chém, không phải đốm tròn mềm; cú ba để lại liềm treo.
+6. **T5** · Trận Thạch: đá có khối, ánh sáng nằm trong khe.
+7. **T6** · Đại Trận: bớt chớp lúc chuông rơi.
+8. **V5, K6, K3, V6, T1** rồi **C3, C4**, và cạnh sáng của Phi Kiếm trong Tháp (**K4**).
 
 ## Mã nằm ở đâu
 
@@ -165,6 +166,21 @@ Không đổi gì trong game. Số đo ở bảng "Chung".
 - **Sửa kèm một lỗi của vòng 1:** trang nhận ra dáng "đi trước máy chủ" bằng cách so đúng đối tượng, mà dáng ném kiếm là bản sao nên bị nhầm. Giờ trang được nói thẳng.
 - **Còn lại:** ở nhịp 50 đốm trắng vẫn che người bị đánh trong một khung, cả bản cũ lẫn mới (việc K1). Đấu hai đánh hai: nhát của đồng đội lên đối thủ cũng được vẽ bằng màu của mình.
 - **Ảnh:** `artifacts/vfx/vong/4`.
+
+### Vòng 6 · V4 Hộ Thể
+
+- **Sửa:** lúc gom có một vòng mực rộng khép vào chân, to dần theo số đòn chặn được. Lúc xả viết lên đất một hoặc hai nan quạt mực, còn lại khoảng nửa giây sau khi ánh sáng tắt. Đốm trắng nhỏ đi. Bụi của bức tường tan nhanh gấp đôi, nên khung cuối đếm đủ địch.
+- **Thử trước rồi bỏ:** nét khô màu mực chạy trên đất. Nhìn ra gai đen mảnh, không ra nét bút. Dấu có sẵn trong ảnh bút (`swirl`, `spray`) mới ra nét rộng.
+- **Phiếu:** 8 cặp và một cặp giống hệt. Mới 21, cũ 0, như nhau 3.
+- **Còn lại:** cả ba giám khảo nói trong Tháp ở nhịp 124 ánh tím phủ sân và che địch, ở cả hai bản. Ghi vào hàng đợi.
+- **Kiểm tra:** một bài trượt vì nó ghi "chiêu không có mực". Luật đó cũ, đã sửa thành hai vệt cho Hộ Thể, các chiêu khác vẫn không.
+
+### Mốc 5 vòng · bản đầu với bản hôm nay
+
+- **Chọn cặp:** chín chiêu, mỗi chế độ một ảnh, 26 cặp. Đo điểm ảnh trước: 14 cặp giống hệt hoặc gần hệt, vì vòng lặp chưa đụng tới. Đẩy Sơn và Địa Chấn chỉ khác vị trí hạt bụi, mã không đổi. Còn 8 cặp thật sự đổi thì đưa đi chấm.
+- **Phiếu:** mới 18, cũ 2, như nhau 4. Cặp giống hệt thì cả ba nhận ra.
+- **Một cảnh thua, 1–2:** đấm ở Võ Đài (`fist_cuts-dau`). Hoa lửa ở nhịp 50 to, ở lại lâu và che đối thủ. Đưa lên đầu hàng đợi, không đợi tới lượt K1.
+- **Ảnh:** `artifacts/vfx/vong/5-moc`. Máy bận 100% nên trang mở quá 30 giây; công cụ giờ chờ tới 180 giây.
 
 ## Đã thử rồi bỏ
 

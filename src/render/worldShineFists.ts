@@ -239,10 +239,12 @@ export class ShineFists extends Glow {
       this.white(now, front, CHEST, 0.42, 1.9);
       this.flower(now, offset(e, face, 0.5), CHEST, 0.62, face, 12, { ahead: 0 });
       this.lights(front, 1.1, this.bronze, 1.9, frames(6), 3.4);
+      this.drinks(e, face, 0, now);
     } else if (stage >= s.first && stage <= s.third) {
       const k = stage - s.first + 1;
       this.took = now;
-      this.white(now, front, CHEST, 0.45, 2);
+      this.drinks(e, face, k, now);
+      this.white(now, front, CHEST, 0.36, 2);
       this.flower(now, front, CHEST, 0.62 + 0.08 * k, face, 10 + k, { ahead: 0, power: 1.4 });
       this.lights(front, 1.1, THUNDER, 0.4 + 0.4 * k, frames(14), 3.6);
       // It runs along his arms into him, along the one and then the other.
@@ -252,6 +254,10 @@ export class ShineFists extends Glow {
       }
       if (!this.kit.plain) this.kit.sparks.burst(embers, this.few(8), front.x, CHEST, front.z, -Math.sin(face), 0.5, -Math.cos(face), IVORY, 0.9, frames(1));
     }
+  }
+  /** Everything around him runs into the bell: one turn of a broad brush round his feet that closes on him, wider with every blow he has taken. */
+  private drinks(e: Point, face: number, k: number, now: number) {
+    Object.assign(this.print('swirl', now, frames(30 + 5 * k), e, 0.05, 2.7 + 0.45 * k, face + 2.1 * k, k ? THUNDER : IVORY, { flat: true }), { starts: 1.6, grows: 0.32, cover: 0.9, seams: 0.35 + 0.4 * k, cools: 3.5, wears: 0.35, near: 0.85 });
   }
   /** For this frame. It is bright while it closes and when it is struck, and hardly there otherwise, so that whoever comes can be seen through it. */
   bell({ at, face, notches, stood, here, goes }: Stands, now: number) {
@@ -280,7 +286,10 @@ export class ShineFists extends Glow {
       tint = charged ? THUNDER : IVORY,
       palms = offset(e, face, 0.95),
       bright = 0.4 + 0.6 * this.light.flash;
-    this.white(now, palms, CHEST, 0.55 + 0.1 * notches, 2.4);
+    this.white(now, palms, CHEST, 0.42 + 0.06 * notches, 2.4);
+    // What it was worth is written on the ground, in one splash of a broad brush or in two that lie across each other, and stays when the light has gone.
+    for (const aside of half > 0.8 ? [-0.42, 0.42] : [0])
+      Object.assign(this.print('spray', now, frames(46 + 4 * notches), offset(e, face, 0.35), 0.05, reach * 1.35, face + aside, tint, { flat: true, root: 0.05, hand: aside > 0 ? -1 : 1 }), { starts: 0.4, grows: 0.1, cover: 0.92, seams: 0.8 + 0.4 * notches, cools: 5, wears: 0.45, near: 0.9 });
     this.flower(now, palms, CHEST, 0.9 + 0.12 * notches, face, 13 + notches, { power: 1.8, ahead: 0.85, tint: charged ? THUNDER : this.bronze });
     // Its heart is still hot.
     if (charged) this.flower(now, palms, CHEST, 0.6, face, 11, { power: 1.5, ahead: 0.6 });
