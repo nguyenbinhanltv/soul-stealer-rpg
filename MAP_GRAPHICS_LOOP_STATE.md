@@ -6,8 +6,15 @@ Ba chế độ: Tháp Vô Hạn, Thế Giới Mở, Lôi Đài 1v1. Bắt đầu
 
 ## Dừng khi nào
 
-Khi mọi hạng mục bản đồ đạt từ 8,5 trở lên, không có lỗi build và lỗi lúc chạy. Không có giới hạn số vòng.
-Một vòng chỉ được giữ khi trung bình năm tiêu chí của hạng mục vừa sửa đạt từ 8,5 và không có gì tệ đi. Nếu không thì gỡ ra.
+Vòng 1 đến 21: khi mọi hạng mục đạt từ 8,5 do tôi tự chấm. Đạt ngày 2/1/2027, đã lên trang thật (PR 368).
+
+Từ vòng 22, theo lời chủ game sáng 2/1/2027: chạy liên tục, không dừng ở 8,5. Cách làm lấy từ [grok-5-gamedev](https://github.com/fatih/grok-5-gamedev) của Fatih Arslan (CC BY 4.0).
+
+- **Giám khảo mù quyết định**, không phải tôi. Ba agent mới, mỗi người xem khoảng 10 cặp ảnh trọn khung, không biết ảnh nào là bản mới, có một cặp giống hệt nhau để thử họ. Điểm tự chấm bên dưới chỉ còn để chọn việc.
+- **Giữ** khi bản mới được hơn 2/3 tổng số phiếu, được đa số giám khảo, và không loại cảnh nào thua. "Như nhau" tính là không ủng hộ. Chỉ vài phần thắng thì giữ riêng phần đó.
+- **Chỗ chụp bốc thăm** bằng `scripts/verify/map-spots.mjs`, mỗi lần một thăm mới, để không chấm ở chỗ tôi đã dùng khi làm.
+- **Mỗi 5 vòng so với bản đầu** (`deb17f5c`), không chỉ với vòng trước.
+- Câu hỏi cho giám khảo đã thử trước: họ chê cả ảnh bị làm gắt lẫn ảnh bị làm mờ, 24 phiếu trên 24, và cả ba nhận ra cặp giống hệt nhau.
 
 ## Thang điểm
 
@@ -143,6 +150,14 @@ Trung bình sau vòng 21: Tháp 8,6 · Thế Giới Mở 8,5 · Lôi Đài 8,6 �
 | 19 | Tháp: chuyển mùa (T7) | T7 8,1 → 8,6, chấm lại, không đổi mã | không giữ thay đổi |
 | 20 | Tháp: đá quanh hồ (T3) | T3 8,3 → 8,5 | `aaa3a4d5` |
 | 21 | Lôi Đài: mặt sàn (A1) | A1 8,3 → 8,5 | `6a514b23` |
+
+Từ vòng 22 chấm bằng phiếu mù (mới – cũ – như nhau):
+
+| Vòng | Chế độ, hạng mục | Phiếu | Kết quả |
+| --- | --- | --- | --- |
+| 22 | So 21 vòng với bản đầu | Thế Giới Mở 24–12: thu 8–1, đông 9–0, **xuân 3–6, hạ 4–5**. Tháp 4–9–11: **xuân 0–3–3, hạ 0–4–2**, thu 4–2, đông 0–0–6. **Lôi Đài 5–7** | tìm ra ba chỗ phải sửa |
+| 22 | Thế Giới Mở: mặt đất êm cho xuân và hạ | với bản đang chạy **18–0**; với bản đầu **21–9** (xuân 10–5, hạ 11–4) | giữ, công tắc `calm` |
+| 23 | Tháp: cuội dưới nước và vệt trăng nhạt hơn | 4–0–23 | bỏ: nhỏ quá, không ai thấy |
 
 ### Vòng 0 · mốc gốc
 
@@ -432,11 +447,30 @@ Từ đây bộ kiểm của mỗi lần phát hành chạy thêm ba mục này.
 - **Thời gian mỗi khung**, mức cao 1920×1080, đo xen kẽ (nay / gốc, ms): lúc đứng yên P50 4,1 / 3,8, P95 4,9 / 6,0; lúc đánh 4,4 / 3,9, 5,0 / 6,1. Số này gồm cả 21 vòng.
 - **Đổi chế độ có rò bộ nhớ không:** thêm `scripts/verify/world-modes.mjs`. Một trang đi từ Tháp sang Thế giới mở, rồi vào và ra Lôi Đài bốn lần, đếm thẳng những gì card đồ họa còn giữ. Rời Tháp thì khung vẽ của Tháp được trả hết (84 ảnh, 533 vùng nhớ, 151 shader). Lôi Đài lần nào cũng 28 / 219 / 61. Thế giới mở 28 / 173 / 43 lúc mới vào, 28 / 203 / 46 sau lần đầu, rồi không tăng nữa.
 
+### Vòng 22 · so với bản đầu, và mặt đất êm hơn
+
+- **So 21 vòng với bản đầu**, 24 chỗ bốc thăm. Đo được: độ gắt của cạnh ở Thế Giới Mở tăng 49% (xuân), 36% (hạ), 53% (thu), 15% (đông); Tháp tăng 2 đến 19%; Lôi Đài giảm 4% nhưng tương phản mất 23%. Tôi đã tự cho những chỗ này 8,5 đến 8,6; giám khảo mù thì chê xuân, hạ và Lôi Đài.
+- **Tìm nguyên nhân**, tắt từng nhóm một: riêng `terrain` gây 84% phần gắt thêm ở xuân, gần hết ở hạ, 85% ở thu. `banks`, `crags`, `drifts`, `shallows`, `moonwater` gần như không góp gì.
+- **Giám khảo nói gì:** nét cỏ sáng sọc khắp nơi, cuội trên đường mòn, mép cỏ xé răng cưa; quái xanh sẫm chìm vào cỏ.
+- **Làm gì:** xuân và hạ, cỏ là vết loang mực thành mảng liền, mép mềm, màu xanh pha gần nửa mực; nét cọ trên đất nhẹ đi; cuội chỉ còn ở giữa đường; cánh hoa rơi ít hơn. Đường mòn và màu mùa vẫn rõ. Thu và đông giữ nguyên vì giám khảo thấy như nhau (4–1–4 và 0–0–9).
+- **Đã thử:** bản nhẹ (chỉ bớt nửa nét cọ) vẫn còn gắt hơn bản đầu 37%; bản này 39% ở nhóm chỗ trống trải nhất và 21% ở nhóm sau. Trước khi sửa là 95% và 49%.
+- **File:** `src/render/terrain.ts`, `tests/world/terrain.test.ts`, `scripts/verify/map-spots.mjs` (mới), `scripts/verify/map-gfx.mjs` (nhận cảnh bốc thăm, vẽ nhiều bản thử trong một lần mở); công tắc `calm` (cần `terrain`).
+- **Giờ một khung** (đo xen kẽ với bản đang chạy, 1920×1080, mức cao, RTX 3060 Ti, lượt tốt nhất): xuân 6,5 so với 6,6 ms, hạ 5,4 so với 5,4 ms. Không tốn thêm.
+- **Cặp thua nặng nhất** với bản đầu: quái xanh sẫm trên cỏ mùa hạ, cả ba giám khảo thấy nền trống của bản đầu tách quái rõ hơn.
+
+### Vòng 23 · nước của Tháp (bỏ)
+
+- **Vì sao thử:** cuội dưới nước nông và vệt trăng làm Tháp mùa xuân, hạ kém bản đầu.
+- **Đã thử:** cuội chìm gần bằng màu đáy, vệt trăng nhạt đi một nửa. Độ gắt từ +10% còn +4% so với bản đầu.
+- **Phiếu** 4–0–23. Không ai chê, nhưng hầu hết không thấy khác. Không giữ. Lần sau phải đổi thứ thấy được ngay, không chỉnh vặt.
+
 ## Cách đo lại
 
 ```bash
 pnpm build:world                                            # gói máy chủ
 VITE_WORLD=1 npx vite build --outDir artifacts/world-web    # bản web có đủ ba chế độ
 HK_POSTGRES=postgresql://… node scripts/verify/map-gfx.mjs --out artifacts/gfx/sau
+node scripts/verify/map-spots.mjs --lot 24 --out artifacts/gfx/spots.json   # chỗ chụp bốc thăm
+HK_POSTGRES=postgresql://… node scripts/verify/map-gfx.mjs --moments artifacts/gfx/spots.json --out artifacts/gfx/thu --variants 'nay=;cu=-calm'
 HK_POSTGRES=postgresql://… node scripts/verify/map-gfx.mjs --out artifacts/gfx/gio --time --against artifacts/gfx/web-base --only world-camp
 ```

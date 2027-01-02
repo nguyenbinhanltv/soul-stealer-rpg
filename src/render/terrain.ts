@@ -5,7 +5,7 @@
  *
  * It belongs to the grain of earth, see grain.ts, and takes its light, its snow and its limit from there.
  */
-import { Color, type IUniform, type Texture } from 'three';
+import { Color, Vector3, type IUniform, type Texture } from 'three';
 import type { BiomeId } from '../game/types';
 import { flags } from '../flags';
 
@@ -19,6 +19,12 @@ export const TERRAIN: Record<BiomeId, { shade: string; turf: string; tip: string
   autumn: { shade: '#262a28', turf: '#3d4239', tip: '#6c6d5c', path: '#6a645c', stone: '#7a7874', fallen: '#b8873a' },
   winter: { shade: '#3a4c5e', turf: '#7289a0', tip: '#b4c6d6', path: '#5d6873', stone: '#7c8996', fallen: '#8b9cae' },
 };
+/**
+ * How far the brush holds back in a season. Green strokes and pebbles all over took the eye from the hero and from his foes, so the turf of
+ * spring and summer is laid on as a wash of ink with soft edges, in whole patches. Judges who did not know which was which took that 18 times
+ * out of 18. In autumn and on snow it made no difference to them.
+ */
+const CALM: Record<BiomeId, number> = { spring: 1, summer: 1, autumn: 0, winter: 0 };
 const PARTS = ['shade', 'turf', 'tip', 'path', 'stone', 'fallen'] as const;
 
 /** What a surface needs to be drawn as such ground. `size`: metres that the plan covers from edge to edge. */
@@ -36,6 +42,7 @@ export function terrainUniforms({ plan, size, only }: Terrain): Record<string, I
   return {
     uPlan: { value: plan },
     uPlanSize: { value: size },
+    uCalm: { value: new Vector3(...seasons.map((season) => (flags.calm ? CALM[season] : 0))) },
     ...Object.fromEntries(PARTS.map((part) => ['uGround_' + part, { value: seasons.map((season) => new Color(TERRAIN[season][part])) }])),
   };
 }
@@ -44,6 +51,7 @@ export const TERRAIN_PARS = /* glsl */ `
 #ifdef ST_TERRAIN
 uniform sampler2D uPlan; // R metres from the middle of a trail, G how thickly it grows
 uniform float uPlanSize;
+uniform vec3 uCalm; // for each season, how far the brush holds back
 ${PARTS.map((part) => `uniform vec3 uGround_${part}[3];`).join('\n')}
 float stPath = 0.0;
 #define ST_OF(row) (row[0] * stSeasons.x + row[1] * stSeasons.y + row[2] * stSeasons.z)
@@ -73,6 +81,7 @@ export const TERRAIN_SURFACE = /* glsl */ `
   stSeasons.z = (1.0 - stSeasons.y) * smoothstep(1.6, -1.6, stAt.y - 20.0);
   stSeasons.x = 1.0 - stSeasons.y - stSeasons.z;
   float stSeasonFall = 0.7 * stSeasons.x + stSeasons.z;
+  float stCalm = dot(uCalm, stSeasons);
 
   // Short strokes of a fine brush, in two ways that take turns.
   vec2 stWay = vec2(stP.x * 0.88 + stP.z * 0.47, stP.z * 0.88 - stP.x * 0.47);
@@ -84,32 +93,35 @@ export const TERRAIN_SURFACE = /* glsl */ `
 
   float stFrom = stPlan.r * ${PLAN.reach.toFixed(1)} + (stClods.r - 0.5) * 2.2 + (stBlades - 0.5) * 0.7;
   stPath = 1.0 - smoothstep(1.05, 1.5, stFrom);
-  float stHigh = stPlan.g + (stClods.r - 0.5) * 0.62 + (stBlades - 0.5) * 0.3 - 0.5 * (1.0 - smoothstep(1.2, 2.6, stFrom));
-  float stTurf = smoothstep(0.445, 0.475, stHigh);
+  float stHigh = stPlan.g + (stClods.r - 0.5) * mix(0.62, 0.36, stCalm) + (stBlades - 0.5) * mix(0.3, 0.07, stCalm) - 0.5 * (1.0 - smoothstep(1.2, 2.6, stFrom));
+  float stTurf = smoothstep(0.445 - 0.02 * stCalm, 0.475 + 0.03 * stCalm, stHigh);
   // Just before the turf begins the brush has left its ink.
-  float stInk = smoothstep(0.35, 0.44, stHigh) * (1.0 - stTurf);
+  float stInk = smoothstep(0.35 - 0.10 * stCalm, 0.44 + 0.02 * stCalm, stHigh) * (1.0 - stTurf);
   float stLip = stTurf * (1.0 - smoothstep(0.475, 0.56, stHigh));
 
   // It lies in cushions: dark between them, and light where the blades on top of one catch the sky.
   float stCushion = smoothstep(0.30, 0.66, stClods.r + (stBroad.r - 0.5) * 0.5);
   // The brush is not pressed down equally everywhere: single strokes on top of a cushion, and only a wash between them.
   float stLively = smoothstep(0.36, 0.62, stClods.r + (stBroad.a - 0.5) * 1.1);
-  vec3 stGreen = mix(ST_OF(uGround_shade), ST_OF(uGround_turf), 0.20 + 0.58 * stCushion + (0.10 + 0.26 * stLively) * smoothstep(0.32, 0.64, stBlades));
-  stGreen = mix(stGreen, ST_OF(uGround_tip), (0.03 + 0.37 * stCushion * stLively) * smoothstep(0.54, 0.72, stBlades) + stLip * 0.22);
+  vec3 stGreen = mix(ST_OF(uGround_shade), ST_OF(uGround_turf), 0.20 + 0.58 * stCushion + (0.10 + 0.26 * stLively) * mix(smoothstep(0.32, 0.64, stBlades), 0.5, 0.7 * stCalm));
+  stGreen = mix(stGreen, ST_OF(uGround_tip), (0.03 + 0.37 * stCushion * stLively) * (1.0 - 0.84 * stCalm) * smoothstep(0.54, 0.72, stBlades) + stLip * mix(0.22, 0.06, stCalm));
   stGreen *= 0.90 + 0.30 * smoothstep(0.34, 0.66, stBroad.r);
+  // Its green is half ink.
+  stGreen = mix(stGreen, dot(stGreen, vec3(0.30, 0.59, 0.11)) * vec3(0.94, 1.02, 1.0), 0.42 * stCalm);
 
   vec4 stSet = texture2D(uNoise, stWay * 0.30 + 0.13 + (stClods.ba - 0.5) * 0.045);
   // Bare soil shows the brush as well, and here and there it has dried and split.
   float stDry = smoothstep(0.50, 0.62, stClods.g) * (1.0 - stDamp) * stNear;
   float stCrack = (1.0 - smoothstep(0.006, 0.020, abs(stSet.r - 0.5))) * stDry;
-  vec3 stSoilColour = diffuseColor.rgb * (1.0 - 0.45 * stInk) * (1.0 + 0.55 * (stBlades - 0.5)) * (1.0 - 0.34 * stCrack);
-  vec3 stTrod = ST_OF(uGround_path) * (0.80 + 0.5 * (stBlades - 0.5));
+  vec3 stSoilColour = diffuseColor.rgb * (1.0 - 0.45 * stInk) * (1.0 + mix(0.55, 0.2, stCalm) * (stBlades - 0.5)) * (1.0 - 0.34 * stCrack);
+  vec3 stTrod = ST_OF(uGround_path) * (0.80 + mix(0.5, 0.2, stCalm) * (stBlades - 0.5));
   #ifndef ST_SNOW
   stTone *= 1.0 - 0.6 * stPath;
   #endif
   stSoilColour = mix(stSoilColour, stTrod, stPath * 0.72);
   // Flat stones, each with its line of ink, where the trail is worn deepest, and a few elsewhere.
   float stLaid = max((1.0 - smoothstep(0.7, 1.5, stFrom)) * smoothstep(0.46, 0.54, stClods.g), 0.55 * smoothstep(0.60, 0.68, stBroad.g));
+  stLaid = mix(stLaid, 0.6 * (1.0 - smoothstep(0.5, 1.2, stFrom)) * smoothstep(0.53, 0.60, stClods.g), stCalm);
   float stStone = (1.0 - smoothstep(0.26, 0.29, stSet.g)) * stLaid;
   float stRim = (1.0 - smoothstep(0.29, 0.37, stSet.g)) * stLaid - stStone;
   stSoilColour = mix(stSoilColour * (1.0 - 0.5 * stRim), ST_OF(uGround_stone) * (0.86 + 0.4 * (stBlades - 0.5)), stStone);
@@ -120,7 +132,7 @@ export const TERRAIN_SURFACE = /* glsl */ `
   #ifdef ST_FALLEN
   // Petals in spring and leaves in autumn lie in drifts, and never where somebody is warned of a blow.
   ${flags.drifts ? MEETS : 'const float stMeet = 0.0;'}
-  float stDrifts = smoothstep(0.50, 0.64, stClods.g * 0.55 + stBroad.b * 0.45 + 0.13 * stMeet) * smoothstep(0.02, 0.30, stPlan.g) * max(stSeasonFall, stMeet);
+  float stDrifts = smoothstep(0.50 + 0.06 * stCalm, 0.64 + 0.04 * stCalm, stClods.g * 0.55 + stBroad.b * 0.45 + 0.13 * stMeet) * smoothstep(0.02, 0.30, stPlan.g) * max(stSeasonFall, stMeet);
   if (stDrifts > 0.0) {
     vec4 stLeaf = texture2D(uNoise, stWay.yx * 0.72 + 0.57 + (stClods.ba - 0.5) * 0.11);
     float stLying = (1.0 - smoothstep(0.16, 0.20, stLeaf.g)) * step(0.62 - 0.30 * stDrifts, stLeaf.r + 0.1 * stDrifts);
@@ -128,7 +140,7 @@ export const TERRAIN_SURFACE = /* glsl */ `
     ${flags.drifts ? `stLitter = mix(stLitter, stAcross, step(0.5, stLeaf.b + 0.1 * (stMeet - 1.0)) * step(0.02, stMeet));
     // What lies below it has lost its colour, or so much gold at dusk would be as red as a warning.
     diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(dot(stLitter, vec3(0.34))), stLitter, 0.6) * 0.30, 0.6 * stMeet * stDrifts);` : ''}
-    diffuseColor.rgb = mix(diffuseColor.rgb, stLitter * (0.45 + 1.0 * stLeaf.r), stLying * 0.9);
+    diffuseColor.rgb = mix(diffuseColor.rgb, stLitter * (0.45 + 1.0 * stLeaf.r), stLying * mix(0.9, 0.6, stCalm));
     diffuseColor.rgb *= 1.0 - 0.35 * (smoothstep(0.30, 0.20, stLeaf.g) - stLying) * stDrifts;
   }
   // The low sun comes in between the trunks: long streaks of it on the ground, and cool shade beside them. Never as bright

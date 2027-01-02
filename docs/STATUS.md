@@ -83,6 +83,7 @@ The groups from `arena_skills` on opened one after the other from 31 December 20
 | page | `drowned` | The stones in the middle can be made out under the flood of the dragon | open | 2 January 2027 |
 | page | `ashen` | Ash lies on the bricks of the kiln's yard, and a red warning stands out from them | open | 2 January 2027 |
 | page | `chart` | The compass of the open world shows land and water under its trails, and which way one looks | open | 2 January 2027 |
+| page | `calm` | In spring and summer the turf of the open world is a wash of ink in whole patches, and no longer strokes and pebbles all over; it needs `terrain` | open | 2 January 2027 |
 | page | `drifts` | Where two seasons of the open world meet, petals and leaves lie in one bed; it needs `dusk` | open | 2 January 2027 |
 | page | `ridges` | The boulders round the pond of the Tower have bare ridges, dark grooves and wet feet; it needs `scenery` | open | 2 January 2027 |
 | page | `hewn` | The stones of the Arena show the strokes of the chisel, and edges that are worn pale; it needs `arenaline` | open | 2 January 2027 |

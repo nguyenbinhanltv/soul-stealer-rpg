@@ -4,10 +4,13 @@
  *   node scripts/verify/map-gfx.mjs --out artifacts/gfx/after [--web artifacts/world-web] [--only tower-spring,world-dock,arena]
  *     [--calling fist] [--quality high,low] [--size 1280x720] [--try=-scenery] [--time] [--against artifacts/old-web]
  * `--stay` keeps browser and world open. Whenever a file `again-` with the name of its first moment appears in `--out`, the pages load the build anew and draw every moment once more.
+ * `--moments file.json` draws the moments of that file in place of those named here, see scripts/verify/map-spots.mjs.
+ * `--variants 'now=;calm=quiet,-hewn'` draws all of them once for each set of switches, into `--out` with the name of the set behind it, in one and
+ * the same world: to start one takes longer than to draw in it.
  * `--time` takes no pictures. It draws every moment again and again, makes the card finish each frame, and takes turns with the build
  * named by `--against`, so that whatever else the machine does falls on both. */
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
@@ -22,13 +25,15 @@ const { values } = parseArgs({
   options: {
     out: { type: 'string', default: 'artifacts/gfx/now' }, web: { type: 'string', default: 'artifacts/world-web' }, against: { type: 'string', default: '' },
     only: { type: 'string', default: '' }, quality: { type: 'string', default: 'high' }, size: { type: 'string', default: '1280x720' }, ratio: { type: 'string', default: '1' },
-    try: { type: 'string', default: '' }, time: { type: 'boolean', default: false }, stay: { type: 'boolean', default: false }, rounds: { type: 'string', default: '8' }, calling: { type: 'string', default: 'sword' },
+    try: { type: 'string', default: '' }, time: { type: 'boolean', default: false }, stay: { type: 'boolean', default: false }, rounds: { type: 'string', default: '8' }, calling: { type: 'string', default: 'sword' }, moments: { type: 'string', default: '' }, variants: { type: 'string', default: '' },
   },
 });
 const [width, height] = values.size.split('x').map(Number);
 const only = values.only.split(',').filter(Boolean);
 const wanted = (name) => !only.length || only.some((part) => name.startsWith(part));
-mkdirSync(values.out, { recursive: true });
+/** Where the pictures of each set of switches go, and the switches. */
+const variants = values.variants ? values.variants.split(';').map((one) => [`${values.out}-${one.split('=')[0]}`, one.slice(one.indexOf('=') + 1)]) : [[values.out, values.try]];
+for (const [out] of variants) mkdirSync(out, { recursive: true });
 
 /** Where whoever plays stands in the Tower, what is about, and the sky. */
 const tower = Object.fromEntries(
@@ -122,7 +127,7 @@ const counter = () => {
 const settings = (quality) => ({ quality, adaptive: false, sound: 'off', music: 0, effects: 0, looks: true });
 
 /** `place` sets a moment up, and `again` draws it once more with a 60th of a second gone by. */
-const inTower = async ({ season, from, omen = null, at, fight, blend, wave, title, site, holes = [], whirls = [], flood, calling }) => {
+const inTower = async ({ season, from, omen = null, at, fight, blend, wave, title, site, holes = [], whirls = [], flood, calling, seed = 4321 }) => {
   const { app, sim, hud } = window.__HON_KIEM__;
   cancelAnimationFrame(app.raf);
   app.framesEnabled = false;
@@ -146,11 +151,11 @@ const inTower = async ({ season, from, omen = null, at, fight, blend, wave, titl
     await turn(60);
     return;
   }
-  let seed = 4321;
+  const run = seed === 4321 ? 321 : seed;
   Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   if (sim.state.phase !== 'playing') app.start();
   // The four crafts lie on the way of a real run. Everywhere else it is the pond that is looked at.
-  sim.startRun({ seed: 321, biome: from ?? season, calling, ...(site ? { workshop: { site, step: 1 } } : { pondOnly: true }) });
+  sim.startRun({ seed: run, biome: from ?? season, calling, ...(site ? { workshop: { site, step: 1 } } : { pondOnly: true }) });
   sim.debug.setInvulnerable(true);
   const { state } = sim;
   const stand = () => Object.assign(state.player, { x: at[0], px: at[0], z: at[1], pz: at[1], autoSlash: false });
@@ -204,7 +209,7 @@ const inTower = async ({ season, from, omen = null, at, fight, blend, wave, titl
   }
 };
 
-const inWorld = async ({ area, at, arena = false, winter = false, foes = false, warn = false, blows = false, ended = false, later = 0, calling }) => {
+const inWorld = async ({ area, at, arena = false, winter = false, foes = false, warn = false, blows = false, ended = false, later = 0, calling, seed = 4321 }) => {
   const view = window.__HON_KIEM__.world;
   if (!window.really) {
     const draw = view.draw.bind(view);
@@ -238,7 +243,6 @@ const inWorld = async ({ area, at, arena = false, winter = false, foes = false, 
   const staged = Object.assign(Object.create(link), { frame, actors });
   Object.defineProperty(staged, 'staged', { value: false });
   // Sparks and threads are thrown by chance. Both builds get the same chance.
-  let seed = 4321;
   Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   view.lingers = ended;
   view.resume(staged);
@@ -292,7 +296,7 @@ const listen = (page, name) => {
   page.on('console', (m) => m.type() === 'error' && /shader|WebGL|Three/i.test(m.text()) && broken.push(name + ': ' + m.text().slice(0, 300)));
 };
 /** A page for one of the two apps, from one build. */
-async function openTower(browser, web, quality) {
+async function openTower(browser, web, quality, tried) {
   const server = await preview({ configFile: false, logLevel: 'error', build: { outDir: web }, preview: { host: '127.0.0.1', port: 0 } });
   const page = await (await browser.newContext({ viewport: { width, height }, deviceScaleFactor: Number(values.ratio), locale: 'vi-VN' })).newPage();
   listen(page, 'tower');
@@ -302,15 +306,19 @@ async function openTower(browser, web, quality) {
     localStorage.setItem('hon-kiem.calling', calling);
   }, { chosen: settings(quality), calling: values.calling });
   await page.route('**/api/**', (route) => route.abort());
-  await page.goto(server.resolvedUrls.local[0] + '?automation' + (values.try ? '&try=' + values.try : ''));
+  await page.goto(server.resolvedUrls.local[0] + '?automation' + (tried ? '&try=' + tried : ''));
   const ready = () => page.waitForFunction(() => window.__HON_KIEM__?.app.complete);
   await ready();
   return { page, anew: async () => (await page.reload(), ready()), close: async () => (await page.context().close(), new Promise((done) => server.httpServer.close(done))) };
 }
-async function openWorld(web, quality) {
-  if (values.try) process.env.HK_TRY = values.try;
-  const fixture = await launch({ features: 'all', webDir: web });
-  const guest = await fixture.server.create('Lam ' + quality, { x: 0, z: 76 }, ['shrine', 'bridge', 'bamboo', 'gate', 'ferry', 'lake']);
+/** The worlds that have been started, one for each build. */
+const worlds = new Map();
+let guests = 0;
+async function openWorld(web, quality, tried) {
+  process.env.HK_TRY = tried;
+  if (!worlds.has(web)) worlds.set(web, await launch({ features: 'all', webDir: web }));
+  const fixture = worlds.get(web);
+  const guest = await fixture.server.create(`Lam ${quality} ${++guests}`, { x: 0, z: 76 }, ['shrine', 'bridge', 'bamboo', 'gate', 'ferry', 'lake']);
   const player = await fixture.play(guest, {
     width, height, scale: Number(values.ratio),
     prepare: async (page) => {
@@ -327,11 +335,11 @@ async function openWorld(web, quality) {
     await player.page.locator('form .button--primary').click();
     await ready();
   };
-  return { page: player.page, anew, close: () => fixture.stop() };
+  return { page: player.page, anew, close: () => player.page.context().close() };
 }
 
 /** Pictures, and the cost of the last frame of each moment. */
-async function pictures({ page }, scenes, place, quality, rows) {
+async function pictures({ page }, scenes, place, quality, rows, out) {
   for (const [name, scene] of scenes) {
     await page.evaluate(place, scene);
     const { url, cost, held } = await page.evaluate(() => {
@@ -339,7 +347,7 @@ async function pictures({ page }, scenes, place, quality, rows) {
       window.again();
       return { url: window.picture(), cost: { ...window.cost }, held: window.held() };
     });
-    const file = `${values.out}/${name}-${quality}.jpg`;
+    const file = `${out}/${name}-${quality}.jpg`;
     writeFileSync(file, Buffer.from(url.split(',')[1], 'base64'));
     rows.push({ name, quality, calls: cost.calls, thousands: Math.round(cost.triangles / 1000), MB: graphics(quality, held).total });
   }
@@ -370,8 +378,9 @@ async function timed(pages, scenes, place, quality, rows) {
   }
 }
 
-const towerScenes = Object.entries(tower).filter(([name]) => wanted(name)).map(([name, scene]) => [name, { ...scene, calling: values.calling }]);
-const worldScenes = Object.entries(world).filter(([name]) => wanted(name)).map(([name, scene]) => [name, { ...scene, calling: values.calling }]);
+const other = values.moments ? JSON.parse(readFileSync(values.moments, 'utf8')) : { tower, world };
+const towerScenes = Object.entries(other.tower).filter(([name]) => wanted(name)).map(([name, scene]) => [name, { ...scene, calling: values.calling }]);
+const worldScenes = Object.entries(other.world).filter(([name]) => wanted(name)).map(([name, scene]) => [name, { ...scene, calling: values.calling }]);
 // The title is over once a run has begun.
 towerScenes.sort(([, a], [, b]) => Number(!!b.title) - Number(!!a.title));
 const webs = [values.web, ...(values.time && values.against ? [values.against] : [])];
@@ -379,10 +388,13 @@ const rows = [];
 const work = values.time ? timed : pictures;
 const run = async (quality, scenes, place, open) => {
   if (!scenes.length) return;
+  for (const [out, tried] of variants) await once(quality, scenes, place, open, out, tried);
+};
+const once = async (quality, scenes, place, open, out, tried) => {
   const pages = [];
   try {
-    for (const web of webs) pages.push(await open(web, quality));
-    await work(values.time ? pages : pages[0], scenes, place, quality, rows);
+    for (const web of webs) pages.push(await open(web, quality, tried));
+    await work(values.time ? pages : pages[0], scenes, place, quality, rows, out);
     while (values.stay && !existsSync(values.out + '/end')) {
       console.log('drawn', scenes.length);
       const sign = `${values.out}/again-${scenes[0][0]}`;
@@ -390,7 +402,7 @@ const run = async (quality, scenes, place, open) => {
       if (!existsSync(sign)) break;
       rmSync(sign);
       await pages[0].anew();
-      await work(pages[0], scenes, place, quality, rows).catch((e) => console.log('FAILED', e.message));
+      await work(pages[0], scenes, place, quality, rows, out).catch((e) => console.log('FAILED', e.message));
       console.log(broken.splice(0).join('\n'));
       writeFileSync(sign.replace('again', 'done'), '');
     }
@@ -401,15 +413,16 @@ const run = async (quality, scenes, place, open) => {
 const browser = towerScenes.length ? await chromium.launch({ args: ['--enable-gpu', '--ignore-gpu-blocklist'] }) : undefined;
 try {
   for (const quality of values.quality.split(',')) {
-    const jobs = [() => run(quality, towerScenes, inTower, (web) => openTower(browser, web, quality)), () => run(quality, worldScenes, inWorld, openWorld)];
+    const jobs = [() => run(quality, towerScenes, inTower, (web, _, tried) => openTower(browser, web, quality, tried)), () => run(quality, worldScenes, inWorld, openWorld)];
     // Pictures do not mind company, a clock does.
     if (values.time) for (const job of jobs) await job();
     else await Promise.all(jobs.map((job) => job()));
   }
 } finally {
   await browser?.close();
+  for (const fixture of worlds.values()) await fixture.stop();
 }
 rows.sort((a, b) => a.name.localeCompare(b.name));
 console.table(rows);
-writeFileSync(`${values.out}/${values.time ? 'time' : 'cost'}-${values.quality}.json`, JSON.stringify(rows, null, 1));
+writeFileSync(`${variants[0][0]}/${values.time ? 'time' : 'cost'}-${values.quality}.json`, JSON.stringify(rows, null, 1));
 assert.deepEqual(broken, []);
