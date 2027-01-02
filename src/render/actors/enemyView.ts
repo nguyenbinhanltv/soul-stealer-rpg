@@ -79,7 +79,7 @@ const CHARACTERS: Record<CrowdKind, Character> = {
   toad: { glow: 1.9, alarm: 3.2, heat: 0.9, kindles: 1, flash: 0.24, burnsFrom: 0.5 },
   spider: { glow: 1.7, alarm: 4.5, heat: 0.9, kindles: 1, flash: 0.24, burnsFrom: 0.45 },
   mada: { glow: 2.6, alarm: 6, heat: 0.7, kindles: 0.8, flash: 0.26, burnsFrom: 0.35 },
-  brute: { glow: 2.2, alarm: 6.5, heat: 0.9, kindles: 0.4, flash: 0.2, burnsFrom: 0.35 },
+  brute: { glow: 2.2, alarm: 6.5, heat: 0.9, kindles: 0, flash: 0.2, burnsFrom: 0.35 },
   warden: { glow: 2.6, alarm: 6.5, heat: 0.5, kindles: 0.25, flash: 0.1, burnsFrom: 0.5 },
 };
 
