@@ -553,6 +553,15 @@ Chủ game chốt sáng 2/1/2027: "Bản dịu hơn. Giữ cỏ và đường m�
 - **Xem thêm, không bỏ phiếu:** trăng máu, nhật thực, lụt, hố băng, bão, bốn xưởng.
 - **File:** `src/render/grain.ts`, `src/render/world/lanterns.ts`, `tests/swept.test.ts`.
 
+### Vòng 33 — Lôi Đài tối hơn quanh vũng sáng (bỏ)
+
+- **Lỗi nhắm tới:** người phê bình thứ ba (việc 1): đối thủ chỉ hơn sàn 4 đến 5 L, sàn xa phải tối hơn ít nhất 10 L.
+- **Đã thử:** bản sáng vũng giữa (loang từng phiến vì mỗi phiến vẽ một màu, không đem bỏ phiếu); bản tối: đá một màu đá phiến, trăng trên hai người mạnh gần gấp bốn, ngoài vũng tối hẳn.
+- **Bỏ phiếu lần một** (bộ 59, 10 cặp): **20–10–0**, đúng hai phần ba, chưa hơn. Hai giám khảo chọn bản mới ở mọi cặp, người thứ ba chọn bản cũ ở mọi cặp: hoa sen và mạch đá chìm mất.
+- **Sửa một lần:** hoa sen giữ 84 % ánh, phần xa bớt tối, mạch đá thêm mực. **Bỏ phiếu lần hai** (bộ 60, 11 cặp): **21–11–1**, 64 %. Lại một giám khảo chọn bản cũ ở mọi cặp: đá "đục, nhòe vào đen".
+- **Kết luận:** sàn Lôi Đài đã tối đủ từ vòng 25; tối thêm thì chia đôi ý kiến. Con số "tối hơn 10 L" của người phê bình là phỏng đoán, phiếu không theo. Lần sau ở Lôi Đài: đổi hướng, chỉ sửa lỗi thấy rõ (khe nứt cắt qua vành, băng răng cưa), không đụng độ sáng.
+- Mã đã gỡ hết; bản vá để ngoài git.
+
 ### Phê bình sau vòng 24
 
 Một agent mới tự chụp 48 ảnh và xem hết, không biết gì về nhật ký này. Kết luận: CONTINUE. Năm việc, xếp theo ích lợi cho người chơi:
