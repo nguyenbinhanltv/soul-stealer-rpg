@@ -1,6 +1,6 @@
 /** Pictures for blind votes over the foes of the Tower: whole frames from the game's own camera, without HUD, eight moments of one blow on a sheet with their times.
  * Two builds run with the same list give pairs that differ in nothing but what was changed, and nothing on a sheet says which build it shows.
- *   node scripts/verify/tower-votes.mjs --group common|fights|dark|fires|elites|crafts|lords --web <build> --out <folder> [--only husk,wave] [--seeds 2] [--many 6] [--quality high] [--try=-flag]
+ *   node scripts/verify/tower-votes.mjs --group common|fights|covered|dark|fires|elites|crafts|lords --web <build> --out <folder> [--only husk,wave] [--seeds 2] [--many 6] [--quality high] [--try=-flag]
  * With --seeds 2 the same scenes come with other seeds and seasons, for a judge's second look; with --many 6 each comes six times. Files are called <scene>.<seed>.png.
  * How a vote is run stands in TOWER_ENTITIES_LOOP_STATE.md. */
 import assert from 'node:assert/strict';
@@ -40,6 +40,15 @@ const GROUPS = {
     { scene: 'high', floor: 23 },
     { scene: 'husk', blow: 'claw' },
     { scene: 'wisp', blow: 'bolt' },
+  ],
+  // Whenever somebody large comes between him and the camera.
+  covered: [
+    { scene: 'covered', floor: 11, covered: true },
+    { scene: 'covered', floor: 12, covered: true },
+    { scene: 'covered', floor: 13, covered: true },
+    { scene: 'covered', floor: 14, covered: true },
+    { scene: 'covered', floor: 21, covered: true },
+    { scene: 'covered', floor: 22, covered: true },
   ],
   // Where the sun or the moon is weak. Each blow in the middle of its warning, and as it falls.
   dark: [
@@ -235,7 +244,11 @@ function films() {
         app.frame(1 / 60, due.some((at) => at >= tick && at - tick < 6));
         // Each time somebody strikes: the blow, and what is left of it. Not of the same crowd again and again.
         const strikes = (anim, from, to) => enemies.some((e) => e.anim === anim && e.attack !== 'bolt' && e.animTime >= from * e.animDuration && e.animTime < to * e.animDuration + 0.02);
-        if (tick > 240 && enemies.length > 2 && !due.some((at) => at > tick - 14)) {
+        if (o.covered) {
+          const { player } = sim.state;
+          const covers = enemies.some((e) => ['toad', 'brute', 'warden', 'spider'].includes(e.kind) && !['spawn', 'death'].includes(e.anim) && Math.abs(e.x - player.x) < e.radius && e.z > player.z && e.z - player.z < 2.4);
+          if (tick > 200 && covers && !due.some((at) => at > tick - 40)) due.push(tick + 8, tick + 30);
+        } else if (tick > 240 && enemies.length > 2 && !due.some((at) => at > tick - 14)) {
           if (o.warned ? strikes('windup', 0.6, 0.6) : enemies.some((e) => e.anim === 'attack' && e.animTime < 0.02)) due.push(...(o.warned ? [tick + 1, tick + 20] : [tick + 6, tick + 22]));
         }
         if (due.includes(tick)) tiles.push(shot(time(tick - (first ||= tick))));

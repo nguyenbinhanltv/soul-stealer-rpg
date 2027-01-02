@@ -116,7 +116,7 @@ From the critique of 2 January 2027 (a fresh agent, thirty sheets of its own), b
 1. (round 33 settled rain and eclipse; by day the dark body is the better one) who strikes must differ in light and not in outline: in a crowd the red rim is a pixel wide, and toad and spider are red at rest. Test: on 24 new pictures of crowds, 320 pixels wide, a judge names the striker in 20
 2. (round 35 gave him a hat of bone and a lunge) the rival still wears the outline of the swordsman, and the hat takes the colour of straw in warm light. Test: a judge is as sure as with the old look who the foe is (4.8 of 5)
 3. (round 34; not yet called a hand by a judge) mada: one big hand that closes, and no loose scraps. Test: a judge says "a hand from the ground" unasked
-4. the swordsman is lost under toads and claws. Test: no stroke of a claw on his hat or chest, and 400 pixels of his cyan shape wherever more than half of him is hidden
+4. (round 36: two tries, nothing kept; what is left belongs to `shade.ts`) the swordsman is lost under toads and claws. Test: no stroke of a claw on his hat or chest, and 400 pixels of his cyan shape wherever more than half of him is hidden
 5. the warden's bamboo is fresh green, covers 8 % of the picture and hides the ground between the two after the lanes are gone
 6. aegis: lost twice in round 30; leave the seal alone until the owner has seen both
 7. black ink on the darkest floors: the claw of round 28 nearly vanishes there
@@ -671,6 +671,18 @@ The budget of 1,490,000 triangles is for the mean of a scene and holds. The mome
 **What the votes do not say.** Several judges wrote "the swordsman" when they meant the rival. So one more fresh agent was asked, over six scenes of each build in mixed order, which of the two men is the foe. Right 12 times of 12, and never "I could confuse them"; but it was surer with the old look (4.8 of 5) than with the new (4.3), and five times of six it noted that the pale hat is like the swordsman's. Next time he is worked on: colder bone, or another outline.
 
 **Files.** `src/render/actors/rival.ts`, `hides.ts`.
+
+### 36 · the swordsman kept free (effect, model) · nothing kept
+
+**Weakness.** From the critique: in a crowd he is lost under toads and claws.
+
+**First try.** Strokes of claws break off where they would cross his hat and his chest (a mask in `arcs.ts` against his place on the screen). In nine scenes of claws and crowds there is next to no difference: when a foe stands on the near side its stroke passes behind him already. Not put to a vote.
+
+**Second try.** A toad, spider, stone brute or warden between him and the camera tears open where he stands, with an edge of ink. In six scenes of just such moments (`tower-votes.mjs --group covered`) the old picture is plainly better: there his cyan shape shines through the body that covers him, and it is the brightest thing in the frame, while through the gap one sees a dark man on a dark toad. Taken out without a vote; a fresh eye is not needed to see a loss of this size (`artifacts/votes/owner/vong-36-che.jpg`, left the old one).
+
+**What was learned.** His cyan shape does the work when a body covers him whole. Where he is half covered only flakes of it remain, and the rest of him is dark on dark. To show the whole shape whenever a large foe stands before him would be the next thing to try, but it is part of his own figure (`actors/shade.ts`), which is not for this loop to change.
+
+**Files.** `scripts/verify/tower-votes.mjs` (the group `covered`). Patches: `artifacts/votes/r36-claws.patch`, `r36-gap.patch`.
 
 ## Check against the first state after round 32
 
