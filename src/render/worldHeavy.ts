@@ -99,7 +99,7 @@ export class HeavyFists extends Layers {
       goes = form === 'wide' ? face + 0.7 : face;
     if (!last) {
       // It is gone before the next one lands, or nobody would see whom that strikes.
-      const size = amount === 2 ? 0.48 : 0.38;
+      const size = this.known.match ? 0.52 : amount === 2 ? 0.48 : 0.38;
       this.through('strike', now, offset(p, goes, 0.05), goes, whole ? size : size * 0.7, 0.4, { ink: 0.9, heat: 0.75 });
       if (!whole) return;
       this.throws(grit, 7 + 3 * amount, now, offset(p, goes, 0.1), goes, 0.6, 0.95, 0.25, 3);

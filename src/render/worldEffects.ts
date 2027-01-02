@@ -5,7 +5,7 @@ import type { Sign } from './vfx/telegraphs';
 import { SLASH } from '../game/config';
 import { array, moves, type Calling } from '../world/callings';
 import { flags } from '../flags';
-import { layered } from '../world/feel';
+import { layered, met } from '../world/feel';
 import { combos } from '../world/moves';
 import { HZ, type Effect } from '../world/protocol';
 import { distance, offset, toward, type Point } from '../world/shore';
@@ -276,7 +276,7 @@ export class WorldEffects {
           const nth = struck.get(e.cut!) ?? 0;
           struck.set(e.cut!, nth + 1);
           (e.cut!.type === 'swing' ? this.blows! : this.depths!).lands(e, e.cut!, nth, now);
-        } else if (this.depths && e.type === 'hit' && e.amount && !e.remote && !e.hurt) this.depths.grazes(e, now);
+        } else if (this.depths && met(e)) this.depths.grazes(e, now);
         const parry = e.type === 'parry',
           gone = e.type === 'death',
           hit = e.type === 'hit',

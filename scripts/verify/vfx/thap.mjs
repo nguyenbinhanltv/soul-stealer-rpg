@@ -62,7 +62,7 @@ try {
     const el = app.renderer.domElement; let of = null, mobs = [], mid = null, before = 0, calls = 0; const whole = {};
     const skipped = (p) => { let gone = 0; for (const one of PLAY) { if (!one.a.keep) gone += RISE; if (one === p) return gone; } };
     sim.debug.setInvulnerable?.(true); state.wave.timer = 1e9; player.autoSlash = false;
-    let pressed = {}; const step = sim.step.bind(sim); sim.step = (input) => { const { q, e, r, f, d, x, slash } = pressed; step({ ...input, moveX: d ? Math.sin(player.facing) : 0, moveZ: d ? Math.cos(player.facing) : 0, dash: !!d, dashHeld: false, volleyHeld: false, thrust: !!q, myriad: !!x, slash: !!slash, volley: !!e, wheel: !!r, chain: !!f }); pressed = { slash }; };
+    let pressed = {}; const step = sim.step.bind(sim); sim.step = (input) => { const { q, e, r, f, d, x, slash, form } = pressed, way = d ? player.facing : form && player.nextCombo === 2 && player.slashFacing + (form === 'whirl' ? Math.PI : 0), far = d ? 1 : 0.12; step({ ...input, moveX: way === false || way === undefined ? 0 : far * Math.sin(way), moveZ: way === false || way === undefined ? 0 : far * Math.cos(way), dash: !!d, dashHeld: false, volleyHeld: false, thrust: !!q, myriad: !!x, slash: !!slash, volley: !!e, wheel: !!r, chain: !!f }); pressed = { slash, form }; };
     for (let i = 0; i < END * 60; i++) {
       const t = i / 60, one = now(t), since = one ? t - one.at : 0;
       if (one && of !== one) {
@@ -79,7 +79,8 @@ try {
         for (const [when, k] of a.presses ?? []) if (since > when && !did.has(one.name + when)) did.add(one.name + when), (keys[k] = true);
         if (state.fist) Object.assign(state.fist, { blows: 100, thunderLeft: 0, wardLeft: state.fist.ward ? state.fist.wardLeft : 0, ...(a.link && since < 0.3 && { link: { by: a.link, left: 240 } }) });
         if (state.seal) Object.assign(state.seal, { charge: 100, drawLeft: 0, ...(a.family && !state.seal.circle && { family: a.family }) });
-        if (a.form) player.form = a.form;
+        // Which way he holds the stick as the third blow begins decides its form, see formOf in game/forms.ts.
+        if (a.form) keys.form = a.form;
         if (a.heat) state.soul.fervor = 1;
         if (a.intent && since < 0.3) Object.assign(state.intent, { charge: 1, ready: true });
         player.moonLeft = calling === 'sword' && !did.has(one.name) ? 0 : player.moonLeft;

@@ -86,7 +86,8 @@ try {
           window.anew();
           const { M, Match, page, scenes, view } = window,
             { apart, calling, frames, more = [], needs, slot } = scenes[skill],
-            caster = who === 'own' ? 0 : 1,
+            // `own2` and `other2`: the same, and he strikes from the other side of the ring.
+            caster = who.startsWith('own') ? 0 : 1,
             keyOf = (name) => (name === 'slash' ? M.key.slash : M.slotKeys[name]),
             START = Math.max(0, ...more.map(([at]) => -at)) + 30,
             across = ca ? 2 : 3,
@@ -108,7 +109,7 @@ try {
               return now ? { keys: keyOf(now[1]) } : {};
             },
             setup(people) {
-              const side = caster ? 1 : -1;
+              const side = (caster ? 1 : -1) * (who.endsWith('2') ? -1 : 1);
               Object.assign(people[caster], { x: M.ringCenter.x + (side * apart) / 2, z: M.ringCenter.z, face: (-side * Math.PI) / 2 });
               Object.assign(people[1 - caster], { x: M.ringCenter.x - (side * apart) / 2, z: M.ringCenter.z, face: (side * Math.PI) / 2 });
             },

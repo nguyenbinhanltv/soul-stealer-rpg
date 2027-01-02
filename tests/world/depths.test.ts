@@ -151,6 +151,8 @@ describe('the many small blows of a skill that goes on', () => {
   it('are none of what strikes himself or of what a friend strikes', () => {
     const skill = act('sword', 'wheel', 0);
     for (const more of [{ hurt: true }, { remote: true }]) expect(layered({ 0: [skill], 12: [hit(pt(1, 0), more)] }, {}, 20).lit).not.toHaveBeenCalled();
+    // In a duel the other player is told of as hurt, too. He would go white all over with every turn of it.
+    expect(layered({ 0: [skill], 12: [hit(pt(1, 0), { hurt: true, remote: true, hostile: true })] }, {}, 20).lit).toHaveBeenCalledTimes(1);
   });
 });
 

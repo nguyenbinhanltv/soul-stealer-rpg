@@ -67,3 +67,5 @@ Mỗi dòng: ngày, vòng, điều đã thử, số phiếu, ảnh.
 - 2/1/2027, vòng 1: vật bay cần một cạnh sáng mảnh đi trước, vệt mực theo sau. 12–0–6 ở Thế Giới Mở, nhưng ai cũng ghi "ít chắc": chỉ khác một khung.
 - 2/1/2027, vòng 2: **mực tối đi sau lưng địch theo hướng đòn** thay cho bụi xám. 18–0 ở Tháp và Thế Giới Mở, cả ba giám khảo chắc chắn. Đây là cách đáng tin nhất tới nay để một đòn "ra chất mực". `artifacts/vfx/vong/2`
 - 2/1/2027, vòng 2: bóng mực nhiều cánh to phía sau thì giống lá cây. Mực phải có hướng và đuôi tẽ.
+- 2/1/2027, vòng 4: **người bị đánh không bao giờ được thành mảng trắng**; viền sáng và một vết chém đọc tốt hơn. 6–0 ở Kiếm Luân, cả ba chắc chắn.
+- 2/1/2027, vòng 4: đòn lặp lại y hệt thì đọc như một đòn; đổi phía hoặc đổi dấu là đủ để thành đòn mới. 16–0–2.

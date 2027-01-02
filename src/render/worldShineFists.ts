@@ -87,22 +87,24 @@ export class ShineFists extends Glow {
   /** Somebody has been struck by one of them. */
   punched(p: Point, { amount = 1, form }: Effect, face: number, whole: boolean, first: boolean, now: number) {
     const last = amount === 3,
-      size = (last ? 1.16 : amount === 2 ? 0.7 : 0.56) * (whole ? 1 : 0.75),
+      even = !!this.known.match && !last,
+      size = (last ? 1.16 : even ? 0.88 : amount === 2 ? 0.7 : 0.56) * (whole ? 1 : 0.75),
       behind = offset(p, face, 0.35),
       ahead = form === 'narrow' ? 0.85 : 0.55;
     // Ink goes out behind whoever is struck, the way of the fist, and the more of it the heavier the blow. It is what stays of it.
     if (whole) {
-      const ink = this.kit.stamps.add('spray', now, frames(last ? 27 : 17), p.x + Math.sin(face) * 0.3, CHEST - 0.1, p.z + Math.cos(face) * 0.3, last ? 2.9 : amount === 2 ? 1.7 : 1.35);
+      const ink = this.kit.stamps.add('spray', now, frames(last ? 27 : even ? 20 : 17), p.x + Math.sin(face) * 0.3, CHEST - 0.1, p.z + Math.cos(face) * 0.3, last ? 2.9 : even ? 2.1 : amount === 2 ? 1.7 : 1.35);
       ink.print.way.set(Math.sin(face), 0.08, Math.cos(face));
       ink.print.tint.copy(IVORY);
       ink.print.root = 0.2;
-      Object.assign(ink, { faces: false, cover: last ? 1 : 0.85, starts: 0.6, grows: 0.05, seams: last ? 0.5 : 0.2 });
+      // The stone of the Arena is as dark as ink, so there it is its seams that are seen.
+      Object.assign(ink, { faces: false, cover: last || even ? 1 : 0.85, starts: 0.6, grows: 0.05, seams: even ? 0.9 : last ? 0.5 : 0.2 });
     }
-    this.flower(now, p, CHEST, size, face, last ? 16 : 9 + amount, { power: last ? 1.8 : 1.5, ahead });
+    this.flower(now, p, CHEST, size, face, last ? 16 : even ? 13 : 9 + amount, { power: last ? 1.8 : 1.5, ahead });
     if (!whole) return;
     if (first) {
       this.white(now, p, CHEST, last ? 0.5 : 0.35);
-      this.lights(offset(p, face + Math.PI, 0.5), 1.2, this.bronze, last ? 2.6 : 0.9, frames(6), last ? 4.4 : 3.2);
+      this.lights(offset(p, face + Math.PI, 0.5), 1.2, this.bronze, last ? 2.6 : even ? 1.7 : 0.9, frames(6), last ? 4.4 : even ? 3.8 : 3.2);
     }
     if (!this.kit.plain) this.kit.sparks.burst(embers, this.few(last ? 16 : 8), behind.x, CHEST, behind.z, Math.sin(face), 0.25, Math.cos(face), IVORY, 1, frames(2));
     if (!last || form || !first) return;

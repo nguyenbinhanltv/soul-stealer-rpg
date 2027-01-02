@@ -86,10 +86,11 @@ export class ShineBrush extends ShineFists {
     const { amount = 1, form } = e,
       family = this.systemOf(e),
       tint = SYSTEMS[family],
-      last = amount === 3 && !form;
-    this.answersAt(p, family, now, last ? 1.35 : whole ? 1 : 0.75);
+      last = amount === 3 && !form,
+      even = !!this.known.match && !last;
+    this.answersAt(p, family, now, last ? 1.35 : !whole ? 0.75 : even ? 1.2 : 1);
     if (!whole) return;
-    this.lights(p, 1.2, tint, last ? 2.6 : 0.9, frames(12), last ? 4.5 : 3.2);
+    this.lights(p, 1.2, tint, last ? 2.6 : even ? 1.7 : 0.9, frames(12), last ? 4.5 : even ? 3.8 : 3.2);
     if (!last) return;
     // A seal comes down on him out of the air, and stays on the ground.
     this.white(now, p, 1, 0.5);

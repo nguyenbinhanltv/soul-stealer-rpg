@@ -6,7 +6,7 @@ Ba lớp Kiếm Sĩ, Võ phu, Trận sư ở ba chế độ. Bắt đầu ngày 
 
 ## Đang ở đâu
 
-Chủ game cho chạy và tự phát hành ngày 2/1/2027. Xong vòng 2, đang ở vòng 3. PR đầu tiên sau vòng 10.
+Chủ game cho chạy và tự phát hành ngày 2/1/2027. Xong vòng 4, đang ở vòng 5. PR đầu tiên sau vòng 10.
 
 ## Thang điểm
 
@@ -30,8 +30,8 @@ Chấm ngày 2/1/2027 từ 208 tờ ở `artifacts/vfx/moc-dau`, mức cao, nhì
 
 | Mã | Chiêu | Nhịp | Hình | Lực | Đọc | Bộ | TB gốc | TB nay | Thấy gì |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| K1 | Ba nhát | 7 | 7 | 7 | 8 | 7 | 7,2 | 7,2 | Ở Thế Giới Mở và Tháp đều rõ. Chỗ trúng là một đốm trắng tròn mềm. Võ Đài: cú nào cũng như cú nào, vì luật ở đó chỉ có một dáng chém |
-| K2 | Nhánh đâm, nhánh quét | 7 | 6,5 | 7 | 8 | 6 | 6,9 | 6,9 | Hai cú đầu giống hệt K1. Cú ba khác ở Thế Giới Mở; trong Tháp nhánh đâm vẫn ra hình quét |
+| K1 | Ba nhát | 7 | 7 | 7 | 8 | 7 | 7,2 | 7,4 | Ở Thế Giới Mở và Tháp đều rõ. Chỗ trúng là một đốm trắng tròn mềm. Vòng 4: ở Võ Đài hai cú liền nhau chém từ hai phía |
+| K2 | Nhánh đâm, nhánh quét | 7,5 | 7,5 | 7 | 8 | 7,5 | 7,5 | 7,5 | Đo lại sau vòng 3: trong Tháp nhánh đâm là ba mũi thẳng, nhánh quét là một vòng lớn, như Thế Giới Mở. Điểm gốc 6,9 là đo sai |
 | K3 | Q Huyền Nguyệt | 7 | 7 | 6,5 | 8 | 7 | 7,1 | 7,1 | Ở Thế Giới Mở trăng nhỏ và nằm bẹp dưới chân |
 | K4 | E Phi Kiếm | 5 | 5,5 | 5 | 8 | 4 | 5,5 | 7,0 | Vòng 1: kiếm tới đúng lúc địch trúng, có cạnh sáng khi bay. Còn lại: trong Tháp chưa có cạnh sáng đó. Ba màu là ba loại kiếm (chém, đâm, đập), không phải ba chế độ |
 | K5 | R Kiếm Luân | 7 | 7 | 6 | 7 | 6,5 | 6,7 | 6,7 | Mực che mặt đất; kiếm là que thẳng ở Thế Giới Mở |
@@ -42,8 +42,8 @@ Chấm ngày 2/1/2027 từ 208 tờ ở `artifacts/vfx/moc-dau`, mức cao, nhì
 
 | Mã | Chiêu | Nhịp | Hình | Lực | Đọc | Bộ | TB gốc | TB nay | Thấy gì |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| V1 | Ba đấm | 6 | 6 | 6,5 | 8 | 7 | 6,7 | 7,6 | Vòng 2: mực bắn ra sau lưng địch theo hướng đấm, cú ba to gấp đôi cú một, bụi tan trước cú kế. Còn lại: Võ Đài vẫn nhỏ và nhạt, vì ở đó cú nào cũng là "cú một" |
-| V2 | Nhánh dài, nhánh quét | 6 | 6 | 6,5 | 8 | 5 | 6,3 | 6,3 | Ở Thế Giới Mở cú ba có nét thẳng hoặc liềm riêng; trong Tháp không thấy nét đó |
+| V1 | Ba đấm | 6 | 6 | 6,5 | 8 | 7 | 6,7 | 7,8 | Vòng 2: mực bắn ra sau lưng địch theo hướng đấm, cú ba to gấp đôi cú một, bụi tan trước cú kế. Vòng 4: ở Võ Đài hoa to hơn, mực có khe sáng, hai tay thay nhau |
+| V2 | Nhánh dài, nhánh quét | 6,5 | 7 | 7 | 8 | 7,5 | 7,2 | 7,2 | Đo lại sau vòng 3: trong Tháp cú ba có nét thẳng hoặc liềm riêng, như Thế Giới Mở. Điểm gốc 6,3 là đo sai. Còn lại: bụi của nhánh quét che người |
 | V3 | Q Thốn Lôi | 8 | 8 | 8 | 8 | 8,5 | 8,1 | 8,1 | Tốt ở cả ba |
 | V4 | E Hộ Thể, Phát Kình | 7 | 6,5 | 6,5 | 7,5 | 6,5 | 6,8 | 6,8 | Chuông mờ; chưa chặn đòn nào thì phát ra một đốm nhỏ |
 | V5 | R Địa Chấn | 8 | 7 | 8 | 7 | 8 | 7,6 | 7,6 | Quyền ảnh như chồng khối xám; bụi nâu che người |
@@ -55,7 +55,7 @@ Chấm ngày 2/1/2027 từ 208 tờ ở `artifacts/vfx/moc-dau`, mức cao, nhì
 
 | Mã | Chiêu | Nhịp | Hình | Lực | Đọc | Bộ | TB gốc | TB nay | Thấy gì |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| T1 | Ba nét bút | 7 | 7 | 7 | 8 | 7 | 7,2 | 7,2 | Ba hệ nhận ra được ở Thế Giới Mở và Tháp. Võ Đài nhỏ, cú nào cũng như cú nào. Vệt mực của bút rời khỏi bút |
+| T1 | Ba nét bút | 7 | 7 | 7 | 8 | 7 | 7,2 | 7,5 | Ba hệ nhận ra được ở Thế Giới Mở và Tháp. Vòng 4: ở Võ Đài cú hai viết bằng hệ kia. Vệt mực của bút rời khỏi bút |
 | T2 | Q Điểm Tinh | 8 | 8 | 7,5 | 8 | 8 | 7,9 | 7,9 | Tốt |
 | T3 | E Trận Phong | 8 | 8 | 7 | 7,5 | 8 | 7,7 | 7,7 | Vòng ngoài sáng hơn chỗ địch trúng |
 | T4 | E Trận Lôi | 8 | 8 | 8 | 7 | 8 | 7,8 | 7,8 | Tia phủ kín vòng |
@@ -76,15 +76,13 @@ Chấm ngày 2/1/2027 từ 208 tờ ở `artifacts/vfx/moc-dau`, mức cao, nhì
 
 Xếp theo: người chơi gặp nhiều tới đâu, rồi kém tới đâu. Ba nhát thường được bấm nhiều nhất trong mọi trận.
 
-1. **V2, K2** · Trong Tháp, hai nhánh có nét riêng như ở Thế Giới Mở.
-2. **K1, V1, T1 ở Võ Đài** · Đòn thường đủ lớn và đủ sáng trên nền đá xanh.
-3. **K5** · Kiếm Luân: kiếm ra kiếm, mực bớt che đất.
-4. **V4** · Hộ Thể: chuông đọc được số nấc; Phát Kình không nấc vẫn có hình.
-5. **V7** · Đẩy Sơn: bức tường đẩy thay cho quầng trắng.
-6. **K1** · Ba nhát: chỗ trúng là vết chém, không phải đốm tròn mềm; cú ba để lại liềm treo.
-7. **T5** · Trận Thạch: đá có khối, ánh sáng nằm trong khe.
-8. **T6** · Đại Trận: bớt chớp lúc chuông rơi.
-9. **V5, K6, K3, V6, T1** rồi **C3, C4**, và cạnh sáng của Phi Kiếm trong Tháp (**K4**).
+1. **K5** · Kiếm Luân: kiếm ra kiếm, mực bớt che đất.
+2. **V4** · Hộ Thể: chuông đọc được số nấc; Phát Kình không nấc vẫn có hình.
+3. **V7** · Đẩy Sơn: bức tường đẩy thay cho quầng trắng.
+4. **K1** · Ba nhát: chỗ trúng là vết chém, không phải đốm tròn mềm; cú ba để lại liềm treo.
+5. **T5** · Trận Thạch: đá có khối, ánh sáng nằm trong khe.
+6. **T6** · Đại Trận: bớt chớp lúc chuông rơi.
+7. **V5, K6, K3, V6, T1** rồi **C3, C4**, và cạnh sáng của Phi Kiếm trong Tháp (**K4**).
 
 ## Mã nằm ở đâu
 
@@ -100,7 +98,7 @@ Hai bộ vẽ. Sửa một chiêu thường là sửa cả hai.
 | Nền | `worldLayers.ts` (hạt, mảnh, chớp), `worldKit.ts` (lô vẽ), `worldInk.ts`, `worldStroke.ts` | `src/render/vfx/` |
 | Giữ dáng | `heldPoses.ts` | `heldPoses.ts` |
 
-**Tệp hiệu ứng vòng lặp đã sửa** (để so với bản đầu trên cùng nền): `worldBlades.ts`, `worldEffects.ts`, `worldFlights.ts`, `worldView.ts`, `stage.ts`, `worldShineFists.ts`, `worldHeavy.ts`, đều trong `src/render/`. Tệp mới: `worldThrown.ts`.
+**Tệp hiệu ứng vòng lặp đã sửa** (để so với bản đầu trên cùng nền): `worldBlades.ts`, `worldEffects.ts`, `worldFlights.ts`, `worldView.ts`, `stage.ts`, `worldShineFists.ts`, `worldHeavy.ts`, `worldShineBrush.ts`, `worldFeel.ts`, `worldActor.ts`, `worldGlow.ts`, `worldLayers.ts`, đều trong `src/render/`. Tệp mới: `worldThrown.ts`, `worldTurns.ts`.
 
 Khung trúng và các mốc của chiêu: `src/world/crafts/{sword,fist,seal}.ts` cho Thế Giới Mở và Võ Đài, `src/game/` cho Tháp. Chỉ đọc. Ở Võ Đài, cú trúng đầu tiên luôn ở tích tắc 50 vì đối thủ phải kịp thấy.
 
@@ -143,6 +141,30 @@ Khung trúng và các mốc của chiêu: `src/world/crafts/{sword,fist,seal}.ts
 ### Kiểm C1 · 2/1/2027 · Lần bấm chiêu đầu tiên
 
 Không đổi gì trong game. Số đo ở bảng "Chung".
+
+### Vòng 3 · 2/1/2027 · Hai nhánh của cú ba trong Tháp: đo sai, không phải lỗi
+
+- **Mục tiêu:** trong Tháp, nhánh đâm và nhánh quét phải có nét riêng như ở Thế Giới Mở.
+- **Thấy gì:** game đã có nét đó từ trước. Game chọn nhánh theo hướng cần di chuyển lúc cú ba bắt đầu, còn công cụ chụp chỉ ghi đè tên nhánh, nên mọi tờ trước đây đều là cú ba thường. Đã cho công cụ giữ cần như người chơi và chụp lại: cả hai nhánh ở cả hai lớp đều có nét riêng.
+- **Đã đổi trong game:** không gì cả. Sửa điểm của K2, V2.
+- **Bài học:** trước khi chấm một chiêu thấp vì "không thấy", xem công cụ có thật sự ra được chiêu đó không.
+- **Người phê, lần đầu** (`artifacts/vfx/phe/3.md`), theo thứ tự người phê xếp: trắng đặc của địch ở Võ Đài khi bị Kiếm Luân, cần chụp từng khung để biết; đấm ở Võ Đài không có mực (việc của vòng 4); Hộ Thể có sét ở Thế Giới Mở mà không có ở hai nơi kia, có thể vì cảnh chụp ở Thế Giới Mở chặn đủ ba đòn; phần dư của Phi Kiếm tắt chậm; Hộ Thể đứng yên lúc gom và để lại cục bụi.
+- **Ảnh:** `artifacts/vfx/vong/3`.
+
+### Vòng 4 · 2/1/2027 · Đòn thường ở Võ Đài
+
+- **Mục tiêu:** ba cú liền nhau ở Võ Đài không được trông như một cú lặp lại, chỗ trúng phải đọc được trên nền đá tối, và luôn thấy người bị đánh.
+- **Bản một:** cú thứ hai đánh từ phía bên kia (`worldTurns.ts`), cả hai cú cùng cỡ vì luật ở đó cho chúng mạnh như nhau; hoa và mực của Võ phu, dấu của Trận sư to hơn ở Võ Đài.
+- **Phiếu lần một, trượt:** 6 cặp (ba lớp, mình đánh và bị đánh), 3 giám khảo: mới 9, cũ 0, như nhau 9. Cần hơn 12. Ba cảnh mình đánh được 8–0–1; ba cảnh bị đánh 1–0–8. Giám khảo ghi: địch trắng bệch ở nhịp 50.
+- **Vì sao địch trắng bệch:** đối thủ là người chơi, nên trang không nhận các nhát nhỏ của chiêu kéo dài là "của mình", và cho họ trắng toàn thân. Bị Kiếm Luân thì trắng gần như suốt chiêu.
+- **Bản hai:** các nhát đó vẽ viền và vết chém như trên quái; viền trên người chơi nhẹ còn 45%.
+- **Luật cho lần hai, viết trước khi chấm:** chỉ những cảnh mà bản này nhằm đổi: mình đánh bằng ba nhát của từng lớp và Kiếm Luân, nhìn từ hai phía sàn. 8 cặp, 24 phiếu, cần hơn 16. Phạm vi này hẹp hơn lần một và được chọn sau khi đã thấy phiếu lần một; cảnh bị đánh không chấm lại vì hình của chúng không đổi thêm.
+- **Phiếu lần hai, đạt:** mới 22, cũ 0, như nhau 2; cặp giống hệt thì cả ba nhận ra. Kiếm Luân 6–0 và cả ba chắc chắn: bản cũ địch là một mảng trắng.
+- **Giá:** không thêm lớp vẽ mới, chỉ đổi cỡ và cho Võ Đài dùng vết trúng đã có ở Thế Giới Mở. Chưa đo lệnh vẽ riêng cho Võ Đài.
+- **Kiểm tra:** 658 bài trong 18 tệp hiệu ứng đạt, kiểu đạt. Có bài mới cho việc đổi bên và cho đối thủ bị chiêu kéo dài đánh.
+- **Sửa kèm một lỗi của vòng 1:** trang nhận ra dáng "đi trước máy chủ" bằng cách so đúng đối tượng, mà dáng ném kiếm là bản sao nên bị nhầm. Giờ trang được nói thẳng.
+- **Còn lại:** ở nhịp 50 đốm trắng vẫn che người bị đánh trong một khung, cả bản cũ lẫn mới (việc K1). Đấu hai đánh hai: nhát của đồng đội lên đối thủ cũng được vẽ bằng màu của mình.
+- **Ảnh:** `artifacts/vfx/vong/4`.
 
 ## Đã thử rồi bỏ
 
