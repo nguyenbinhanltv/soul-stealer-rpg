@@ -230,7 +230,8 @@ function createMarks(ctx: RenderContext) {
       if(len<1e-5)return;
       const angle=Math.atan2(b.x-a.x,b.z-a.z);
       const cross=angle+Math.PI*.5;
-      line(a,b,w,red,paint*(calf?.16:.23));
+      // Once the calf is all that still comes, its way is as red as any.
+      line(a,b,w,red,paint*(calf?(second||!flags.savage?.16:.38):.23));
       // The thin outside ticks include the player's contact radius. The
       // strong edge marks the physical width of the moving frame.
       for(const side of [-1,1]){

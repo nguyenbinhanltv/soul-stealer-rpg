@@ -1,7 +1,7 @@
 /** The puppet theatre. Everything hangs from strings here: they cut, they tighten, and what is pulled along them is made of wood. */
 import { Color } from 'three';
 import { railPivot } from '../../../game/workshops/minds';
-import type { Cast, Point } from '../../../game/workshops/types';
+import type { Cast, Point, Workshop } from '../../../game/workshops/types';
 import type { Kit } from '../kit';
 import { lerp, rand } from '../math';
 import { splashed, waysOut } from '../reaps';
@@ -31,16 +31,23 @@ export function createTheatre({ clock, marks, shards, sparks, walls }: Kit, hand
     shards.burst(SPLINTERS, many * 0.4, x, 0.25, z, dx, 0.5, dz, LACQUER, scale, delay);
   };
 
-  /** What has run over one piece of the rails: both of its wheels have ground along, and dust stands where it was. */
-  const run = (c: Cast, from: Point, to: Point, delay: number, seconds: number) => {
+  /**
+   * What has run over one piece of the rails: both of its wheels have ground along, and dust stands where it was. Its calf may come
+   * after it on a narrower way: that one is red, so nothing black lies on it.
+   */
+  const run = (c: Cast, from: Point, to: Point, delay: number, seconds: number, calf?: Cast) => {
     const long = Math.hypot(to.x - from.x, to.z - from.z);
     if (long < 0.5) return;
     const angle = Math.atan2(to.x - from.x, to.z - from.z), [dx, dz] = [Math.sin(angle), Math.cos(angle)];
-    const body = write(STROKE.sweep, from.x, from.z, c.width * 0.95, seconds, 1.1, { tx: to.x, tz: to.z, back: true, strength: 0.35 });
-    body.born += delay;
-    for (const side of [-0.5, 0.5]) {
-      const [ox, oz] = [dz * side * c.width, -dx * side * c.width];
-      const rut = write(STROKE.line, from.x + ox, from.z + oz, c.width * 0.16, seconds, 1.5, { tx: to.x + ox, tz: to.z + oz, strength: 0.9, cools: 5 });
+    if (!calf) {
+      const body = write(STROKE.sweep, from.x, from.z, c.width * 0.95, seconds, 1.1, { tx: to.x, tz: to.z, back: true, strength: 0.35 });
+      body.born += delay;
+    }
+    for (const side of [-1, 1]) {
+      const out = side * (calf ? (c.width + calf.width) / 2 + 0.08 : c.width * 0.5), [ox, oz] = [dz * out, -dx * out];
+      const rut = calf
+        ? write(STROKE.sweep, from.x + ox, from.z + oz, (c.width - calf.width) / 2, seconds, 1.3, { tx: to.x + ox, tz: to.z + oz, strength: 0.25 })
+        : write(STROKE.line, from.x + ox, from.z + oz, c.width * 0.16, seconds, 1.5, { tx: to.x + ox, tz: to.z + oz, strength: 0.9, cools: 5 });
       rut.born += delay;
     }
     const steps = Math.ceil(long / 1.7);
@@ -55,11 +62,12 @@ export function createTheatre({ clock, marks, shards, sparks, walls }: Kit, hand
 
   return {
     /** Down the rails, over the turntable and out on the side that was set. */
-    rail(c: Cast) {
+    rail(c: Cast, _kept: boolean, { casts }: Readonly<Workshop>) {
+      const calf = casts.find((o) => o.calf && o.owner === c.owner);
       const first = Math.hypot(c.x - railPivot.x, c.z - railPivot.z), second = Math.hypot(c.tx - railPivot.x, c.tz - railPivot.z);
       const half = (RUNS.rail * first) / Math.max(first + second, 1);
-      run(c, c, railPivot, 0, half);
-      run(c, railPivot, { x: c.tx, z: c.tz }, half, RUNS.rail - half);
+      run(c, c, railPivot, 0, half, calf);
+      run(c, railPivot, { x: c.tx, z: c.tz }, half, RUNS.rail - half, calf);
       const end = Math.atan2(c.tx - railPivot.x, c.tz - railPivot.z);
       for (const turn of [-0.8, 0, 0.8]) lay('spray', c.tx, c.tz, end + turn, c.width * (turn ? 1.5 : 2.1), 1, RUNS.rail);
       // It takes the corner on two wheels.

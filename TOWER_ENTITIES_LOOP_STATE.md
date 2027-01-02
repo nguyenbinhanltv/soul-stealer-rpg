@@ -113,7 +113,7 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 - A large wave at high quality after round 55: 149 calls, 1,264,501 triangles, 151 programs, as after round 32 (first state: 146 calls). `artifacts/cost55/`.
 - The first state of the foes is built from `f7b9912f` with `savage` off, the models of `deb17f5c`, pull requests 373 and 374 on top and one missing import added to `enemyView.ts` (folder `old` in the scratchpad of this session, build `dist374`).
 - On the live page look for `static/index-….js`: the name `assets/manifest` never changes.
-- Seeds used for votes so far: up to 580; take 591 and up. Critics had 617, 619, 733, 739.
+- Seeds used for votes so far: up to 610; take 621 and up. Critics had 617, 619, 733, 739.
 
 ## Queue
 
@@ -122,7 +122,7 @@ What players meet most and what lost, first.
 From the sixth critique of 2 January 2027 (a fresh agent, 30 sheets opened, nine of them workshop foes, seeds 733 and 739, the state after round 55), by what they change for the player:
 
 1. (round 57: done, 12–0–0) under the red moon in summer and winter strikers stay dark on a dark floor: light them there as well, by how dark the floor really is. Test: in `blood`, scenes `moon-pale`, a striker's body at least 30 L lighter than the floor
-2. (round 57: the giant's stroke done, 8–0–1; the buffalo is open) spent ink and live red mix to raspberry: the giant's stroke on snow, and the buffalo's second run, whose lane is filled with the plum streaks of the first. Test: a quarter of the left third of the fan darker than 50 in winter as in spring
+2. (round 57: the giant's stroke done, 8–0–1; round 60: the buffalo done, 36–0–0) spent ink and live red mix to raspberry: the giant's stroke on snow, and the buffalo's second run, whose lane is filled with the plum streaks of the first. Test: a quarter of the left third of the fan darker than 50 in winter as in spring
 3. the water ghost's mark reads as trousers and white shoes, and she has no face: two black hooks with a core of bone that close on him from both sides, gone by +0.5 s; a pale face with black hair at the rim of the circle during the warning. No fingers
 4. (round 58: done, 21–0–0) the beetle's shots are icons of a menu, a red ring with a white square: a black shard with a red-hot core and a tail of ink along its lane. Test: one still frame says which way all six fly
 5. (round 59: done, 15–0–0, without the edge round him) the jester's blow is a white stick and some leaves: one black stroke as wide as the plate with a core of bone, and an ink edge round him while he strikes
@@ -959,6 +959,12 @@ Fifth of the sixth critique: three thin strings and a small blot, and the blot l
 **Votes.** Set p42, five pairs, seeds from 575: **15, 0, 0.** "In A the blow barely leaves a trace." Worst loss: none. On snow it is weaker than elsewhere, for the boards are in patches there.
 
 **Cost of both:** none; the same batches.
+
+### 60 · the theatre: the calf's way is free of ink, and red (effect)
+
+What was left of the second point of the sixth critique. The calf of a strong buffalo comes after it on a narrower way, and the ink of the first run lay all over that way: plum instead of red. If a calf follows, the first run leaves its ink to both sides of that way and none on it (`run` in `vfx/crafts/theatre.ts`, which learns from the workshop's state whether one comes), and once the calf is all that still comes, its way has a fuller red (`puppetCharge` in `workshops/signs.ts`, behind `savage`).
+
+**Votes.** Set p43, twelve pairs, all seasons, seeds from 591 and 601: **36, 0, 0.** "B's lanes go mauve and leave less of a stroke." Worst loss: none. **Cost:** none.
 
 ## Check against the first state after round 55
 

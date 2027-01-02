@@ -2,7 +2,7 @@
  * How the works of the four workshops come down. Their warnings are in workshops/signs.ts, and the rules send no event for the blow
  * itself: it has fallen when a cast is gone whose time had come. Whatever was stopped before that leaves nothing.
  */
-import type { Cast, Move, Site } from '../../../game/workshops/types';
+import type { Cast, Move, Site, Workshop } from '../../../game/workshops/types';
 import type { SceneSystem } from '../../contracts';
 import type { Kit } from '../kit';
 import { whose } from '../pool';
@@ -13,7 +13,7 @@ import { createPaper } from './paper';
 import { createTheatre } from './theatre';
 
 /** `kept`: the ronin has done what was asked of them, and the blow is theirs. */
-type Works = Partial<Record<Move, (c: Cast, kept: boolean) => void>>;
+type Works = Partial<Record<Move, (c: Cast, kept: boolean, shop: Readonly<Workshop>) => void>>;
 /** Ticks that a sign of the rules is shown for, and how many of them may have gone before a picture is drawn. */
 const SIGN = { lasts: 24, late: 4 };
 
@@ -44,7 +44,7 @@ export function createCrafts(kit: Kit): SceneSystem {
         if (shop.casts.includes(cast)) continue;
         if (here && hour >= (due.get(cast.id) ?? Infinity)) {
           whose.own = false;
-          here[cast.move]?.(cast, kept);
+          here[cast.move]?.(cast, kept, shop);
           whose.own = true;
         }
         due.delete(cast.id);
