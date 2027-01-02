@@ -161,6 +161,8 @@ Từ vòng 22 chấm bằng phiếu mù (mới – cũ – như nhau):
 | 24 | Thế Giới Mở: mặt đất êm cho thu | **15–0** | giữ, cùng công tắc `calm` |
 | 24 | Thế Giới Mở: mặt hồ đông, lần một (tuyết loang mềm) | 1–8–6 | bỏ: giám khảo thấy như phủ sương |
 | 24 | Thế Giới Mở: mặt hồ đông, lần hai (đường mép sắc) | **21–0–6** | giữ, cùng công tắc `calm` |
+| 25 | Lôi Đài: quanh sàn sáng lên, trăng trên băng | 0–27 | bỏ: nền sáng tranh mắt với trận đánh |
+| 25 | Lôi Đài: sàn tối, một vũng sáng hẹp quanh hai người | **26–0–1** | giữ, công tắc `spotlit` |
 
 ### Vòng 0 · mốc gốc
 
@@ -478,6 +480,24 @@ Chủ game chốt sáng 2/1/2027: "Bản dịu hơn. Giữ cỏ và đường m�
 - **Giờ một khung** (đo xen kẽ với bản đang chạy, 1920×1080, mức cao, lượt tốt nhất, máy đang bận): thu 4,6 so với 4,7 ms, mặt hồ 5,2 so với 5,2 ms.
 - **Điều rút ra:** "êm" không phải là "mờ". Bớt mảnh vụn, giữ mép sắc.
 - **File:** `src/render/terrain.ts`, `tests/world/terrain.test.ts`. `scripts/verify/map-spots.mjs` có bộ bốc thăm tốt hơn: bộ cũ dồn các chỗ ở Lôi Đài vào một góc.
+
+### Vòng 25 · Lôi Đài: sàn tối, vũng sáng hẹp
+
+- **Vì sao:** Lôi Đài thua bản đầu 5–7, lời chê là "dim and murky".
+- **Lần một:** làm sáng quanh sàn, thêm trăng. Thua 0–27. Nước sáng có vân tranh mắt với trận đánh.
+- **Một hướng bỏ trước khi đưa phiếu:** sàn sáng hơn trong đêm sâu. Nhân vật áo nhạt chìm vào đá nhạt.
+- **Lần hai:** đá tối đi nhiều ngoài 2,6 m tính từ giữa hai người, vành ranh giới vẫn sáng, đêm ngoài sàn sâu hơn. Thắng 26–0–1.
+- **File:** `src/render/arena/floor.ts` (`POOL`), `src/render/arena/stage.ts` (`NIGHT`), `tests/world/arenaStage.test.ts`. Không thêm lệnh vẽ nào, không thêm phép đọc ảnh nào.
+
+### Phê bình sau vòng 24
+
+Một agent mới tự chụp 48 ảnh và xem hết, không biết gì về nhật ký này. Kết luận: CONTINUE. Năm việc, xếp theo ích lợi cho người chơi:
+
+1. Tán cây ở Thế Giới Mở che trùm và dấu đỏ; cây mờ đi thì thành một lớp lá vụn nửa trong suốt. → vòng 26.
+2. Tán cây là lá đa giác to, cứng, quá vàng chanh và cam; nên là mảng mực hai ba sắc độ.
+3. Mùa thu thiếu chỗ sáng, mặt hồ đông thiếu cả sáng lẫn tối.
+4. Mặt hồ của Tháp phải tối hơn sàn ở mọi mùa (đông và hạ kém nhất).
+5. Vành Lôi Đài bị một khe đá cắt dọc; vạch ngắn trong đó trông như chữ.
 
 ## Cách đo lại
 

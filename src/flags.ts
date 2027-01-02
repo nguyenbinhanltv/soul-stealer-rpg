@@ -127,6 +127,8 @@ export const DEFAULTS = {
   moonwater: true,
   /** The stones of the Arena show the strokes of the chisel, and edges that are worn pale. It needs `arenaline`. */
   hewn: true,
+  /** Only a narrow round of the floor of the Arena is light, where the two fight, and the night around it is deeper. It needs `nightfall`. */
+  spotlit: true,
   /** The boulders round the pond of the Tower have bare ridges, dark grooves and wet feet. It needs `scenery`. */
   ridges: true,
   /** Where two seasons of the open world meet, petals and leaves lie in one bed. It needs `dusk`. */

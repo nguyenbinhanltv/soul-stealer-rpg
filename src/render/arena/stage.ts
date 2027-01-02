@@ -40,8 +40,11 @@ export const AIR = 0.01;
  * warmth of the lamps around. The cold stone takes little of it, so they stand out without a change to what they are made of.
  */
 const MOON = { high: 3.6, back: 1.7, reach: 10, power: 1.7, floor: 0.06, warm: 0.5, follows: 3.2 };
-/** How much of the light of the moon is gone beyond the border. Snow in it is brighter than anything on the floor, and the eye would go there. */
-const NIGHT = 0.86;
+/**
+ * How much of the light of the moon is gone beyond the border. Snow in it is brighter than anything on the floor, and the eye would go there:
+ * half of this night was tried, and judges who did not know which was which voted 27 to 0 against it.
+ */
+const NIGHT = flags.spotlit ? 0.95 : 0.86;
 /** How much of the light of the lamps the banners take. */
 const CLOTH = 1.7;
 /** From where one looks at whoever has just fought here: near and low, with the gate and the bell behind him. */
