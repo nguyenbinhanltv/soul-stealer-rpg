@@ -636,6 +636,28 @@ The budget of 1,490,000 triangles is for the mean of a scene and holds. The mome
 
 **Tests.** The full run begun in round 31 ended with 18 failures in 12 files: 17 ran out of time and one was refused a temporary folder (`EPERM`), while three other programs held the processor at 100 %. The same 12 files alone, with a limit of 90 s: 288 passed, 3 skipped.
 
+### 33 · common foes: who is about to strike (effect)
+
+**Weakness.** In a crowd the red rim of the one who strikes is a pixel wide, and under all of them the ground is red already. On floors under rain or an eclipse dark bodies sink into dark stone.
+
+**What changed.** From the first third of its warning until the blow has fallen, a foe grows pale with heat from the head down and out along the arms, broken by a noise like ash, each kind by its own share (stone hardly, paper half). It shines only where the sun or the moon is weak: in full at a strength of 1.5 and below, not at all from 2.4 on. In the game that is rain and the eclipse; under a clear sky nothing changes.
+
+**First vote** (light at all times, and longer orange traces of the fox's lash), sixteen pairs: **17 new, 21 old, 10 the same.** Lost. New won on dark floors (middle 7–2, high 8–1) and lost on pale ones (husk, toad and brute 0–3 each, low 1–4): "washed out", "tan", against a dark silhouette that is the clearest thing on pale stone. The fox was 0–2–4: judges like the trace that stays, the critic does not. Left as it was.
+
+**Second vote**, seven new pairs of fights under rain and eclipse (`tower-votes.mjs --group dark`): **21 new, 0 old, 0 the same.** Kept. Worst loss: none.
+
+**Files.** `src/render/actors/hides.ts`, `enemyView.ts`, `scripts/ue5/render_source.py` (which also had to be told of the bolts of round 31; the check had been red since then, unseen).
+
+### 34 · mada: the hand from the ground (effect)
+
+**Weakness.** From the critique: drops, a pale ring and two bundles of thin red scratches, and nobody would say that a hand has grasped.
+
+**What changed.** The grasp draws one black hand on the floor: a thumb and four fingers, each a stroke of the brush with a nail of bone, gone in a second and a half. Left and right hands take turns by the ghost that grasps. The scratches are gone, the crown of water is smaller. On open water there is no hand, as ink does not lie there.
+
+**Votes**, seven pairs on new seeds, in the same sheets as the second vote of round 33: **21 new, 0 old, 0 the same.** Kept. Worst loss: none. Judges praise "long dark strikes with bone-white tips that show where the blow landed"; none of the three called it a hand, so the test of the critique is **not** met.
+
+**Files.** `src/render/vfx/ghosts.ts`, `scars.ts`.
+
 ## Check against the first state after round 32
 
 New seeds, 44 pairs, nine fresh judges: **103 new, 2 old, 27 the same** of 132 votes. Each of the three sets passes by itself. Lost votes: `rival.3336` ("A's red foe stands out against the dark floor, B's near black foe sinks into it") and `fox.8291` ("vermilion lines on the floor at +1.33 s that look like leftover danger"). Both are in the queue.

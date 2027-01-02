@@ -14,7 +14,8 @@ import { Halves } from './halves';
 import { Motion } from './motion';
 import { strideOf } from './stride';
 import { dampAngle } from './turns';
-import { dressed } from './hides';
+import { dressed, kindle } from './hides';
+import { flags } from '../../flags';
 import { RIM, type Rims } from './weld';
 import { familyOf, woundable, Wounds, type Fabric } from './wounds';
 
@@ -62,6 +63,8 @@ interface Character {
   glow: number;
   alarm: number;
   heat: number;
+  /** How much of its body grows pale before a blow where it is dark. Stone must stay dark, or it turns to clay; paper is light already. */
+  kindles: number;
   /** White-out of a fresh blow. The larger the body, the less it takes to be seen. */
   flash: number;
   /** Point in the death animation at which the body starts to burn away. */
@@ -69,14 +72,14 @@ interface Character {
 }
 
 const CHARACTERS: Record<CrowdKind, Character> = {
-  husk: { glow: 2.4, alarm: 7, heat: 1.2, flash: 0.3, burnsFrom: 0.2 },
-  wisp: { glow: 2.2, alarm: 6, heat: 1, flash: 0.3, burnsFrom: 0.15 },
-  kasa: { glow: 1.9, alarm: 5, heat: 1.1, flash: 0.28, burnsFrom: 0.3 },
-  toad: { glow: 1.9, alarm: 3.2, heat: 0.9, flash: 0.24, burnsFrom: 0.5 },
-  spider: { glow: 1.7, alarm: 4.5, heat: 0.9, flash: 0.24, burnsFrom: 0.45 },
-  mada: { glow: 2.6, alarm: 6, heat: 0.7, flash: 0.26, burnsFrom: 0.35 },
-  brute: { glow: 2.2, alarm: 6.5, heat: 0.9, flash: 0.2, burnsFrom: 0.35 },
-  warden: { glow: 2.6, alarm: 6.5, heat: 0.5, flash: 0.1, burnsFrom: 0.5 },
+  husk: { glow: 2.4, alarm: 7, heat: 1.2, kindles: 1, flash: 0.3, burnsFrom: 0.2 },
+  wisp: { glow: 2.2, alarm: 6, heat: 1, kindles: 0.5, flash: 0.3, burnsFrom: 0.15 },
+  kasa: { glow: 1.9, alarm: 5, heat: 1.1, kindles: 0.7, flash: 0.28, burnsFrom: 0.3 },
+  toad: { glow: 1.9, alarm: 3.2, heat: 0.9, kindles: 0.5, flash: 0.24, burnsFrom: 0.5 },
+  spider: { glow: 1.7, alarm: 4.5, heat: 0.9, kindles: 1, flash: 0.24, burnsFrom: 0.45 },
+  mada: { glow: 2.6, alarm: 6, heat: 0.7, kindles: 0.8, flash: 0.26, burnsFrom: 0.35 },
+  brute: { glow: 2.2, alarm: 6.5, heat: 0.9, kindles: 0.4, flash: 0.2, burnsFrom: 0.35 },
+  warden: { glow: 2.6, alarm: 6.5, heat: 0.5, kindles: 0.25, flash: 0.1, burnsFrom: 0.5 },
 };
 
 /** What of each can be wounded. */
@@ -92,6 +95,8 @@ const FABRICS: Record<CrowdKind, Fabric> = {
 };
 
 const TURN = 14;
+/** Strength of the sun or the moon at which foes light up in full before a blow, and at which not at all: an eclipse, rain, and a clear day. */
+const GLOOM = { full: 1.5, none: 2.4 };
 /** Share of its height that is under water in a hole of the ice. */
 const WADES = 0.27;
 /** How far a body leans the way it flies, in radians at full speed, and how fast it gives in and comes up again. */
@@ -199,6 +204,8 @@ export class EnemyView {
   private facing = 0;
   private alarm = 0;
   private ward = 0;
+  /** How far it is lit by what it is about to do. */
+  private kindled = 0;
   /** It has gone down on its knees, and will not get up any more. */
   private kneels = false;
   /** Metres it stands in the water. */
@@ -211,9 +218,11 @@ export class EnemyView {
   private halves: Halves | null = null;
   /** Only toads have one. */
   private readonly gullet: Gullet | null;
+  /** From the soles to the crown, as the model has it. */
+  private readonly tall: number;
 
   constructor(
-    ctx: RenderContext,
+    private readonly ctx: RenderContext,
     readonly species: Species,
   ) {
     const { kind } = species;
@@ -223,6 +232,7 @@ export class EnemyView {
     this.character = CHARACTERS[kind];
     this.motion = new Motion(this.model, [species.clips]);
     this.gullet = kind === 'toad' ? new Gullet(this.model) : null;
+    this.tall = this.body.mesh.geometry.boundingBox!.max.y;
   }
 
   /** Becomes the body of an enemy that has just risen. */
@@ -235,7 +245,7 @@ export class EnemyView {
     this.age = ((enemy.id * 0.618) % 1) * 10;
     this.gait = (enemy.id * 0.382) % 1;
     this.facing = enemy.facing;
-    this.alarm = this.ward = 0;
+    this.alarm = this.ward = this.kindled = 0;
     this.kneels = false;
     this.leanX = this.leanZ = this.depth = 0;
     this.flinch.reset();
@@ -383,6 +393,14 @@ export class EnemyView {
     const { character } = this;
     const wanted = anim === 'windup' ? progress * progress : anim === 'attack' ? 1 - 0.6 * progress : 0;
     this.alarm += (wanted - this.alarm) * (1 - Math.exp((wanted > this.alarm ? -22 : -6) * dt));
+    if (flags.savage) {
+      // At once, so that one sees who it will be, and out as soon as the blow has fallen.
+      const lit = anim === 'windup' ? MathUtils.smoothstep(progress, 0, 0.35) : anim === 'attack' ? 1 - MathUtils.smoothstep(progress, 0.35, 0.8) : 0;
+      this.kindled += (lit - this.kindled) * (1 - Math.exp(-16 * dt));
+      // By day a dark body on pale stone is the clearest there is, and light would only wash it out.
+      const gloom = 1 - MathUtils.smoothstep(this.ctx.env.palette.keyIntensity, GLOOM.full, GLOOM.none);
+      kindle(this.body.mesh.material, this.kindled * character.kindles * gloom, this.tall);
+    }
     this.ward += ((wardedBy ? 1 : 0) - this.ward) * (1 - Math.exp(-9 * dt));
     // What is about to burst beats like a heart.
     const breath = trait === 'volatile' ? 0.75 + 0.65 * Math.sin(time * 7 + this.id) ** 3 : 0.8 + 0.3 * Math.sin(time * 2.2 + this.id);

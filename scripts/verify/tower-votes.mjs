@@ -1,6 +1,6 @@
 /** Pictures for blind votes over the foes of the Tower: whole frames from the game's own camera, without HUD, eight moments of one blow on a sheet with their times.
  * Two builds run with the same list give pairs that differ in nothing but what was changed, and nothing on a sheet says which build it shows.
- *   node scripts/verify/tower-votes.mjs --group common|fights|fires|elites|crafts|lords --web <build> --out <folder> [--only husk,wave] [--seeds 2] [--many 6] [--quality high] [--try=-flag]
+ *   node scripts/verify/tower-votes.mjs --group common|fights|dark|fires|elites|crafts|lords --web <build> --out <folder> [--only husk,wave] [--seeds 2] [--many 6] [--quality high] [--try=-flag]
  * With --seeds 2 the same scenes come with other seeds and seasons, for a judge's second look; with --many 6 each comes six times. Files are called <scene>.<seed>.png.
  * How a vote is run stands in TOWER_ENTITIES_LOOP_STATE.md. */
 import assert from 'node:assert/strict';
@@ -40,6 +40,16 @@ const GROUPS = {
     { scene: 'high', floor: 23 },
     { scene: 'husk', blow: 'claw' },
     { scene: 'wisp', blow: 'bolt' },
+  ],
+  // Where the sun or the moon is weak. Each blow in the middle of its warning, and as it falls.
+  dark: [
+    { scene: 'rain', floor: 4, omen: 'storm', warned: true },
+    { scene: 'rain', floor: 12, omen: 'storm', warned: true },
+    { scene: 'rain', floor: 22, omen: 'storm', warned: true },
+    { scene: 'eclipse', floor: 3, omen: 'eclipse', warned: true },
+    { scene: 'eclipse', floor: 11, omen: 'eclipse', warned: true },
+    { scene: 'eclipse', floor: 13, omen: 'eclipse', warned: true },
+    { scene: 'eclipse', floor: 23, omen: 'eclipse', warned: true },
   ],
   fires: [
     { scene: 'wisp', blow: 'bolt' },
@@ -212,6 +222,7 @@ function films() {
       sim.startRun({ seed: o.seed, biome: o.season });
       await t.turn(o.season);
       sim.debug.gotoWave(o.floor);
+      if (o.omen) sim.debug.omen(o.omen);
       sim.debug.setInvulnerable(true);
       const tiles = [], due = [];
       let first = 0;
@@ -223,7 +234,10 @@ function films() {
         sim.state.player.autoSlash = true;
         app.frame(1 / 60, due.some((at) => at >= tick && at - tick < 6));
         // Each time somebody strikes: the blow, and what is left of it. Not of the same crowd again and again.
-        if (tick > 240 && enemies.length > 2 && !due.some((at) => at > tick - 14) && enemies.some((e) => e.anim === 'attack' && e.animTime < 0.02)) due.push(tick + 6, tick + 22);
+        const strikes = (anim, from, to) => enemies.some((e) => e.anim === anim && e.attack !== 'bolt' && e.animTime >= from * e.animDuration && e.animTime < to * e.animDuration + 0.02);
+        if (tick > 240 && enemies.length > 2 && !due.some((at) => at > tick - 14)) {
+          if (o.warned ? strikes('windup', 0.6, 0.6) : enemies.some((e) => e.anim === 'attack' && e.animTime < 0.02)) due.push(...(o.warned ? [tick + 1, tick + 20] : [tick + 6, tick + 22]));
+        }
         if (due.includes(tick)) tiles.push(shot(time(tick - (first ||= tick))));
       }
       if (tiles.length < 8) throw Error('The floor was empty before there were eight moments');
