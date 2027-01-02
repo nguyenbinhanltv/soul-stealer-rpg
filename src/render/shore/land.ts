@@ -160,7 +160,7 @@ export class Land {
       turn = this.rand() * tau;
     if (this.wild && this.hides(p, FIGHT.crown, spares)) return this.plant(p, 'low', size, turn);
     const season = this.lake ? 'winter' : flags.drifts ? mingled(p) : p.x < -30 ? 'summer' : p.z < 20 ? 'autumn' : 'spring';
-    cover.add(this.still(surfaces.prop('trees', 'trunk_' + v), p, 0, size, turn), 1.7 * size, 5.6 * size);
+    cover.add(this.still(surfaces.prop('trees', 'trunk_' + v), p, 0, size, turn), 1.7 * size, 5.6 * size, 0, 'boughs');
     cover.add(
       this.still(surfaces.prop('trees', 'foliage_' + season + '_' + v), p, 0, size, turn),
       3.4 * size,
@@ -182,7 +182,7 @@ export class Land {
     const stone = this.still(surfaces.prop('props', 'lantern_stone'), p);
     cover.add(stone, 0.85, 1.8);
     const light = this.still(surfaces.prop('props', 'lantern_light'), p);
-    cover.add(light, 0.85, 1.8);
+    cover.add(light, 0.85, 1.8, 0, 'light');
     const glow = this.still(surfaces.shine(1), p, 1.26, surfaces.halo);
     this.lamps.add({ point: p, light, glow, watch });
     return [stone, light, glow];

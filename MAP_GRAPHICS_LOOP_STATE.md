@@ -534,6 +534,16 @@ Chủ game chốt sáng 2/1/2027: "Bản dịu hơn. Giữ cỏ và đường m�
 - **Bỏ phiếu lần 2:** bộ 50, chỉ xuân, 10 cặp đầu tiên có đất chiếm từ 20 % khung trở lên (chọn bằng số đo, trước khi ai chấm): **30–0–0**. Cảnh thua nặng nhất còn lại: hạ 2, một phiếu ("trống, bạc màu").
 - **File:** `src/render/terrain.ts`, `tests/world/terrain.test.ts`.
 
+### Vòng 31 — Lỗi thấy rõ: đèn, cành trắng, sen trên đá (giữ, `cleared`)
+
+- **Lỗi:** người phê bình thứ hai, việc 5. Cột đèn mờ đi mà ô đèn vàng vẫn còn; cây mờ đi mà lưới cành trắng vẫn vắt ngang trùm và dấu đỏ; lá sen mọc rải trên đá lát của bến.
+- **Cách làm:** ô đèn tắt hẳn khi cột mờ; thân cây chỉ còn phần gốc dưới 2,3 m, bóng đất vẫn giữ; sen gom thành năm cụm trên mặt nước, cách nhau ít nhất 0,8 m, cùng số lần gọi `rand()` nên mọi thứ khác ở nguyên chỗ.
+- **Bỏ phiếu lần 1:** bộ 52, 12 cặp, luật hòa là đủ: 12–4–20, ba mùa thua 1 đến 2 phiếu. Không giữ. Sau đó mới thấy chính tôi đã làm hỏng bóng mờ của mọi vật che (nhánh `else` đặt sai, vật mờ thành chấm li ti), nên lần này hai bên đều sai và số phiếu không nói được nhiều.
+- **Sửa một lần:** đặt lại nhánh đó, tách riêng bóng mờ của từng loại, sen từ rải đều thành năm cụm.
+- **Bỏ phiếu lần 2:** bộ 54, 11 cặp có khác biệt lớn hơn mức hai lần chạy cùng một bản tự lệch nhau (chọn bằng số đo, trước khi ai chấm): **31–0–2**. Không cảnh nào thua. 22 chỗ còn lại của bộ này không khác gì ngoài lá bay.
+- **File:** `src/render/worldCover.ts`, `src/render/shore/dock.ts`, `src/render/shore/land.ts`, `tests/world/scenery.test.ts`.
+- **Còn lại của việc 5:** dải bọt ngang dòng suối, băng hình lục giác.
+
 ### Phê bình sau vòng 24
 
 Một agent mới tự chụp 48 ảnh và xem hết, không biết gì về nhật ký này. Kết luận: CONTINUE. Năm việc, xếp theo ích lợi cho người chơi:
@@ -552,7 +562,7 @@ Một agent mới nữa, tự chụp 32 ảnh (bộ 5501 đủ; bộ 6203 chỉ 
 2. Dấu đỏ báo đòn phải tách khỏi nền cả khi xem đen trắng (dấu L 49 đến 52, sàn 48 đến 54). → gửi vòng `quai-thap`.
 3. Tháp: nước dưới L 20, sàn bớt vụn và bớt bóng, bỏ vệt trăng có sọc. → nước: vòng 28.
 4. Đất Thế Giới Mở cần mảng mực lớn: đông và hạ thiếu đen, thu thiếu sáng. → vòng 29.
-5. Lỗi thấy rõ: ô đèn vàng còn lại khi cột đèn mờ đi; sen mọc trên đá lát; dải bọt ngang dòng suối; băng hình lục giác; cây mờ vẫn còn cả tán cành trắng.
+5. Lỗi thấy rõ: ô đèn vàng còn lại khi cột đèn mờ đi; sen mọc trên đá lát; dải bọt ngang dòng suối; băng hình lục giác; cây mờ vẫn còn cả tán cành trắng. → đèn, sen và cành: vòng 31.
 
 ### So với bản đầu tiên, sau vòng 26
 

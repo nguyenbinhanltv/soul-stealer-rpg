@@ -107,6 +107,8 @@ export const DEFAULTS = {
   bleached: true,
   /** In spring and summer the turf lies as a few large shapes of ink on pale ground. It needs `scenery`, `calm` and `bleached`. */
   inkland: true,
+  /** What has faded before the player leaves nothing behind: no lit pane of a lantern and no bare boughs. The lilies of the dock lie on the water. It needs `sightline`. */
+  cleared: true,
   /** The floor of the arena has a border of pale stone that is seen from afar, signs cut into it, and the light of the moon between the two
    * who fight. It needs `scenery`. */
   ring: true,

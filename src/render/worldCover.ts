@@ -2,16 +2,21 @@ import { Material, Mesh, SpriteMaterial, type Object3D, type Vector3 } from 'thr
 import { flags } from '../flags';
 import type { Pose } from '../world/protocol';
 import type { Point } from '../world/shore';
+import { extendShader, rewrite } from './actors/patch';
 
 type Part = { mesh: Mesh; solid: Material };
+/** What leaves more behind than its share when it fades: boughs cross everything with fine lines, and a lit pane is so bright that a fifth of it is still white. */
+type Kind = 'boughs' | 'light';
 /** `gone`: how much of it has dissolved, and `step` what of that is shown. */
-type Obstacle = { body: Object3D; radius: number; height: number; faded: boolean; parts: Part[]; crown: number; gone: number; step: number };
+type Obstacle = { body: Object3D; radius: number; height: number; faded: boolean; parts: Part[]; crown: number; kind?: Kind; gone: number; step: number };
 
 /** A crown of size 1: how high its middle is, and metres from there to its side and to its top. `steps`: what is left of it on its way out,
  * grain by grain, and `takes` seconds for all of that. */
 const CROWN = { middle: 3.3, side: 3.1, top: 2.1, steps: [0.72, 0.44, 0.18, 0], takes: 0.24 };
 /** What is left of a trunk or a wall. */
 const LEFT = flags.sightline ? 0.2 : 0.12;
+/** Metres up where the boughs of a faded tree begin to go, and where they are gone. What is left of it is its foot. */
+const FOOT = [0.7, 2.3];
 /** Metres from the hero within which a foe must be seen as well, and metres of free sight to the left and right of either. */
 const OTHERS = { near: 14, wide: 0.8, hero: 1.3 };
 /** Metres up at which somebody has to be seen: the chest, and the head. Boughs hang before a tall one even from a tree at his back. */
@@ -21,22 +26,25 @@ export type Someone = Point & Partial<Pick<Pose, 'kind'>>;
 /** Fade just the objects between the camera and the fighters. Assets outside the view retain their shared materials. */
 export class WorldCover {
   private readonly obstacles: Obstacle[] = [];
-  private readonly shades = new Map<Material, Material[]>();
+  private readonly shades = new Map<Material, Map<string, Material[]>>();
   /** Takes a body with all it consists of. Batching may later lift parts of it out of the scene. `crown`: the size of a crown of leaves. That goes altogether. */
-  add(body: Object3D, radius: number, height: number, crown = 0) {
+  add(body: Object3D, radius: number, height: number, crown = 0, kind?: Kind) {
     const parts: Part[] = [];
     body.traverse((m) => {
       if (m instanceof Mesh && m.material instanceof Material && !(m.material instanceof SpriteMaterial))
         parts.push({ mesh: m, solid: m.material });
     });
-    this.obstacles.push({ body, radius, height, faded: false, parts, crown: flags.sightline ? crown : 0, gone: 0, step: 0 });
+    this.obstacles.push({ body, radius, height, faded: false, parts, crown: flags.sightline ? crown : 0, kind: flags.cleared ? kind : undefined, gone: 0, step: 0 });
   }
   /** What a part is drawn with at a step of its way out. Every crown of a kind shares it. */
-  private ghost(solid: Material, crown: number, step: number) {
-    let shades = this.shades.get(solid);
+  private ghost(solid: Material, crown: number, step: number, kind?: Kind) {
+    const sort = crown ? 'crown' : (kind ?? 'body');
+    let sorts = this.shades.get(solid);
+    if (!sorts) this.shades.set(solid, (sorts = new Map()));
+    let shades = sorts.get(sort);
     if (!shades)
-      this.shades.set(
-        solid,
+      sorts.set(
+        sort,
         (shades = (crown ? CROWN.steps : [LEFT]).map((left) => {
           const faded = solid.clone();
           // A copy of a material leaves out what has been done to its shader.
@@ -44,7 +52,13 @@ export class WorldCover {
           faded.onBeforeCompile = solid.onBeforeCompile;
           faded.customProgramCacheKey = solid.customProgramCacheKey;
           faded.opacity = left;
-          if (!crown) Object.assign(faded, { transparent: true, depthWrite: false, alphaTest: 0.01 });
+          if (!crown) {
+            Object.assign(faded, { transparent: true, depthWrite: false, alphaTest: 0.01 });
+            if (kind === 'light') faded.opacity = 0;
+            if (kind === 'boughs')
+              extendShader(faded, 'foot', (shader) => rewrite(shader, 'fragmentShader', '#include <alphatest_fragment>',
+                `diffuseColor.a *= 1.0 - smoothstep(${FOOT[0].toFixed(1)}, ${FOOT[1].toFixed(1)}, vStWorld.y);\n#include <alphatest_fragment>`));
+          }
           // Its shadow stays, so that nobody wonders where the tree has gone.
           else if (left) faded.alphaHash = true;
           else Object.assign(faded, { colorWrite: false, depthWrite: false });
@@ -91,10 +105,10 @@ export class WorldCover {
       if (step === item.step) continue;
       item.step = step;
       item.faded = step > 0;
-      for (const { mesh, solid } of item.parts) mesh.material = step ? this.ghost(solid, item.crown, step) : solid;
+      for (const { mesh, solid } of item.parts) mesh.material = step ? this.ghost(solid, item.crown, step, item.kind) : solid;
     }
   }
   dispose() {
-    for (const shades of this.shades.values()) for (const shade of shades) shade.dispose();
+    for (const sorts of this.shades.values()) for (const shades of sorts.values()) for (const shade of shades) shade.dispose();
   }
 }

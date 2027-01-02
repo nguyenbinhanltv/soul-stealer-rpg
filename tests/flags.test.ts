@@ -27,7 +27,7 @@ describe('switches', () => {
   it('are off until they are ready for everybody', () => {
     expect(flagsFor('')).toEqual(DEFAULTS);
     // Whoever opens one for everybody writes it down here first. It may be shut again without a word.
-    const ready = ['tower_classes', 'languages', 'hub', 'keys', 'feel', 'footwork', 'clips', 'scenery', 'tower', 'ordeal', 'layers', 'tower_layers', 'fist_real', 'seal_real', 'figures', 'felled', 'escapes', 'tells', 'winded', 'banner', 'moonlit', 'overhead', 'regrip', 'pairs', 'reels', 'foils', 'lamps', 'mends', 'amounts', 'shine', 'heat', 'swells', 'beckons', 'midway', 'refusals', 'terrain', 'ring', 'shallows', 'floes', 'banks', 'dusk', 'crags', 'nightfall', 'moonpath', 'outskirts', 'blossoms', 'plinth', 'drowned', 'ashen', 'chart', 'moonwater', 'drifts', 'ridges', 'hewn', 'spotlit', 'calm', 'sightline', 'massed', 'inkpool', 'bleached', 'inkland', 'gouges', 'savage'];
+    const ready = ['tower_classes', 'languages', 'hub', 'keys', 'feel', 'footwork', 'clips', 'scenery', 'tower', 'ordeal', 'layers', 'tower_layers', 'fist_real', 'seal_real', 'figures', 'felled', 'escapes', 'tells', 'winded', 'banner', 'moonlit', 'overhead', 'regrip', 'pairs', 'reels', 'foils', 'lamps', 'mends', 'amounts', 'shine', 'heat', 'swells', 'beckons', 'midway', 'refusals', 'terrain', 'ring', 'shallows', 'floes', 'banks', 'dusk', 'crags', 'nightfall', 'moonpath', 'outskirts', 'blossoms', 'plinth', 'drowned', 'ashen', 'chart', 'moonwater', 'drifts', 'ridges', 'hewn', 'spotlit', 'calm', 'sightline', 'massed', 'inkpool', 'bleached', 'inkland', 'cleared', 'gouges', 'savage'];
     expect(OPEN.filter((name) => !ready.includes(name))).toEqual([]);
   });
   it('are turned on by name, and a name that nothing has is let go', () => {

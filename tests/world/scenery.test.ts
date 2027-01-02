@@ -13,6 +13,7 @@ import { Land } from '../../src/render/shore/land';
 import { Surfaces } from '../../src/render/shore/surfaces';
 import { Grass, scatter } from '../../src/render/shore/wilds';
 import type { PondContext } from '../../src/render/world/water';
+import { stylize } from '../../src/render/stylized';
 import { WorldCover } from '../../src/render/worldCover';
 import { UNDER } from '../../src/render/worldQuality';
 import type { Frame } from '../../src/world/protocol';
@@ -312,7 +313,7 @@ it('fades every part of a body between the camera and the player, even one that 
   parts[1].removeFromParent();
   const eye = new T.Vector3(0, 8, 12);
   cover.update(pt(0, 0), eye);
-  for (const { material: faded } of parts) expect(faded).toMatchObject({ transparent: true, opacity: 0.2 });
+  for (const { material: faded } of parts) expect(faded).toMatchObject({ transparent: true, opacity: 0.2, alphaHash: false });
   // The light around a lamp is no body.
   expect(lights.material).toBe(material);
   cover.update(pt(8, 0), eye);
@@ -381,4 +382,27 @@ it('lays shade under everything see-through, first that of the scenery and then 
   expect(spot.renderOrder).toBe(UNDER.shade);
   // From below there is nothing to see of it.
   expect(spot.layers.isEnabled(LAYER_REFLECT)).toBe(false);
+});
+
+it('leaves neither bare boughs nor a lit pane before a fight, whatever else is made of the same', () => {
+  const cover = new WorldCover(),
+    wood = stylize(new T.MeshStandardMaterial(), new Environment('winter'), { detail: 1, grain: 'wood' }),
+    [hut, trunk, pane] = [new T.Mesh(box, wood), new T.Mesh(box, wood), new T.Mesh(box, new T.MeshBasicMaterial())];
+  for (const part of [hut, trunk, pane]) part.position.z = 3;
+  cover.add(hut, 1, 5);
+  cover.add(trunk, 1, 5, 0, 'boughs');
+  cover.add(pane, 1, 5, 0, 'light');
+  cover.update(pt(0, 0), new T.Vector3(0, 8, 12));
+  expect(hut.material).toMatchObject({ opacity: 0.2, alphaHash: false });
+  expect(pane.material).toMatchObject({ opacity: 0, transparent: true });
+  const text = (of: T.Material) => {
+    const shader = { uniforms: {}, vertexShader: T.ShaderLib.physical.vertexShader, fragmentShader: T.ShaderLib.physical.fragmentShader } as unknown as T.WebGLProgramParametersWithUniforms;
+    of.onBeforeCompile(shader, undefined as never);
+    return shader.fragmentShader;
+  };
+  // Only its foot is left, and what the wood looks like stays in the shader.
+  expect(text(trunk.material as unknown as T.Material)).toMatch(/diffuseColor\.a \*= 1\.0 - smoothstep\(0\.7, 2\.3, vStWorld\.y\)/);
+  expect(text(hut.material as unknown as T.Material)).not.toContain('smoothstep(0.7, 2.3, vStWorld.y)');
+  expect((trunk.material as unknown as T.Material).customProgramCacheKey()).not.toBe((hut.material as unknown as T.Material).customProgramCacheKey());
+  cover.dispose();
 });
