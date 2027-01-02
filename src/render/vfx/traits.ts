@@ -6,11 +6,14 @@ import type { CoreState, EnemyState, GameEvent } from '../../game/types';
 import type { SceneSystem } from '../contracts';
 import { TRAIT_COLORS } from '../palette';
 import { LiveBatch } from './batch';
+import { createHand } from './crafts/lines';
 import type { Kit } from './kit';
 import { easeOut, hash, lerp, rand, smooth } from './math';
-import { BRUSH_GLSL, effectMaterial, INK, ORDER } from './shading';
+import { whose } from './pool';
+import { BRUSH_GLSL, COLORS, effectMaterial, INK, ORDER } from './shading';
 import type { ShardRecipe } from './shards';
 import type { SparkRecipe } from './sparks';
+import { STROKE } from './strokes';
 
 type Event<T extends GameEvent['type']> = Extract<GameEvent, { type: T }>;
 
@@ -181,6 +184,12 @@ interface Seal {
   age: number;
 }
 
+/**
+ * A broken shield: its circle lies in pieces where it was. A ring that runs outwards is what the brute's fire does, and that one hurts.
+ * `gap` is the share of the circle that is missing, `out` and `aside` how many metres a piece has been knocked off its place.
+ */
+const PIECES = { count: 6, gap: 0.24, half: 0.27, out: [0.1, 0.6], aside: 0.7, lasts: 0.9, glows: 0.55 } as const;
+
 export function createTraits(kit: Kit): SceneSystem {
   const { ctx, clock, uniforms, walls, marks, glints, sparks, shards, debris } = kit;
   const { env } = ctx;
@@ -249,22 +258,39 @@ export function createTraits(kit: Kit): SceneSystem {
     ring.pull = 0.9;
   };
 
+  const hand = createHand(kit, PIECES.count * 4);
+  const splinter = ({ x, z, radius }: Event<'wardBreak'>) => {
+    const { aside, count, gap, glows, half, lasts, out } = PIECES, first = rand(0, Math.PI * 2);
+    whose.own = false;
+    for (let i = 0; i < count; i++) {
+      const angle = first + ((i + rand(-0.12, 0.12)) / count) * Math.PI * 2, far = rand(...out), off = rand(-aside, aside);
+      const [cx, cz] = [x + Math.sin(angle) * far + Math.cos(angle) * off, z + Math.cos(angle) * far - Math.sin(angle) * off];
+      const reach = (Math.PI / count) * (1 - gap) * rand(0.65, 1.1), piece = { radius, from: angle - reach, to: angle + reach };
+      hand.write(STROKE.line, cx, cz, half, 0.04, lasts * rand(0.85, 1.1), { ...piece, tint: COLORS.hostile, strength: 0.12, cools: 14 });
+      hand.write(STROKE.line, cx, cz, half * 0.48, 0.04, glows * rand(0.85, 1.1), { ...piece, tint: TRAIT_COLORS.aegis, strength: 1.3, cools: 2.5 });
+    }
+    whose.own = true;
+  };
+
   const shatter = (e: Event<'wardBreak'>) => {
     const { now } = clock;
     const tint = TRAIT_COLORS.aegis;
-    const ring = marks.add('ring', now, 0.6, e.x, e.z, e.radius * 1.25);
-    ring.from = e.radius * 0.85;
-    ring.line = 0.4;
-    ring.tint.copy(tint);
-    ring.power = 1;
-    ring.cover = 0.35;
-    const wall = walls.add('ripple', now, 0.5, e.x, 0, e.z);
-    wall.from = e.radius * 0.3;
-    wall.to = e.radius * 1.1;
-    wall.width = 0.9;
-    wall.height = 0.55;
-    wall.tint.copy(tint);
-    wall.power = 0.9;
+    if (flags.savage) splinter(e);
+    else {
+      const ring = marks.add('ring', now, 0.6, e.x, e.z, e.radius * 1.25);
+      ring.from = e.radius * 0.85;
+      ring.line = 0.4;
+      ring.tint.copy(tint);
+      ring.power = 1;
+      ring.cover = 0.35;
+      const wall = walls.add('ripple', now, 0.5, e.x, 0, e.z);
+      wall.from = e.radius * 0.3;
+      wall.to = e.radius * 1.1;
+      wall.width = 0.9;
+      wall.height = 0.55;
+      wall.tint.copy(tint);
+      wall.power = 0.9;
+    }
     for (let i = 0; i < 26; i++) {
       const angle = ((i + rand(-0.4, 0.4)) / 26) * Math.PI * 2;
       const dx = Math.sin(angle);
@@ -392,6 +418,7 @@ export function createTraits(kit: Kit): SceneSystem {
           lay('omen', enemy.slipTo.x, enemy.slipTo.z, 0, size, size, size, hash(enemy.id), OMEN, 1 - smooth(0.8, 1, progress), progress);
         }
       }
+      hand.draw();
       ground.flush();
       cores.flush();
     },

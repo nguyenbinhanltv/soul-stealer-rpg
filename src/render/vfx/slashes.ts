@@ -278,18 +278,22 @@ export function createSlashes(kit: Kit): SceneSystem {
     debris.burst(3, x, z, 0.4, 3, delay);
   };
 
-  /** From high on its right down to its left, as the hand goes, and just as far as it hits. */
-  const rake = (foe: EnemyState, reach: number, share: number) => {
+  /**
+   * Three strokes over the floor from its right to its left, and together they fill what it hits. Upright they were as tall as the swordsman:
+   * they hid him, and nobody saw where they came down.
+   */
+  const rake = (foe: EnemyState, reach: number, half: number, share: number) => {
     const arc = kit.arcs.add(clock.now, 0.11, 0.38);
     arc.born += 0.02;
     arc.hand = HAND.nails;
-    arc.at.set(foe.x, foe.y + foe.height * 0.58, foe.z);
+    arc.at.set(foe.x, foe.y + 0.07, foe.z);
     arc.facing = foe.facing;
-    arc.from = -1.05;
-    arc.to = 1;
-    arc.roll = -0.5;
-    arc.reach = reach;
-    arc.width = reach * 0.4;
+    arc.from = -half;
+    arc.to = half;
+    arc.roll = 0;
+    // A stroke goes on by a twentieth while it dries.
+    arc.reach = reach * 0.95;
+    arc.width = reach * 0.66;
     arc.thick = 0;
     arc.power = 1;
     arc.tint.copy(COLORS.hostile);
@@ -357,7 +361,8 @@ export function createSlashes(kit: Kit): SceneSystem {
     const foe = sim.enemies.find((enemy) => enemy.id === e.enemyId);
     if (!foe) return;
     if (e.attack === 'claw' && flags.savage) {
-      rake(foe, sim.telegraphs.find((t) => t.ownerId === e.enemyId)?.radius ?? foe.radius + 1.4, calm(sim));
+      const sign = sim.telegraphs.find((t) => t.ownerId === e.enemyId);
+      rake(foe, sign?.radius ?? foe.radius + 1.4, sign?.halfAngle ?? 0.85, calm(sim));
     } else if (e.attack === 'claw') {
       for (let i = 0; i < 3; i++) {
         const arc = kit.arcs.add(clock.now, 0.09, 0.15);

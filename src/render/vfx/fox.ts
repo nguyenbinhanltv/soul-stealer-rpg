@@ -1,5 +1,6 @@
 /** Hồ Hỏa: the fires on the tails of the fox, what they do where they come down, and the mist in which she hides. */
 import { Color, type Vector3 } from 'three';
+import { flags } from '../../flags';
 import { FOX, GUARD } from '../../game/config';
 import type { GameEvent, GuardianState } from '../../game/types';
 import type { SceneSystem, TailFire } from '../contracts';
@@ -116,7 +117,8 @@ export function createFoxEffects(kit: Kit): SceneSystem {
   const lash = ({ x, z, facing, length, width }: Event<'lash'>) => {
     const dx = Math.sin(facing);
     const dz = Math.cos(facing);
-    const burnt = marks.add('wake', clock.now, 0.95, x + (dx * length) / 2, z + (dz * length) / 2, width * 0.42);
+    // With `savage` what is left is ink, see reaps.ts: only the blow itself is red.
+    const burnt = marks.add('wake', clock.now, flags.savage ? 0.22 : 0.95, x + (dx * length) / 2, z + (dz * length) / 2, width * 0.42);
     burnt.yaw = facing;
     burnt.length = length / 2;
     burnt.stroke = 0.05;
@@ -131,7 +133,7 @@ export function createFoxEffects(kit: Kit): SceneSystem {
     }
     const crack = marks.add('crack', clock.now, 1.1, endX, endZ, 1.05);
     crack.tint.copy(COLORS.hostile);
-    crack.power = 0.9;
+    crack.power = flags.savage ? 0.25 : 0.9;
     crack.cover = 0.6;
     crown(endX, endZ, 1.1, 1.1, 0.5, COLORS.slash, 0.8);
     star(endX, 0.35, endZ, 1.15, 0.2, 1.3);

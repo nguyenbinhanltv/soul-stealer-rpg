@@ -741,6 +741,11 @@ FOILS = {
 # With the flag `savage` the foes of the Tower wear hair, hide, scales and ink, see src/render/actors/hides.ts, and their
 # strokes have looks of their own, see FOES_GLSL in hands.ts. The desktop has none of it yet and is given these files without.
 SAVAGE = {
+    'palette': [
+        ('/** Hostile, so they are warm: the gold of a shield, an ember about to burst, the rose at the hem of a shadow. A shade of ink has a hem of dusk. */\n',
+         '/** Hostile, so all of them are warm: the gold of a shield, an ember about to burst, the rose at the hem of a shadow. */\n'),
+        ("shade: flags.savage ? c('#8f88c4') : c('#ff2a78') };", "shade: c('#ff2a78') };"),
+    ],
     'actors/weld': [
         ("import { hides, mark } from './hides';\n", ''),
         ('      mark(surface, color, to, material.name, rims, RIM, glows ? paint : undefined, i);\n', ''),
@@ -759,7 +764,7 @@ SAVAGE = {
         ('  husk: { glow: 2.4, alarm: 7, heat: 1.2, kindles: 1, flash: 0.3, burnsFrom: 0.2 },\n'
          '  wisp: { glow: 2.2, alarm: 6, heat: 1, kindles: 0.5, flash: 0.3, burnsFrom: 0.15 },\n'
          '  kasa: { glow: 1.9, alarm: 5, heat: 1.1, kindles: 0.7, flash: 0.28, burnsFrom: 0.3 },\n'
-         '  toad: { glow: 1.9, alarm: 3.2, heat: 0.9, kindles: 0.5, flash: 0.24, burnsFrom: 0.5 },\n'
+         '  toad: { glow: 1.9, alarm: 3.2, heat: 0.9, kindles: 1, flash: 0.24, burnsFrom: 0.5 },\n'
          '  spider: { glow: 1.7, alarm: 4.5, heat: 0.9, kindles: 1, flash: 0.24, burnsFrom: 0.45 },\n'
          '  mada: { glow: 2.6, alarm: 6, heat: 0.7, kindles: 0.8, flash: 0.26, burnsFrom: 0.35 },\n'
          '  brute: { glow: 2.2, alarm: 6.5, heat: 0.9, kindles: 0.4, flash: 0.2, burnsFrom: 0.35 },\n'
@@ -772,9 +777,20 @@ SAVAGE = {
          '  mada: { glow: 2.6, alarm: 6, heat: 0.7, flash: 0.26, burnsFrom: 0.35 },\n'
          '  brute: { glow: 2.2, alarm: 6.5, heat: 0.9, flash: 0.2, burnsFrom: 0.35 },\n'
          '  warden: { glow: 2.6, alarm: 6.5, heat: 0.5, flash: 0.1, burnsFrom: 0.5 },\n'),
-        ('/** Strength of the sun or the moon at which foes light up in full before a blow, and at which not at all: an eclipse, rain, and a clear day. */\n'
-         'const GLOOM = { full: 1.5, none: 2.4 };\n',
+        ('/** How light the floor is in each season beside that of summer: moss and brown leaves swallow light, snow gives it back. */\n'
+         'const FLOOR: Record<BiomeId, number> = { spring: 0.75, summer: 1, autumn: 0.65, winter: 1.3 };\n'
+         '/** Light of the floor at which foes light up in full before a blow, and at which not at all: spring, autumn, rain and eclipse, and a day on summer stone or on snow. */\n'
+         'const GLOOM = { full: 2.35, none: 2.5 };\n'
+         '/** The same for the light that lets them turn to bone instead of straw: rain at its brightest, and a clear day in autumn. */\n'
+         'const DAY = { from: 1.6, full: 2.2 };\n',
          ''),
+        ('import type { AttackId, BiomeId, EnemyAnim,', 'import type { AttackId, EnemyAnim,'),
+        ("import { Surfacing } from './surfacing';\n", ''),
+        ('  /** Only water ghosts come up from below. */\n  private readonly surfacing: Surfacing | null;\n', ''),
+        ("    this.surfacing = flags.savage && kind === 'mada' ? new Surfacing(this.model) : null;\n", ''),
+        ('    this.surfacing?.reset();\n', ''),
+        ('        this.surfacing?.before();\n', ''),
+        ('        this.surfacing?.after(enemy, progress, this.deferred);\n', ''),
         ('  /** How far it is lit by what it is about to do. */\n'
          '  private kindled = 0;\n',
          ''),
@@ -788,9 +804,12 @@ SAVAGE = {
          '      // At once, so that one sees who it will be, and out as soon as the blow has fallen.\n'
          "      const lit = anim === 'windup' ? MathUtils.smoothstep(progress, 0, 0.35) : anim === 'attack' ? 1 - MathUtils.smoothstep(progress, 0.35, 0.8) : 0;\n"
          '      this.kindled += (lit - this.kindled) * (1 - Math.exp(-16 * dt));\n'
-         '      // By day a dark body on pale stone is the clearest there is, and light would only wash it out.\n'
-         '      const gloom = 1 - MathUtils.smoothstep(this.ctx.env.palette.keyIntensity, GLOOM.full, GLOOM.none);\n'
-         '      kindle(this.body.mesh.material, this.kindled * character.kindles * gloom, this.tall);\n'
+         '      // A dark body on pale stone is the clearest there is: there the pale one lost every vote, and on brown floors it won nearly all.\n'
+         '      const { biome, palette } = this.ctx.env;\n'
+         '      const light = palette.keyIntensity * FLOOR[biome];\n'
+         '      // What comes up from below has the red of its own circle behind it, not the stone.\n'
+         '      const gloom = this.surfacing ? 1 : 1 - MathUtils.smoothstep(light, GLOOM.full, GLOOM.none);\n'
+         '      kindle(this.body.mesh.material, this.kindled * character.kindles * gloom, this.tall, MathUtils.smoothstep(light, DAY.from, DAY.full));\n'
          '    }\n',
          ''),
         ("import { dressed } from './hides';\n", ''),
@@ -798,6 +817,24 @@ SAVAGE = {
          "familyOf(kind) === 'pierce' ? { ...RIMS, M_Cloth: PAPER } : RIMS);"),
     ],
     # What foes throw flies in a stroke of ink.
+    'vfx/telegraphs': [
+        ('/**\n'
+         ' * Red on stone is as light as the stone, and in black and white it was gone. An even line of bone runs along the edge, with a brush of ink\n'
+         ' * outside it that swells and thins, so that the edge can be seen without its colour.\n'
+         ' */\n'
+         'const EDGED = /* glsl */ `\n'
+         '  float bone = inside * smoothstep(-0.062 - px, -0.046 + px, d);\n'
+         '  light = mix(light, vec3(0.98, 0.90, 0.74), bone);\n'
+         '  cover = mix(cover, 1.0, bone);\n'
+         '  float drawn = mix(0.035, 0.135, swell);\n'
+         '  float ink_ = (1.0 - inside) * (1.0 - smoothstep(drawn - px, drawn + px, d));\n'
+         '  light *= 1.0 - ink_;\n'
+         '  cover = max(cover, ink_ * 0.9);\n'
+         '`;\n'
+         '\n',
+         ''),
+        ("${flags.savage ? EDGED : ''}\n", ''),
+    ],
     'vfx/bolts': [
         ('  vAt = vec2(position.x * 2.3, position.y > 0.0 ? position.y * 2.0 : position.y * tail);\n',
          '  vAt = vec2(position.x * 1.9, position.y > 0.0 ? position.y * 1.7 : position.y * tail);\n'),
