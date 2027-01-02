@@ -275,8 +275,8 @@ export type WarningColor = keyof typeof WARNING;
 export const setWarning = (color: WarningColor): Color => HOSTILE_COLOR.set(WARNING[color]);
 export const SLASH_COLOR = c('#e8fbff');
 
-/** Hostile, so they are warm: the gold of a shield, an ember about to burst, the rose at the hem of a shadow. A shade of ink has a hem of dusk. */
-export const TRAIT_COLORS: Record<EliteTrait, Color> = { aegis: c('#ffc25a'), volatile: c('#ff7420'), shade: flags.savage ? c('#8f88c4') : c('#ff2a78') };
+/** Hostile, so they are warm: the gold of a shield, an ember about to burst, the rose at the hem of a shadow. A shade of ink has a mask of bone. */
+export const TRAIT_COLORS: Record<EliteTrait, Color> = { aegis: c('#ffc25a'), volatile: c('#ff7420'), shade: flags.savage ? c('#cfc2a0') : c('#ff2a78') };
 
 /** Gifts are the ronin's, so all of them are cold: from jade over silver and blue to violet. */
 export const BLESSING_COLORS: Record<BlessingId, Color> = {

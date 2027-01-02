@@ -4,7 +4,6 @@ import { flags } from '../../flags';
 import { ENEMIES, GATE } from '../../game/config';
 import type { EnemyState, GameEvent, SimState } from '../../game/types';
 import type { SceneSystem } from '../contracts';
-import { REST_COLOR } from '../palette';
 import type { Kit } from './kit';
 import { lerp, rand, smooth } from './math';
 import { RUNG } from './ribbons';
@@ -269,13 +268,11 @@ export function createGateEffects(kit: Kit): SceneSystem {
       const dx = Math.sin(facing);
       const dz = Math.cos(facing);
       const fading = anim === 'attack' ? 1 - 0.5 * (animTime / animDuration) : 0.6;
-      // Nobody has to fear what comes out of it then but those who walk.
-      const tint = flags.savage && !(anim === 'attack' && animTime / animDuration < 0.3) ? REST_COLOR : COLORS.hostile;
-      marks.glow(x + dx * 1.9, z + dz * 1.9, 2.3, tint, 0.42 * fading, 0.1);
+      marks.glow(x + dx * 1.9, z + dz * 1.9, 2.3, COLORS.hostile, 0.42 * fading, 0.1);
       owed += SEEPS * foeDt;
       const count = Math.floor(owed);
       owed -= count;
-      if (count > 0) sparks.burst(SEEPING, count, x + dx * 0.5, lerp(0.6, 1.8, Math.random()), z + dz * 0.5, dx, 0.2, dz, tint);
+      if (count > 0) sparks.burst(SEEPING, count, x + dx * 0.5, lerp(0.6, 1.8, Math.random()), z + dz * 0.5, dx, 0.2, dz, COLORS.hostile);
     },
     dispose() {},
   };

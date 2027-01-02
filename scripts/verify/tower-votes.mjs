@@ -1,6 +1,6 @@
 /** Pictures for blind votes over the foes of the Tower: whole frames from the game's own camera, without HUD, eight moments of one blow on a sheet with their times.
  * Two builds run with the same list give pairs that differ in nothing but what was changed, and nothing on a sheet says which build it shows.
- *   node scripts/verify/tower-votes.mjs --group common|fights|arts|spent|who|clear|blood|covered|leaps|dark|webs|fires|elites|crafts|sweeps|lords --web <build> --out <folder> [--only husk,wave] [--seeds 2] [--many 6] [--quality high] [--try=-flag]
+ *   node scripts/verify/tower-votes.mjs --group common|fights|arts|spent|who|clear|blood|covered|leaps|dark|webs|fires|elites|crafts|sweeps|rests|lords --web <build> --out <folder> [--only husk,wave] [--seeds 2] [--many 6] [--quality high] [--try=-flag]
  * With --seeds 2 the same scenes come with other seeds and seasons, for a judge's second look; with --many 6 each comes six times. Files are called <scene>.<seed>.png.
  * How a vote is run stands in TOWER_ENTITIES_LOOP_STATE.md. */
 import assert from 'node:assert/strict';
@@ -104,6 +104,8 @@ const GROUPS = {
   crafts: ['marten', 'brush-elite', 'painter', 'fan', 'beetle-elite', 'potter', 'buffalo-elite', 'jester', 'master', 'stork-elite', 'strongman', 'keeper'].map((role) => ({ scene: role.split('-')[0], role })),
   // The one blow that goes over the whole ground, as he is and once he rages.
   sweeps: [{ scene: 'sweep', kind: 'giant', blow: 'sweep' }, { scene: 'sweep', kind: 'giant', blow: 'sweep', phase: 2 }],
+  // She hangs her tails out and then rests, so that one sees her light between two blows.
+  rests: [{ scene: 'rest', kind: 'fox', blow: 'lash' }],
   lords: [
     { scene: 'warden', blow: 'cleave' },
     { scene: 'warden', blow: 'art', phase: 2 },

@@ -9,7 +9,7 @@ import { GATE } from '../../game/config';
 import { isBroken } from '../../game/enemies/gate';
 import type { EnemyState } from '../../game/types';
 import { LAYER_REFLECT, type FrameInfo, type RenderContext, type SceneSystem } from '../contracts';
-import { HOSTILE_COLOR, REST_COLOR, SOUL_COLOR } from '../palette';
+import { HOSTILE_COLOR, SOUL_COLOR } from '../palette';
 import { Body, Shape } from './body';
 import { drawnAge } from './clock';
 import { EDGE, FLASH_RIM } from './enemyView';
@@ -124,8 +124,6 @@ export function createGate(ctx: RenderContext): SceneSystem {
   let open = 0;
   let swing = 0;
   let alarm = 0;
-  /** How red its light is: only from the first sign of its blow until that is over. */
-  let angry = 0;
   let broken = 0;
   let clock = 0;
   let rattle = 0;
@@ -137,7 +135,7 @@ export function createGate(ctx: RenderContext): SceneSystem {
 
   const enter = (gate: EnemyState) => {
     id = gate.id;
-    open = swing = alarm = angry = broken = rattle = 0;
+    open = swing = alarm = broken = rattle = 0;
     lit.fill(0);
     flinch.reset();
     wounds.reset((gate.id * 0.618) % 1);
@@ -205,11 +203,9 @@ export function createGate(ctx: RenderContext): SceneSystem {
     const { anim } = gate;
     const { foeDt: dt, time } = frame;
     const dying = anim === 'death';
-    const wanted = anim === 'windup' ? (flags.savage ? smooth(t, 0, 0.5) : t * t) : anim === 'attack' ? 1 - smooth(t, 0, 0.35) : 0;
+    const wanted = anim === 'windup' ? t * t : anim === 'attack' ? 1 - smooth(t, 0, 0.35) : 0;
     alarm += (wanted - alarm) * (1 - Math.exp((wanted > alarm ? -22 : -6) * dt));
-    angry += ((anim === 'windup' || (anim === 'attack' && t < 0.3) ? 1 : 0) - angry) * (1 - Math.exp(-9 * dt));
     lamp.copy(HOSTILE_COLOR);
-    if (flags.savage) lamp.lerp(REST_COLOR, 1 - angry);
     if (dying) lamp.lerp(SOUL_COLOR, smooth(t, 0, 0.3));
     const ajar = Math.max(Math.min(1, open), broken);
     const breath = 0.85 + 0.2 * Math.sin(time * 2.1);

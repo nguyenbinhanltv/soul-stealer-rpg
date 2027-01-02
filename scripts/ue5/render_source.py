@@ -742,9 +742,11 @@ FOILS = {
 # strokes have looks of their own, see FOES_GLSL in hands.ts. The desktop has none of it yet and is given these files without.
 SAVAGE = {
     'palette': [
-        ('/** Hostile, so they are warm: the gold of a shield, an ember about to burst, the rose at the hem of a shadow. A shade of ink has a hem of dusk. */\n',
+        ('/** Hostile, so they are warm: the gold of a shield, an ember about to burst, the rose at the hem of a shadow. A shade of ink has a mask of bone. */\n',
          '/** Hostile, so all of them are warm: the gold of a shield, an ember about to burst, the rose at the hem of a shadow. */\n'),
-        ("shade: flags.savage ? c('#8f88c4') : c('#ff2a78') };", "shade: c('#ff2a78') };"),
+        ("shade: flags.savage ? c('#cfc2a0') : c('#ff2a78') };", "shade: c('#ff2a78') };"),
+        ("/** What burns on a foe while it does nothing to anybody: old bronze, so dull that nobody takes it for the yellow of a warning either. */\nexport const REST_COLOR = c('#b58a58');\n",
+         ''),
     ],
     'actors/weld': [
         ("import { hides, mark } from './hides';\n", ''),
@@ -767,7 +769,7 @@ SAVAGE = {
          '  toad: { glow: 1.9, alarm: 3.2, heat: 0.9, kindles: 1, flash: 0.24, burnsFrom: 0.5 },\n'
          '  spider: { glow: 1.7, alarm: 4.5, heat: 0.9, kindles: 1, flash: 0.24, burnsFrom: 0.45 },\n'
          '  mada: { glow: 2.6, alarm: 6, heat: 0.7, kindles: 0.8, flash: 0.26, burnsFrom: 0.35 },\n'
-         '  brute: { glow: 2.2, alarm: 6.5, heat: 0.9, kindles: 0.4, flash: 0.2, burnsFrom: 0.35 },\n'
+         '  brute: { glow: 2.2, alarm: 6.5, heat: 0.9, kindles: 0, flash: 0.2, burnsFrom: 0.35 },\n'
          '  warden: { glow: 2.6, alarm: 6.5, heat: 0.5, kindles: 0.25, flash: 0.1, burnsFrom: 0.5 },\n',
          '  husk: { glow: 2.4, alarm: 7, heat: 1.2, flash: 0.3, burnsFrom: 0.2 },\n'
          '  wisp: { glow: 2.2, alarm: 6, heat: 1, flash: 0.3, burnsFrom: 0.15 },\n'
@@ -836,6 +838,22 @@ SAVAGE = {
         ("${flags.savage ? EDGED : ''}\n", ''),
     ],
     'vfx/bolts': [
+        ("import { REST_COLOR } from '../palette';\n",
+         ''),
+        ('attribute vec3 aLook;   // seconds alive, size of the flame, 1 on its way back, and below 0 how much it is at rest\n',
+         'attribute vec3 aLook;   // seconds alive, size of the flame, 1 on its way back\n'),
+        ('varying float vRest;\nvoid main() {\n',
+         'void main() {\n'),
+        ('  vHis = max(aLook.z, 0.0);\n  vRest = max(-aLook.z, 0.0);\n  float tail = max(5.2 * seen, 2.2) * aLook.y * (1.0 + 1.1 * vHis);\n',
+         '  float tail = max(5.2 * seen, 2.2) * aLook.y * (1.0 + 1.1 * aLook.z);\n  vHis = aLook.z;\n'),
+        ('varying float vRest;\nuniform vec3 uTint;\n',
+         'uniform vec3 uTint;\n'),
+        ('uniform vec3 uRest;\n',
+         ''),
+        ('  vec3 c = mix(mix(mix(uDeep, uRest * 0.16, vRest), uHisDeep, vHis), mix(mix(uTint, uRest * 0.6, vRest), uHis, vHis) * 1.15, smoothstep(-0.05, 0.35, heat));\n  c = mix(c, mix(mix(vec3(1.0, 0.24, 0.045) * 1.7, uRest * 1.1, vRest), kindle(uHis) * 1.3, vHis), smoothstep(0.35, 0.95, heat) * (0.55 + 0.45 * lick));\n  c += mix(mix(vec3(1.0, 0.62, 0.22), vec3(0.5, 0.42, 0.3), vRest), vec3(0.75, 0.95, 1.0), vHis) * core * 2.8;\n',
+         '  vec3 c = mix(mix(uDeep, uHisDeep, vHis), mix(uTint, uHis, vHis) * 1.15, smoothstep(-0.05, 0.35, heat));\n  c = mix(c, mix(vec3(1.0, 0.24, 0.045) * 1.7, kindle(uHis) * 1.3, vHis), smoothstep(0.35, 0.95, heat) * (0.55 + 0.45 * lick));\n  c += mix(vec3(1.0, 0.62, 0.22), vec3(0.75, 0.95, 1.0), vHis) * core * 2.8;\n'),
+        ("  effectMaterial('bolts', { uNoise: uniforms.uNoise, uTint: { value: COLORS.hostile }, uDeep: { value: EMBER_DEEP }, uRest: { value: REST_COLOR }, uHis: { value: COLORS.soul }, uHisDeep: { value: SOUL_DEEP } }, VERTEX, FRAGMENT);\n",
+         "  effectMaterial('bolts', { uNoise: uniforms.uNoise, uTint: { value: COLORS.hostile }, uDeep: { value: EMBER_DEEP }, uHis: { value: COLORS.soul }, uHisDeep: { value: SOUL_DEEP } }, VERTEX, FRAGMENT);\n"),
         ('  vAt = vec2(position.x * 2.3, position.y > 0.0 ? position.y * 2.0 : position.y * tail);\n',
          '  vAt = vec2(position.x * 1.9, position.y > 0.0 ? position.y * 1.7 : position.y * tail);\n'),
         ("/** In units of the bolt's radius: a hot ball at the origin, its flame streaming towards -y in a stroke of ink, which sets it off from any floor. */\n",
@@ -849,6 +867,15 @@ SAVAGE = {
          '  if (max(shape, ink) <= 0.0) discard;\n',
          '  if (shape <= 0.0) discard;\n'),
         ('  paint(c * shape * vPower, max(shape * (0.80 + 0.18 * core), ink * 0.9) * vPower);\n', '  paint(c * shape * vPower, shape * (0.80 + 0.18 * core) * vPower);\n'),
+    ],
+    # A blow that wipes its own warning away as it goes is drawn over it, see rakes.ts.
+    'vfx/shading': [
+        ('  /** Ink over ground that was in danger and is no longer: a blow has gone over it. */\n  spent: 1.5,\n',
+         ''),
+    ],
+    'vfx/strokes': [
+        ("  constructor(ctx: Pick<RenderContext, 'scene'>, uniforms: Record<string, IUniform>, brush: Brush, order: number = ORDER.stroke, most = MOST) {\n    super(ctx, uniforms, { name: 'strokes', order, most, uniforms: { uBrush: brush.uniform, uSnow: uniforms.uSnow, uNow: uniforms.uNow }, fragment: fragment(brush) });\n",
+         "  constructor(ctx: Pick<RenderContext, 'scene'>, uniforms: Record<string, IUniform>, brush: Brush) {\n    super(ctx, uniforms, { name: 'strokes', order: ORDER.stroke, most: MOST, uniforms: { uBrush: brush.uniform, uSnow: uniforms.uSnow, uNow: uniforms.uNow }, fragment: fragment(brush) });\n"),
     ],
     # The crags of a stone brute glow in the colour of a warning, see slabs.ts.
     'vfx/growths': [
