@@ -1,6 +1,7 @@
 /** What the warden calls out of each season: blossoms that burst open, rows of bamboo, cuts as long as the pond, and a crystal of ice. */
-import { Color } from 'three';
+import { Color, MathUtils, type BufferGeometry } from 'three';
 import { ARENA } from '../../game/config';
+import { flags } from '../../flags';
 import type { BiomeId, GameEvent, SimState, TelegraphState } from '../../game/types';
 import type { SceneSystem } from '../contracts';
 import { longCut } from './cuts';
@@ -30,6 +31,28 @@ const SNOW = new Color('#e4edf5');
 const YOUNG = new Color('#ffffff');
 const OLD = new Color('#8fb07a');
 
+/**
+ * Bamboo as it is painted: leaves of wet black ink, stalks of thin grey ink. Green it is the only thing on the pond that is, and where many
+ * rows stand nobody sees the two who fight.
+ */
+const WET = new Color('#07080c');
+const THIN = new Color('#59616b');
+
+/** The colours of the model by how light they are: what is dark in it is ink, and what is pale is paper that shines through. */
+function inkedOver(shape: BufferGeometry): BufferGeometry {
+  const { color } = shape.attributes;
+  const light: number[] = [];
+  for (let i = 0; i < color.count; i++) light.push(0.3 * color.getX(i) + 0.6 * color.getY(i) + 0.1 * color.getZ(i));
+  const order = [...light].sort((a, b) => a - b), at = (share: number) => order[Math.floor(share * (order.length - 1))];
+  const [low, high] = [at(0.55), at(0.95)];
+  const ink = new Color();
+  for (let i = 0; i < color.count; i++) {
+    ink.copy(WET).lerp(THIN, MathUtils.smoothstep(light[i], low, high));
+    color.setXYZ(i, ink.r, ink.g, ink.b);
+  }
+  return shape;
+}
+
 /** Where the sword goes in, from the middle of the warden: ahead of him and to his right. */
 const PLANTED = { ahead: 1.62, aside: -0.5 };
 /** Cuts follow each other this quickly, so that the eye sees a flurry. */
@@ -46,7 +69,8 @@ export function createArts(kit: Kit): SceneSystem {
   const { env } = ctx;
   const crystals = new Growths(ctx, uniforms, 'crystal', 380);
   const petals = new Growths(ctx, uniforms, 'petal', 180);
-  const bamboo = new Growths(ctx, uniforms, 'stalk', 330, ctx.assets.parts('trees', 'bamboo')[0].geometry.clone());
+  const stalk = ctx.assets.parts('trees', 'bamboo')[0].geometry.clone();
+  const bamboo = new Growths(ctx, uniforms, 'stalk', 330, flags.savage ? inkedOver(stalk) : stalk);
   const tint = new Color();
 
   const ring = (x: number, z: number, radius: number, life: number, power: number) => {
@@ -123,8 +147,9 @@ export function createArts(kit: Kit): SceneSystem {
       // Gone again in time for the next warning to be read.
       const delay = Math.abs(along - his) / STALK_SPEED;
       const height = rand(1.5, 2.8);
-      tint.copy(YOUNG).lerp(OLD, rand(0, 0.75));
-      bamboo.grow(now + delay, rand(0.52, 0.72), px, pz, rand(0, Math.PI * 2), rand(0.02, 0.16), height, height * rand(1.05, 1.35), tint, 0.12);
+      if (flags.savage) tint.setScalar(rand(0.7, 1.15));
+      else tint.copy(YOUNG).lerp(OLD, rand(0, 0.75));
+      bamboo.grow(now + delay, rand(0.52, 0.72), px, pz, rand(0, Math.PI * 2), rand(0.02, 0.16), height, height * rand(1.05, 1.35), tint, flags.savage ? 0.02 : 0.12);
       if (i % 3 === 0) sparks.burst(DROPS, 2, px, 0.1, pz, 0, 0.6, 0, COLORS.slash, 1, delay);
       if (i % 5 === 0) debris.burst(1, px, pz, 0.4, 4.5, delay);
     }
