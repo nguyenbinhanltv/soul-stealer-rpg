@@ -747,9 +747,68 @@ SAVAGE = {
         ('    hides(shader, material);\n', ''),
     ],
     'actors/enemyView': [
+        ("import { dressed, kindle } from './hides';\n"
+         "import { flags } from '../../flags';\n",
+         "import { dressed } from './hides';\n"),
+        ('  /** How much of its body grows pale before a blow where it is dark. Stone must stay dark, or it turns to clay; paper is light already. */\n'
+         '  kindles: number;\n',
+         ''),
+        ('  husk: { glow: 2.4, alarm: 7, heat: 1.2, kindles: 1, flash: 0.3, burnsFrom: 0.2 },\n'
+         '  wisp: { glow: 2.2, alarm: 6, heat: 1, kindles: 0.5, flash: 0.3, burnsFrom: 0.15 },\n'
+         '  kasa: { glow: 1.9, alarm: 5, heat: 1.1, kindles: 0.7, flash: 0.28, burnsFrom: 0.3 },\n'
+         '  toad: { glow: 1.9, alarm: 3.2, heat: 0.9, kindles: 0.5, flash: 0.24, burnsFrom: 0.5 },\n'
+         '  spider: { glow: 1.7, alarm: 4.5, heat: 0.9, kindles: 1, flash: 0.24, burnsFrom: 0.45 },\n'
+         '  mada: { glow: 2.6, alarm: 6, heat: 0.7, kindles: 0.8, flash: 0.26, burnsFrom: 0.35 },\n'
+         '  brute: { glow: 2.2, alarm: 6.5, heat: 0.9, kindles: 0.4, flash: 0.2, burnsFrom: 0.35 },\n'
+         '  warden: { glow: 2.6, alarm: 6.5, heat: 0.5, kindles: 0.25, flash: 0.1, burnsFrom: 0.5 },\n',
+         '  husk: { glow: 2.4, alarm: 7, heat: 1.2, flash: 0.3, burnsFrom: 0.2 },\n'
+         '  wisp: { glow: 2.2, alarm: 6, heat: 1, flash: 0.3, burnsFrom: 0.15 },\n'
+         '  kasa: { glow: 1.9, alarm: 5, heat: 1.1, flash: 0.28, burnsFrom: 0.3 },\n'
+         '  toad: { glow: 1.9, alarm: 3.2, heat: 0.9, flash: 0.24, burnsFrom: 0.5 },\n'
+         '  spider: { glow: 1.7, alarm: 4.5, heat: 0.9, flash: 0.24, burnsFrom: 0.45 },\n'
+         '  mada: { glow: 2.6, alarm: 6, heat: 0.7, flash: 0.26, burnsFrom: 0.35 },\n'
+         '  brute: { glow: 2.2, alarm: 6.5, heat: 0.9, flash: 0.2, burnsFrom: 0.35 },\n'
+         '  warden: { glow: 2.6, alarm: 6.5, heat: 0.5, flash: 0.1, burnsFrom: 0.5 },\n'),
+        ('/** Strength of the sun or the moon at which foes light up in full before a blow, and at which not at all: an eclipse, rain, and a clear day. */\n'
+         'const GLOOM = { full: 1.5, none: 2.4 };\n',
+         ''),
+        ('  /** How far it is lit by what it is about to do. */\n'
+         '  private kindled = 0;\n',
+         ''),
+        ('  /** From the soles to the crown, as the model has it. */\n'
+         '  private readonly tall: number;\n',
+         ''),
+        ('    private readonly ctx: RenderContext,\n', '    ctx: RenderContext,\n'),
+        ('    this.tall = this.body.mesh.geometry.boundingBox!.max.y;\n', ''),
+        ('    this.alarm = this.ward = this.kindled = 0;\n', '    this.alarm = this.ward = 0;\n'),
+        ('    if (flags.savage) {\n'
+         '      // At once, so that one sees who it will be, and out as soon as the blow has fallen.\n'
+         "      const lit = anim === 'windup' ? MathUtils.smoothstep(progress, 0, 0.35) : anim === 'attack' ? 1 - MathUtils.smoothstep(progress, 0.35, 0.8) : 0;\n"
+         '      this.kindled += (lit - this.kindled) * (1 - Math.exp(-16 * dt));\n'
+         '      // By day a dark body on pale stone is the clearest there is, and light would only wash it out.\n'
+         '      const gloom = 1 - MathUtils.smoothstep(this.ctx.env.palette.keyIntensity, GLOOM.full, GLOOM.none);\n'
+         '      kindle(this.body.mesh.material, this.kindled * character.kindles * gloom, this.tall);\n'
+         '    }\n',
+         ''),
         ("import { dressed } from './hides';\n", ''),
         ("dressed(kind, familyOf(kind) === 'pierce' ? { ...RIMS, M_Cloth: PAPER } : RIMS));",
          "familyOf(kind) === 'pierce' ? { ...RIMS, M_Cloth: PAPER } : RIMS);"),
+    ],
+    # What foes throw flies in a stroke of ink.
+    'vfx/bolts': [
+        ('  vAt = vec2(position.x * 2.3, position.y > 0.0 ? position.y * 2.0 : position.y * tail);\n',
+         '  vAt = vec2(position.x * 1.9, position.y > 0.0 ? position.y * 1.7 : position.y * tail);\n'),
+        ("/** In units of the bolt's radius: a hot ball at the origin, its flame streaming towards -y in a stroke of ink, which sets it off from any floor. */\n",
+         "/** In units of the bolt's radius: a hot ball at the origin, its flame streaming towards -y. */\n"),
+        ('  float heat = (1.0 - f * f) - smoothstep(0.0, mix(0.72, 1.0, vHis), far) * (1.15 - lick * 1.25) - (1.0 - lick) * 0.42;\n',
+         '  float heat = (1.0 - f * f) - smoothstep(0.0, 1.0, far) * (1.15 - lick * 1.25) - (1.0 - lick) * 0.42;\n'),
+        ('  // The hairs of the brush part towards the end of the stroke.\n'
+         '  float hair = spread(texture2D(uNoise, vec2(vAt.x * 0.42 + seed * 5.0, vAt.y * 0.035 + time * 0.6)).r);\n'
+         '  float wide = l / mix(1.95, 0.55, pow(far, 0.7));\n'
+         '  float ink = smoothstep(1.0, 0.82, wide + (1.0 - hair) * smoothstep(0.1, 0.9, far) * 1.1) * (1.0 - smoothstep(0.8, 1.0, far)) * (1.0 - vHis);\n'
+         '  if (max(shape, ink) <= 0.0) discard;\n',
+         '  if (shape <= 0.0) discard;\n'),
+        ('  paint(c * shape * vPower, max(shape * (0.80 + 0.18 * core), ink * 0.9) * vPower);\n', '  paint(c * shape * vPower, shape * (0.80 + 0.18 * core) * vPower);\n'),
     ],
     # The crags of a stone brute glow in the colour of a warning, see slabs.ts.
     'vfx/growths': [

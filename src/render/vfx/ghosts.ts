@@ -1,12 +1,17 @@
 /** Water ghosts: the place where hands come up, their grip on the ronin, and how he gets out of it. */
 import { Color } from 'three';
+import { flags } from '../../flags';
 import { MADA } from '../../game/config';
-import type { GameEvent } from '../../game/types';
+import type { GameEvent, SimState } from '../../game/types';
 import type { SceneSystem } from '../contracts';
+import { createHand } from './crafts/lines';
+import { groundAt } from './ground';
 import type { Kit } from './kit';
 import { rand } from './math';
+import { whose } from './pool';
 import { COLORS } from './shading';
 import type { SparkRecipe } from './sparks';
+import { STROKE } from './strokes';
 
 type Event<T extends GameEvent['type']> = Extract<GameEvent, { type: T }>;
 
@@ -19,6 +24,20 @@ const DRAWN: SparkRecipe = { kind: 'mote', life: [0.35, 0.7], size: [0.035, 0.07
 const SNAPPED: SparkRecipe = { kind: 'spark', life: [0.18, 0.4], size: [0.05, 0.1], speed: [5, 11], spread: 0.8, lift: [0.5, 3], drag: 4, gravity: 7, glow: 2.4, cover: 0.5 };
 
 const BLACK = new Color('#05080b');
+const BONE = new Color(0.86, 0.79, 0.62);
+/**
+ * One hand of black water, as wide as the circle it was announced by: thumb first, then the four fingers. `way` is where each
+ * goes from the wrist, `long` how far its knuckle and its tip are, as shares of the grip, and `bends` how far the tip turns in.
+ */
+const FINGERS = [
+  { way: 1.02, long: [0.72, 1.16], bends: -0.34, half: 0.19 },
+  { way: 0.42, long: [1.12, 1.84], bends: -0.13, half: 0.175 },
+  { way: 0.08, long: [1.2, 2.02], bends: -0.02, half: 0.18 },
+  { way: -0.26, long: [1.12, 1.9], bends: 0.09, half: 0.17 },
+  { way: -0.62, long: [0.95, 1.52], bends: 0.24, half: 0.145 },
+] as const;
+/** Seconds: how fast it reaches over, how long it holds on, and a nail. The wrist lies so far behind the middle, in shares of the grip. */
+const HAND = { runs: 0.07, lasts: 1.5, nail: 0.3, wrist: 0.95 };
 /** Seconds between two rings on the water while it holds him. */
 const THROBS = 0.5;
 
@@ -26,6 +45,28 @@ export function createGhosts(kit: Kit): SceneSystem {
   const { ctx, clock, walls, marks, glints, sparks } = kit;
   const { env, anchors } = ctx;
   let throb = 0;
+  const hand = createHand(kit, 36);
+
+  /** It comes out of the floor on her side and closes over him. */
+  const reach = ({ x, z, enemyId }: Event<'grasp'>, { enemies }: Readonly<SimState>) => {
+    const ghost = enemies.find(({ id }) => id === enemyId);
+    if (!ghost || groundAt(x, z, env.biome, env.uniforms.uWaterLevel.value > 0) === 'water') return;
+    const { grip } = MADA;
+    const from = { x: x - Math.sin(ghost.facing) * grip * HAND.wrist, z: z - Math.cos(ghost.facing) * grip * HAND.wrist };
+    const side = ghost.id % 2 ? 1 : -1;
+    const ink = { tint: COLORS.hostile, strength: 0.16, cools: 12 };
+    whose.own = false;
+    for (const { way, long, bends, half } of FINGERS) {
+      const at = ghost.facing + side * way, tip = at + side * bends;
+      const [kx, kz] = [from.x + Math.sin(at) * long[0] * grip, from.z + Math.cos(at) * long[0] * grip];
+      const [tx, tz] = [from.x + Math.sin(tip) * long[1] * grip, from.z + Math.cos(tip) * long[1] * grip];
+      hand.write(STROKE.line, from.x, from.z, half * 1.25, HAND.runs, HAND.lasts, { ...ink, tx: kx, tz: kz });
+      hand.write(STROKE.line, kx, kz, half, HAND.runs, HAND.lasts - 0.05, { ...ink, tx, tz }).born += HAND.runs * 0.7;
+      const a = Math.atan2(tx - kx, tz - kz);
+      hand.write(STROKE.line, tx - Math.sin(a) * 0.1, tz - Math.cos(a) * 0.1, half * 0.62, 0.04, HAND.lasts - 0.1, { tint: BONE, strength: 1.5, cools: 0.6, tx: tx + Math.sin(a) * HAND.nail, tz: tz + Math.cos(a) * HAND.nail }).born += HAND.runs * 1.6;
+    }
+    whose.own = true;
+  };
 
   const crown = (x: number, z: number, radius: number, height: number, life: number, delay = 0) => {
     const wall = walls.add('crown', clock.now, life, x, 0, z);
@@ -48,7 +89,14 @@ export function createGhosts(kit: Kit): SceneSystem {
     ring.cover = 0.2;
   };
 
-  const grasp = ({ x, z }: Event<'grasp'>) => {
+  const grasp = (event: Event<'grasp'>, sim: Readonly<SimState>) => {
+    const { x, z } = event;
+    if (flags.savage) {
+      reach(event, sim);
+      crown(x, z, MADA.grip * 0.75, 0.6, 0.4);
+      sparks.burst(BURST, 12, x, 0, z, 0, 0.6, 0, COLORS.slash);
+      return;
+    }
     crown(x, z, MADA.grip * 0.75, 0.85, 0.5);
     crown(x, z, MADA.grip * 0.4, 1.25, 0.6, 0.05);
     sparks.burst(BURST, 22, x, 0, z, 0, 0.6, 0, COLORS.slash);
@@ -93,10 +141,10 @@ export function createGhosts(kit: Kit): SceneSystem {
 
   return {
     name: 'vfx.ghosts',
-    onEvent(event) {
+    onEvent(event, sim) {
       switch (event.type) {
         case 'grasp':
-          return grasp(event);
+          return grasp(event, sim);
         case 'seized':
           return seized(event);
         case 'drain':
@@ -109,6 +157,7 @@ export function createGhosts(kit: Kit): SceneSystem {
       }
     },
     update({ foeDt }, { player, enemies }) {
+      hand.draw();
       if (player.heldBy !== 0) {
         throb -= foeDt;
         if (throb <= 0) {

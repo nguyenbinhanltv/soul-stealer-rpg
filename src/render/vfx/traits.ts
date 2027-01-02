@@ -166,6 +166,8 @@ const CINDERS: SparkRecipe = { kind: 'mote', life: [0.4, 0.9], size: [0.025, 0.0
 
 /** Per second: motes drawn into a core, smoke and cinders of a shade on its way, and cinders it sheds at all other times. */
 const RATE = { motes: 40, smoke: 46, cinders: 30, hem: 7 };
+/** Where a shade takes shape the rim of the ink is of bone. He harms nobody by arriving, so it has no colour of danger. */
+const OMEN = new Color(0.62, 0.55, 0.42);
 /** Seconds in which a seal is painted, and half the size of a core at its birth and at its end, flames included. */
 const PAINTED = 0.8;
 const CORE_SIZE = [0.75, 1.5] as const;
@@ -387,7 +389,7 @@ export function createTraits(kit: Kit): SceneSystem {
           sparks.burst(SMOKE, smoke, x, y + rand(0.1, height * 0.8), z, 0, 0.2, 0, INK, 0.8 + radius * 0.4);
           const progress = Math.min(1, enemy.animTime / enemy.animDuration);
           const size = radius * 1.9;
-          lay('omen', enemy.slipTo.x, enemy.slipTo.z, 0, size, size, size, hash(enemy.id), TRAIT_COLORS.shade, 1 - smooth(0.8, 1, progress), progress);
+          lay('omen', enemy.slipTo.x, enemy.slipTo.z, 0, size, size, size, hash(enemy.id), OMEN, 1 - smooth(0.8, 1, progress), progress);
         }
       }
       ground.flush();
