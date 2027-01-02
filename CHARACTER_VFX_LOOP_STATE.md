@@ -6,7 +6,7 @@ Ba lớp Kiếm Sĩ, Võ phu, Trận sư ở ba chế độ. Bắt đầu ngày 
 
 ## Đang ở đâu
 
-Chủ game cho chạy và tự phát hành ngày 2/1/2027. Xong vòng 9 (giữ Kiếm Luân mới), kế tiếp là người phê thứ ba và vòng 10. Mọi bài kiểm tra đã chạy đủ ở `4f671bf5`: 5236 đạt, 245 bỏ qua, không bài nào hỏng. PR đầu tiên sau vòng 10.
+Chủ game cho chạy và tự phát hành ngày 2/1/2027. Xong vòng 10 (giữ Trận Thạch mới). Kế tiếp: đọc người phê thứ ba, so với bản trước khi có vòng lặp, rồi PR đầu tiên. Mọi bài kiểm tra đã chạy đủ ở `4f671bf5`: 5236 đạt, 245 bỏ qua, không bài nào hỏng. PR đầu tiên sau vòng 10.
 
 ## Thang điểm
 
@@ -34,7 +34,7 @@ Chấm ngày 2/1/2027 từ 208 tờ ở `artifacts/vfx/moc-dau`, mức cao, nhì
 | K2 | Nhánh đâm, nhánh quét | 7,5 | 7,5 | 7 | 8 | 7,5 | 7,5 | 7,5 | Đo lại sau vòng 3: trong Tháp nhánh đâm là ba mũi thẳng, nhánh quét là một vòng lớn, như Thế Giới Mở. Điểm gốc 6,9 là đo sai |
 | K3 | Q Huyền Nguyệt | 7 | 7 | 6,5 | 8 | 7 | 7,1 | 7,1 | Ở Thế Giới Mở trăng nhỏ và nằm bẹp dưới chân |
 | K4 | E Phi Kiếm | 5 | 5,5 | 5 | 8 | 4 | 5,5 | 7,0 | Vòng 1: kiếm tới đúng lúc địch trúng, có cạnh sáng khi bay. Còn lại: trong Tháp chưa có cạnh sáng đó. Ba màu là ba loại kiếm (chém, đâm, đập), không phải ba chế độ |
-| K5 | R Kiếm Luân | 7 | 7 | 6 | 7 | 6,5 | 6,7 | 6,7 | Vòng 9: đủ sáu kiếm trong Tháp, cú bung viết một vòng xoáy mực rộng, không còn đốm trắng trên ngực người chơi. Còn lại: bánh xe của đối thủ ở Võ Đài vẫn chớp trắng trên ngực họ |
+| K5 | R Kiếm Luân | 7 | 7 | 6 | 7 | 6,5 | 6,7 | 7,7 | Vòng 9: đủ sáu kiếm trong Tháp, cú bung viết một vòng xoáy mực rộng, không còn đốm trắng trên ngực người chơi. Còn lại: bánh xe của đối thủ ở Võ Đài vẫn chớp trắng trên ngực họ |
 | K6 | R Vạn Kiếm | 8 | 7,5 | 7,5 | 6 | 8 | 7,4 | 7,4 | Kiếm rơi như thanh lam đặc, kín màn hình lâu |
 | K7 | F Nhất Thiểm | 8 | 8 | 7,5 | 8 | 7,5 | 7,8 | 7,8 | Tốt. Khoảng lặng chưa rõ |
 
@@ -59,7 +59,7 @@ Chấm ngày 2/1/2027 từ 208 tờ ở `artifacts/vfx/moc-dau`, mức cao, nhì
 | T2 | Q Điểm Tinh | 8 | 8 | 7,5 | 8 | 8 | 7,9 | 7,9 | Tốt |
 | T3 | E Trận Phong | 8 | 8 | 7 | 7,5 | 8 | 7,7 | 7,7 | Vòng ngoài sáng hơn chỗ địch trúng |
 | T4 | E Trận Lôi | 8 | 8 | 8 | 7 | 8 | 7,8 | 7,8 | Tia phủ kín vòng |
-| T5 | E Trận Thạch | 7,5 | 6,5 | 7,5 | 7,5 | 8 | 7,4 | 7,4 | Trụ sáng như đèn ống, ít chất đá |
+| T5 | E Trận Thạch | 7,5 | 6,5 | 7,5 | 7,5 | 8 | 7,4 | 7,9 | Vòng 10: đất nứt bằng mực từ giữa ra tới chân đá, đá giữ màu đá, ánh sáng chỉ còn một khe. Còn lại: trong Tháp ánh lam ở nhịp 84 đến 92 che địch |
 | T6 | R Đại Trận | 8,5 | 8 | 8 | 6 | 8 | 7,7 | 7,7 | Chớp nhiều lúc chuông rơi; cột trắng che người |
 | T7 | F Khai Trận | 8,5 | 8,5 | 8 | 7 | 8 | 8,0 | 8,0 | Tốt |
 
@@ -76,11 +76,10 @@ Chấm ngày 2/1/2027 từ 208 tờ ở `artifacts/vfx/moc-dau`, mức cao, nhì
 
 Xếp theo: người chơi gặp nhiều tới đâu, rồi kém tới đâu. Ba nhát thường được bấm nhiều nhất trong mọi trận.
 
-1. **T5** · Trận Thạch: đá lên trước, ánh sáng chỉ ở khe, mực bật lên quanh chân đá.
-2. **V4, V7 trong Tháp** · Hộ Thể: ánh tím lúc xả bớt phủ sân. Đẩy Sơn: dấu trên từng địch nở đúng khung có số.
-3. **K1** · Ba nhát: chỗ trúng là vết chém, không phải đốm tròn mềm; cú ba để lại liềm treo.
-4. **T6** · Đại Trận: bớt chớp lúc chuông rơi.
-5. **V5, K6, K3, V6, T1** rồi **C3, C4**, và cạnh sáng của Phi Kiếm trong Tháp (**K4**).
+1. **V4, V7 trong Tháp** · Hộ Thể: ánh tím lúc xả bớt phủ sân. Đẩy Sơn: dấu trên từng địch nở đúng khung có số.
+2. **K1** · Ba nhát: chỗ trúng là vết chém, không phải đốm tròn mềm; cú ba để lại liềm treo.
+3. **T6** · Đại Trận: bớt chớp lúc chuông rơi.
+4. **V5, K6, K3, V6, T1** rồi **C3, C4**, và cạnh sáng của Phi Kiếm trong Tháp (**K4**).
 
 ## Mã nằm ở đâu
 
@@ -163,6 +162,14 @@ Không đổi gì trong game. Số đo ở bảng "Chung".
 - **Sửa kèm một lỗi của vòng 1:** trang nhận ra dáng "đi trước máy chủ" bằng cách so đúng đối tượng, mà dáng ném kiếm là bản sao nên bị nhầm. Giờ trang được nói thẳng.
 - **Còn lại:** ở nhịp 50 đốm trắng vẫn che người bị đánh trong một khung, cả bản cũ lẫn mới (việc K1). Đấu hai đánh hai: nhát của đồng đội lên đối thủ cũng được vẽ bằng màu của mình.
 - **Ảnh:** `artifacts/vfx/vong/4`.
+
+### Vòng 10 · T5 Trận Thạch
+
+- **Sửa:** lúc trận khép, đất nứt bằng một nét mực lớn từ giữa ra tới chân các tảng đá; mỗi nhịp sau nứt quanh vài tảng. Cột sáng cao 3 m, rộng 0,42 thành một khe cao 2 m, rộng 0,15, tắt sau 14 khung thay vì 24. Đèn màu của hệ Thạch còn một nửa, vì nó rửa trắng đá. Bụi bớt hai phần ba.
+- **Thử trước rồi bỏ:** đỉnh mực đứng ở chân đá (bị khối đá cắt ngang, trông như vết rách), và năm vết nứt nhỏ quanh năm tảng (nét mảnh quá).
+- **Phiếu:** 8 cặp và một cặp giống hệt. Mới 18, cũ 0, như nhau 6. Sáu phiếu "như nhau" là ba nét bút ở Thế Giới Mở, chỉ đổi rất nhẹ.
+- **Chưa chấm:** Trận Thạch ở Võ Đài. Cảnh của công cụ ở đó chỉ dùng hệ Phong; mã là một.
+- **Kiểm tra:** không lỗi kiểu, 72 bài gần nhất đạt. Toàn bộ bài kiểm tra chạy trước PR.
 
 ### Vòng 9 · K5 Kiếm Luân
 
