@@ -105,11 +105,11 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | theatre: buffalo, jester, master | 9 | 8.5 | 8.6 | 9 | 9 | 7.8 | **8.8** | The puppets on the master's poles do not swing |
 | drums: stork, strongman, keeper | 9 | 8.7 | 8.7 | 9 | 9 | 8.0 | **8.9** | The red waves are quieter than the blue ones |
 
-## Where the work stands (2 January 2027, after round 43)
+## Where the work stands (2 January 2027, after round 45)
 
 - **Rounds 27 to 36 are live** (pull request 372, merge `24a80329`). The live page and its Tower were looked at after the release.
-- **Rounds 37, 38, 40, 42 and 43 are committed and wait for the next pull request,** which is due after round 46. Rounds 39 and 41 kept nothing.
-- The third critic looked after round 40; the next is due after round 44. The next comparison with the first state is due after round 47.
+- **Rounds 37, 38, 40, 42, 43, 44 and 45 are committed and wait for the next pull request,** which is due after round 46. Rounds 39 and 41 kept nothing.
+- The third critic looked after round 40; the next is due now, before round 46. The next comparison with the first state is due after round 47.
 - Before the release: the edge round every warning (round 42) is also in the Open World and the Arena, and `hides.ts` dresses everybody: pictures of all three modes with all three callings.
 - Seeds used for votes so far: up to 335.
 
@@ -123,8 +123,8 @@ From the third critique of 2 January 2027 (a fresh agent, 29 sheets of its own, 
 
 1. (round 43) the light of the floor, not the weather, decides who lights up before a blow
 2. red ends with the danger: the pool before the gate, the warden's stroke, the ring of the rival and the smoke of a blast turn to ink, and the edge of bone is gone within 0.3 s; a broken shield sends out no ring
-3. (round 44) a body for the water ghost: hair and two pale hands rise at the edge of the circle on the side she comes from, and after the blow a pale face clear of his outline. Test: at least 30 pixels in every frame from half a second before the blow to a second after it, and a judge can say from which side she came
-4. (round 45) the rival: one figure and one blade. Blades that come home are one broad stroke of ink along the lane, those at rest one dark fan behind his back, the hat stays level through the cut
+3. (round 44: the hands are there, the face after the blow is not) a body for the water ghost: hair and two pale hands rise at the edge of the circle on the side she comes from, and after the blow a pale face clear of his outline. Test: at least 30 pixels in every frame from half a second before the blow to a second after it, and a judge can say from which side she came
+4. (round 45: the strokes are there; the planted blade, the fan and the hat are not) the rival: one figure and one blade. Blades that come home are one broad stroke of ink along the lane, those at rest one dark fan behind his back, the hat stays level through the cut
 5. the jaws of the dragon above the water at the near end of the lane for the last 0.3 s of the warning
 6. smaller: the life bar of a foe nobody has struck for a second fades; the stork of the workshop is weak
 
@@ -778,6 +778,24 @@ First of the third critique. Until now a foe lit up before its blow only when th
 **Worst loss:** `spring.6963` and `spring.4921` (one judge, low confidence): on the lightest stones of spring dark foes are firmer shapes, and pale ones mix with the swordsman's slashes. Summer and winter are as they were.
 
 **Cost:** one number more for a shader that was there. Patch of the straw version: `artifacts/votes/r43-straw-plain.patch`.
+
+### 44 · mada: two hands out of the floor (motion)
+
+Her clip of the warning always had her hands come up beside him, but 0.3 m too low and no larger than his: from the game's camera there was a red circle and nobody in it. `src/render/actors/surfacing.ts` lifts all but her hair by 0.5 m between 12 and 50 % of the warning, sets her shoulders 0.42 m further apart under the floor, and lets her hands grow to three times their size. Once the blow falls, or is broken off, she is herself again within a fifth of a second; the hand of ink from round 34 takes over there. She turns to bone in every season, for what stands behind her is the red of her circle and not the stone. Where and when she grasps is as it was.
+
+**Votes** (set p26, seeds from 321, five pairs in four seasons): **15 for it, 0 against, 0 the same.** 300 to 730 pixels of bone in the last moment of the warning, where there were none. Worst loss: none.
+
+**Left:** after the blow the judges still cannot part her from the swordsman on grey stone. Her left hand stands a little outside the circle, which only says where she is, not where it hurts.
+
+### 45 · rival: his blades come home as strokes of ink (effect)
+
+When he called his blades back, the red strip went out and nothing said that they had passed. Now each one draws one broad stroke of ink (1.2 m) with an edge of bone in it from where it stood to his hand, as fast as it flies. The edge is gone after 0.55 s, the ink after 0.95 s. New file `src/render/vfx/reaps.ts`, behind `savage`.
+
+**Votes** (the same set, seeds from 331, five pairs in four seasons): **15 for it, 0 against, 0 the same.** Worst loss: none.
+
+**Left:** before the blow the planted blade is still a small pink tuft at the far end of the strip, and the blades he carries are a bundle of twigs over his head.
+
+**Cost of both:** no model, no texture, no program; two strokes a blade in the batch that is drawn anyway.
 
 ## Check against the first state after round 42
 
