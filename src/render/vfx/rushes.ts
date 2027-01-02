@@ -158,7 +158,8 @@ export function createRushes(kit: Kit): SceneSystem {
 
   /** The saw leaves a stroke of ink in the air, curled as the rim is, now to its left and now to its right. */
   const curl = ({ facing, height }: EnemyState, x: number, z: number, size: number, side: number) => {
-    const arc = kit.arcs.add(clock.now, 0.1, 0.44);
+    // Gone before the next but one, and black: the wheel is the danger, not where it has been.
+    const arc = kit.arcs.add(clock.now, 0.1, 0.27);
     arc.hand = HAND.brush;
     arc.at.set(x, height * (RIM.height - 0.06), z);
     arc.facing = facing;
@@ -169,7 +170,7 @@ export function createRushes(kit: Kit): SceneSystem {
     arc.width = size * 0.66;
     arc.gather = 0.06;
     arc.thick = 0.06;
-    arc.power = 1.05;
+    arc.power = 0.3;
     arc.tint.copy(COLORS.hostile);
     const [dx, dz] = [Math.sin(facing), Math.cos(facing)];
     if (groundAt(x, z, ctx.env.biome, ctx.env.uniforms.uWaterLevel.value > 0) !== 'water') sparks.burst(KICKED, 4, x - dx * 0.3, 0.14, z - dz * 0.3, -dx * 0.6 + dz * side * 0.7, 0.2, -dz * 0.6 - dx * side * 0.7, GROUND_DUST, size);
@@ -187,7 +188,7 @@ export function createRushes(kit: Kit): SceneSystem {
     arc.width = 0.42 * size;
     arc.gather = 0.3;
     arc.thick = 0.03;
-    arc.power = 0.9;
+    arc.power = 0.3;
     arc.tint.copy(COLORS.hostile);
     for (let i = 0; i < 2; i++) kit.scraps.burst(i ? 4 : 7, x, height * 0.5, z, Math.sin(facing), 0.5, Math.cos(facing), 2.8, 0.1, TORN[i]!);
     if (groundAt(x, z, ctx.env.biome, ctx.env.uniforms.uWaterLevel.value > 0) === 'water') return;

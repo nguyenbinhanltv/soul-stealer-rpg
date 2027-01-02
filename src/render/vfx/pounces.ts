@@ -4,10 +4,12 @@
  */
 import type { EnemyState, GameEvent, SimState } from '../../game/types';
 import type { SceneSystem } from '../contracts';
+import { calm } from './crowd';
 import type { Shown } from './inks';
 import type { Kit } from './kit';
 import { rand } from './math';
 import { COLORS } from './shading';
+import { scaledCount } from './sparks';
 
 type Event<T extends GameEvent['type']> = Extract<GameEvent, { type: T }>;
 
@@ -29,28 +31,30 @@ export const legsOf = (facing: number, each: (angle: number, leg: number) => voi
     each(facing - turn, 2 * i + 1);
   });
 
-export function createPounces(kit: Kit): SceneSystem {
-  const { clock, ctx, stamps, walls } = kit;
+/** Writes on the ground: one mark that lies there and runs outwards from `from` metres beside the middle. */
+export const writer = ({ clock, stamps }: Kit) =>
+(mark: Shown, x: number, z: number, angle: number, from: number, size: number, life: number, delay = 0) => {
+  const [dx, dz] = [Math.sin(angle), Math.cos(angle)];
+  const stamp = stamps.add(mark, clock.now + delay, life, x + dx * from, LIFTS, z + dz * from, size);
+  stamp.faces = false;
+  stamp.print.flat = true;
+  stamp.print.root = 0.03;
+  stamp.print.hand = Math.random() < 0.5 ? 1 : -1;
+  stamp.print.way.set(dx, 0, dz);
+  stamp.print.tint.copy(COLORS.hostile);
+  stamp.starts = 0.3;
+  stamp.grows = 0.1;
+  stamp.wears = 0.4;
+  stamp.seams = 1.1;
+  stamp.cools = 4;
+  // It lies beneath everybody's feet and hides nobody.
+  stamp.near = 0.8;
+  return stamp;
+};
 
-  /** One mark that lies on the ground and runs outwards from `from` metres beside the middle. */
-  const lay = (mark: Shown, x: number, z: number, angle: number, from: number, size: number, life: number, delay = 0) => {
-    const [dx, dz] = [Math.sin(angle), Math.cos(angle)];
-    const stamp = stamps.add(mark, clock.now + delay, life, x + dx * from, LIFTS, z + dz * from, size);
-    stamp.faces = false;
-    stamp.print.flat = true;
-    stamp.print.root = 0.03;
-    stamp.print.hand = Math.random() < 0.5 ? 1 : -1;
-    stamp.print.way.set(dx, 0, dz);
-    stamp.print.tint.copy(COLORS.hostile);
-    stamp.starts = 0.3;
-    stamp.grows = 0.1;
-    stamp.wears = 0.4;
-    stamp.seams = 1.1;
-    stamp.cools = 4;
-    // It lies beneath everybody's feet and hides nobody.
-    stamp.near = 0.8;
-    return stamp;
-  };
+export function createPounces(kit: Kit): SceneSystem {
+  const { clock, ctx, walls } = kit;
+  const lay = writer(kit);
 
   /** Her tails come down after her, those in the middle first. */
   const fox = ({ x, z, radius }: Event<'groundImpact'>, { facing }: EnemyState) => {
@@ -63,21 +67,21 @@ export function createPounces(kit: Kit): SceneSystem {
   };
 
   /** All of its belly at once, and it is wet. */
-  const toad = ({ x, z, radius }: Event<'groundImpact'>) => {
-    const turn = rand(0, Math.PI * 2);
+  const toad = ({ x, z, radius }: Event<'groundImpact'>, sim: Readonly<SimState>) => {
+    const turn = rand(0, Math.PI * 2), share = calm(sim), sprays = scaledCount(SPRAYS, share);
     const blot = lay('blot', x, z, turn, 0, radius * 2.3, 1.1);
     blot.print.root = 0.5;
     blot.starts = 0.5;
     blot.wears = 0.3;
-    for (let i = 0; i < SPRAYS; i++) lay('spray', x, z, turn + ((i + rand(-0.25, 0.25)) / SPRAYS) * Math.PI * 2, radius * 0.62, radius * rand(0.7, 1.05), 0.9, 0.03);
+    for (let i = 0; i < sprays; i++) lay('spray', x, z, turn + ((i + rand(-0.25, 0.25)) / sprays) * Math.PI * 2, radius * 0.62, radius * rand(0.7, 1.05), 0.9, 0.03);
     const crown = walls.add('crown', clock.now, 0.45, x, 0, z);
     crown.from = radius * 0.5;
     crown.to = radius * 1.15;
     crown.height = 0.65;
     crown.lean = 0.8;
     crown.tint.copy(COLORS.slash);
-    crown.power = 0.6;
-    crown.cover = 0.4;
+    crown.power = 0.6 * share;
+    crown.cover = 0.4 * share;
   };
 
   /** Eight sharp legs, two and two. */
@@ -90,7 +94,7 @@ export function createPounces(kit: Kit): SceneSystem {
       if (event.type !== 'groundImpact' || !event.hostile) return;
       const foe = leaperAt(event, sim);
       if (foe?.kind === 'fox') fox(event, foe);
-      else if (foe?.kind === 'toad') toad(event);
+      else if (foe?.kind === 'toad') toad(event, sim);
       else if (foe?.kind === 'spider') spider(event, foe);
     },
     update() {},

@@ -1,10 +1,31 @@
 # Tower entities loop state
 
-Loop over the looks of all foes and lords of the Infinite Tower: models, motion, effects and warnings. Started 1 January 2027 from `11fb9f91`, scored again on `deb17f5c` after the four workshops came in. One small slice per round, one commit per round that held, one pull request after every tenth round. A slice stays only if it scores at least 8.5 on average and nothing else got worse. The loop ends when every line of the table of scores stands at 8.5 or more.
+Loop over the looks of all foes and lords of the Infinite Tower: models, motion, effects and warnings. Started 1 January 2027 from `11fb9f91`, scored again on `deb17f5c` after the four workshops came in. One small slice per round, one commit per round that held, one pull request after every tenth round.
+
+**Since round 27 blind votes decide, not my own scores.** Rounds 1 to 26 were kept on scores that their maker gave them, and the loop was to end at 8.5. It does not end any more by itself. Scores are only good for choosing what comes next. See [Votes](#votes).
 
 **Out of reach:** `src/game/` and `server/` stay as they are, because ranked runs are played again by the same rules. Lengths of warnings, blows and recoveries are theirs, and clips and effects are fitted to them. Maps, signs of the Tower and the six characters of the players belong to other work.
 
 **Switch:** `savage` (open). `?try=-savage` shows the effects as they were before the loop. Changes of a model have no switch.
+
+## Votes
+
+What changes the look stays only if fresh judges who do not know which side is new choose it with more than two thirds of all votes and no scene loses; "the same" counts against it. What only repairs or speeds up may draw. Every fifth round the first state of the foes is put against the present one in the same way.
+
+- `scripts/verify/tower-votes.mjs` takes the pairs: whole frames from the game's camera without HUD, eight moments of one blow on a sheet with their times, or a fight with the sword on its own. Seeds come from the names of the scenes, so nobody picks them. Two builds give sheets that differ in nothing else.
+- Three judges, each a fresh agent, about ten pairs and one pair of identical pictures each. Sides and order are dealt out by a script of its own, the key lies outside their folders.
+- The question is which side is closer to the taste of the owner, with both ways to fail in it: cluttered or harsh, and dull. Tried first on spoiled controls: 18 of 18 votes went against pictures that had been sharpened too much or blurred under a veil, and 3 of 3 judges saw that the identical pair was one.
+- The first state of the foes is the present game with `savage` off and with the models of `deb17f5c`, because the maps, the HUD and the players have changed since as well.
+
+| Against the first state | New | Old | Same | |
+| --- | ---: | ---: | ---: | --- |
+| Lords (round 27) | 26 | 1 | 3 | stays: warden 6–0, giant 6–0, rival 5–0, fox 5–0, dragon 4–1 |
+| Workshop foes (27) | 32 | 0 | 4 | stays; the beetle looks the same to all three |
+| Elites (27) | 13 | 1 | 13 | no win: volatile 7–0, shade 4–1, aegis the same to seven of nine |
+| Common foes (27) | 14 | 7 | 9 | **no win**: husk, umbrella, toad and ghost 3–0 each, but a crowded fight 1–4 and the brute 0–3; wisp and gate the same to all |
+| Common foes (32) | 38 | 0 | 4 | stays, and the two losses of round 27 are made good: brute 3–0, crowded fights 23–0 and 4 the same, wisp 6–0, gate 3–0 |
+| Elites and half of the lords (32) | 31 | 1 | 13 | stays, by a hair (68.9 %): volatile 9–0, shade 9–0, dragon 3–0, giant 3–0, warden 3–0 and 3 the same, rival 3–1, **aegis the same to eight of nine** |
+| Workshop foes and the other lords (32) | 34 | 1 | 10 | stays: ten of twelve workshop foes 3–0, beetle and keeper the same to all; fox 4–1 |
 
 ## How a score is given
 
@@ -84,11 +105,36 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | theatre: buffalo, jester, master | 9 | 8.5 | 8.6 | 9 | 9 | 7.8 | **8.8** | The puppets on the master's poles do not swing |
 | drums: stork, strongman, keeper | 9 | 8.7 | 8.7 | 9 | 9 | 8.0 | **8.9** | The red waves are quieter than the blue ones |
 
+## Where the work stands (2 January 2027, stopped by the usage limit)
+
+- **Rounds 33 to 36 are done and committed, nothing is pushed.** Next: the pull request of rounds 27 to 36. Its text lies in `artifacts/pr36.md`; `CHECKS` in it is still to be filled in.
+- **Checked on the sources of round 36:** types, 5,232 tests (245 skipped), `pnpm assets:check`, the 123 checks of the desktop record, `world-wardrobe.mjs --part=look` with all three callings. `world-arena.mjs` passes too. **`verify:web` failed in two of its checks**, `language` and `fight`, both by running out of 30 s while the processor was at 100 % (films, critic and arena ran beside it). That load is the cause is a guess: run it again with nothing beside it before the release, and do not release while it fails.
+- **Round 37, bamboo of the warden in ink,** is drawn and not voted on, so it is not in the sources: `artifacts/votes/r37-bamboo.patch`, built in `artifacts/web34`, six pairs being filmed into `artifacts/votes/r37/{new,prev}`. Mix them with pairs against the first state, then three judges (next set is p18).
+
 ## Queue
 
-Lords and frequent foes first, then the lowest score.
+What players meet most and what lost, first.
 
-1. measure every lord again with all their blows, then all checks and the release of rounds 21 to 26
+0. fox: the red lines of her lash stay on the floor for more than 1.5 s after the blow, longer than in the first state. Critic and a judge of round 32 (`fox.8291`) say so, one by one
+
+From the second critique of 2 January 2027 (a fresh agent, thirty sheets of its own, the state after round 35), by what they change for the player:
+
+1. the husk's claws stand upright in the air, as tall as the swordsman, hide him and do not show where the blow lands. Lay them flat on the floor inside the cone, three broad strokes that fill it. Test: near black in his box at `middle.7233` +0.80 s from 29 % to under 10 %, and no stroke of `husk.2317` outside the cone
+2. a toad that lands on him swallows him: his cyan shape breaks into 63 pixels of crumbs, for he stands inside the body. Draw the landing toad half a body further back. Test: at least 340 pixels in one piece at `middle.7233` +2.52 s and on every landing of the group `covered`
+3. by day nobody can tell which of five husks strikes. Not paleness (lost in round 33): one large claw of bone raised above the crowd. Measure the present build first. Test: a judge points to the striker in 8 warnings of 10 with five husks
+4. red that hurts nobody: the stroke the warden's cleave leaves (still there at +1.07 s), the pool of light before the open gate, the ring round the rival after his reap; and pink, which is outside the palette: shades and the cords of the rival's swords
+5. the rival's reap shows its sword as a pink tuft of 10 by 25 pixels, and the sword comes from behind the swordsman. Let it stand upright at the far end, and let one black stroke run the whole strip
+6. weakest of all: the jester of the workshop (brown on brown boards, his blow a white bar), then the keeper's first blow, the fox from behind, the shade toad
+
+From the critique of 2 January 2027 (a fresh agent, thirty sheets of its own), by what they change for the player, each with the test it must pass:
+
+1. (round 33 settled rain and eclipse; by day the dark body is the better one) who strikes must differ in light and not in outline: in a crowd the red rim is a pixel wide, and toad and spider are red at rest. Test: on 24 new pictures of crowds, 320 pixels wide, a judge names the striker in 20
+2. (round 35 gave him a hat of bone and a lunge) the rival still wears the outline of the swordsman, and the hat takes the colour of straw in warm light. Test: a judge is as sure as with the old look who the foe is (4.8 of 5)
+3. (round 34; not yet called a hand by a judge) mada: one big hand that closes, and no loose scraps. Test: a judge says "a hand from the ground" unasked
+4. (round 36: two tries, nothing kept; what is left belongs to `shade.ts`) the swordsman is lost under toads and claws. Test: no stroke of a claw on his hat or chest, and 400 pixels of his cyan shape wherever more than half of him is hidden
+5. the warden's bamboo is fresh green, covers 8 % of the picture and hides the ground between the two after the lanes are gone
+6. aegis: lost twice in round 30; leave the seal alone until the owner has seen both
+7. black ink on the darkest floors: the claw of round 28 nearly vanishes there
 
 ## Notes for whoever goes on
 
@@ -536,3 +582,127 @@ Lords and frequent foes first, then the lowest score.
 The budget of 1,490,000 triangles is for the mean of a scene and holds. The moments in which rival and fox go beyond it are their mirror images and doubles; for the rival it is the same number with `savage` off. Runs begun again and again leave 96 geometries, 79 textures and 179.1 MB with giant, dragon and warden, the same every time. The bow waves of round 24 made new objects in every frame of a bite; they no longer do.
 
 **Not seen.** The gnaw on ice in winter, and the giant's first phase.
+
+### 27 · all: the first state against the present one
+
+**What was done.** The rules changed (see [Votes](#votes)), so the twenty-six rounds were put before judges who knew nothing of them: 41 pairs, twelve judges, 123 votes.
+
+**What came out.** The loop is not as good as its scores. Lords and workshop foes won clearly. Elites drew. The common foes, which every floor is full of, did not win: alone against one foe most changes please, but in a crowd the same strokes are clutter. Words of the judges: "adds white shards and orange claw fans to an already crowded melee", "red scratch marks beside the swordsman that borrow the colour of danger", "scatters hazy slabs and small shards that muddy the ring". My own pictures had been taken close by and of one foe at a time, so I never saw it.
+
+**Measured** over all sheets, first state to present: light +0.3, −0.1, +0.3, +0.7 % (common, elites, workshops, lords), contrast +0.3, 0, +0.8, +0.7 %, contrast within 17 pixels +0.4, −0.1, +0.9, +1.0 %, edges +1.3, +0.4, +1.0, +2.0 %, nearly black pixels +0.1, 0, −0.1, −0.9 %. No single sheet moved by more than 5 %. So nothing drifted over the whole frame; what judges object to is small and lies in the middle of the fight.
+
+**Cost** in turns on a PC with other work: twenty mixed foes P50 12.5 and 10.7 ms before, 12.1 and 10.3 ms now; 146 (152) and 149 (156) calls; 1,264,884 and 1,264,501 triangles; 180.5 and 180.7 MB. In a first pass the present build took 15 to 28 ms, while another program held the card.
+
+**Files.** `scripts/verify/tower-votes.mjs` (new), `tower-stage.mjs` (new, taken out of `tower-foes.mjs`).
+
+### 28 · common foes: the crowded fight (effect)
+
+**Weakness.** Lost 1–4 against the first state. Four nails with a burning rim on either side are eight orange lines, and four of them at once are a grille over the red of the warnings. Scratches, scorched spots and the furrows of hands glowed red for two seconds beside the swordsman, where nothing could hurt him any more. Soot, spray and torn paper of six foes together hid who struck.
+
+**What changed.** The claw is three strokes of black ink whose edge burns only while they tear: the sword is light, what foes write is ink. Marks of common foes on the ground hardly glow (`SPENT`), for red means danger. `crowd.ts` gives a blow all of its by-work while one or two foes are near the swordsman and a quarter of it from six on.
+
+**Tried and dropped.** Nails whose whole body glowed for the first moment: brown instead of black.
+
+**Votes** against round 27, eleven pairs, nine of them fights on floors 2 to 4, 11 to 13 and 21 to 23: **25 new, 2 old, 6 the same**; low 9–0, middle 9–0, high 4–2, husk 3–0, wisp the same to all. Kept. Worst loss: `high.5433`, a winter night, where black strokes sink into black stone.
+
+**Files.** `src/render/vfx/crowd.ts` (new), `hands.ts`, `slashes.ts`, `scars.ts`, `pounces.ts`, `spits.ts`; `scripts/verify/tower-votes.mjs` (group `fights`, whose moments are those of blows).
+
+### 29 · brute: the blow of two fists (effect)
+
+**Weakness.** Lost 0–3 against the first state. Crags rose round the fists at the very moment the ring of fire ran out from there, so grey-red slabs stood before the ring and before the swordsman, and broken pieces lay about after the danger had gone by. The cracks under the fists were red like the warning.
+
+**What changed.** The fists press ink out of the floor: a blot under each of them and five broad jets ahead, one black star of cracks, a few blocks that fly. All of it lies flat and hardly glows, so the ring is the only thing that stands and the only red. `writer` in `pounces.ts` is the pen that the toad and the brute share.
+
+**Tried and dropped.** Seven jets with the fire of the toad's ink in their seams: orange stripes, not ink.
+
+**Votes**, twelve pairs on new seeds: six against round 28, six against the first state. **36 new, 0 old, 0 the same.** Kept. Worst loss: none.
+
+**Files.** `src/render/vfx/slabs.ts`, `pounces.ts`, `scars.ts`; `tower-votes.mjs` has `--many`.
+
+### 30 · aegis: the seal of the shield (effect) · taken out
+
+**Weakness.** Judged the same as the first state 7 times of 9. The seal on the ground is two thin lines of orange gold, which on autumn stone have the colour of the stone; when its bearer falls, two soft yellow hoops swim through the red warning.
+
+**What was tried.** One: the rim of a bronze drum, a band of ink with 44 teeth of gold, which breaks into twelve pieces when the bearer falls. Two, after the critique of the first vote: one broad stroke of ink with a thread of gold and eight leaves, the same leaf as on his banner, gone in 0.4 s. With both of them gold on the silhouettes of the shielded.
+
+**Votes**, twelve pairs each, nine against round 29 and three against the first state: **24 new, 12 old**, which is two thirds and not more; then **23 new, 13 old**. Taken out. Both times two judges were all for it and one all against it: "hard", "boxes in the fight", "competes with the red wedge" against "thin gold strokes leave the floor open". A judge votes the same way in every pair here, so twelve pairs of one shape are hardly more than three opinions; next time such a shape goes to the vote with other scenes between.
+
+**Kept for the owner.** `artifacts/votes/r30-seal.patch` and `artifacts/votes/owner/khien.jpg`, on this machine only.
+
+### 31 · wisp, warden, giant, fox: thrown fire (effect)
+
+**Weakness.** The wisp was judged the same as in the first state by all three. Its fire is a soft orange blot, and on the orange stone of autumn or among lanterns a soft orange blot is what everything is.
+
+**What changed.** Every bolt of a foe flies in a stroke of ink: a black edge round the hot head, and behind it a tail whose hairs part. The fire itself is a third shorter, so the ink shows. What the swordsman sends back stays without ink, as his light is his own. The fires on the fox's tails and the burning skulls of the giant are the same flame and have it too.
+
+**Votes** against round 29, twelve pairs on new seeds, three each of wisp, warden (barrage), giant (spit) and fox (fires): **36 new, 0 old, 0 the same.** Kept. Worst loss: none.
+
+**Files.** `src/render/vfx/bolts.ts`; `tower-votes.mjs` has the group `fires`.
+
+### 32 · red ends with the danger (effect)
+
+**Weakness.** From the critique: the pink hole of the shade looks like a circle of danger, the crescents behind the umbrella's wheel read as broken horns, the marks of lords glow on after the blow, the open gate burns red while nothing but men comes out.
+
+**Tried together.** The hole of the shade is ink with a rim of bone; the crescents of the wheel are black and gone in 0.27 s; the marks of lords glow as little as those of common foes; the fire behind the gate sinks to old bronze once its breath is out.
+
+**First vote**, thirteen pairs: **16 new, 1 old, 22 the same.** Not enough. Shade 9–0 and umbrella 3–0, but the marks of the lords the same to all but two votes of 24, and the gate 2–1 (`gate.4690`: "one sees where the foes come from" in the red one). Marks and gate taken out (`artifacts/votes/r32-red.patch`). Shade and wheel go to a vote of their own on new seeds, because parts picked out after the count prove nothing.
+
+**Second vote**, ten new pairs (six of the shade, four of the umbrella): **30 new, 0 old, 0 the same.** Both stay. No loss.
+
+**Tests.** The full run begun in round 31 ended with 18 failures in 12 files: 17 ran out of time and one was refused a temporary folder (`EPERM`), while three other programs held the processor at 100 %. The same 12 files alone, with a limit of 90 s: 288 passed, 3 skipped.
+
+### 33 · common foes: who is about to strike (effect)
+
+**Weakness.** In a crowd the red rim of the one who strikes is a pixel wide, and under all of them the ground is red already. On floors under rain or an eclipse dark bodies sink into dark stone.
+
+**What changed.** From the first third of its warning until the blow has fallen, a foe grows pale with heat from the head down and out along the arms, broken by a noise like ash, each kind by its own share (stone hardly, paper half). It shines only where the sun or the moon is weak: in full at a strength of 1.5 and below, not at all from 2.4 on. In the game that is rain and the eclipse; under a clear sky nothing changes.
+
+**First vote** (light at all times, and longer orange traces of the fox's lash), sixteen pairs: **17 new, 21 old, 10 the same.** Lost. New won on dark floors (middle 7–2, high 8–1) and lost on pale ones (husk, toad and brute 0–3 each, low 1–4): "washed out", "tan", against a dark silhouette that is the clearest thing on pale stone. The fox was 0–2–4: judges like the trace that stays, the critic does not. Left as it was.
+
+**Second vote**, seven new pairs of fights under rain and eclipse (`tower-votes.mjs --group dark`): **21 new, 0 old, 0 the same.** Kept. Worst loss: none.
+
+**Files.** `src/render/actors/hides.ts`, `enemyView.ts`, `scripts/ue5/render_source.py` (which also had to be told of the bolts of round 31; the check had been red since then, unseen).
+
+### 34 · mada: the hand from the ground (effect)
+
+**Weakness.** From the critique: drops, a pale ring and two bundles of thin red scratches, and nobody would say that a hand has grasped.
+
+**What changed.** The grasp draws one black hand on the floor: a thumb and four fingers, each a stroke of the brush with a nail of bone, gone in a second and a half. Left and right hands take turns by the ghost that grasps. The scratches are gone, the crown of water is smaller. On open water there is no hand, as ink does not lie there.
+
+**Votes**, seven pairs on new seeds, in the same sheets as the second vote of round 33: **21 new, 0 old, 0 the same.** Kept. Worst loss: none. Judges praise "long dark strikes with bone-white tips that show where the blow landed"; none of the three called it a hand, so the test of the critique is **not** met.
+
+**Files.** `src/render/vfx/ghosts.ts`, `scars.ts`.
+
+### 35 · rival: a body of his own (model, material, motion)
+
+**Weakness.** From the critique: 24 by 47 pixels, black with red speckle, the hat and robe of the swordsman, the same pose through the whole cut. On dark floors he was lost (`rival.3336` of the check after round 32).
+
+**What changed.** His hat is bone, and ink has been poured over its crown and runs out towards the brim; seen from the camera of the Tower the hat is most of him. And the whole of him moves with a cut: he leans away as he draws, is thrown over his front foot as the blade crosses, hangs there and comes up again. Each of the three cuts turns him to its own side. The rules know nothing of it, only the drawing moves, by 0.4 m at most.
+
+**Tried and dropped.** A ring drawn with one turn of the wrist on the hat: with the dot of the crown it was a smiling face.
+
+**Votes**, ten pairs on new seeds: **30 new, 0 old, 0 the same.** Kept. Worst loss: none. They saw the defect "hard to see" 21 times on the old side and never on the new one.
+
+**What the votes do not say.** Several judges wrote "the swordsman" when they meant the rival. So one more fresh agent was asked, over six scenes of each build in mixed order, which of the two men is the foe. Right 12 times of 12, and never "I could confuse them"; but it was surer with the old look (4.8 of 5) than with the new (4.3), and five times of six it noted that the pale hat is like the swordsman's. Next time he is worked on: colder bone, or another outline.
+
+**Files.** `src/render/actors/rival.ts`, `hides.ts`.
+
+### 36 · the swordsman kept free (effect, model) · nothing kept
+
+**Weakness.** From the critique: in a crowd he is lost under toads and claws.
+
+**First try.** Strokes of claws break off where they would cross his hat and his chest (a mask in `arcs.ts` against his place on the screen). In nine scenes of claws and crowds there is next to no difference: when a foe stands on the near side its stroke passes behind him already. Not put to a vote.
+
+**Second try.** A toad, spider, stone brute or warden between him and the camera tears open where he stands, with an edge of ink. In six scenes of just such moments (`tower-votes.mjs --group covered`) the old picture is plainly better: there his cyan shape shines through the body that covers him, and it is the brightest thing in the frame, while through the gap one sees a dark man on a dark toad. Taken out without a vote; a fresh eye is not needed to see a loss of this size (`artifacts/votes/owner/vong-36-che.jpg`, left the old one).
+
+**What was learned.** His cyan shape does the work when a body covers him whole. Where he is half covered only flakes of it remain, and the rest of him is dark on dark. To show the whole shape whenever a large foe stands before him would be the next thing to try, but it is part of his own figure (`actors/shade.ts`), which is not for this loop to change.
+
+**Files.** `scripts/verify/tower-votes.mjs` (the group `covered`). Patches: `artifacts/votes/r36-claws.patch`, `r36-gap.patch`.
+
+## Check against the first state after round 32
+
+New seeds, 44 pairs, nine fresh judges: **103 new, 2 old, 27 the same** of 132 votes. Each of the three sets passes by itself. Lost votes: `rival.3336` ("A's red foe stands out against the dark floor, B's near black foe sinks into it") and `fox.8291` ("vermilion lines on the floor at +1.33 s that look like leftover danger"). Both are in the queue.
+
+**Drift**, whole pictures, 44 scenes: light −2.1 to +2.2 % (mean 0.0), contrast −2.6 to +2.5 % (mean 0.0), share of near black −0.2 to +0.3 points. Nothing has crept darker or harsher. `scripts/verify/tower-drift.py` holds these numbers as limits and fails at a big change or at small ones that all go one way; tried on pictures made 3 % darker, it fails.
+
+**Cost**, in turns with the first state (high, pond 13, other programs at work, so milliseconds are rough): 20 mixed foes P50 12.1 and 13.9 ms before, 12.6 and 10.7 now; draw calls 146 before, 149 now (P95 152 and 156), the same as in round 27; 151 programs and 95 textures on both sides; triangles the same to 400. Memory on the card was not taken this time.

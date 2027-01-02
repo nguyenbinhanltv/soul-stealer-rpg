@@ -34,7 +34,7 @@ void main() {
   vec2 axis = v.xy / max(seen, 1e-3);
   float tail = max(5.2 * seen, 2.2) * aLook.y * (1.0 + 1.1 * aLook.z);
   vHis = aLook.z;
-  vAt = vec2(position.x * 1.9, position.y > 0.0 ? position.y * 1.7 : position.y * tail);
+  vAt = vec2(position.x * 2.3, position.y > 0.0 ? position.y * 2.0 : position.y * tail);
   c.xy += (axis * vAt.y + vec2(axis.y, -axis.x) * vAt.x) * aPlace.w;
   vLook = vec3(aLook.x, aMotion.w, tail);
   // The pond's mirror looks up from below. Dimmer there, or every bolt would seem to be two.
@@ -43,7 +43,7 @@ void main() {
 }
 `;
 
-/** In units of the bolt's radius: a hot ball at the origin, its flame streaming towards -y. */
+/** In units of the bolt's radius: a hot ball at the origin, its flame streaming towards -y in a stroke of ink, which sets it off from any floor. */
 const FRAGMENT = /* glsl */ `
 varying vec2 vAt;
 varying vec3 vLook;
@@ -66,14 +66,18 @@ void main() {
   float f = l / girth;
   float lick = spread(a * 0.55 + b * 0.45);
   // How hot this spot burns: solid around the core, torn by the noise further back.
-  float heat = (1.0 - f * f) - smoothstep(0.0, 1.0, far) * (1.15 - lick * 1.25) - (1.0 - lick) * 0.42;
+  float heat = (1.0 - f * f) - smoothstep(0.0, mix(0.72, 1.0, vHis), far) * (1.15 - lick * 1.25) - (1.0 - lick) * 0.42;
   float shape = smoothstep(-0.16, 0.06, heat);
-  if (shape <= 0.0) discard;
+  // The hairs of the brush part towards the end of the stroke.
+  float hair = spread(texture2D(uNoise, vec2(vAt.x * 0.42 + seed * 5.0, vAt.y * 0.035 + time * 0.6)).r);
+  float wide = l / mix(1.95, 0.55, pow(far, 0.7));
+  float ink = smoothstep(1.0, 0.82, wide + (1.0 - hair) * smoothstep(0.1, 0.9, far) * 1.1) * (1.0 - smoothstep(0.8, 1.0, far)) * (1.0 - vHis);
+  if (max(shape, ink) <= 0.0) discard;
   float core = exp(-dot(vAt, vAt) * 5.0);
   vec3 c = mix(mix(uDeep, uHisDeep, vHis), mix(uTint, uHis, vHis) * 1.15, smoothstep(-0.05, 0.35, heat));
   c = mix(c, mix(vec3(1.0, 0.24, 0.045) * 1.7, kindle(uHis) * 1.3, vHis), smoothstep(0.35, 0.95, heat) * (0.55 + 0.45 * lick));
   c += mix(vec3(1.0, 0.62, 0.22), vec3(0.75, 0.95, 1.0), vHis) * core * 2.8;
-  paint(c * shape * vPower, shape * (0.80 + 0.18 * core) * vPower);
+  paint(c * shape * vPower, max(shape * (0.80 + 0.18 * core), ink * 0.9) * vPower);
 }
 `;
 
