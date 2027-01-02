@@ -552,6 +552,7 @@ Chủ game chốt sáng 2/1/2027: "Bản dịu hơn. Giữ cỏ và đường m�
 - **Bỏ phiếu:** bộ 57, 12 cặp, cả bốn mùa: **36–0–0**. Không cảnh nào thua.
 - **Xem thêm, không bỏ phiếu:** trăng máu, nhật thực, lụt, hố băng, bão, bốn xưởng.
 - **File:** `src/render/grain.ts`, `src/render/world/lanterns.ts`, `tests/swept.test.ts`.
+- **Lỗi của tôi, thấy ở bộ kiểm tra đầy đủ:** bản UE5 ghim mã của `lanterns.ts`, nên 6 ca thử Python hỏng; vòng 32 tôi đã không chạy chúng. Đã thêm các chỗ mới vào `scripts/ue5/render_source.py` và một ca thử. Từ nay: chạy `python -m unittest discover -s scripts/ue5` mỗi khi sửa file trong `src/render/world/`.
 
 ### Vòng 33 — Lôi Đài tối hơn quanh vũng sáng (bỏ)
 

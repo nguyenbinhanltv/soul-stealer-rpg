@@ -145,6 +145,30 @@ SCENERY = {
         ('    env.kept?.hold(mesh);\n', ''),
     ],
     'world/lanterns': [
+        # The roofs of ink over the lanterns of the Tower, see `swept`.
+        ('  Vector2,\n', ''),
+        ("import { flags } from '../../flags';\nimport { addAfter, extendShader } from '../actors/patch';\n", ''),
+        ('/** The roof of a lantern is ink, and so is a little of its post, so that the window is what shines. `from`: metres up where the roof begins. `roof`, `post`: what is left of\n'
+         ' * the colour of the stone. `wide`, `power`, `drop`: how wide the glow still is, how strong, and metres that it hangs below the flame, round the window and not over the roof. */\n'
+         'const CAPS = { from: 1.33, roof: 0.16, post: 0.5, wide: 0.74, power: 0.6, drop: 0.16 };\n', ''),
+        ('uniform vec2 uCap; // how wide, and how far down\n', ''),
+        ('vec4(aHalo.x, aHalo.y - uCap.y, aHalo.z, 1.0)', 'vec4(aHalo.xyz, 1.0)'),
+        (' * (1.0 + 0.5 * aSoul) * uCap.x;', ' * (1.0 + 0.5 * aSoul);'),
+        ('  const swept = flags.swept && !!env.air;\n'
+         '  /** 1 where the roofs are dark. In the workshops they stay as they are painted. */\n'
+         '  const caps = { value: swept ? 1 : 0 };\n'
+         '  if (swept) {\n    const { position, scale } = places[0];\n    const roof = position.y + CAPS.from * scale;\n'
+         "    extendShader(stoneMaterial, 'caps', (shader) => {\n      shader.uniforms.uCaps = caps;\n"
+         "      addAfter(shader, 'fragmentShader', '#include <common>', 'uniform float uCaps;');\n"
+         "      addAfter(shader, 'fragmentShader', '#include <color_fragment>', `diffuseColor.rgb *= mix(1.0, mix(${CAPS.post}, ${CAPS.roof}, "
+         'smoothstep(${(roof - 0.03).toFixed(3)}, ${(roof + 0.03).toFixed(3)}, vStWorld.y)), uCaps);`);\n'
+         '    });\n  }\n', ''),
+        ('uSoul: { value: SOUL_COLOR }, uCap: { value: new Vector2(1, 0) } }', 'uSoul: { value: SOUL_COLOR } }'),
+        ('      caps.value = swept && !sim.workshop?.site ? 1 : 0;\n'
+         '      (haloMaterial.uniforms.uCap.value as Vector2).set(MathUtils.lerp(1, CAPS.wide, caps.value), CAPS.drop * caps.value);\n', ''),
+        ('        // The one that burns for him glows as it always has.\n'
+         '        haloData.setW(i, power * MathUtils.lerp(MathUtils.lerp(1, CAPS.power, caps.value), 1, soul));\n',
+         '        haloData.setW(i, power);\n'),
         ('  type BufferGeometry,\n', ''),
         ('type AssetLibrary, ', ''),
         ("import { coarser, drawPlainly, farShadow, recedes, receding } from '../farShape';\n", ''),
