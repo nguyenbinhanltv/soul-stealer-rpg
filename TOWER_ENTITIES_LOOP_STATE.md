@@ -105,15 +105,15 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | theatre: buffalo, jester, master | 9 | 8.5 | 8.6 | 9 | 9 | 7.8 | **8.8** | The puppets on the master's poles do not swing |
 | drums: stork, strongman, keeper | 9 | 8.7 | 8.7 | 9 | 9 | 8.0 | **8.9** | The red waves are quieter than the blue ones |
 
-## Where the work stands (2 January 2027, after round 50)
+## Where the work stands (2 January 2027, after round 55)
 
 - **Rounds 27 to 47 are live**: 27 to 36 with pull request 372, 37 to 47 with pull request 375 (merge `feb114e3`, on the page since 2 January 2027, 17:22). The live page and its Tower were looked at after both.
-- **Round 49 is on the branch** and goes out with the next pull request, after round 57. Rounds 39, 41, 47, 48 and 50 kept nothing.
-- The fifth critic is due now, after round 50. The next comparison with the first state is due after round 54.
-- A large wave at high quality after round 50: 149 calls, 1,264,501 triangles, 151 programs, as after round 32 (first state: 146 calls). `artifacts/cost50/`.
-- The first state of the foes is built from `f7b9912f` with `savage` off, the models of `deb17f5c`, pull request 373 on top and one missing import added to `enemyView.ts` (folder `old` in the scratchpad of this session, build `dist373`).
+- **Rounds 49 and 51 to 55 are on the branch** and go out with the next pull request, after round 57. Rounds 39, 41, 47, 48 and 50 kept nothing; of round 54 the fox stays and the gate does not.
+- The next comparison with the first state is due after round 60, the next critic after round 58.
+- A large wave at high quality after round 55: 149 calls, 1,264,501 triangles, 151 programs, as after round 32 (first state: 146 calls). `artifacts/cost55/`.
+- The first state of the foes is built from `f7b9912f` with `savage` off, the models of `deb17f5c`, pull requests 373 and 374 on top and one missing import added to `enemyView.ts` (folder `old` in the scratchpad of this session, build `dist374`).
 - On the live page look for `static/index-….js`: the name `assets/manifest` never changes.
-- Seeds used for votes so far: up to 419; take 421 and up.
+- Seeds used for votes so far: up to 510; take 521 and up. Critics had 617, 619, 733, 739.
 
 ## Queue
 
@@ -915,6 +915,12 @@ Mended by looking before the vote: the threads of light that the ink of the riva
 **Votes** (set p38, six pairs, three kinds of body, seeds from 481): **18, 0, 0.** "A decided ink-black figure with bone touches", "one clear shape, the other a busy mottle of orange, green and lilac". Worst loss: none. Two judges add that on a brown floor in autumn the black giant lies darker on the ground than the old one.
 
 **Cost:** none on the card's side: a wave of twenty at high quality 149 calls (P95 156), 1,264,501 triangles, 151 programs, as after round 50 (`artifacts/cost55/`).
+
+## Check against the first state after round 55
+
+Ten pairs, seeds from 501, the first of each scene by name: fights on low, middle and high floors, shade, burst, the giant's sweep, fox, rival, water ghost, brute (set p39): **30 for the present, 0 for the first state, 0 the same.** The brute, lost once after round 49, won all three. The first state has pull request 374 (the light on whoever is played) in it as well, build `dist374`.
+
+**Drift** over 40 scenes: light −1.3 to +1.6 % (mean 0.0), contrast −2.7 to +3.2 % (mean +0.8), near black −0.1 to +0.2 points. After round 49 it was +1.0 and +1.3: rounds 51 to 55 took the light away again.
 
 ## Check against the first state after round 49
 
