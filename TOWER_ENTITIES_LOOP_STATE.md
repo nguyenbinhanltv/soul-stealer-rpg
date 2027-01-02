@@ -122,9 +122,9 @@ What players meet most and what lost, first.
 From the fifth critique of 2 January 2027 (a fresh agent, 30 sheets of its own, seeds 617 and 619, the state after round 49; without the workshops), by what they change for the player:
 
 1. the swordsman drowns in bars and numbers once there are eight foes: no bar for a foe at full life unless it is an elite, a lord or the target; what crosses his outline fades to a quarter. Test: no opaque bar or number on him in `covered` and `fights`. (Most of what hides him there are his own slashes, which are not ours. Fewer bars lost in round 47.)
-2. the giant's sweep has no stroke while it happens: ink above the red, growing behind the hand from the first moment, without streaks, specks and smoke. Test: darker than 50 at +0.37 s, in winter as in spring
-3. the shade looks like any husk: a torn trail of ink instead of legs, a bone mask twice as large, a bar in bone or ink. Test: judges pick it out of four husks with the bars hidden
-4. red is brightest when nothing strikes: the gate's mouth and the fox's flames in old gold, vermilion only from warning to blow. Test: fewer than 200 red pixels without a warning on the floor
+2. (round 53: done, 12–0–0) the giant's sweep has no stroke while it happens: ink above the red, growing behind the hand from the first moment, without streaks, specks and smoke. Test: darker than 50 at +0.37 s, in winter as in spring
+3. (round 55: done, 18–0–0) the shade looks like any husk: a torn trail of ink instead of legs, a bone mask twice as large, a bar in bone or ink. Test: judges pick it out of four husks with the bars hidden
+4. (round 54: the fox's flames done, 14–0–1; the gate lost, 4–8–0) red is brightest when nothing strikes: the gate's mouth and the fox's flames in old gold, vermilion only from warning to blow. Test: fewer than 200 red pixels without a warning on the floor
 5. (round 51: done) the warden's cleave
 6. smaller: a headless lump before the dragon breaches, and his body stands like a post from +0.75 s; the rival's recalled swords are a pink scrawl at the edge of the frame; the landings of toad and spider pile up too much; the burst leaves a red-brown blot; the water ghost is a dark tuft behind the swordsman
 
@@ -881,6 +881,40 @@ The only vote lost against the first state after round 49. Before a blow the sto
 **Votes.** First (set p34, nine pairs, seeds from 441): 15, 0, 12. The twelve were four pairs in summer and winter, where he never lit up, so nothing had changed there. Second (set p35, nine new pairs, seeds from 451, chosen by season before any vote: spring and autumn): **26, 1, 0.** "A dark, firm shape", "a washed-out grey ghost". Worst loss: `brute.9099`, where the judge described the black body as the better one and then wrote down the other letter.
 
 **Cost:** none, one light less.
+
+### 53 · giant: a sweep as one stroke of a brush (effect)
+
+Second of the fifth critique. While his arm swept the red field away there was no stroke: streaks of light, grey puffs and specks on bare stone. Now a stroke of ink follows the palm over the field, drawn above the red so that it wipes the warning away as it goes (`vfx/rakes.ts`, the batch `kit.spent`, `ORDER.spent`); it splits into the grain of the brush and dries out towards its tail, and three thin lines of bone run where the tips of the fingers go. A sixth of the smoke, no specks. While he winds up the next blow the ink lies under the new red, or it would hide the warning.
+
+**Votes.** First (set p36, eleven pairs): 11, 22, 0. It was one solid patch of an even black: "a flat cut-out", "a decal", "a dead shape". The same blow as a split stroke that follows the hand (set p37, four pairs, seeds from 461): **12, 0, 0.** Worst loss: none.
+
+**What it teaches:** a large black shape needs the grain of a brush, a dry tail and a way it went. The bright lines of the old sweep showed the way and stay.
+
+**Cost:** one draw call while the ink lies there, the program is shared with the other strokes: 151 as before.
+
+### 54 · what burns at rest is old bronze (effect) · fox kept, gate not
+
+Fourth of the fifth critique: red is strongest when nobody strikes. Tried on both: bronze (`REST_COLOR`) while nothing comes, vermilion from the warning to the blow.
+
+| | Votes |
+| --- | --- |
+| gate (set p37, four pairs) | 4, 8, 0: "the red mouth shows where they come from"; taken out, patch `artifacts/votes/r54-gate-bronze.patch` |
+| fox, lash and pounce (set p37, four pairs) | 6, 0, 6: all six at the lash, where she rests within the sheet; at the pounce nothing differs |
+| fox, lash and the rest after it (set p38, five new pairs, seeds from 481, new group `rests`) | **14, 0, 1** |
+
+She burns red from the first moment of a warning until 15 % of the blow are over, and all through her maze. The fox of the open world stays as she was.
+
+**Cost:** none.
+
+### 55 · shade: black, with a mask of bone (model and effect)
+
+Third of the fifth critique: a shade looked like any husk with lilac seams. Now whatever it copies is black through and through but for what is bone on it, which is as pale as a mask; below the knees it is torn into tongues and smoke stays there instead of legs (`SHADE` in `actors/hides.ts`, `TRAIN` in `vfx/traits.ts`). Its bar and the edge where it dissolves are bone instead of lilac, and it sheds no cinders.
+
+Mended by looking before the vote: the threads of light that the ink of the rival has looked like scratches on black, a quarter of them is left.
+
+**Votes** (set p38, six pairs, three kinds of body, seeds from 481): **18, 0, 0.** "A decided ink-black figure with bone touches", "one clear shape, the other a busy mottle of orange, green and lilac". Worst loss: none. Two judges add that on a brown floor in autumn the black giant lies darker on the ground than the old one.
+
+**Cost:** none on the card's side: a wave of twenty at high quality 149 calls (P95 156), 1,264,501 triangles, 151 programs, as after round 50 (`artifacts/cost55/`).
 
 ## Check against the first state after round 49
 
