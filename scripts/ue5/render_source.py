@@ -782,6 +782,12 @@ SAVAGE = {
          'const DAY = { from: 1.6, full: 2.2 };\n',
          ''),
         ('import type { AttackId, BiomeId, EnemyAnim,', 'import type { AttackId, EnemyAnim,'),
+        ("import { Surfacing } from './surfacing';\n", ''),
+        ('  /** Only water ghosts come up from below. */\n  private readonly surfacing: Surfacing | null;\n', ''),
+        ("    this.surfacing = flags.savage && kind === 'mada' ? new Surfacing(this.model) : null;\n", ''),
+        ('    this.surfacing?.reset();\n', ''),
+        ('        this.surfacing?.before();\n', ''),
+        ('        this.surfacing?.after(enemy, progress, this.deferred);\n', ''),
         ('  /** How far it is lit by what it is about to do. */\n'
          '  private kindled = 0;\n',
          ''),
@@ -798,7 +804,8 @@ SAVAGE = {
          '      // A dark body on pale stone is the clearest there is: there the pale one lost every vote, and on brown floors it won nearly all.\n'
          '      const { biome, palette } = this.ctx.env;\n'
          '      const light = palette.keyIntensity * FLOOR[biome];\n'
-         '      const gloom = 1 - MathUtils.smoothstep(light, GLOOM.full, GLOOM.none);\n'
+         '      // What comes up from below has the red of its own circle behind it, not the stone.\n'
+         '      const gloom = this.surfacing ? 1 : 1 - MathUtils.smoothstep(light, GLOOM.full, GLOOM.none);\n'
          '      kindle(this.body.mesh.material, this.kindled * character.kindles * gloom, this.tall, MathUtils.smoothstep(light, DAY.from, DAY.full));\n'
          '    }\n',
          ''),
