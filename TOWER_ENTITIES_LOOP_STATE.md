@@ -108,9 +108,8 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 ## Where the work stands (2 January 2027, stopped by the usage limit)
 
 - **Rounds 33 to 36 are done and committed, nothing is pushed.** Next: the pull request of rounds 27 to 36. Its text lies in `artifacts/pr36.md`; `CHECKS` in it is still to be filled in.
-- **Checked on the sources of round 36:** types, 5,232 tests (245 skipped), `pnpm assets:check`, the 123 checks of the desktop record, `world-wardrobe.mjs --part=look` with all three callings. **Still running or not read:** `world-arena.mjs` (`artifacts/log/world-arena.txt`) and `verify:web` (`artifacts/log/c36-web.txt`).
+- **Checked on the sources of round 36:** types, 5,232 tests (245 skipped), `pnpm assets:check`, the 123 checks of the desktop record, `world-wardrobe.mjs --part=look` with all three callings. `world-arena.mjs` passes too. **`verify:web` failed in two of its checks**, `language` and `fight`, both by running out of 30 s while the processor was at 100 % (films, critic and arena ran beside it). That load is the cause is a guess: run it again with nothing beside it before the release, and do not release while it fails.
 - **Round 37, bamboo of the warden in ink,** is drawn and not voted on, so it is not in the sources: `artifacts/votes/r37-bamboo.patch`, built in `artifacts/web34`, six pairs being filmed into `artifacts/votes/r37/{new,prev}`. Mix them with pairs against the first state, then three judges (next set is p18).
-- A Postgres of this loop runs on port 5587 (data in the scratch folder, `pgdata`); stop it when the arena has been checked.
 
 ## Queue
 
