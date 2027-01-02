@@ -31,6 +31,7 @@ import { shapeOf } from './actors/enemyView';
 import { FigureMotion, kitOf, type Kit } from './actors/figureMotion';
 import { Sway } from './actors/sway';
 import { GATE_RIMS } from './actors/gate';
+import { limelit } from './actors/limelight';
 import { manners, tower, type State } from './actors/manners';
 import { Motion } from './actors/motion';
 import { gauzeOf, HAT, ScarfOutfit, veil, type Gauze } from './actors/outfit';
@@ -169,13 +170,13 @@ export class WorldCast {
     if (!held) {
       const parts = this.assets.parts(figure, part) as Part[];
       const { geometry, starts: _, ...look } = weld(parts, RONIN_RIMS, (parts[0] as unknown as SkinnedMesh).skeleton);
-      held = { geometry, look, material: weldedMaterial(this.env, look), lit: new Map() };
+      held = { geometry, look, material: limelit(weldedMaterial(this.env, look)), lit: new Map() };
       this.held.set(name, held);
     }
     if (!jade) return held;
     let material = held.lit.get(jade);
     if (!material) {
-      const lit = weldedMaterial(this.env, held.look);
+      const lit = limelit(weldedMaterial(this.env, held.look));
       put(dress(lit, true), undefined, jade);
       held.lit.set(jade, (material = lit));
     }
@@ -428,7 +429,7 @@ export class WorldActor {
     const model = (this.model = cast.modelOf(a)),
       figure = isFigure(model) ? model : undefined;
     const { shape, clips } = cast.pattern(model);
-    this.body = new Body(cast, shape);
+    this.body = new Body(cast, shape, figure && limelit);
     this.body.model.rotation.y = a.face;
     this.hp = a.hp;
     this.ownPace = !!figure && callingIn(figure) !== 'sword' && cast.ownClips;

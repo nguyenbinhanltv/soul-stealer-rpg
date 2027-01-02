@@ -13,6 +13,7 @@ import { Bearing, ROUND } from './bearing';
 import { Body, type Shape } from './body';
 import { drawnAge, DrawnClock } from './clock';
 import { kitOf } from './figureMotion';
+import { limelit } from './limelight';
 import { tower } from './manners';
 import { bankOf, Lift } from './mounted';
 import { gauzeOf, HAT, outfitOf, scarfOf, veil } from './outfit';
@@ -88,7 +89,7 @@ function gazeOf({ enemies, lockId, player }: Readonly<SimState>, x: number, z: n
 /** `shape` is the body he shares with his reflection; it goes when he does. */
 export function createPlayer(ctx: RenderContext, shape: Shape, figure: Figure): SceneSystem {
   const { anchors, assets, scene } = ctx;
-  const body = new Body(ctx, shape);
+  const body = new Body(ctx, shape, limelit);
   const { model } = body;
   const motion = new RoninMotion(body, assets.clips(figure));
   const sockets = SOCKETS.map(([anchor, bone]) => ({ to: anchors[anchor], bone: body.part(bone) }));

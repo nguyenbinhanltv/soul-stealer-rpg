@@ -441,7 +441,7 @@ export function createScars(kit: Kit): SceneSystem {
   const whipped = ({ x, z, facing, length }: Event<'lash'>) => {
     const size = length * 0.42;
     const middle = length - size;
-    leave({ kind: 'cut', x: x + Math.sin(facing) * middle, z: z + Math.cos(facing) * middle, yaw: facing, size, angle: (Math.random() - 0.5) * 0.06, wide: 0.075, drawn: 0.05, tint: COLORS.hostile, glow: 0.8 });
+    leave({ kind: 'cut', x: x + Math.sin(facing) * middle, z: z + Math.cos(facing) * middle, yaw: facing, size, angle: (Math.random() - 0.5) * 0.06, wide: 0.075, drawn: 0.05, tint: COLORS.hostile, glow: SPENT });
   };
 
   return {

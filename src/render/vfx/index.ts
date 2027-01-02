@@ -52,6 +52,7 @@ import { createLanterns } from './lanterns';
 import { createFangs } from './fangs';
 import { createHandprints } from './handprints';
 import { createRakes } from './rakes';
+import { createReaps } from './reaps';
 import { createScars } from './scars';
 import { createSlabs } from './slabs';
 import { createSevered } from './severed';
@@ -139,7 +140,7 @@ export function createVfxSystems(ctx: RenderContext) {
     createBeacon(kit),
     createSouls(kit),
     createBolts(kit),
-    ...(flags.savage ? [createSpits(kit), createPounces(kit), createSlabs(kit), createRakes(kit), createLanterns(kit), createHandprints(kit), createFangs(kit), createMaples(kit), createJaws(kit), createCrafts(kit)] : []),
+    ...(flags.savage ? [createSpits(kit), createPounces(kit), createSlabs(kit), createRakes(kit), createReaps(kit), createLanterns(kit), createHandprints(kit), createFangs(kit), createMaples(kit), createJaws(kit), createCrafts(kit)] : []),
     createDipper(kit),
     createParry(kit),
     createFlourishes(kit),
