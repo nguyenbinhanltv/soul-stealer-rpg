@@ -564,6 +564,24 @@ Một agent mới nữa, tự chụp 32 ảnh (bộ 5501 đủ; bộ 6203 chỉ 
 4. Đất Thế Giới Mở cần mảng mực lớn: đông và hạ thiếu đen, thu thiếu sáng. → vòng 29.
 5. Lỗi thấy rõ: ô đèn vàng còn lại khi cột đèn mờ đi; sen mọc trên đá lát; dải bọt ngang dòng suối; băng hình lục giác; cây mờ vẫn còn cả tán cành trắng. → đèn, sen và cành: vòng 31.
 
+### So với bản đầu tiên, sau vòng 31
+
+Bộ chỗ chụp số 55 (15 cặp, chưa dùng khi làm), ba giám khảo mới, bản đã gộp `main` mới nhất. **45–0–0** cho bản nay, mọi loại cảnh ở cả ba chế độ. Sau vòng 26 là 35–6–4, sau vòng 21 là 33–28–11.
+
+| Cảnh | Phiếu | Sáng | Tương phản | Mép |
+|---|---|---|---|---|
+| Lôi Đài | 9 : 0 : 0 | −27 % | −26 % | −13 % |
+| Thế Giới Mở, xuân | 6 : 0 : 0 | +2 % | +22 % | +17 % |
+| Thế Giới Mở, hạ | 6 : 0 : 0 | +46 % | +38 % | +16 % |
+| Thế Giới Mở, thu | 6 : 0 : 0 | +54 % | +125 % | +34 % |
+| Thế Giới Mở, hồ đông | 6 : 0 : 0 | +15 % | +28 % | +7 % |
+| Tháp, xuân | 3 : 0 : 0 | −12 % | +23 % | +6 % |
+| Tháp, hạ | 3 : 0 : 0 | −17 % | +36 % | +7 % |
+| Tháp, thu | 3 : 0 : 0 | −10 % | +15 % | +13 % |
+| Tháp, đông | 3 : 0 : 0 | −25 % | +22 % | −20 % |
+
+Số đã duyệt trong `map-look.json` ghi lại trên bản này.
+
 ### So với bản đầu tiên, sau vòng 26
 
 Bộ chỗ chụp số 39 (15 cặp, chưa dùng khi làm), ba giám khảo mới. **35–6–4** cho bản nay. Sau vòng 21 là 33–28–11 trên bộ khác.
