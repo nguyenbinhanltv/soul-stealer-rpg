@@ -1,6 +1,6 @@
 /** Pictures for blind votes over the foes of the Tower: whole frames from the game's own camera, without HUD, eight moments of one blow on a sheet with their times.
  * Two builds run with the same list give pairs that differ in nothing but what was changed, and nothing on a sheet says which build it shows.
- *   node scripts/verify/tower-votes.mjs --group common|elites|crafts|lords --web <build> --out <folder> [--only husk,wave] [--seeds 2] [--quality high] [--try=-flag]
+ *   node scripts/verify/tower-votes.mjs --group common|fights|elites|crafts|lords --web <build> --out <folder> [--only husk,wave] [--seeds 2] [--quality high] [--try=-flag]
  * With --seeds 2 the same scenes come with other seeds and seasons, for a judge's second look. Files are called <scene>.<seed>.png.
  * How a vote is run stands in TOWER_ENTITIES_LOOP_STATE.md. */
 import assert from 'node:assert/strict';
@@ -27,6 +27,19 @@ const GROUPS = {
     { scene: 'gate', blow: 'exhale' },
     { scene: 'fight', floor: 4 },
     { scene: 'fight', floor: 13 },
+  ],
+  fights: [
+    { scene: 'low', floor: 2 },
+    { scene: 'low', floor: 3 },
+    { scene: 'low', floor: 4 },
+    { scene: 'middle', floor: 11 },
+    { scene: 'middle', floor: 12 },
+    { scene: 'middle', floor: 13 },
+    { scene: 'high', floor: 21 },
+    { scene: 'high', floor: 22 },
+    { scene: 'high', floor: 23 },
+    { scene: 'husk', blow: 'claw' },
+    { scene: 'wisp', blow: 'bolt' },
   ],
   elites: [
     { scene: 'aegis', kind: 'husk', trait: 'aegis' },
@@ -185,7 +198,7 @@ function films() {
       throw Error('It never struck');
     },
 
-    /** As it is played: the sword strikes on its own, and eight moments a third of a second apart are kept. */
+    /** As it is played: the sword strikes on its own, and of four blows of theirs two moments each are kept. */
     async fight(o) {
       salt = o.seed;
       t.seed(salt);
@@ -194,16 +207,18 @@ function films() {
       await t.turn(o.season);
       sim.debug.gotoWave(o.floor);
       sim.debug.setInvulnerable(true);
-      const tiles = [];
-      for (let tick = 1, next = o.after ?? 420; tiles.length < 8 && tick < 2400; tick++) {
+      const tiles = [], due = [];
+      let first = 0;
+      for (let tick = 1; tiles.length < 8 && tick < 3600; tick++) {
         t.seed(salt + sim.state.tick * 7919);
         // The last five hold out, for a quiet floor says nothing.
-        if (sim.state.enemies.length <= 5) for (const e of sim.state.enemies) e.hp = Math.max(e.hp, e.maxHp * 0.4);
+        const { enemies } = sim.state;
+        if (enemies.length <= 5) for (const e of enemies) e.hp = Math.max(e.hp, e.maxHp * 0.4);
         sim.state.player.autoSlash = true;
-        app.frame(1 / 60, next - tick < 6);
-        if (tick < next) continue;
-        if (sim.state.enemies.length < 3) next += 30;
-        else { next += 22; tiles.push(shot(time(tiles.length * 22))); }
+        app.frame(1 / 60, due.some((at) => at >= tick && at - tick < 6));
+        // Each time somebody strikes: the blow, and what is left of it. Not of the same crowd again and again.
+        if (tick > 240 && enemies.length > 2 && !due.some((at) => at > tick - 14) && enemies.some((e) => e.anim === 'attack' && e.animTime < 0.02)) due.push(tick + 6, tick + 22);
+        if (due.includes(tick)) tiles.push(shot(time(tick - (first ||= tick))));
       }
       if (tiles.length < 8) throw Error('The floor was empty before there were eight moments');
       return tiles;

@@ -54,6 +54,8 @@ export interface Stone {
 }
 /** What fingers have combed wears away sooner. */
 const RAKE = { lasts: 5, wears: 2.5 };
+/** How little the marks of common foes glow: red means danger, and there is none where they have struck already. */
+const SPENT = 0.18;
 /** Seconds until all are gone when the season changes or the pond rises. */
 const GONE = 0.9;
 /** The stone ends a little within the outer edge of its last blocks, which are not quite round. */
@@ -345,7 +347,7 @@ export function createScars(kit: Kit): SceneSystem {
     for (const side of [1, -1]) {
       const back = foe.facing + Math.PI + side * 0.3;
       const [px, pz] = [Math.cos(foe.facing) * side * 0.42, -Math.sin(foe.facing) * side * 0.42];
-      leave({ kind: 'rake', x: x + px + Math.sin(foe.facing) * 0.15, z: z + pz + Math.cos(foe.facing) * 0.15, yaw: back, size: 0.62, wide: 0.036, delay: 0.1, drawn: 0.22, tint: COLORS.hostile, glow: 0.55 });
+      leave({ kind: 'rake', x: x + px + Math.sin(foe.facing) * 0.15, z: z + pz + Math.cos(foe.facing) * 0.15, yaw: back, size: 0.62, wide: 0.036, delay: 0.1, drawn: 0.22, tint: COLORS.hostile, glow: SPENT });
     }
   };
 
@@ -354,7 +356,7 @@ export function createScars(kit: Kit): SceneSystem {
     const strip = sim.telegraphs.find((t) => t.ownerId === foe.id && t.shape === 'line');
     if (!strip) return;
     const size = (strip.radius - strip.width / 2) / 2;
-    if (size > 0.4) leave({ kind: 'rake', x: foe.x + Math.sin(foe.facing) * size, z: foe.z + Math.cos(foe.facing) * size, yaw: foe.facing, size, wide: 0.034, drawn: (2 * size) / RUSH.speed, tint: COLORS.hostile, glow: 0.6 });
+    if (size > 0.4) leave({ kind: 'rake', x: foe.x + Math.sin(foe.facing) * size, z: foe.z + Math.cos(foe.facing) * size, yaw: foe.facing, size, wide: 0.034, drawn: (2 * size) / RUSH.speed, tint: COLORS.hostile, glow: SPENT });
   };
 
   /** What a claw takes out of the stone, on the side where the hand comes down. */
@@ -367,14 +369,14 @@ export function createScars(kit: Kit): SceneSystem {
     if (!foe || e.attack !== 'claw') return;
     const way = foe.facing + CLAW.turn;
     const away = (foe.height / CLAW.tall) * CLAW.away;
-    leave({ kind: 'rake', x: foe.x + Math.sin(way) * away, z: foe.z + Math.cos(way) * away, yaw: way + CLAW.slant, size: 0.9, wide: 0.042, delay: CLAW.lands, drawn: 0.07, tint: COLORS.hostile, glow: 0.7 });
+    leave({ kind: 'rake', x: foe.x + Math.sin(way) * away, z: foe.z + Math.cos(way) * away, yaw: way + CLAW.slant, size: 0.9, wide: 0.042, delay: CLAW.lands, drawn: 0.07, tint: COLORS.hostile, glow: SPENT });
   };
 
   /** Who comes down on claws tears the stone open where they are, and does not shatter it. Whether it did. */
   const pounced = ({ x, z, radius }: Event<'groundImpact'>, sim: Readonly<SimState>): boolean => {
     const foe = leaperAt({ x, z }, sim);
     if (foe?.kind === 'spider') {
-      legsOf(foe.facing, (angle) => leave({ kind: 'cut', x: x + Math.sin(angle) * radius * 0.8, z: z + Math.cos(angle) * radius * 0.8, yaw: angle, size: radius * 0.24, wide: 0.05, tint: COLORS.hostile, glow: 0.8 }));
+      legsOf(foe.facing, (angle) => leave({ kind: 'cut', x: x + Math.sin(angle) * radius * 0.8, z: z + Math.cos(angle) * radius * 0.8, yaw: angle, size: radius * 0.24, wide: 0.05, tint: COLORS.hostile, glow: SPENT }));
       return true;
     }
     if (foe?.kind !== 'fox') return false;
@@ -465,7 +467,7 @@ export function createScars(kit: Kit): SceneSystem {
           return flags.savage ? clawed(event, sim) : undefined;
         case 'projectileEnd':
           // Burning oil runs down from where the ball of a lantern bursts.
-          if (flags.savage && event.kind === 'wisp') leave({ kind: 'scorch', x: event.x, z: event.z, yaw: event.x * 3 + event.z, size: 0.62, wide: 0.03, delay: 0.06, tint: COLORS.hostile, glow: 0.9 });
+          if (flags.savage && event.kind === 'wisp') leave({ kind: 'scorch', x: event.x, z: event.z, yaw: event.x * 3 + event.z, size: 0.5, wide: 0.024, delay: 0.06, tint: COLORS.hostile, glow: SPENT });
           return;
         case 'grasp':
           return flags.savage ? dragged(event, sim) : undefined;

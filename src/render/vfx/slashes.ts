@@ -6,6 +6,7 @@ import type { CutForm, EnemyState, GameEvent, SimState } from '../../game/types'
 import { cuts } from '../bladed';
 import type { SceneSystem } from '../contracts';
 import type { Arc } from './arcs';
+import { calm } from './crowd';
 import { groundAt } from './ground';
 import { HAND } from './hands';
 import type { Kit } from './kit';
@@ -278,7 +279,7 @@ export function createSlashes(kit: Kit): SceneSystem {
   };
 
   /** From high on its right down to its left, as the hand goes, and just as far as it hits. */
-  const rake = (foe: EnemyState, reach: number) => {
+  const rake = (foe: EnemyState, reach: number, share: number) => {
     const arc = kit.arcs.add(clock.now, 0.11, 0.38);
     arc.born += 0.02;
     arc.hand = HAND.nails;
@@ -288,7 +289,7 @@ export function createSlashes(kit: Kit): SceneSystem {
     arc.to = 1;
     arc.roll = -0.5;
     arc.reach = reach;
-    arc.width = reach * 0.44;
+    arc.width = reach * 0.4;
     arc.thick = 0;
     arc.power = 1;
     arc.tint.copy(COLORS.hostile);
@@ -297,9 +298,9 @@ export function createSlashes(kit: Kit): SceneSystem {
     const [dx, dz] = [Math.sin(way), Math.cos(way)];
     const [x, z] = [foe.x + dx * reach * 0.72, foe.z + dz * reach * 0.72];
     const ground = groundAt(x, z, ctx.env.biome, ctx.env.uniforms.uWaterLevel.value > 0);
-    sparks.burst(RAKED, 7, x, 0.12, z, dz, 0.35, -dx, COLORS.hostile, 1, 0.07);
-    if (ground === 'water') sparks.burst(SPRAY, 9, x, 0.06, z, dz, 0.5, -dx, COLORS.slash, 1, 0.07);
-    else kit.shards.burst(GRIT, 5, x, 0.06, z, dz, 0.5, -dx, GROUND[ground], 1, 0.07);
+    sparks.burst(RAKED, 4 * share, x, 0.12, z, dz, 0.35, -dx, COLORS.hostile, 1, 0.07);
+    if (ground === 'water') sparks.burst(SPRAY, 9 * share, x, 0.06, z, dz, 0.5, -dx, COLORS.slash, 1, 0.07);
+    else kit.shards.burst(GRIT, 5 * share, x, 0.06, z, dz, 0.5, -dx, GROUND[ground], 1, 0.07);
   };
 
   /** The warden's blade is as long as a man, and what it drives before it goes as far as it hits: one stroke of a wide brush, and the stone that comes up behind it. */
@@ -356,7 +357,7 @@ export function createSlashes(kit: Kit): SceneSystem {
     const foe = sim.enemies.find((enemy) => enemy.id === e.enemyId);
     if (!foe) return;
     if (e.attack === 'claw' && flags.savage) {
-      rake(foe, sim.telegraphs.find((t) => t.ownerId === e.enemyId)?.radius ?? foe.radius + 1.4);
+      rake(foe, sim.telegraphs.find((t) => t.ownerId === e.enemyId)?.radius ?? foe.radius + 1.4, calm(sim));
     } else if (e.attack === 'claw') {
       for (let i = 0; i < 3; i++) {
         const arc = kit.arcs.add(clock.now, 0.09, 0.15);

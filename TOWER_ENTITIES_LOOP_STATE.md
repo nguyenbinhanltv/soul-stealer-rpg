@@ -106,11 +106,11 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 
 What players meet most and what lost, first.
 
-1. the crowded fight: strokes and marks of common foes pile up, and red stays on the ground after the blow
-2. brute: the crags muddy the ring and the floor
-3. aegis: nobody sees what was done to it from the camera of the game
-4. wisp and gate: the same
-5. the swordsman is lost in a crowd in both states
+1. brute: the crags muddy the ring and the floor
+2. aegis: nobody sees what was done to it from the camera of the game
+3. wisp and gate: the same
+4. the swordsman is lost in a crowd in both states
+5. black ink on the darkest floors: the claw of round 28 nearly vanishes there
 
 ## Notes for whoever goes on
 
@@ -570,3 +570,15 @@ The budget of 1,490,000 triangles is for the mean of a scene and holds. The mome
 **Cost** in turns on a PC with other work: twenty mixed foes P50 12.5 and 10.7 ms before, 12.1 and 10.3 ms now; 146 (152) and 149 (156) calls; 1,264,884 and 1,264,501 triangles; 180.5 and 180.7 MB. In a first pass the present build took 15 to 28 ms, while another program held the card.
 
 **Files.** `scripts/verify/tower-votes.mjs` (new), `tower-stage.mjs` (new, taken out of `tower-foes.mjs`).
+
+### 28 · common foes: the crowded fight (effect)
+
+**Weakness.** Lost 1–4 against the first state. Four nails with a burning rim on either side are eight orange lines, and four of them at once are a grille over the red of the warnings. Scratches, scorched spots and the furrows of hands glowed red for two seconds beside the swordsman, where nothing could hurt him any more. Soot, spray and torn paper of six foes together hid who struck.
+
+**What changed.** The claw is three strokes of black ink whose edge burns only while they tear: the sword is light, what foes write is ink. Marks of common foes on the ground hardly glow (`SPENT`), for red means danger. `crowd.ts` gives a blow all of its by-work while one or two foes are near the swordsman and a quarter of it from six on.
+
+**Tried and dropped.** Nails whose whole body glowed for the first moment: brown instead of black.
+
+**Votes** against round 27, eleven pairs, nine of them fights on floors 2 to 4, 11 to 13 and 21 to 23: **25 new, 2 old, 6 the same**; low 9–0, middle 9–0, high 4–2, husk 3–0, wisp the same to all. Kept. Worst loss: `high.5433`, a winter night, where black strokes sink into black stone.
+
+**Files.** `src/render/vfx/crowd.ts` (new), `hands.ts`, `slashes.ts`, `scars.ts`, `pounces.ts`, `spits.ts`; `scripts/verify/tower-votes.mjs` (group `fights`, whose moments are those of blows).

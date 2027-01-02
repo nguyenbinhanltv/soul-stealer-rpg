@@ -4,10 +4,12 @@
  */
 import type { EnemyState, GameEvent, SimState } from '../../game/types';
 import type { SceneSystem } from '../contracts';
+import { calm } from './crowd';
 import type { Shown } from './inks';
 import type { Kit } from './kit';
 import { rand } from './math';
 import { COLORS } from './shading';
+import { scaledCount } from './sparks';
 
 type Event<T extends GameEvent['type']> = Extract<GameEvent, { type: T }>;
 
@@ -63,21 +65,21 @@ export function createPounces(kit: Kit): SceneSystem {
   };
 
   /** All of its belly at once, and it is wet. */
-  const toad = ({ x, z, radius }: Event<'groundImpact'>) => {
-    const turn = rand(0, Math.PI * 2);
+  const toad = ({ x, z, radius }: Event<'groundImpact'>, sim: Readonly<SimState>) => {
+    const turn = rand(0, Math.PI * 2), share = calm(sim), sprays = scaledCount(SPRAYS, share);
     const blot = lay('blot', x, z, turn, 0, radius * 2.3, 1.1);
     blot.print.root = 0.5;
     blot.starts = 0.5;
     blot.wears = 0.3;
-    for (let i = 0; i < SPRAYS; i++) lay('spray', x, z, turn + ((i + rand(-0.25, 0.25)) / SPRAYS) * Math.PI * 2, radius * 0.62, radius * rand(0.7, 1.05), 0.9, 0.03);
+    for (let i = 0; i < sprays; i++) lay('spray', x, z, turn + ((i + rand(-0.25, 0.25)) / sprays) * Math.PI * 2, radius * 0.62, radius * rand(0.7, 1.05), 0.9, 0.03);
     const crown = walls.add('crown', clock.now, 0.45, x, 0, z);
     crown.from = radius * 0.5;
     crown.to = radius * 1.15;
     crown.height = 0.65;
     crown.lean = 0.8;
     crown.tint.copy(COLORS.slash);
-    crown.power = 0.6;
-    crown.cover = 0.4;
+    crown.power = 0.6 * share;
+    crown.cover = 0.4 * share;
   };
 
   /** Eight sharp legs, two and two. */
@@ -90,7 +92,7 @@ export function createPounces(kit: Kit): SceneSystem {
       if (event.type !== 'groundImpact' || !event.hostile) return;
       const foe = leaperAt(event, sim);
       if (foe?.kind === 'fox') fox(event, foe);
-      else if (foe?.kind === 'toad') toad(event);
+      else if (foe?.kind === 'toad') toad(event, sim);
       else if (foe?.kind === 'spider') spider(event, foe);
     },
     update() {},

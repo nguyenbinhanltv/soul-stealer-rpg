@@ -2,6 +2,7 @@
 import { flags } from '../../flags';
 import type { GameEvent, SimState } from '../../game/types';
 import type { SceneSystem } from '../contracts';
+import { calm } from './crowd';
 import { groundAt } from './ground';
 import type { Kit } from './kit';
 import { rand } from './math';
@@ -48,8 +49,9 @@ export function createSpits(kit: Kit): SceneSystem {
       const off = Math.hypot(x - foe.x, z - foe.z);
       if (foe.attack === 'bolt' && off < near) [dx, dz, near] = [Math.sin(foe.facing), Math.cos(foe.facing), off];
     }
-    sparks.burst(TONGUE, 12, x, y, z, dx, 0, dz, COLORS.hostile);
-    sparks.burst(SOOT, 9, x, y, z, dx, 0.1, dz, INK);
+    const share = calm(sim);
+    sparks.burst(TONGUE, 12 * share, x, y, z, dx, 0, dz, COLORS.hostile);
+    sparks.burst(SOOT, 9 * share, x, y, z, dx, 0.1, dz, INK);
     const halo = glints.add('halo', clock.now, 0.24, x, y, z, 1);
     halo.tint.copy(COLORS.hostile);
     halo.power = 1.2;
@@ -59,14 +61,15 @@ export function createSpits(kit: Kit): SceneSystem {
 
   /** Oil and paper: it bursts into ink and fire, and over the pond into steam. */
   const burst = ({ x, y, z }: Extract<GameEvent, { type: 'projectileEnd' }>, sim: Readonly<SimState>) => {
-    sparks.burst(SPLASH, 12, x, y, z, 0, 0, 0, INK);
-    sparks.burst(SOOT, 3, x, y * 0.7, z, 0, 1, 0, INK);
+    const share = calm(sim);
+    sparks.burst(SPLASH, 12 * share, x, y, z, 0, 0, 0, INK);
+    sparks.burst(SOOT, 3 * share, x, y * 0.7, z, 0, 1, 0, INK);
     const ring = marks.add('ring', clock.now, 0.34, x, z, 1.15);
     ring.from = 0.25;
     ring.line = 0.1;
     ring.tint.copy(COLORS.hostile);
-    ring.power = 0.9;
-    ring.cover = 0.3;
+    ring.power = 0.9 * share;
+    ring.cover = 0.3 * share;
     if (groundAt(x, z, sim.biome) === 'water') sparks.burst(STEAM, 5, x, 0.15, z, 0, 0.6, 0, COLORS.slash);
     ctx.env.flash(x, y, z, COLORS.hostile, 0.9, 0.25, 4);
   };
