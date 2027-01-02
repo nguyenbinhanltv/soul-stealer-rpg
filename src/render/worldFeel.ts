@@ -94,8 +94,9 @@ export class WorldFeel {
     });
   }
 
-  /** For somebody who is drawn now, at this place: what `late` in worldActor.ts asks for. */
-  follow(a: Pose, at: Point, me: string, frame: Frame, tick: number, all: readonly Pose[]) {
+  /** For somebody who is drawn now, at this place: what `late` in worldActor.ts asks for. `ahead`: his page runs ahead as long as he is
+   * not shown as the region has him. */
+  follow(a: Pose, at: Point, me: string, frame: Frame, tick: number, all: readonly Pose[], ahead = a.id === me && !all.includes(a)) {
     return (progress: number, seconds: number, begins: boolean) => {
       const move = a.hp > 0 ? feltIn(a) : undefined;
       let use = this.uses.get(a.id),
@@ -109,7 +110,7 @@ export class WorldFeel {
       // In a match the region says when it lands. What his own page takes him to do by itself strikes nobody there.
       const announced = a.warn > 0 && a.until > a.warn;
       if (frame.duel && !announced && use?.strikes === undefined) return 0;
-      if (!use) this.uses.set(a.id, (use = this.begin(a, at, move, me, tick, all)));
+      if (!use) this.uses.set(a.id, (use = this.begin(a, at, move, me, tick, ahead)));
       if (announced && (use.strikes === undefined || tick < use.strikes)) use.strikes = a.warn;
       const { blow, cut, strikes, told, over } = use,
         { feel, marks, startup, total } = move,
@@ -145,13 +146,11 @@ export class WorldFeel {
   }
 
   /** He is seen in this move for the first time. */
-  private begin(a: Pose, at: Point, move: Use['blow']['move'], me: string, tick: number, all: readonly Pose[]): Use {
+  private begin(a: Pose, at: Point, move: Use['blow']['move'], me: string, tick: number, ahead: boolean): Use {
     const now = performance.now() / 1000,
       own = a.id === me,
       cut = blowOf(a.anim),
       name = cut || a.anim,
-      // His page runs ahead as long as he is not shown as the region has him.
-      ahead = own && !all.includes(a),
       use: Use = { blow: new Blow(move), cut };
     // The word on this one can only have come if it has landed by now.
     if (cut && !ahead && a.until - tick <= move.total - move.startup) {

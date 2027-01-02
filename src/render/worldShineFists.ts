@@ -87,13 +87,24 @@ export class ShineFists extends Glow {
   /** Somebody has been struck by one of them. */
   punched(p: Point, { amount = 1, form }: Effect, face: number, whole: boolean, first: boolean, now: number) {
     const last = amount === 3,
-      size = (last ? 0.82 : amount === 2 ? 0.6 : 0.54) * (whole ? 1 : 0.75),
-      behind = offset(p, face, 0.35);
-    this.flower(now, p, CHEST, size, face, last ? 14 : 9 + amount, { power: last ? 1.75 : 1.5, ahead: form === 'narrow' ? 0.85 : 0.55 });
+      even = !!this.known.match && !last,
+      size = (last ? 1.16 : even ? 0.68 : amount === 2 ? 0.7 : 0.56) * (whole ? 1 : 0.75),
+      behind = offset(p, face, 0.35),
+      ahead = form === 'narrow' ? 0.85 : 0.55;
+    // Ink goes out behind whoever is struck, the way of the fist, and the more of it the heavier the blow. It is what stays of it.
+    if (whole) {
+      const ink = this.kit.stamps.add('spray', now, frames(last ? 27 : even ? 20 : 17), p.x + Math.sin(face) * 0.3, CHEST - 0.1, p.z + Math.cos(face) * 0.3, last ? 2.9 : even ? 2.1 : amount === 2 ? 1.7 : 1.35);
+      ink.print.way.set(Math.sin(face), 0.08, Math.cos(face));
+      ink.print.tint.copy(IVORY);
+      ink.print.root = 0.2;
+      // The stone of the Arena is as dark as ink, so there it is its seams that are seen.
+      Object.assign(ink, { faces: false, cover: last || even ? 1 : 0.85, starts: 0.6, grows: 0.05, seams: even ? 0.9 : last ? 0.5 : 0.2 });
+    }
+    this.flower(now, p, CHEST, size, face, last ? 16 : even ? 13 : 9 + amount, { power: last ? 1.8 : 1.5, ahead, life: even ? 9 : 15 });
     if (!whole) return;
     if (first) {
       this.white(now, p, CHEST, last ? 0.5 : 0.35);
-      this.lights(offset(p, face + Math.PI, 0.5), 1.2, this.bronze, last ? 2.6 : 0.9, frames(6), last ? 4.4 : 3.2);
+      this.lights(offset(p, face + Math.PI, 0.5), 1.2, this.bronze, last ? 2.6 : even ? 1.7 : 0.9, frames(6), last ? 4.4 : even ? 3.8 : 3.2);
     }
     if (!this.kit.plain) this.kit.sparks.burst(embers, this.few(last ? 16 : 8), behind.x, CHEST, behind.z, Math.sin(face), 0.25, Math.cos(face), IVORY, 1, frames(2));
     if (!last || form || !first) return;
@@ -228,10 +239,12 @@ export class ShineFists extends Glow {
       this.white(now, front, CHEST, 0.42, 1.9);
       this.flower(now, offset(e, face, 0.5), CHEST, 0.62, face, 12, { ahead: 0 });
       this.lights(front, 1.1, this.bronze, 1.9, frames(6), 3.4);
+      this.drinks(e, face, 0, now);
     } else if (stage >= s.first && stage <= s.third) {
       const k = stage - s.first + 1;
       this.took = now;
-      this.white(now, front, CHEST, 0.45, 2);
+      this.drinks(e, face, k, now);
+      this.white(now, front, CHEST, 0.36, 2);
       this.flower(now, front, CHEST, 0.62 + 0.08 * k, face, 10 + k, { ahead: 0, power: 1.4 });
       this.lights(front, 1.1, THUNDER, 0.4 + 0.4 * k, frames(14), 3.6);
       // It runs along his arms into him, along the one and then the other.
@@ -241,6 +254,10 @@ export class ShineFists extends Glow {
       }
       if (!this.kit.plain) this.kit.sparks.burst(embers, this.few(8), front.x, CHEST, front.z, -Math.sin(face), 0.5, -Math.cos(face), IVORY, 0.9, frames(1));
     }
+  }
+  /** Everything around him runs into the bell: one turn of a broad brush round his feet that closes on him, wider with every blow he has taken. */
+  private drinks(e: Point, face: number, k: number, now: number) {
+    Object.assign(this.print('swirl', now, frames(30 + 5 * k), e, 0.05, 2.7 + 0.45 * k, face + 2.1 * k, k ? THUNDER : IVORY, { flat: true }), { starts: 1.6, grows: 0.32, cover: 0.9, seams: 0.35 + 0.4 * k, cools: 3.5, wears: 0.35, near: 0.85 });
   }
   /** For this frame. It is bright while it closes and when it is struck, and hardly there otherwise, so that whoever comes can be seen through it. */
   bell({ at, face, notches, stood, here, goes }: Stands, now: number) {
@@ -269,7 +286,10 @@ export class ShineFists extends Glow {
       tint = charged ? THUNDER : IVORY,
       palms = offset(e, face, 0.95),
       bright = 0.4 + 0.6 * this.light.flash;
-    this.white(now, palms, CHEST, 0.55 + 0.1 * notches, 2.4);
+    this.white(now, palms, CHEST, 0.42 + 0.06 * notches, 2.4);
+    // What it was worth is written on the ground, in one splash of a broad brush or in two that lie across each other, and stays when the light has gone.
+    for (const aside of half > 0.8 ? [-0.42, 0.42] : [0])
+      Object.assign(this.print('spray', now, frames(46 + 4 * notches), offset(e, face, 0.35), 0.05, reach * 1.35, face + aside, tint, { flat: true, root: 0.05, hand: aside > 0 ? -1 : 1 }), { starts: 0.4, grows: 0.1, cover: 0.92, seams: 0.8 + 0.4 * notches, cools: 5, wears: 0.45, near: 0.9 });
     this.flower(now, palms, CHEST, 0.9 + 0.12 * notches, face, 13 + notches, { power: 1.8, ahead: 0.85, tint: charged ? THUNDER : this.bronze });
     // Its heart is still hot.
     if (charged) this.flower(now, palms, CHEST, 0.6, face, 11, { power: 1.5, ahead: 0.6 });
@@ -368,10 +388,14 @@ export class ShineFists extends Glow {
       bright = 0.4 + 0.6 * this.light.flash,
       palms = offset(e, face, 1.05);
     // Not so large that it hides those on whoever he strikes: they open a moment later.
-    this.white(now, palms, CHEST, 0.5, 2.4);
-    this.flower(now, palms, CHEST, 0.95, face, 14, { power: 1.8, ahead: 0.7, tint: THUNDER });
-    this.rolls(now, frames(30), e, face, half, [0.9, reach], 2.1, THUNDER, 2.1);
-    if (!plain) this.rolls(now + frames(4), frames(28), e, face, half * 0.82, [0.6, reach * 0.8], 1.35, PALE, 0.9);
+    this.white(now, palms, CHEST, 0.42, 2.4);
+    this.flower(now, palms, CHEST, 0.8, face, 14, { power: 1.6, ahead: 0.7, tint: THUNDER });
+    this.rolls(now, frames(30), e, face, half, [0.9, reach], 2.1, THUNDER, 1.7);
+    // The mountain itself: peaks of ink that stand up and are driven on, and what they were driven over.
+    const peaks = Object.assign(this.print('crown', now, frames(30), offset(e, face, 1.1), 0.02, 3.4, 0, THUNDER), { faces: true, stands: 0.6, starts: 0.45, grows: 0.08, cover: 0.9, seams: 1.3, cools: 4, wears: 0.3, near: 0.6, drag: 5 });
+    peaks.drift.set(Math.sin(face), 0, Math.cos(face)).multiplyScalar(5 * (reach - 1.3));
+    for (const aside of [-0.45, 0.45])
+      Object.assign(this.print('spray', now, frames(56), offset(e, face, 0.35), 0.05, reach * 1.35, face + aside, THUNDER, { flat: true, root: 0.05, hand: aside > 0 ? -1 : 1 }), { starts: 0.4, grows: 0.1, cover: 0.92, seams: 1.6, cools: 4, wears: 0.5, near: 0.9 });
     const many = plain ? 5 : 7;
     for (let i = 0; i < many; i++) {
       const a = face + half * 0.92 * ((2 * i) / (many - 1) - 1),
@@ -379,7 +403,7 @@ export class ShineFists extends Glow {
       this.streak('dart', now + frames(i % 3), frames(13), offset(e, a, 0.8), y, offset(e, a, reach * (i % 2 ? 0.9 : 1.02)), y, 0.13, i % 2 ? PALE : THUNDER, 2.1 * bright, 0.3).pull = 0.4;
     }
     this.hoop(now + frames(1), frames(13), offset(e, face, 1.7), CHEST, face, 0.95, 1.4 * bright, THUNDER);
-    this.lights(offset(e, face, reach * 0.55), 1.2, THUNDER, 4.4, frames(22), 6.5);
+    this.lights(offset(e, face, reach * 0.55), 1.2, THUNDER, 2.6, frames(14), 5);
   }
   /** Toàn Phong: wind in four bands goes round him on two heights, and lightning goes round in it. */
   private chain_whirl(e: Effect, face: number, now: number) {
@@ -425,7 +449,7 @@ export class ShineFists extends Glow {
       this.flower(now + frames(Math.min(3, nth)), offset(p, ahead, 0.6), CHEST, 1.05 * size, ahead, 13, { power: 1.7, ahead: 0.9, tint: THUNDER });
       if (whole) this.hoop(now + frames(nth), frames(10), offset(p, ahead, 0.35), CHEST, ahead, 0.45, 1.1, PALE);
     } else if (skill === 'chain_push') {
-      this.flower(now + frames(1), p, CHEST, 0.9 * size, away, 12, { power: 1.6, ahead: 0.75, tint: THUNDER });
+      this.flower(now + frames(1), p, CHEST, 0.72 * size, away, 12, { power: 1.6, ahead: 0.75, tint: THUNDER });
       // The ground keeps the way he has been driven.
       if (whole) this.furrow(now + frames(2), 0.9, offset(p, away, -0.1), offset(p, away, chain.push.metres + 0.2), 0.16, THUNDER, 0.3, 1.1 * (0.4 + 0.6 * this.light.flash));
     } else this.flower(now + frames(nth % 3), p, CHEST, 0.9 * size, away + 1.2, 12, { power: 1.6, ahead: 0.7, tint: THUNDER });
