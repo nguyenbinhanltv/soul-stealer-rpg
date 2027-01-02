@@ -528,6 +528,8 @@ export class WorldDepths extends Layers {
     if (skill === 'wheel' && stage === swords.wheel.flies) {
       // What went round flies off straight ahead, wherever each thread is just then.
       const many = this.kit.plain ? 5 : 10;
+      // The ring of ink breaks open with them: one turn of a broad brush that grows from the rim of the wheel to where the last of them ends.
+      Object.assign(this.print('swirl', now, frames(44), e, 0.05, wheel.out * 1.7, this.eye(e), soul, { flat: true }), { starts: 0.75, grows: 0.2, cover: 0.95, seams: 0.45, cools: 4, wears: 0.35, near: 0.9 });
       for (let i = 0; i < many; i++) {
         const a = (i / many) * TAU + 0.3,
           foot = offset(e, a - 0.5, WHEEL.reach * 0.7),
@@ -539,7 +541,6 @@ export class WorldDepths extends Layers {
         this.furrow(now + frames(3), 1.8, offset(e, a - 0.5, WHEEL.reach * 0.85), end, 0.11, INK, 0.65);
       }
       this.around(e, WHEEL.reach * 0.6, 10, clouds, 3, frames(5));
-      this.burn(e, 0, LOOKS.sword, { at: now, size: 1.3, holds: 1, long: 0 });
       return;
     }
     if (skill !== 'myriad' || stage !== swords.myriad.falls) return;

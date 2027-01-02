@@ -752,6 +752,9 @@ SAVAGE = {
         ('    hides(shader, material);\n', ''),
     ],
     'actors/enemyView': [
+        ('/** With the flag `shine`, how much is left of the white on the body itself: as little as in the open world. What was struck, and by what, is to be seen. */\n'
+         'const PALES = 1 / 6;\n', ''),
+        ('(flags.shine ? PALES : 1) * this.character.flash', 'this.character.flash'),
         ("import { dressed, kindle } from './hides';\n"
          "import { flags } from '../../flags';\n",
          "import { dressed } from './hides';\n"),

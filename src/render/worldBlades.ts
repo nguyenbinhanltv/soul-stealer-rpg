@@ -39,13 +39,16 @@ function blade(slot: number): BladeState {
 /** What takes a blade from his side: it is thrown, or rides on Kiếm Luân. */
 type Away = 'flight' | 'wheel';
 
+/** Nobody takes aim here as in the Tower: a blade is on its way at once, and by then it has to be where its stroke is drawn. */
+const LEAVES = 0.07;
+
 /** The arena's peacock formation, cloth and forged steel. Only the server can launch or upgrade a sword. */
 export class WorldBlades {
   private readonly forms: Forms;
   private readonly views: BladeView[];
   private readonly states = [blade(0), blade(1)];
   private readonly silks: Silks;
-  private readonly stage = new Stage();
+  private readonly stage = new Stage(LEAVES);
   private readonly clear: Body[] = [];
   private readonly goal: SlotPose = { x: 0, y: 0, z: 0, dx: 0, dy: 1, dz: 0 };
   private readonly bearer = { x: 0, z: 0, yaw: 0, fold: 0, turn: 0, facing: 0 };

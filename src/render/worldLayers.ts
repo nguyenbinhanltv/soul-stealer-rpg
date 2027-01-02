@@ -108,7 +108,8 @@ export class Layers {
     protected readonly kit: Kit,
     protected readonly light: { readonly flash: number },
     protected readonly ctx: { readonly camera: Pick<PerspectiveCamera, 'position'> },
-    protected readonly known: { readonly field: Field; readonly shine?: Shine },
+    /** `match`: both plain blows weigh the same there, and nobody strikes a third and heavier one. */
+    protected readonly known: { readonly field: Field; readonly shine?: Shine; readonly match?: boolean },
     protected readonly glare = new Glare(),
   ) {}
   /** With the flag of that name, see worldShine.ts. */

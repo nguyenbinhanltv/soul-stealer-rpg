@@ -27,12 +27,16 @@ const STROKES = {
   pierce: { style: STROKE.line, facing: 0.13, life: 0.3, front: 0.4 },
   crush: { style: STROKE.fall, facing: 0.42, life: 0.5, front: 0.3 },
 } as const satisfies Record<Family, object>;
+/** The edge of a sword that flies, by which the eye follows it: metres behind it and ahead, half its width, and how bright. */
+const EDGE = { behind: 0.95, ahead: 0.55, half: 0.062, power: 2.1 };
 /** What is left of a stroke right beside him. */
 const BESIDE = 0.55;
 /** Pieces of the tail of a soul, and the seconds of its way it is long. */
 const PIECES = 10;
 const TAIL = 0.18;
 const up = new Vector3(0, 1, 0);
+/** Seconds that a sword is in the air on so long a way, or a bolt without one. */
+export const flightOf = (family: Family | undefined, metres: number) => Math.max(0.13, metres / (family ? BLADES[family].speed : 25));
 /** His own are drawn first, for there is room for so much ink and no more. */
 const TURNS = [true, false] as const;
 
@@ -40,6 +44,8 @@ interface Flight extends Timed {
   e: Effect;
   /** It has come to its end, and whoever waits for that knows. */
   came: boolean;
+  /** It was stopped on its way, and only what it has written is left. */
+  lost: boolean;
   end: Point;
   /** Seconds in the air. What it has written stays a little longer. */
   flies: number;
@@ -64,6 +70,8 @@ export class WorldFlights {
   private readonly hot = new Map<MeshStandardMaterial, MeshStandardMaterial>();
   private readonly spot = new Vector3();
   private readonly way = new Vector3();
+  private readonly tip = new Vector3();
+  private readonly heel = new Vector3();
   private readonly rung = new Float64Array(RUNG.floats);
   private readonly tail = { style: RIBBON.soul, seed: 0, tint: SOUL_DEEP.clone(), fades: SOUL_DEEP.clone(), strength: 1 } satisfies RungLook;
 
@@ -75,7 +83,7 @@ export class WorldFlights {
     const none: Effect = { type: 'cast', x: 0, z: 0 };
     this.pool = new Pool(MOST, () => {
       const pen = new Pen(kit.clear, { ...STROKES.slash, tint: FAMILY_COLORS.slash.clone(), fades: FAMILY_COLORS.slash.clone(), strength: 1, seed: 0 }, BESIDE),
-        flight: Flight = { born: 0, life: 1, flies: 1, came: false, e: none, end: none, sway: 0, curve: 0, share: 1, own: true, seed: 0, pen },
+        flight: Flight = { born: 0, life: 1, flies: 1, came: false, lost: false, e: none, end: none, sway: 0, curve: 0, share: 1, own: true, seed: 0, pen },
         { veil } = pen.look;
       // Of what others write there is less ink as well, not only less light.
       pen.look.veil = (rung) => {
@@ -86,18 +94,18 @@ export class WorldFlights {
     });
   }
 
-  /** Lets something fly. Whose it is has been said before, see vfx/pool.ts. */
-  launch(e: Effect, now: number, allies?: Strength) {
+  /** Lets something fly. Whose it is has been said before, see vfx/pool.ts. `seconds`: until it has to be there. */
+  launch(e: Effect, now: number, allies?: Strength, seconds?: number) {
     if (!e.to) return;
     const own = !e.remote || !!e.hostile;
     if (!own && this.others(now) >= OTHERS) return;
     const family = e.type === 'cast' ? e.family : undefined,
       long = distance(e, e.to),
-      flies = e.type === 'soul' ? 0.55 : Math.max(0.13, long / (family ? BLADES[family].speed : 25)),
+      flies = seconds ?? (e.type === 'soul' ? 0.55 : flightOf(family, long)),
       stroke = family && STROKES[family],
       f = this.pool.take(now, flies + (stroke ? stroke.life : 0));
     if (f.blade) this.release(f);
-    Object.assign(f, { e, came: false, end: e.to, flies, family, own, share: shareFor(e, allies), seed: Math.random() });
+    Object.assign(f, { e, came: false, lost: false, end: e.to, flies, family, own, share: shareFor(e, allies), seed: Math.random() });
     f.sway = (family === 'pierce' ? -0.6 : family === 'crush' ? 0.68 : 0.32) * Math.min(1, long * 0.42);
     f.curve = e.type === 'soul' ? 1.1 : 0.4;
     if (!stroke) return;
@@ -110,6 +118,14 @@ export class WorldFlights {
     f.pen.begin(Math.max(1, long * 1.08));
     // The two that circle him are in his hand already. Of others only the one that flies is seen.
     if (e.remote && this.pool.items.includes(f)) f.blade = this.sword(e);
+  }
+
+  /** It does not get there. */
+  stop(e: Effect) {
+    const f = this.pool.items.find((x) => x.e === e);
+    if (!f || f.came) return;
+    f.lost = true;
+    if (f.blade) this.release(f);
   }
 
   /** Once a frame. */
@@ -138,10 +154,12 @@ export class WorldFlights {
   /** A sword on its way, and what it has written. */
   private sweep(f: Flight, t: number, now: number) {
     const { pen } = f;
+    if (f.lost) return pen.draw(this.kit.strokes, now, this.ctx.camera.position);
     if (t >= 1 && f.blade) this.release(f);
     if (t >= 1 && !f.came) {
       f.came = true;
-      if (!f.e.remote && !f.e.hostile) this.arrives?.(f.e, now);
+      // One that flies ahead of the word of the region has not struck before that word is there.
+      if (!f.e.remote && !f.e.hostile && !f.e.told) this.arrives?.(f.e, now);
     }
     this.at(f, Math.min(1, t));
     if (t < 1) {
@@ -155,6 +173,12 @@ export class WorldFlights {
         f.blade.position.copy(this.spot);
         f.blade.quaternion.setFromUnitVectors(up, this.way);
       } else if (!e.remote && f.family) this.blades.track(f.family, this.spot, this.way);
+      // What goes first is the brightest of it, and it is narrow. He has let go of it before there is anything behind it.
+      const { heel, tip, kit } = this,
+        since = Math.min(1, (t * f.flies) / 0.05);
+      heel.copy(this.spot).addScaledVector(this.way, -EDGE.behind * since);
+      tip.copy(this.spot).addScaledVector(this.way, EDGE.ahead);
+      kit.lights.line(heel, tip, EDGE.half * (f.family === 'crush' ? 1.35 : 1), pen.look.tint, EDGE.power * f.share * (0.45 + 0.55 * kit.clear.calm), 0.3, 0.35);
     }
     if (now - f.born < f.flies + 1 / 30) pen.trail.record(now, this.spot, this.spot);
     pen.look.strength = f.share * (0.48 + 0.52 * this.kit.clear.calm);
