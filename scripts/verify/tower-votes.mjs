@@ -1,6 +1,6 @@
 /** Pictures for blind votes over the foes of the Tower: whole frames from the game's own camera, without HUD, eight moments of one blow on a sheet with their times.
  * Two builds run with the same list give pairs that differ in nothing but what was changed, and nothing on a sheet says which build it shows.
- *   node scripts/verify/tower-votes.mjs --group common|fights|elites|crafts|lords --web <build> --out <folder> [--only husk,wave] [--seeds 2] [--many 6] [--quality high] [--try=-flag]
+ *   node scripts/verify/tower-votes.mjs --group common|fights|fires|elites|crafts|lords --web <build> --out <folder> [--only husk,wave] [--seeds 2] [--many 6] [--quality high] [--try=-flag]
  * With --seeds 2 the same scenes come with other seeds and seasons, for a judge's second look; with --many 6 each comes six times. Files are called <scene>.<seed>.png.
  * How a vote is run stands in TOWER_ENTITIES_LOOP_STATE.md. */
 import assert from 'node:assert/strict';
@@ -40,6 +40,12 @@ const GROUPS = {
     { scene: 'high', floor: 23 },
     { scene: 'husk', blow: 'claw' },
     { scene: 'wisp', blow: 'bolt' },
+  ],
+  fires: [
+    { scene: 'wisp', blow: 'bolt' },
+    { scene: 'warden', blow: 'barrage' },
+    { scene: 'giant', blow: 'spit', phase: 2 },
+    { scene: 'fox', blow: 'fires' },
   ],
   elites: [
     { scene: 'aegis', kind: 'husk', trait: 'aegis' },

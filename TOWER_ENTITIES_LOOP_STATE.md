@@ -107,7 +107,7 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 What players meet most and what lost, first.
 
 1. aegis: lost twice in round 30; leave the seal alone until the owner has seen both, and look for something else to do for it
-2. wisp and gate: the same
+2. gate: the same as in the first state
 3. the swordsman is lost in a crowd in both states
 4. black ink on the darkest floors: the claw of round 28 nearly vanishes there
 
@@ -603,3 +603,13 @@ The budget of 1,490,000 triangles is for the mean of a scene and holds. The mome
 **Votes**, twelve pairs each, nine against round 29 and three against the first state: **24 new, 12 old**, which is two thirds and not more; then **23 new, 13 old**. Taken out. Both times two judges were all for it and one all against it: "hard", "boxes in the fight", "competes with the red wedge" against "thin gold strokes leave the floor open". A judge votes the same way in every pair here, so twelve pairs of one shape are hardly more than three opinions; next time such a shape goes to the vote with other scenes between.
 
 **Kept for the owner.** `artifacts/votes/r30-seal.patch` and `artifacts/votes/owner/khien.jpg`, on this machine only.
+
+### 31 · wisp, warden, giant, fox: thrown fire (effect)
+
+**Weakness.** The wisp was judged the same as in the first state by all three. Its fire is a soft orange blot, and on the orange stone of autumn or among lanterns a soft orange blot is what everything is.
+
+**What changed.** Every bolt of a foe flies in a stroke of ink: a black edge round the hot head, and behind it a tail whose hairs part. The fire itself is a third shorter, so the ink shows. What the swordsman sends back stays without ink, as his light is his own. The fires on the fox's tails and the burning skulls of the giant are the same flame and have it too.
+
+**Votes** against round 29, twelve pairs on new seeds, three each of wisp, warden (barrage), giant (spit) and fox (fires): **36 new, 0 old, 0 the same.** Kept. Worst loss: none.
+
+**Files.** `src/render/vfx/bolts.ts`; `tower-votes.mjs` has the group `fires`.
