@@ -640,6 +640,6 @@ The budget of 1,490,000 triangles is for the mean of a scene and holds. The mome
 
 New seeds, 44 pairs, nine fresh judges: **103 new, 2 old, 27 the same** of 132 votes. Each of the three sets passes by itself. Lost votes: `rival.3336` ("A's red foe stands out against the dark floor, B's near black foe sinks into it") and `fox.8291` ("vermilion lines on the floor at +1.33 s that look like leftover danger"). Both are in the queue.
 
-**Drift**, whole pictures: light −2.1 to +2.2 %, contrast −2.2 to +2.5 %, share of near black −0.1 to +0.3 points. Nothing has crept darker or harsher.
+**Drift**, whole pictures, 44 scenes: light −2.1 to +2.2 % (mean 0.0), contrast −2.6 to +2.5 % (mean 0.0), share of near black −0.2 to +0.3 points. Nothing has crept darker or harsher. `scripts/verify/tower-drift.py` holds these numbers as limits and fails at a big change or at small ones that all go one way; tried on pictures made 3 % darker, it fails.
 
 **Cost**, in turns with the first state (high, pond 13, other programs at work, so milliseconds are rough): 20 mixed foes P50 12.1 and 13.9 ms before, 12.6 and 10.7 now; draw calls 146 before, 149 now (P95 152 and 156), the same as in round 27; 151 programs and 95 textures on both sides; triangles the same to 400. Memory on the card was not taken this time.
