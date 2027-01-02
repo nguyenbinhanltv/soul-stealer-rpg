@@ -105,18 +105,28 @@ S silhouette and model, A animation, V effects, I identity, P performance. Start
 | theatre: buffalo, jester, master | 9 | 8.5 | 8.6 | 9 | 9 | 7.8 | **8.8** | The puppets on the master's poles do not swing |
 | drums: stork, strongman, keeper | 9 | 8.7 | 8.7 | 9 | 9 | 8.0 | **8.9** | The red waves are quieter than the blue ones |
 
-## Where the work stands (2 January 2027, after round 40)
+## Where the work stands (2 January 2027, after round 43)
 
 - **Rounds 27 to 36 are live** (pull request 372, merge `24a80329`). The live page and its Tower were looked at after the release.
-- **Rounds 37, 38 and 40 are committed and wait for the next pull request,** which is due after round 46. Round 39 kept nothing.
-- A fresh critic is due after round 41. The next comparison with the first state is due after round 42.
-- Seeds used for votes so far: up to 224.
+- **Rounds 37, 38, 40, 42 and 43 are committed and wait for the next pull request,** which is due after round 46. Rounds 39 and 41 kept nothing.
+- The third critic looked after round 40; the next is due after round 44. The next comparison with the first state is due after round 47.
+- Before the release: the edge round every warning (round 42) is also in the Open World and the Arena, and `hides.ts` dresses everybody: pictures of all three modes with all three callings.
+- Seeds used for votes so far: up to 335.
 
 ## Queue
 
 What players meet most and what lost, first.
 
 0. fox: the red lines of her lash stay on the floor for more than 1.5 s after the blow, longer than in the first state. Critic and a judge of round 32 (`fox.8291`) say so, one by one
+
+From the third critique of 2 January 2027 (a fresh agent, 29 sheets of its own, the state after round 40), by what they change for the player:
+
+1. (round 43) the light of the floor, not the weather, decides who lights up before a blow
+2. red ends with the danger: the pool before the gate, the warden's stroke, the ring of the rival and the smoke of a blast turn to ink, and the edge of bone is gone within 0.3 s; a broken shield sends out no ring
+3. (round 44) a body for the water ghost: hair and two pale hands rise at the edge of the circle on the side she comes from, and after the blow a pale face clear of his outline. Test: at least 30 pixels in every frame from half a second before the blow to a second after it, and a judge can say from which side she came
+4. (round 45) the rival: one figure and one blade. Blades that come home are one broad stroke of ink along the lane, those at rest one dark fan behind his back, the hat stays level through the cut
+5. the jaws of the dragon above the water at the near end of the lane for the last 0.3 s of the warning
+6. smaller: the life bar of a foe nobody has struck for a second fades; the stork of the workshop is weak
 
 From the second critique of 2 January 2027 (a fresh agent, thirty sheets of its own, the state after round 35), by what they change for the player:
 
@@ -758,6 +768,20 @@ Asked for by the loop of the maps. Red on stone was between 7 L darker and 25 L 
 **Votes** (set p22, seeds from 281, three fresh judges, 15 pairs): **45 for the edge, 0 against, 0 the same**, crowds and single blows alike. Worst loss: none. One judge notes that swordsman and foes are still hard to pick out on dark floors, with the edge and without it.
 
 **Cost:** a few operations more in a shader that was there; no call, no texture. The Open World and the Arena draw their warnings with the same layer, so they get the edge too; both have to be looked at before the release. Declared in `render_source.py`.
+
+### 43 · who strikes turns to bone where the floor is brown (effect)
+
+First of the third critique. Until now a foe lit up before its blow only when the sky was dark. Now the light of its floor decides: that of the sky times what the season leaves of it (`FLOOR` in `enemyView.ts`: spring 0.75, autumn 0.65, summer 1, snow 1.3). In rain and eclipse it stays straw; by day, where straw looked grey-green, the cloth itself turns to bone (`uBleach` in `hides.ts`). The toad gets as much of it as the others.
+
+**Votes:** a build that did it in every season went first, so that the seasons themselves would say where it belongs (set p24, seeds from 311, 14 pairs): autumn 11 to 1, spring 9 to 3, **summer 0 to 9, winter 0 to 9**. So bone only on brown and mossy floors, and on a second set (p25, seeds from 321, clear sky and red moon, nine pairs): **24 for it, 2 against, 1 the same**; autumn 9, 0, 0; red moon 5, 0, 1; spring 10, 2, 0. Kept.
+
+**Worst loss:** `spring.6963` and `spring.4921` (one judge, low confidence): on the lightest stones of spring dark foes are firmer shapes, and pale ones mix with the swordsman's slashes. Summer and winter are as they were.
+
+**Cost:** one number more for a shader that was there. Patch of the straw version: `artifacts/votes/r43-straw-plain.patch`.
+
+## Check against the first state after round 42
+
+Nine pairs with new seeds (from 291), fights on low, middle and high floors (set p23): **27 for the present, 0 for the first state, 0 the same.** Mean light +0.21, contrast +0.43, share of near black +0.02: no drift.
 
 ## Check against the first state after round 37
 

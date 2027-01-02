@@ -1,7 +1,7 @@
 /** One enemy on screen. The simulation says what it does; this finds the clip, the glow and the way to die that go with it. */
 import { Color, MathUtils, Vector3, type AnimationClip, type MeshStandardMaterial, type Object3D } from 'three';
 import { ELITE, ENEMIES, LAST, TOSS } from '../../game/config';
-import type { AttackId, EnemyAnim, EnemyKind, EnemyState } from '../../game/types';
+import type { AttackId, BiomeId, EnemyAnim, EnemyKind, EnemyState } from '../../game/types';
 import type { FrameInfo, RenderContext } from '../contracts';
 import { SOUL_COLOR, TRAIT_COLORS } from '../palette';
 import type { Cut } from '../severed';
@@ -75,7 +75,7 @@ const CHARACTERS: Record<CrowdKind, Character> = {
   husk: { glow: 2.4, alarm: 7, heat: 1.2, kindles: 1, flash: 0.3, burnsFrom: 0.2 },
   wisp: { glow: 2.2, alarm: 6, heat: 1, kindles: 0.5, flash: 0.3, burnsFrom: 0.15 },
   kasa: { glow: 1.9, alarm: 5, heat: 1.1, kindles: 0.7, flash: 0.28, burnsFrom: 0.3 },
-  toad: { glow: 1.9, alarm: 3.2, heat: 0.9, kindles: 0.5, flash: 0.24, burnsFrom: 0.5 },
+  toad: { glow: 1.9, alarm: 3.2, heat: 0.9, kindles: 1, flash: 0.24, burnsFrom: 0.5 },
   spider: { glow: 1.7, alarm: 4.5, heat: 0.9, kindles: 1, flash: 0.24, burnsFrom: 0.45 },
   mada: { glow: 2.6, alarm: 6, heat: 0.7, kindles: 0.8, flash: 0.26, burnsFrom: 0.35 },
   brute: { glow: 2.2, alarm: 6.5, heat: 0.9, kindles: 0.4, flash: 0.2, burnsFrom: 0.35 },
@@ -95,8 +95,12 @@ const FABRICS: Record<CrowdKind, Fabric> = {
 };
 
 const TURN = 14;
-/** Strength of the sun or the moon at which foes light up in full before a blow, and at which not at all: an eclipse, rain, and a clear day. */
-const GLOOM = { full: 1.5, none: 2.4 };
+/** How light the floor is in each season beside that of summer: moss and brown leaves swallow light, snow gives it back. */
+const FLOOR: Record<BiomeId, number> = { spring: 0.75, summer: 1, autumn: 0.65, winter: 1.3 };
+/** Light of the floor at which foes light up in full before a blow, and at which not at all: spring, autumn, rain and eclipse, and a day on summer stone or on snow. */
+const GLOOM = { full: 2.35, none: 2.5 };
+/** The same for the light that lets them turn to bone instead of straw: rain at its brightest, and a clear day in autumn. */
+const DAY = { from: 1.6, full: 2.2 };
 /** Share of its height that is under water in a hole of the ice. */
 const WADES = 0.27;
 /** How far a body leans the way it flies, in radians at full speed, and how fast it gives in and comes up again. */
@@ -397,9 +401,11 @@ export class EnemyView {
       // At once, so that one sees who it will be, and out as soon as the blow has fallen.
       const lit = anim === 'windup' ? MathUtils.smoothstep(progress, 0, 0.35) : anim === 'attack' ? 1 - MathUtils.smoothstep(progress, 0.35, 0.8) : 0;
       this.kindled += (lit - this.kindled) * (1 - Math.exp(-16 * dt));
-      // By day a dark body on pale stone is the clearest there is, and light would only wash it out.
-      const gloom = 1 - MathUtils.smoothstep(this.ctx.env.palette.keyIntensity, GLOOM.full, GLOOM.none);
-      kindle(this.body.mesh.material, this.kindled * character.kindles * gloom, this.tall);
+      // A dark body on pale stone is the clearest there is: there the pale one lost every vote, and on brown floors it won nearly all.
+      const { biome, palette } = this.ctx.env;
+      const light = palette.keyIntensity * FLOOR[biome];
+      const gloom = 1 - MathUtils.smoothstep(light, GLOOM.full, GLOOM.none);
+      kindle(this.body.mesh.material, this.kindled * character.kindles * gloom, this.tall, MathUtils.smoothstep(light, DAY.from, DAY.full));
     }
     this.ward += ((wardedBy ? 1 : 0) - this.ward) * (1 - Math.exp(-9 * dt));
     // What is about to burst beats like a heart.

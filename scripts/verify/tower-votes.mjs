@@ -1,6 +1,6 @@
 /** Pictures for blind votes over the foes of the Tower: whole frames from the game's own camera, without HUD, eight moments of one blow on a sheet with their times.
  * Two builds run with the same list give pairs that differ in nothing but what was changed, and nothing on a sheet says which build it shows.
- *   node scripts/verify/tower-votes.mjs --group common|fights|arts|spent|who|covered|dark|fires|elites|crafts|lords --web <build> --out <folder> [--only husk,wave] [--seeds 2] [--many 6] [--quality high] [--try=-flag]
+ *   node scripts/verify/tower-votes.mjs --group common|fights|arts|spent|who|clear|blood|covered|dark|fires|elites|crafts|lords --web <build> --out <folder> [--only husk,wave] [--seeds 2] [--many 6] [--quality high] [--try=-flag]
  * With --seeds 2 the same scenes come with other seeds and seasons, for a judge's second look; with --many 6 each comes six times. Files are called <scene>.<seed>.png.
  * How a vote is run stands in TOWER_ENTITIES_LOOP_STATE.md. */
 import assert from 'node:assert/strict';
@@ -53,6 +53,11 @@ const GROUPS = {
   ],
   // Who of them is about to strike, by day. Where everybody stands is written beside the folder.
   who: [2, 3, 4, 11, 12].map((floor) => ({ scene: 'who', floor, warned: true, least: 4 })),
+  // The same under a clear sky in all four seasons: brown leaves and moss are darker than summer stone and snow.
+  clear: [[3, 'autumn'], [11, 'autumn'], [13, 'autumn'], [21, 'autumn'], [2, 'spring'], [4, 'spring'], [12, 'spring'], [22, 'spring'], [3, 'summer'], [12, 'summer'], [21, 'summer'], [4, 'winter'], [11, 'winter'], [22, 'winter']]
+    .map(([floor, season]) => ({ scene: season, floor, season, omen: null, warned: true, least: 3 })),
+  // Under the red moon, where the floor is darker and the warnings have red water round them.
+  blood: [[3, 'autumn'], [12, 'spring'], [13, 'summer'], [21, 'winter']].map(([floor, season]) => ({ scene: season === 'summer' || season === 'winter' ? 'moon-pale' : 'moon', floor, season, omen: 'blood', warned: true, least: 3 })),
   // Whenever somebody large comes between him and the camera.
   covered: [
     { scene: 'covered', floor: 11, covered: true },
@@ -249,7 +254,7 @@ function films() {
       sim.startRun({ seed: o.seed, biome: o.season });
       await t.turn(o.season);
       sim.debug.gotoWave(o.floor);
-      if (o.omen) sim.debug.omen(o.omen);
+      if (o.omen !== undefined) sim.debug.omen(o.omen);
       sim.debug.setInvulnerable(true);
       const tiles = [], due = [];
       let first = 0;
