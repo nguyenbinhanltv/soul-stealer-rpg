@@ -3,7 +3,7 @@ import type { Sign } from './vfx/telegraphs';
 import type { Point } from '../world/shore';
 import { GreatSword, type Bearing } from './actors/greatSword';
 import { Arcs } from './vfx/arcs';
-import { readBrush } from './vfx/brush';
+import { readBrush, type Brush } from './vfx/brush';
 import { Clear } from './vfx/clear';
 import { Depth } from './vfx/depth';
 import { Discs } from './vfx/discs';
@@ -76,6 +76,8 @@ export class WorldKit {
   private readonly threat = { x: 0, z: 0, threatId: 0 };
   /** The time, the light and the noise that all of them read. */
   readonly uniforms: Record<string, IUniform>;
+  /** What all of them that are written with a brush take their strokes from. */
+  readonly brush: Brush;
   now = 0;
 
   constructor(private readonly ctx: PondContext) {
@@ -85,7 +87,7 @@ export class WorldKit {
         ...{ uNow: { value: 0 }, uPixel: { value: 0.001 }, uKey: { value: new Color() }, uHemi: { value: new Color() } },
         uKeyDir: { value: env.palette.keyDirection },
       }),
-      brush = readBrush(assets);
+      brush = (this.brush = readBrush(assets));
     this.arcs = new Arcs(ctx, uniforms, false, this.depth);
     this.gusts = new Arcs(ctx, uniforms, true, this.depth);
     this.lights = new Glints(ctx, uniforms, true, this.depth);

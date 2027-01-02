@@ -3,6 +3,9 @@ import type { Hero } from '../../world/build';
 import { heritage } from '../../world/heritage';
 import type { Frame } from '../../world/protocol';
 import { lakePlaces, offset, origin, pt } from '../../world/shore';
+import { flags } from '../../flags';
+import { ICE_TONES, plates, raised, shards, STONE_TONES } from './floes';
+import { rng, tau } from './ground';
 import type { Land } from './land';
 
 /** The scenery of the lake: two terraces with their arches, the banks, and the one way over the water. */
@@ -10,6 +13,7 @@ export class Lake {
   private readonly offering = new T.Group();
   /** The floes that carry somebody only while the ice is open. */
   private readonly gap = new T.Group();
+  private readonly shapes: T.BufferGeometry[] = [];
   constructor(
     private readonly land: Land,
     private readonly winter: boolean,
@@ -39,11 +43,13 @@ export class Lake {
     land.cover.add(arch, 3.5, 5);
   }
   private crossing(pass: number) {
-    const { land } = this,
+    const { land, winter } = this,
       { surfaces, rand } = land;
-    for (let i = 0; i < 6; i++)
+    const broken = flags.floes && !!surfaces.context.env.season;
+    if (broken) this.lay(pass);
+    else for (let i = 0; i < 6; i++)
       for (let j = 0; j < 5; j++) this.pave(pass + (j - 2) * 2.05 + (i % 2) * 0.12, -20 + i * 2);
-    land.root.add(land.copies.take(this.gap));
+    land.root.add(broken ? this.gap : land.copies.take(this.gap));
     for (const side of [-1, 1])
       for (const bank of [-1, 1]) {
         land.lamp(pt(pass + side * 4.6, -15 + bank * 6.85));
@@ -54,7 +60,38 @@ export class Lake {
         const x = i * 2.5;
         if (Math.abs(x - pass) < 5.5) continue;
         const p = pt(x, -15 + side * (6 + rand()));
+        if (broken && winter && i % 4) {
+          // As many draws as for a rock, so that all that comes after it stands where it did.
+          for (let k = 0; k < 3; k++) rand();
+          continue;
+        }
         land.rock(p, 1.4 + rand() * 1.65, 0.36 + rand() * 0.5, i % 3 ? surfaces.snow : surfaces.basalt);
+      }
+  }
+  /** The way over the water, as plates that fit each other, and in winter those that the ice has pushed up along its banks. */
+  private lay(pass: number) {
+    const { land, winter } = this,
+      { ice, painted } = land.surfaces,
+      rand = rng(77),
+      tones = winter ? ICE_TONES : STONE_TONES,
+      way = new T.Mesh(raised(plates(5.1, -20.5, -9.5, rand), tones, rand), winter ? ice : painted);
+    way.name = 'way';
+    way.position.x = pass;
+    way.castShadow = way.receiveShadow = true;
+    this.shapes.push(way.geometry);
+    (winter ? this.gap : land.root).add(way);
+    if (!winter) return;
+    const kinds = shards(3, tones, rand);
+    this.shapes.push(...kinds);
+    for (let x = -156; x <= 156; x += 0.85)
+      for (const side of [-1, 1]) {
+        if (Math.abs(x - pass) < 6 || rand() < 0.16) continue;
+        const plate = new T.Mesh(kinds[Math.floor(rand() * kinds.length)], ice),
+          size = 0.5 + rand() * rand() * 1.5;
+        plate.castShadow = plate.receiveShadow = true;
+        // Askew, the one leaning on the other, and lower the further out it lies.
+        plate.rotation.set((rand() - 0.5) * 1.1, 0, (rand() - 0.5) * 0.8);
+        land.still(plate, pt(x + rand() * 0.5, -15 + side * (5.7 + rand() * 1.1)), 0.02 + 0.1 * size * rand(), size, rand() * tau);
       }
   }
   private pave(x: number, z: number) {
@@ -70,5 +107,8 @@ export class Lake {
   update(frame: Frame | undefined, hero: Hero | undefined) {
     this.offering.visible = !!hero && !!heritage(hero)?.keeps.includes(1);
     this.gap.visible = !!frame?.iceOpen;
+  }
+  dispose() {
+    for (const shape of this.shapes) shape.dispose();
   }
 }

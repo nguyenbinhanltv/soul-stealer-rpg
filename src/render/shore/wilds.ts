@@ -106,7 +106,7 @@ const SHADES = [0xdcdcd8, 0xffffff, 0xf0ece4, 0xcdd0cb].map((c) => new T.Color(c
 const THICKET = { apart: 11, grows: 0.36, company: 0.52, crowd: 0.68 };
 
 /** How thickly it grows at a place, 0 to 1. It has nothing to do with the row of chance, so it moves nothing else. */
-function thick({ x, z }: Point) {
+export function thick({ x, z }: Point) {
   const corner = (i: number, j: number) => {
     const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
     return v - Math.floor(v);

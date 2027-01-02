@@ -163,6 +163,7 @@ The rest of the open world opens in groups: `ground`, `story`, `people`, `runs`,
 | `world-hub-profile.mjs` | One fixed view, to compare two builds | 72 s |
 | `world-weak.mjs` | Frame times with a slowed processor | 2 min |
 | `world-memory.mjs` | What the graphics card holds at each quality | 3 min |
+| `world-modes.mjs` | One page through the Tower, the open world and the arena, four times: nothing stays behind on the card. `--rounds` goes round more often | 1 min |
 | `world-response.mjs` | From the press to the answer, at eight kinds of connection. Makes builds of its own. It measures milliseconds and fails when the clocks of page and server drift apart by more than one, so nothing else may run on the machine. The time is for `--count=20`, too few to tell anything at 180 ms. The usual 200 blows for each connection need about an hour | 10 min |
 
 ## Open world: the server

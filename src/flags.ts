@@ -92,6 +92,49 @@ export const DEFAULTS = {
   midway: true,
   /** In the Tower the swordsman too is told why E and R do nothing yet, and for every calling a skill that is not ready answers with a dull knock. */
   refusals: true,
+  /** In the open world the ground is turf with an edge of ink, bare soil, and trails that are seen as trails. It needs `scenery`. */
+  terrain: true,
+  /** The floor of the arena has a border of pale stone that is seen from afar, signs cut into it, and the light of the moon between the two
+   * who fight. It needs `scenery`. */
+  ring: true,
+  /** Beyond the border of the arena it is night, and around a fight with a lord of the Tower it grows dark, so that the two who fight are
+   * what one sees. In the arena it needs `ring`. */
+  nightfall: true,
+  /** Shallow water shows what lies under it, and that of autumn is cool under its red sky. It needs `scenery`. */
+  shallows: true,
+  /** The way over the frozen water is made of plates of broken ice, and along its banks lie those that the ice has pushed up. It needs
+   * `scenery`. */
+  floes: true,
+  /** Wet ground with stones in it and a line of foam lies over the edge of every water of the open world. It needs `scenery`. */
+  banks: true,
+  /** In autumn what the low sun does not reach is blue instead of orange. Leaves and petals have fallen on the ground of the open world. */
+  dusk: true,
+  /** In the Tower the pond shows the moon or the sun as a disc that ripples cut into strips, not as a stain. It needs `scenery`. */
+  moonpath: true,
+  /** Around the arena: banners with a sign on them, bare ice along the border, and ridges and a moon once the camera comes down. It needs `ring`. */
+  outskirts: true,
+  /** The inside of a cherry is its shade and no longer as pink as its flowers, which are paler towards the sky. It needs `scenery`. */
+  blossoms: true,
+  /** The great bell stands on laid stones with a lotus carved into them, and no longer on a plain round. */
+  plinth: true,
+  /** The stones in the middle can be made out under the flood of the dragon. It needs `scenery`. */
+  drowned: true,
+  /** Ash of the kiln lies on the bricks of its yard, so that a red warning stands out from them. */
+  ashen: true,
+  /** The waters of the open world mirror a sky of their season, with the moon on them. It needs `moonpath`. */
+  moonwater: true,
+  /** The stones of the Arena show the strokes of the chisel, and edges that are worn pale. It needs `arenaline`. */
+  hewn: true,
+  /** The boulders round the pond of the Tower have bare ridges, dark grooves and wet feet. It needs `scenery`. */
+  ridges: true,
+  /** Where two seasons of the open world meet, petals and leaves lie in one bed. It needs `dusk`. */
+  drifts: true,
+  /** The compass of the open world shows land and water under its trails, and which way one looks. */
+  chart: true,
+  /** Third cuts and broken ground stay on the floor of the arena for some seconds. It needs `scenery`. */
+  gouges: true,
+  /** Rocks of the open world and around the arena are split blocks that lean on each other. It needs `scenery`. */
+  crags: true,
   /** In the Tower the blows of foes and lords leave their own stroke in the air and their own mark on the ground. */
   savage: true,
 } satisfies Record<string, boolean>;

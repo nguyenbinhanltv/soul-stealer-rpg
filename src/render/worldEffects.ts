@@ -16,6 +16,7 @@ import { COLORS, INK } from './vfx/shading';
 import type { SparkRecipe } from './vfx/sparks';
 import { shapeSwing, swingOf } from './vfx/swings';
 import type { PondContext } from './world/water';
+import { Gouges } from './arena/gouges';
 import type { WorldBlades } from './worldBlades';
 import { WorldBlows } from './worldBlows';
 import { WorldDepths } from './worldDepths';
@@ -119,6 +120,13 @@ export class WorldEffects {
   shine?: Shine;
   private blows?: WorldBlows;
   private depths?: WorldDepths;
+  /** What stays on the floor of the arena, with the flag `gouges`. */
+  private gouges?: Gouges;
+  set staged(on: boolean) {
+    if (on === !!this.gouges || (on && !flags.gouges)) return;
+    this.gouges?.dispose();
+    this.gouges = on ? new Gouges(this.ctx, this.kit) : undefined;
+  }
   /** Whether everybody has the other skills of his calling, too. */
   set skilled(skilled: boolean) {
     this.fists.dusty = skilled;
@@ -150,6 +158,7 @@ export class WorldEffects {
     this.blows?.clear();
     this.depths?.clear();
     this.shine?.clear();
+    this.gouges?.clear();
   }
   hoof(at: Point, facing: number, side: number, winter: boolean) {
     this.tracks.step(at, facing, side, winter, this.kit.now);
@@ -323,6 +332,7 @@ export class WorldEffects {
       // A blade is a line, and what it pulls after it are threads: his own, and those of his friends.
       threads = !!kit.depth?.on && !e.hostile;
     if (layered(e)) this.blows?.swing(e, now);
+    if (combo === 2) this.gouges?.cut(e, facing, range, e.lands ?? 0, e.form === 'wide');
     if (combo === 2 && form === 'thrust') {
       const { x, z } = e;
       thrustNeedle(lights, marks, now, { x, y: 1, z, facing, range, delay, travel: seconds * travel, follow: null, tint, power, threads });
@@ -367,6 +377,7 @@ export class WorldEffects {
     this.tracks.draw(kit.now);
     this.stroke.draw(kit.now, this.ctx.camera.position, warned);
     this.shine?.draw(kit.now);
+    this.gouges?.draw(kit.now);
     kit.flush();
   }
   dispose() {
@@ -376,5 +387,6 @@ export class WorldEffects {
     this.tracks.dispose();
     this.stroke.dispose();
     this.shine?.dispose();
+    this.gouges?.dispose();
   }
 }

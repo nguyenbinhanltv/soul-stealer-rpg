@@ -4906,6 +4906,14 @@ async function playLast(game) {
     await page.evaluate(([x, z]) => Object.assign(window.__HON_KIEM__.sim.state.player, { x, z, px: x, pz: z, vx: 0, vz: 0 }), from);
   };
   const eye = () => page.evaluate(() => window.__HON_KIEM__.app.camera.position.y);
+  /** Dashes the way of two keys. They stay down until he is on his way: a slow frame may come after one of them has been let go. */
+  const dashes = async (...keys) => {
+    for (const key of keys) await page.keyboard.down(key);
+    await page.waitForTimeout(30);
+    await page.keyboard.press('Space');
+    await until((state) => state.player.action === 'dash' || state.player.action === 'issen', undefined, 5_000);
+    for (const key of keys) await page.keyboard.up(key);
+  };
 
   // --- On his knees ----------------------------------------------------------------------------
   const told = until(() => document.querySelector('.notes')?.textContent.includes('Đoạn Hồn'), undefined, 15_000).then(() => true, () => false);
@@ -4920,12 +4928,7 @@ async function playLast(game) {
   check('the first time it is explained', await told);
 
   // --- The stroke ------------------------------------------------------------------------------
-  await page.keyboard.down('KeyD');
-  await page.keyboard.down('KeyW');
-  await page.waitForTimeout(30);
-  await page.keyboard.press('Space');
-  await page.keyboard.up('KeyD');
-  await page.keyboard.up('KeyW');
+  await dashes('KeyD', 'KeyW');
   await freezeWhen((state) => state.player.action === 'issen' && state.player.actionTime > 0.27, undefined, 10_000);
   const low = await eye();
   await shoot('last-past');
@@ -4955,10 +4958,7 @@ async function playLast(game) {
     await freezeWhen((state) => state.enemies.some((e) => e.kneels > 0 && e.kneels < 4), undefined, 10_000);
     await shoot(`last-${kind}-kneels`);
     await thaw();
-    for (const key of keys) await page.keyboard.down(key);
-    await page.waitForTimeout(30);
-    await page.keyboard.press('Space');
-    for (const key of keys) await page.keyboard.up(key);
+    await dashes(...keys);
     await freezeWhen((state, _, kind) => state.enemies.some((e) => e.kind === kind && e.anim === 'death' && e.animTime > 0.36), kind, 10_000);
     await shoot(`last-${kind}-falls`);
     const struck = await page.evaluate(() => window.__LAST__.some(({ type }) => type === 'lastStroke'));

@@ -14,6 +14,7 @@ import { Latecomer } from '../src/render/late';
 import { createWorkshopActors } from '../src/render/workshops/actors';
 import { createWorkshopSigns,drumTiming,flight,railTiming } from '../src/render/workshops/signs';
 import {drumDeck} from '../src/render/workshops/drumYard';
+import {settle} from '../src/render/workshops/yard';
 import {puppetDeck} from '../src/render/workshops/puppetYard';
 import {kilnDeck} from '../src/render/workshops/kilnYard';
 import { paperDeck } from '../src/render/workshops/paperYard';
@@ -62,11 +63,12 @@ it('keeps each skin on the original pivots through the eight poses',async()=>{
 });
 
 it.each([{name:'paper',deck:paperDeck},{name:'kiln',deck:kilnDeck},{name:'puppet',deck:puppetDeck},{name:'drum',deck:drumDeck}])('keeps $name below ground warnings and deterministic across visits',({deck})=>{
-  const a=deck().geometry(),b=deck().geometry();
+  const a=settle(deck().geometry()),b=settle(deck().geometry());
   const p=a.getAttribute('position');
   let max=-Infinity;
   for(let i=0;i<p.count;i++)max=Math.max(max,p.getY(i));
-  expect(max).toBeLessThan(.052);
+  // Those of ordinary foes lie at .03, see telegraphs.ts. What a fight leaves on the ground is at .032.
+  expect(max).toBeLessThan(.028);
   const v0=new Vector3(),v1=new Vector3(),v2=new Vector3();
   const indices=a.getIndex()!.array;
   let minimum=Infinity;

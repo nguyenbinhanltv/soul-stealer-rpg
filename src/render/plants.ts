@@ -5,7 +5,9 @@
  * and which of its leaves moves when (uv.y), as stylize() wants it.
  */
 import { BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, MathUtils, Matrix4, Vector3 } from 'three';
+import { flags } from '../flags';
 import type { BiomeId } from '../game/types';
+import { blossoms } from './blossoms';
 import type { AssetLibrary, AssetName, QualityLevel, RenderContext } from './contracts';
 
 /** What covers the ground, no higher than a knee, and what stands up to the chest. */
@@ -359,14 +361,16 @@ export function tuftsOf(grass: BufferGeometry): { at: Vector3; size: number }[] 
 /** A shape in other colours, which shares all else with the first. */
 function repainted(shape: BufferGeometry, dye: (c: Color) => void): BufferGeometry {
   const from = shape.getAttribute('color');
-  const colours = new Uint16Array(from.count * 3);
+  // As many numbers as the file has for each of them. With fewer it would need a program of its own.
+  const each = from.itemSize;
+  const colours = new Uint16Array(from.count * each).fill(65535);
   for (let i = 0; i < from.count; i++) {
     dye(tint.fromBufferAttribute(from, i));
-    colours.set([tint.r, tint.g, tint.b].map((v) => Math.round(v * 65535)), i * 3);
+    colours.set([tint.r, tint.g, tint.b].map((v) => Math.round(v * 65535)), i * each);
   }
   const shared = new BufferGeometry().setIndex(shape.index);
   for (const [name, attribute] of Object.entries(shape.attributes)) shared.setAttribute(name, attribute);
-  return shared.setAttribute('color', new BufferAttribute(colours, 3, true));
+  return shared.setAttribute('color', new BufferAttribute(colours, each, true));
 }
 
 /** From the shade within a crown to its edge against the sky. */
@@ -382,6 +386,10 @@ export const ochre = (shape: BufferGeometry): BufferGeometry =>
     const k = Math.floor(light);
     c.lerpColors(OCHRE[k], OCHRE[k + 1], light - k);
   });
+
+/** A crown in the colours it has here, by the name of its model. */
+export const crownOf = (shape: BufferGeometry, name: string): BufferGeometry =>
+  name.includes('autumn') ? ochre(shape) : name.includes('spring') && flags.blossoms ? blossoms(shape) : shape;
 
 /** A leaf that comes off its tree and is carried by the wind. */
 export function leafOf({ assets, env }: Pick<RenderContext, 'assets' | 'env'>, node: string): BufferGeometry {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ARENA, BIOME_ORDER } from '../src/game/config';
 import { Environment } from '../src/render/environment';
-import { PALETTES } from '../src/render/palette';
+import { paletteOf, PALETTES } from '../src/render/palette';
 
 const TICK = 1 / 60;
 /** Further out than the last tree, from the middle of the pond. */
@@ -58,8 +58,8 @@ describe('a new season', () => {
       env.setBiome(biome);
       run(env, 3);
       expect(env.biome).toBe(biome);
-      expect(env.palette.fog.getHex()).toBe(PALETTES[biome].fog.getHex());
-      expect(env.after.waterDeep.getHex()).toBe(PALETTES[biome].waterDeep.getHex());
+      expect(env.palette.fog.getHex()).toBe(paletteOf(biome, null).fog.getHex());
+      expect(env.after.waterDeep.getHex()).toBe(paletteOf(biome, null).waterDeep.getHex());
       expect(env.palette.snow).toBe(PALETTES[biome].snow);
     }
   });

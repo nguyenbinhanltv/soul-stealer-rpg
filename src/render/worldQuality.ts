@@ -14,9 +14,9 @@ export const plainAnimal = (away: number, plain: boolean, heavy: boolean) =>
 /** Pixels per CSS pixel of the labels over the picture. They give way with it, but stay readable. */
 export const labelScale = (dpr: number, picture: number) => Math.min(dpr, Math.max(1, picture));
 
-/** Order of what is see-through and lies under everything else of the kind: the shade of the scenery, that of the
+/** Order of what is see-through and lies under everything else of the kind: the wet ground along water, the shade of the scenery, that of the
  * fighters, then the light around lamps. Each is one draw, which three could not sort in among the others. */
-export const UNDER = { shade: -3, actor: -2, glow: -1 } as const;
+export const UNDER = { bank: -4, shade: -3, actor: -2, glow: -1 } as const;
 
 type ShadowCaster = { root: Object3D; shadow: Mesh };
 

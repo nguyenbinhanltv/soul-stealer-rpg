@@ -963,6 +963,7 @@ export class WorldView {
     this.fightsWith = link.hero ? current(link.hero).pair : [];
     this.effects.skilled = !!frame.craft;
     this.effects.match = !!frame.duel?.strokes;
+    this.effects.staged = arena;
     const p = this.predicted;
     const env = this.cast.env;
     const hall = frame.run?.kind === 'hunt' ? undefined : frame.run;
@@ -1047,6 +1048,7 @@ export class WorldView {
       this.camera.updateProjectionMatrix();
     }
     this.camera.updateMatrixWorld();
+    if (this.map instanceof ArenaStage) this.map.aim(this.look);
     this.map.update(p, frame, dt, !!link.hero?.owned.includes('shrine'), this.camera.position, link.hero);
     const palette = this.cast.env.palette;
     // The giant stands farther off than anybody else, and has to be seen.

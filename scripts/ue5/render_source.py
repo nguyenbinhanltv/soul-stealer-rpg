@@ -239,6 +239,132 @@ BEARING = {
     ],
 }
 
+# What the scenery of the web has been given since, piece by piece, each behind a switch of its own. None of it is on the desktop.
+MAPS = {
+    'environment': [
+        ("import { paletteOf, type BiomePalette } from './palette';\n",
+         "import { copyPalette, paletteOf, PALETTES, type BiomePalette } from './palette';\n"),
+        ('/** Metres on which the light around a fight that is set apart from its surroundings goes out. */\n'
+         'export const HUSH_FADES = 5;\n'
+         '\n'
+         '/** For shaders with the uniforms of the environment. */\n'
+         'export const HUSH_GLSL = /* glsl */ `\n'
+         'uniform vec4 uHush; // a fight: x, z, metres from there that stay as they are, and how much of the light is gone beyond\n'
+         '/** What is left of the light of sun, moon and sky at a place. Lamps burn on. */\n'
+         'float hushAt(vec2 p) { return 1.0 - uHush.w * smoothstep(0.0, 1.0, (length(p - uHush.xy) - uHush.z) * ${(1 / HUSH_FADES).toFixed(4)}); }\n'
+         '`;\n'
+         '\n',
+         ''),
+        ('  /** The moon or the sun as the pond shows it: where it stands, and its light. */\n'
+         '  uDiscAt: IUniform<Vector4>;\n'
+         '  uDiscLight: IUniform<Vector4>;\n',
+         ''),
+        ('    this.palette = paletteOf(biome, null);\n'
+         '    this.before = paletteOf(biome, null);\n'
+         '    this.after = paletteOf(biome, null);\n',
+         '    this.palette = copyPalette(PALETTES[biome]);\n'
+         '    this.before = copyPalette(PALETTES[biome]);\n'
+         '    this.after = copyPalette(PALETTES[biome]);\n'),
+        ("      // three's Vector4 begins with w = 1, and that would be night everywhere.\n"
+         '      uHush: { value: new Vector4(0, 0, 0, 0) },\n'
+         '      // The moon or the sun as the pond shows it, see `world/moonpath.ts`. Nothing of it while nobody says where it stands.\n'
+         '      uDiscAt: { value: new Vector4(0, 1, 0, 1) },\n'
+         '      uDiscLight: { value: new Vector4(0, 0, 0, 0) },\n',
+         ''),
+    ],
+    'stylized': [
+        ("import { HUSH_GLSL, LOCAL_LIGHTS, SEASON_GLSL, type Environment } from './environment';\n",
+         "import { LOCAL_LIGHTS, SEASON_GLSL, type Environment } from './environment';\n"),
+        ("import { terrainUniforms, type Terrain } from './terrain';\n",
+         ''),
+        ('  /** Level ground with turf and trails on it. Goes with the grain of earth. */\n'
+         '  terrain?: Terrain;\n',
+         ''),
+        ('  /** What two fight on: it does not grow dark with what lies around them. */\n'
+         '  stage?: boolean;\n',
+         ''),
+        ('${HUSH_GLSL}\n',
+         ''),
+        ('vec3 stLit = totalDiffuse + totalSpecular;\n'
+         '#if !defined(ST_STAGE) && (!defined(ST_FX) || defined(ST_TURN))\n'
+         '// Whoever fights stays in the light, wherever he stands.\n'
+         'if (uHush.w > 0.0) stLit *= hushAt(vStWorld.xz);\n'
+         '#endif\n'
+         'stLit += diffuseColor.rgb * localLight(vStWorld, stNormal) * uStLamp;\n',
+         'vec3 stLit = totalDiffuse + totalSpecular + diffuseColor.rgb * localLight(vStWorld, stNormal) * uStLamp;\n'),
+        ('  const { rim = 0.5, lamp = 1, detail = 0, grain, terrain, snow = false, wet = false, wind = 0, fx = false, turns = false, softNormals = false, stage = false } = options;\n',
+         '  const { rim = 0.5, lamp = 1, detail = 0, grain, snow = false, wet = false, wind = 0, fx = false, turns = false, softNormals = false } = options;\n'),
+        ("  if (stage) defines.ST_STAGE = '';\n",
+         ''),
+        ('  if (terrain && defines.ST_EARTH !== undefined) {\n'
+         "    defines.ST_TERRAIN = '';\n"
+         "    if (terrain.fallen) defines.ST_FALLEN = '';\n"
+         '  }\n',
+         ''),
+        ('      ...(terrain && terrainUniforms(terrain)),\n',
+         ''),
+    ],
+    'palette': [
+        ("import { flags } from '../flags';\n",
+         ''),
+        ("import { COOL } from './bed';\n",
+         ''),
+        ('/**\n'
+         ' * Dusk in autumn: the low sun stays warm, and what it does not reach takes the blue of the sky away from it. With shade as orange as the\n'
+         ' * light, stone, earth, leaves and figures were all one colour. `sun`: how much stronger it shines\n'
+         ' * for that while no omen stands in the sky. Under the red one a warning has nothing to spare.\n'
+         ' */\n'
+         'const DUSK: Partial<Record<BiomeId, { sun: number; colors: Partial<Record<KeysOf<Color>, Color>> }>> = {\n'
+         "  autumn: { sun: 1.15, colors: { key: c('#ffbd85'), hemiSky: c('#838ba9'), hemiGround: c('#151a27'), fog: c('#2b242d'), shadowTint: c('#05070f') } },\n"
+         '};\n'
+         '\n',
+         ''),
+        ('  const cool = flags.shallows && COOL[biome];\n'
+         '  if (cool) {\n'
+         '    palette.waterDeep.copy(cool.waterDeep);\n'
+         '    palette.waterShallow.copy(cool.waterShallow);\n'
+         '  }\n'
+         '  const dusk = flags.dusk && DUSK[biome];\n'
+         '  if (dusk) {\n'
+         '    for (const [key, color] of Object.entries(dusk.colors) as [KeysOf<Color>, Color][]) palette[key].copy(color);\n'
+         '    if (!omen) palette.keyIntensity *= dusk.sun;\n'
+         '  }\n',
+         ''),
+    ],
+    'world/lights': [
+        ('/** How much of the dusk around a fight with a lord the haze takes on. Left as light as by day it would lie over the dark like milk. */\n'
+         'const HUSHED = 0.85;\n',
+         ''),
+        ('      fog.color.copy(palette.fog).multiplyScalar((1 - CLOUDED.haze * heaven) * (1 - HUSHED * env.uniforms.uHush.value.w));\n',
+         '      fog.color.copy(palette.fog).multiplyScalar(1 - CLOUDED.haze * heaven);\n'),
+    ],
+    'world/sky': [
+        ("import { flags } from '../../flags';\n",
+         ''),
+        ("import { shineOn } from './moonpath';\n",
+         ''),
+        ('  #ifdef MOONPATH\n'
+         '  // The pond draws the moon by itself. In its mirror only an eclipse is left, and the sky leaves no mark that anything stands there.\n'
+         '  bool mirrored = cameraPosition.y < -1.0;\n'
+         '  if (mirrored) disc *= uEclipse;\n'
+         '  #endif\n',
+         ''),
+        ('  #ifdef MOONPATH\n'
+         '  if (mirrored) gl_FragColor.a = 0.0;\n'
+         '  #endif\n',
+         ''),
+        ('/** During play the disc hangs where the pond mirrors it into view: whoever stands in the middle sees it between two lanterns, over the edge of\n'
+         ' * the stones and below the crowns of the trees; on the title it rests on the skyline. */\n'
+         'const PLAY_DIRECTION = (flags.moonpath ? new Vector3(-0.245, 0.575, -0.785) : new Vector3(-0.2, 0.66, -0.75)).normalize();\n',
+         '/** During play the disc hangs where the pond mirrors it into view; on the title it rests on the skyline. */\n'
+         'const PLAY_DIRECTION = new Vector3(-0.2, 0.66, -0.75).normalize();\n'),
+        ("    defines: flags.moonpath && ctx.env.season ? { MOONPATH: '' } : {},\n",
+         ''),
+        ('      shineOn(uniforms, palette, direction, material.uniforms.uDiscShape.value as Vector2, Math.max(clouds, closed));\n',
+         ''),
+    ],
+}
+
 # Huyền Nguyệt, the skill on Q. The desktop keeps the rules from before it, in which
 # nobody ever does it, so none of these places would be reached there.
 MOON = {
@@ -328,8 +454,8 @@ FIGURES = {
     ],
 }
 # What came last is taken out first.
-WEB = {name: [change for layer in (FIGURES, CALLINGS, MOON, BEARING, SCENERY) for change in layer.get(name, [])]
-       for name in {**FIGURES, **CALLINGS, **MOON, **BEARING, **SCENERY}}
+WEB = {name: [change for layer in (MAPS, FIGURES, CALLINGS, MOON, BEARING, SCENERY) for change in layer.get(name, [])]
+       for name in {**MAPS, **FIGURES, **CALLINGS, **MOON, **BEARING, **SCENERY}}
 
 # The lords of the open world also strike along an arc, and nobody in the pond
 # does. The desktop is given these files without it, see `without_lords`.

@@ -2,7 +2,9 @@
 import { BackSide, MathUtils, Mesh, ShaderMaterial, SphereGeometry, Vector2, Vector3 } from 'three';
 import type { SimState } from '../../game/types';
 import { LAYER_REFLECT, type FrameInfo, type RenderContext, type SceneSystem } from '../contracts';
+import { flags } from '../../flags';
 import { HEAVEN_GLSL } from '../environment';
+import { shineOn } from './moonpath';
 
 const VERTEX = /* glsl */ `
 varying vec3 vDir;
@@ -82,6 +84,11 @@ void main() {
   c += uDisc * (pow(glow, 260.0) * 0.5 + pow(glow, 40.0) * 0.16 + pow(glow, 8.0) * 0.08) * hidden * (1.0 - 0.7 * uEclipse) * (1.0 - uHeaven);
   float disc = smoothstep(uDiscShape.x, uDiscShape.x + 0.00013, towards);
   float seas = texture2D(uNoise, (d.xy - uDiscDir.xy) * 7.0 / uMoon + 0.3).r;
+  #ifdef MOONPATH
+  // The pond draws the moon by itself. In its mirror only an eclipse is left, and the sky leaves no mark that anything stands there.
+  bool mirrored = cameraPosition.y < -1.0;
+  if (mirrored) disc *= uEclipse;
+  #endif
   c = mix(c, uDisc * (2.2 + 1.2 * seas) * uDiscShape.y * (1.0 - uEclipse), disc * mix(1.0 - cloud * 0.55, hidden, overcast) * (1.0 - uHeaven));
   if (uEclipse > 0.0) {
     // The corona: a hard bright rim, and streamers that fade with distance, in radii of the disc.
@@ -118,11 +125,15 @@ void main() {
     c = mix(c, below, 1.0 - smoothstep(-0.1, 0.02, h));
   }
   gl_FragColor = vec4(c, 1.0);
+  #ifdef MOONPATH
+  if (mirrored) gl_FragColor.a = 0.0;
+  #endif
 }
 `;
 
-/** During play the disc hangs where the pond mirrors it into view; on the title it rests on the skyline. */
-const PLAY_DIRECTION = new Vector3(-0.2, 0.66, -0.75).normalize();
+/** During play the disc hangs where the pond mirrors it into view: whoever stands in the middle sees it between two lanterns, over the edge of
+ * the stones and below the crowns of the trees; on the title it rests on the skyline. */
+const PLAY_DIRECTION = (flags.moonpath ? new Vector3(-0.245, 0.575, -0.785) : new Vector3(-0.2, 0.66, -0.75)).normalize();
 const TITLE_DIRECTION = new Vector3(-0.38, 0.165, -0.92).normalize();
 /** Smaller and dimmer in play, where it is only ever seen in the water and must not outshine the fight. */
 const PLAY_DISC = new Vector2(0.99955, 0.42);
@@ -143,6 +154,7 @@ export function createSky(ctx: RenderContext): Sky {
     side: BackSide,
     depthTest: false,
     depthWrite: false,
+    defines: flags.moonpath && ctx.env.season ? { MOONPATH: '' } : {},
     uniforms: {
       uTop: { value: palette.skyTop },
       uMid: { value: palette.skyMid },
@@ -189,6 +201,7 @@ export function createSky(ctx: RenderContext): Sky {
       uniforms.uHeaven.value = closed;
       // Close to 1 a cosine falls with the square of the angle.
       (material.uniforms.uDiscShape.value as Vector2).set(1 - (1 - disc.x) * moon * moon, disc.y);
+      shineOn(uniforms, palette, direction, material.uniforms.uDiscShape.value as Vector2, Math.max(clouds, closed));
       material.uniforms.uMoon.value = moon;
       material.uniforms.uEclipse.value = eclipse;
       material.uniforms.uClouds.value = clouds;

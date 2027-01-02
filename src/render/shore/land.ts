@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { flags } from '../../flags';
 import type { BiomeId } from '../../game/types';
 import { camps, distance, lakePlaces, nearer, offset, origin, places, pt, winterCamps, type Point } from '../../world/shore';
 import { ringCenter } from '../../world/versus';
@@ -49,6 +50,17 @@ const FIGHTS: Record<'shore' | 'lake', readonly Point[]> = {
   lake: [...winterCamps, lakePlaces.contest, offset(lakePlaces.ice, 0, 6)],
 };
 
+/**
+ * Where two seasons meet, what grows stands among each other: each takes the season of a place up to so many metres from its own. That
+ * place follows from where it stands, so no number is drawn for it and everything else stays as it was.
+ */
+const MINGLE = 9;
+export function mingled(p: Point): BiomeId {
+  const a = Math.sin(p.x * 12.9898 + p.z * 78.233) * 43758.5453,
+    b = Math.sin(p.x * 39.3468 + p.z * 11.1353) * 24634.6345;
+  return seasonAt(p.x + (a - Math.floor(a) - 0.5) * 2 * MINGLE, p.z + (b - Math.floor(b) - 0.5) * 2 * MINGLE);
+}
+
 /** Where scenery is put down. It stands in tiles that come and go with the distance. */
 export class Land {
   readonly root = new T.Group();
@@ -59,6 +71,7 @@ export class Land {
   private readonly tiles = new Map<string, T.Group>();
   readonly fights: readonly Point[];
   private grown = 0;
+  private rocks = 0;
   constructor(
     readonly surfaces: Surfaces,
     readonly lamps: Lamps,
@@ -88,7 +101,7 @@ export class Land {
   /** Something that grows between the trees. Around a fight it stays low. */
   plant(p: Point, growth: Growth, size: number, turn: number) {
     if (this.isTrodden(p)) return;
-    const body = this.surfaces.plant(this.season(p), growth === 'tall' && this.hides(p, 0) ? 'low' : growth);
+    const body = this.surfaces.plant(flags.drifts && !this.lake ? mingled(p) : this.season(p), growth === 'tall' && this.hides(p, 0) ? 'low' : growth);
     body.userData.rank = (this.grown++ * 0.618034) % 1;
     this.still(body, p, -0.13, size, turn);
   }
@@ -125,8 +138,9 @@ export class Land {
     this.still(this.surfaces.prop('diorama', 'ground'), p, y, size);
     this.rests.push([p.x, p.z, 8.8 * size, 0.7]);
   }
-  rock(p: Point, size: number, high = 1, material: T.Material = this.lake ? this.surfaces.snow : this.surfaces.granite) {
-    const body = this.surfaces.wear(this.surfaces.prop('props', 'stone_peak'), material, true);
+  /** `kind`: which of the few shapes it has. They take turns unless one asks for one. */
+  rock(p: Point, size: number, high = 1, material: T.Material = this.lake ? this.surfaces.snow : this.surfaces.granite, kind = this.rocks++) {
+    const body = this.surfaces.wear(this.surfaces.rock(kind), material, true);
     this.still(body, p, -0.16 * size, size, this.rand() * tau);
     body.scale.y *= high;
     this.rests.push([p.x, p.z, size * 0.95, 0.5]);
@@ -145,7 +159,7 @@ export class Land {
     const v = this.rand() > 0.45 ? 'a' : 'b',
       turn = this.rand() * tau;
     if (this.wild && this.hides(p, FIGHT.crown, spares)) return this.plant(p, 'low', size, turn);
-    const season = this.lake ? 'winter' : p.x < -30 ? 'summer' : p.z < 20 ? 'autumn' : 'spring';
+    const season = this.lake ? 'winter' : flags.drifts ? mingled(p) : p.x < -30 ? 'summer' : p.z < 20 ? 'autumn' : 'spring';
     cover.add(this.still(surfaces.prop('trees', 'trunk_' + v), p, 0, size, turn), 1.7 * size, 5.6 * size);
     cover.add(
       this.still(surfaces.prop('trees', 'foliage_' + season + '_' + v), p, 0, size, turn),

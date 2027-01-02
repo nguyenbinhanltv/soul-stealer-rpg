@@ -6,7 +6,7 @@ import type { BiomeId, OmenId } from '../game/types';
 import { Air } from './air';
 import { KeptShadow } from './keptShadow';
 import { createNoiseTexture } from './noise';
-import { copyPalette, paletteOf, PALETTES, type BiomePalette } from './palette';
+import { paletteOf, type BiomePalette } from './palette';
 import { SeasonLight } from './season';
 
 /** Height of the pond surface. The dais and slabs the ronin walks on sit at 0. */
@@ -57,6 +57,16 @@ vec3 slate(vec3 light) {
 }
 `;
 
+/** Metres on which the light around a fight that is set apart from its surroundings goes out. */
+export const HUSH_FADES = 5;
+
+/** For shaders with the uniforms of the environment. */
+export const HUSH_GLSL = /* glsl */ `
+uniform vec4 uHush; // a fight: x, z, metres from there that stay as they are, and how much of the light is gone beyond
+/** What is left of the light of sun, moon and sky at a place. Lamps burn on. */
+float hushAt(vec2 p) { return 1.0 - uHush.w * smoothstep(0.0, 1.0, (length(p - uHush.xy) - uHush.z) * ${(1 / HUSH_FADES).toFixed(4)}); }
+`;
+
 /** For shaders with `uNoise` and the uniforms of the environment. Everything on the ground tells the season from here. */
 export const SEASON_GLSL = /* glsl */ `
 uniform vec4 uFront; // centre, radius, strength of the gust
@@ -104,6 +114,9 @@ export interface EnvironmentUniforms {
   uGlare: IUniform<number>;
   /** How far the clouds have closed over an ordeal, 0 to 1. */
   uHeaven: IUniform<number>;
+  /** The moon or the sun as the pond shows it: where it stands, and its light. */
+  uDiscAt: IUniform<Vector4>;
+  uDiscLight: IUniform<Vector4>;
   /** xz: wind direction times strength; y: current gust 0..1. */
   uWind: IUniform<Vector3>;
   /** Metres by which the wind of autumn has carried everything light so far, along x and z. */
@@ -171,9 +184,9 @@ export class Environment {
   constructor(biome: BiomeId, open = false, scenery = flags.scenery) {
     this.biome = biome;
     this.previous = biome;
-    this.palette = copyPalette(PALETTES[biome]);
-    this.before = copyPalette(PALETTES[biome]);
-    this.after = copyPalette(PALETTES[biome]);
+    this.palette = paletteOf(biome, null);
+    this.before = paletteOf(biome, null);
+    this.after = paletteOf(biome, null);
     this.uniforms = {
       uTime: { value: 0 },
       uSnow: { value: new Vector2().setScalar(this.palette.snow) },
@@ -182,6 +195,11 @@ export class Environment {
       uRimColor: { value: this.palette.rim },
       uGlare: { value: 0 },
       uHeaven: { value: 0 },
+      // three's Vector4 begins with w = 1, and that would be night everywhere.
+      uHush: { value: new Vector4(0, 0, 0, 0) },
+      // The moon or the sun as the pond shows it, see `world/moonpath.ts`. Nothing of it while nobody says where it stands.
+      uDiscAt: { value: new Vector4(0, 1, 0, 1) },
+      uDiscLight: { value: new Vector4(0, 0, 0, 0) },
       uWind: { value: new Vector3() },
       uBlown: { value: new Vector2() },
       uWaterLevel: { value: WATER_LEVEL },

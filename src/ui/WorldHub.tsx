@@ -1,4 +1,5 @@
 import { flags } from '../flags';
+import { Chart, Glance } from './Chart';
 import type { BladePhase } from '../game/types';
 import type { Say } from '../i18n';
 import { useT } from '../i18n/useT';
@@ -189,7 +190,8 @@ const Paths = memo(function Paths({
 type Group = { frame: Frame; self: Pose; actors: Pose[]; team?: Team; ping?: Signal };
 export function Compass({ frame: f, self, actors, team, ping, dest }: Group & { dest?: Point | null }) {
   // A hunt goes over the same ground as the shore and the lake.
-  const away = (f.run && f.run.kind !== 'hunt') || f.duel || f.practice;
+  const away = (f.run && f.run.kind !== 'hunt') || f.duel || f.practice,
+    turned = `rotate(${180 - (self.face * 180) / Math.PI})`;
   const pin = !away && dest && distance(self, dest) > 2 ? bearing(self, dest) : null;
   const crack = !away && !f.run && f.rift?.left ? placeOf(f.area, f.rift.camp) : null,
     rift = crack && distance(self, crack) > edge ? bearing(self, crack) : null;
@@ -197,8 +199,18 @@ export function Compass({ frame: f, self, actors, team, ping, dest }: Group & { 
   const call = !away && !f.run && ping?.area === f.area ? bearing(self, ping) : null;
   return (
     <svg viewBox="-34 -34 68 68" className="hub-compass" aria-hidden="true">
-      <g transform={`translate(${-self.x} ${-self.z})`} opacity=".82">
-        {!away && <Paths area={f.area} winter={f.winter} iceOpen={f.iceOpen} />}
+      <g transform={`translate(${-self.x} ${-self.z})`} opacity={flags.chart ? undefined : '.82'}>
+        {!away &&
+          (flags.chart ? (
+            <>
+              <Chart area={f.area} winter={f.winter} iceOpen={f.iceOpen} />
+              <g transform={`translate(${self.x} ${self.z})`}>
+                <Glance turned={turned} />
+              </g>
+            </>
+          ) : (
+            <Paths area={f.area} winter={f.winter} iceOpen={f.iceOpen} />
+          ))}
         {actors.map((a) => {
           if (a.id === self.id || !a.hp || distance(self, a) > 31) return null;
           const foe = hostile(a, f);
@@ -208,7 +220,7 @@ export function Compass({ frame: f, self, actors, team, ping, dest }: Group & { 
               key={a.id}
               cx={a.x}
               cy={a.z}
-              r={foe ? 1.35 : 1.9}
+              r={foe ? (flags.chart ? 1.6 : 1.35) : 1.9}
               fill={foe ? 'rgb(var(--danger))' : 'rgb(var(--companion))'}
               stroke="rgb(var(--ink))"
               strokeWidth=".5"
@@ -241,9 +253,9 @@ export function Compass({ frame: f, self, actors, team, ping, dest }: Group & { 
       <path
         fill="currentColor"
         stroke="rgb(var(--ink))"
-        strokeWidth=".6"
-        d="M0 -4L2.4 3.5 0 2.3 -2.4 3.5Z"
-        transform={`rotate(${180 - (self.face * 180) / Math.PI})`}
+        strokeWidth={flags.chart ? '.9' : '.6'}
+        d={flags.chart ? 'M0 -5.2L3.3 4.4 0 2.7 -3.3 4.4Z' : 'M0 -4L2.4 3.5 0 2.3 -2.4 3.5Z'}
+        transform={turned}
       />
       <path fill="currentColor" d="M0 -34L1.4 -32 0 -30 -1.4 -32Z" />
     </svg>

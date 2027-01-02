@@ -69,6 +69,26 @@ The groups from `arena_skills` on opened one after the other from 31 December 20
 | page | `beckons` | In the Tower a round sign at the edge of the picture shows the way to the great bell when it is time to strike it, and to the boat of the dead while one of its lanterns hangs. Both are out of the picture more than half of that time. It steps back while a blow is coming from beyond the edge | open | 1 January 2027 |
 | page | `midway` | In the Tower the mark in the middle of a lord's bar lights up in the last stretch before he roars and changes, a note says once that the roar empties the line below, and the line under his bar says that nothing touches him while he roars | open | 1 January 2027 |
 | page | `refusals` | In the Tower the swordsman too reads why E and R do nothing yet: how long the blades still rest, or that fervor is short. For every calling a skill that is not ready answers with a dull knock | open | 1 January 2027 |
+| page | `terrain` | In the open world the ground is turf with an edge of ink, bare soil, and trails that are seen as trails | open | 1 January 2027 |
+| page | `ring` | The floor of the arena has a border of pale stone, signs cut into it, and the light of the moon between the two who fight | open | 1 January 2027 |
+| page | `shallows` | Shallow water shows what lies under it, and that of autumn is cool under its red sky | open | 1 January 2027 |
+| page | `floes` | The way over the frozen water is made of plates of broken ice, and along its banks lie those that the ice has pushed up | open | 1 January 2027 |
+| page | `banks` | Wet ground with stones in it and a line of foam lies over the edge of every water of the Open World | open | 1 January 2027 |
+| page | `dusk` | In autumn what the low sun does not reach is blue instead of orange, and leaves and petals lie on the ground of the Open World | open | 1 January 2027 |
+| page | `crags` | Rocks of the Open World and around the Arena are split blocks that lean on each other | open | 1 January 2027 |
+| page | `moonpath` | In the Tower the pond shows the moon or the sun as a disc that ripples cut into strips, not as a stain | open | 1 January 2027 |
+| page | `outskirts` | Around the arena: banners with a sign on them, bare dark ice along the border, and ridges and a moon once the camera comes down | open | 2 January 2027 |
+| page | `blossoms` | The inside of a cherry is its shade and no longer as pink as its flowers, which are paler towards the sky | open | 2 January 2027 |
+| page | `plinth` | The great bell stands on laid stones with a lotus carved into them, and no longer on a plain round | open | 2 January 2027 |
+| page | `drowned` | The stones in the middle can be made out under the flood of the dragon | open | 2 January 2027 |
+| page | `ashen` | Ash lies on the bricks of the kiln's yard, and a red warning stands out from them | open | 2 January 2027 |
+| page | `chart` | The compass of the open world shows land and water under its trails, and which way one looks | open | 2 January 2027 |
+| page | `drifts` | Where two seasons of the open world meet, petals and leaves lie in one bed; it needs `dusk` | open | 2 January 2027 |
+| page | `ridges` | The boulders round the pond of the Tower have bare ridges, dark grooves and wet feet; it needs `scenery` | open | 2 January 2027 |
+| page | `hewn` | The stones of the Arena show the strokes of the chisel, and edges that are worn pale; it needs `arenaline` | open | 2 January 2027 |
+| page | `moonwater` | The waters of the open world mirror a sky of their season, with the moon on them; it needs `moonpath` | open | 2 January 2027 |
+| page | `gouges` | Third cuts and broken ground stay on the floor of the arena for some seconds | open | 2 January 2027 |
+| page | `nightfall` | Beyond the border of the Arena it is night, and around a fight with a lord of the Tower it grows dark, so that the two who fight are what one sees | open | 1 January 2027 |
 | page | `savage` | In the Tower the blows of foes and lords leave a stroke of their own in the air and a mark of their own on the ground, such as four nails where a drowned husk claws | open | 1 January 2027 |
 | page | `pseudo` | Longer words with more accents, to see what does not fit. Does nothing in a build | closed | never: it is a tool |
 | server | `realm` | Ten realms and the three doors between them | open | 28 December 2026 |

@@ -1,11 +1,13 @@
 import * as T from 'three';
 import { expect, it, vi } from 'vitest';
-import { banner, frozen } from '../../src/render/arena/shapes';
+import { carve, CUT } from '../../src/render/arena/floor';
+import { banner, bed, frozen } from '../../src/render/arena/shapes';
 import { ArenaStage } from '../../src/render/arena/stage';
 import { LAYER_REFLECT, type AssetName } from '../../src/render/contracts';
-import { Environment, WATER_LEVEL } from '../../src/render/environment';
+import { Environment, LANTERN_LIGHTS, WATER_LEVEL } from '../../src/render/environment';
 import { KeptShadow, LAYER_KEPT } from '../../src/render/keptShadow';
 import { Copies } from '../../src/render/shore/copies';
+import { stylize } from '../../src/render/stylized';
 import type { PondContext } from '../../src/render/world/water';
 import { distance, offset, pt } from '../../src/world/shore';
 import { ringCenter, ringRadius } from '../../src/world/versus';
@@ -159,4 +161,85 @@ it('hangs a cloth that is still at the pole and moves at its end', () => {
   expect(rows.at(-1)![1]).toBe(1);
   pole.computeBoundingBox();
   expect(pole.boundingBox!.max.y).toBeGreaterThan(rows[0][0]);
+});
+
+it('has its border within the ring, on a bed between the ice and the stones', () => {
+  const [from, to] = CUT.band;
+  // Whoever is held stands on the band, and not past it.
+  expect(from).toBeGreaterThan(ringRadius - 1);
+  expect(to).toBeLessThan(ringRadius);
+  const under = bed(ringRadius);
+  under.computeBoundingBox();
+  expect(under.boundingBox!.max.x).toBeLessThan(ringRadius + 0.3);
+  // It faces up, or nobody would see it.
+  expect(under.getAttribute('normal').getY(0)).toBeCloseTo(1);
+  under.dispose();
+});
+
+it('shows the strokes of the chisel on its stones, and none on the flower and the band', () => {
+  const stone = stylize(new T.MeshStandardMaterial(), new Environment('winter'), { detail: 0.75, grain: 'stone', wet: true, stage: true }),
+    shader = { uniforms: {}, vertexShader: T.ShaderLib.physical.vertexShader, fragmentShader: T.ShaderLib.physical.fragmentShader };
+  carve(stone, new T.Vector3(), 14, new T.Color(), true);
+  stone.onBeforeCompile(shader as unknown as T.WebGLProgramParametersWithUniforms, undefined as never);
+  const text = shader.fragmentShader;
+  expect(text).toMatch(/float hTop = .*\(1\.0 - fIn\) \* smoothstep\(2\.7, 3\.2, fR\);/);
+  // Lighter and darker, never another colour: that is for what one has to look at.
+  expect(text).toMatch(/diffuseColor\.rgb \*= 1\.0 \+ \(.*hCut.*\) \* hTop;/);
+});
+
+it('lets the light of the stage follow the middle between the two, without a jump', () => {
+  const made = stage(),
+    { env } = made['context'],
+    slot = env.uniforms.uLightPosition.value[LANTERN_LIGHTS - 1],
+    step = () => made.update(ringCenter, undefined, 1 / 60, false, new T.Vector3());
+  step();
+  const before = slot.x;
+  expect(before).toBeCloseTo(ringCenter.x);
+  made.aim(pt(ringCenter.x + 8, ringCenter.z));
+  step();
+  expect(slot.x - before).toBeGreaterThan(0);
+  expect(slot.x - before).toBeLessThan(0.6);
+  for (let i = 0; i < 240; i++) step();
+  expect(slot.x).toBeCloseTo(ringCenter.x + 8, 1);
+  expect(env.uniforms.uLightColor.value[LANTERN_LIGHTS - 1].r).toBeGreaterThan(0);
+  made.dispose();
+});
+
+it('shows the sky behind it only to a camera that comes down to the horizon', () => {
+  const made = stage(),
+    sky = made.root.getObjectByName('backdrop')!;
+  // In a fight, wherever it goes.
+  for (const z of [0, -11, 11]) {
+    made.arrange(eye(0, z), sun);
+    expect(sky.visible, 'z ' + z).toBe(false);
+  }
+  const low = eye(0, 0);
+  low.position.set(ringCenter.x, 3.5, ringCenter.z + 11);
+  low.lookAt(ringCenter.x, 1.2, ringCenter.z);
+  low.updateMatrixWorld();
+  made.arrange(low, sun);
+  expect(sky.visible).toBe(true);
+  // It goes along with the eye, so no edge of it is ever seen, and the ice does not mirror it.
+  expect(sky.position.distanceTo(low.position)).toBeLessThan(1e-6);
+  expect(sky.layers.isEnabled(LAYER_REFLECT)).toBe(false);
+  made.dispose();
+});
+
+it('has ice without snow along the border, and a sign on every banner that hangs with its cloth', () => {
+  const shore = (swept: boolean) => frozen(ringRadius, swept).getAttribute('uv').getX(0);
+  expect(shore(false)).toBeGreaterThan(0.5);
+  expect(shore(true)).toBeLessThan(-0.5);
+  const plain = banner().cloth,
+    painted = banner(true).cloth,
+    at = painted.getAttribute('position'),
+    first = plain.getAttribute('position').count;
+  expect(at.count).toBeGreaterThan(first);
+  plain.computeBoundingBox();
+  const { min, max } = plain.boundingBox!;
+  for (let i = first; i < at.count; i++) {
+    expect(at.getX(i)).toBeGreaterThan(min.x);
+    expect(at.getX(i)).toBeLessThan(max.x);
+    // In front of the cloth, near enough to cast no light of its own.
+    expect(at.getZ(i) - max.z).toBeCloseTo(0.014, 3);
+  }
 });

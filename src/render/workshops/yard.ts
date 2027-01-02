@@ -1,5 +1,6 @@
-/** Walkable detail. XZ stays in simulation coordinates. The old dais is at 0 and
- * the lowest warning at .052. Each bevel gets its own normal and dark footing.
+/** Walkable detail. XZ stays in simulation coordinates. The old dais reaches up to
+ * .006, the film of water on it is at .012 and the lowest warning at .03, see
+ * `settle`. Each bevel gets its own normal and dark footing.
  * Everything is built once per site and submitted together, including the inlay. */
 import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Mesh, MeshStandardMaterial, SRGBColorSpace, Texture } from 'three';
 import { ICE } from '../../game/config';
@@ -198,6 +199,18 @@ const drifts=/* glsl */ `
   stSnow *= .53+.47*density;
 `;
 
+/** The height just above the film of water, and how flat everything gets that stands out of it. */
+const LAID = { from: 0.0132, flat: 0.38 };
+/** Lowers the inlay until the warnings of every foe lie on top of it. It is drawn with the bevels it was cut with, so the light still finds them. */
+export function settle(inlay: BufferGeometry): BufferGeometry {
+  const at=inlay.getAttribute('position');
+  for(let i=0;i<at.count;i++){
+    const y=at.getY(i);
+    if(y>LAID.from)at.setY(i,LAID.from+(y-LAID.from)*LAID.flat);
+  }
+  return inlay;
+}
+
 export function finishYard(ctx:RenderContext, yard:Yard, canvas:HTMLCanvasElement|Texture){
   const map=canvas instanceof Texture?canvas:new CanvasTexture(canvas);
   map.colorSpace=SRGBColorSpace;
@@ -218,7 +231,7 @@ export function finishYard(ctx:RenderContext, yard:Yard, canvas:HTMLCanvasElemen
       `).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n'+surfaces)
         .replace('vec2 stDrift =',drifts+'vec2 stDrift =');
   };
-  const mesh=new Mesh(yard.geometry(),mat);
+  const mesh=new Mesh(settle(yard.geometry()),mat);
   mesh.receiveShadow=true;
   return mesh;
 }

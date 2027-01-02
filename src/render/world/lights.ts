@@ -11,6 +11,8 @@ const DISTANCE = 34;
 const GLARE = { key: 1.1, fill: 1.5 };
 /** What the clouds of an ordeal take from both, and from the haze. */
 const CLOUDED = { key: 0.62, fill: 0.34, haze: 0.45 };
+/** How much of the dusk around a fight with a lord the haze takes on. Left as light as by day it would lie over the dark like milk. */
+const HUSHED = 0.85;
 /** The haze is mixed for a camera this far away. One that must stand further back looks through thinner haze. */
 export const HAZE_DISTANCE = 19;
 
@@ -63,7 +65,7 @@ export function createLights(ctx: RenderContext): SceneSystem {
         env.season.power = 1 - CLOUDED.fill * heaven + GLARE.fill * glare;
         env.season.drawAt(ctx.quality.level);
       }
-      fog.color.copy(palette.fog).multiplyScalar(1 - CLOUDED.haze * heaven);
+      fog.color.copy(palette.fog).multiplyScalar((1 - CLOUDED.haze * heaven) * (1 - HUSHED * env.uniforms.uHush.value.w));
       fog.density = palette.fogDensity * Math.min(1, HAZE_DISTANCE / ctx.camera.position.distanceTo(anchors.root));
       if (fog instanceof Haze) fog.mist = env.season!.mist;
 

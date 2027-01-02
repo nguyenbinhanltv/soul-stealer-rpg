@@ -8,8 +8,9 @@
  */
 import { Color, MeshBasicMaterial, ShaderChunk, type IUniform, type MeshStandardMaterial } from 'three';
 import { AIR_GLSL } from './air';
-import { LOCAL_LIGHTS, SEASON_GLSL, type Environment } from './environment';
+import { HUSH_GLSL, LOCAL_LIGHTS, SEASON_GLSL, type Environment } from './environment';
 import { dress, type Grain } from './grain';
+import { terrainUniforms, type Terrain } from './terrain';
 
 /** Highest value a lit, non-emissive surface may reach. */
 export const LIT_LIMIT = 0.96;
@@ -23,6 +24,8 @@ export interface StylizeOptions {
   detail?: number;
   /** What that grain is of. Told apart only with the scenery of `env.season`. */
   grain?: Grain;
+  /** Level ground with turf and trails on it. Goes with the grain of earth. */
+  terrain?: Terrain;
   /** Collects snow on upward faces while the season has any. */
   snow?: boolean;
   /** Turns dark and glossy close to the water line. */
@@ -35,6 +38,8 @@ export interface StylizeOptions {
   turns?: boolean;
   /** For two-sided leaves whose normals follow the clump: do not flip them on back faces. */
   softNormals?: boolean;
+  /** What two fight on: it does not grow dark with what lies around them. */
+  stage?: boolean;
 }
 
 export interface FxUniforms {
@@ -123,6 +128,7 @@ const VERTEX_WORLD = /* glsl */ `
 const FRAGMENT_PARS = /* glsl */ `
 varying vec3 vStWorld;
 ${LOCAL_LIGHT_GLSL}
+${HUSH_GLSL}
 uniform vec3 uRimColor;
 uniform float uStRim;
 uniform float uStLamp;
@@ -232,7 +238,12 @@ if (stSnow > 0.0) {
 `;
 
 const FRAGMENT_LIGHT = /* glsl */ `
-vec3 stLit = totalDiffuse + totalSpecular + diffuseColor.rgb * localLight(vStWorld, stNormal) * uStLamp;
+vec3 stLit = totalDiffuse + totalSpecular;
+#if !defined(ST_STAGE) && (!defined(ST_FX) || defined(ST_TURN))
+// Whoever fights stays in the light, wherever he stands.
+if (uHush.w > 0.0) stLit *= hushAt(vStWorld.xz);
+#endif
+stLit += diffuseColor.rgb * localLight(vStWorld, stNormal) * uStLamp;
 float stFacing = saturate(dot(normal, normalize(vViewPosition)));
 {
   float stRim = pow(1.0 - stFacing, 3.0) * (0.35 + 0.65 * saturate(stNormal.y * 0.6 + 0.4));
@@ -271,7 +282,7 @@ function inject(source: string, marker: string, code: string, where: 'after' | '
  * patch, so call this again on every clone; identical options share a program.
  */
 export function stylize<M extends MeshStandardMaterial>(material: M, env: Environment, options: StylizeOptions = {}): M {
-  const { rim = 0.5, lamp = 1, detail = 0, grain, snow = false, wet = false, wind = 0, fx = false, turns = false, softNormals = false } = options;
+  const { rim = 0.5, lamp = 1, detail = 0, grain, terrain, snow = false, wet = false, wind = 0, fx = false, turns = false, softNormals = false, stage = false } = options;
   const defines: Record<string, string> = { ...material.defines, ST_LIT_LIMIT: LIT_LIMIT.toFixed(3) };
   if (detail > 0) defines.ST_DETAIL = '';
   if (snow) defines.ST_SNOW = '';
@@ -280,7 +291,12 @@ export function stylize<M extends MeshStandardMaterial>(material: M, env: Enviro
   if (fx) defines.ST_FX = '';
   if (turns) defines.ST_TURN = '';
   if (softNormals) defines.ST_SOFT = '';
+  if (stage) defines.ST_STAGE = '';
   if (env.season && detail > 0 && grain) defines.ST_GRAIN = defines[`ST_${grain.toUpperCase()}`] = '';
+  if (terrain && defines.ST_EARTH !== undefined) {
+    defines.ST_TERRAIN = '';
+    if (terrain.fallen) defines.ST_FALLEN = '';
+  }
   material.defines = defines;
 
   const controls: FxUniforms = {
@@ -304,6 +320,7 @@ export function stylize<M extends MeshStandardMaterial>(material: M, env: Enviro
       uStEdge: controls.edge,
       uStAura: controls.aura,
       uStTurn: turn,
+      ...(terrain && terrainUniforms(terrain)),
     });
     let v = shader.vertexShader;
     v = inject(v, '#include <common>', env.air ? `${VERTEX_PARS}\n#ifdef ST_WIND\n${AIR_GLSL}\n#endif` : VERTEX_PARS, 'after');

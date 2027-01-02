@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { flags } from '../../flags';
 import type { Area, Hero } from '../../world/build';
 import type { Frame } from '../../world/protocol';
 import { distance, lakePlaces, origin, places, trails, type Point } from '../../world/shore';
@@ -20,6 +21,7 @@ import { Land } from './land';
 import { People } from './people';
 import { settleShade } from './shade';
 import { Surfaces } from './surfaces';
+import { survey } from './survey';
 import { TowerDoor } from './towerDoor';
 import { Waters } from './waters';
 import { Grass, Meadow, scatter } from './wilds';
@@ -43,6 +45,7 @@ export class Shore {
   readonly root: T.Group;
   private readonly texture: T.CanvasTexture;
   private readonly ground: T.MeshStandardMaterial;
+  private readonly plan?: T.DataTexture;
   private readonly surfaces: Surfaces;
   private readonly waters: Waters;
   private readonly lamps = new Lamps();
@@ -72,10 +75,12 @@ export class Shore {
     this.root = land.root;
     this.root.add(this.waters.root);
     this.texture = paint(area, winter, scenery);
+    if (scenery && flags.terrain) this.plan = survey(trails(area, winter), [...land.fights, ...landmarks]);
     this.ground = stylize(new T.MeshStandardMaterial({ map: this.texture, roughness: 0.93 }), context.env, {
       rim: 0.18,
       detail: scenery ? 1 : 1.5,
       grain: 'earth',
+      terrain: this.plan && { plan: this.plan, size: EXTENT, only: lake ? 'winter' : undefined, fallen: flags.dusk && !lake },
       lamp: 0.62,
       snow: lake,
     });
@@ -193,6 +198,7 @@ export class Shore {
     this.grass?.dispose();
     this.people.dispose();
     this.ferry.dispose();
+    this.lake?.dispose();
     if (this.shore) {
       this.shore.finery.dispose();
       this.shore.keepsakes.dispose();
@@ -200,6 +206,7 @@ export class Shore {
     }
     this.ground.dispose();
     this.texture.dispose();
+    this.plan?.dispose();
     this.surfaces.dispose();
   }
 }
