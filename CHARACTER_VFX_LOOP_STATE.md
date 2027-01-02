@@ -6,7 +6,7 @@ Ba lớp Kiếm Sĩ, Võ phu, Trận sư ở ba chế độ. Bắt đầu ngày 
 
 ## Đang ở đâu
 
-Chủ game cho chạy và tự phát hành ngày 2/1/2027. Xong vòng 4, đang ở vòng 5. PR đầu tiên sau vòng 10.
+Chủ game cho chạy và tự phát hành ngày 2/1/2027. Xong vòng 5 (bỏ bản mới), kế tiếp là vòng 6, Hộ Thể. Dừng giữa chừng ngày 2/1/2027 vì chạm hạn mức. Còn nợ của mốc vòng 5: so bản đầu với bản hôm nay trên `artifacts/vfx/moc-nen`, và chạy đủ mọi bài kiểm tra. PR đầu tiên sau vòng 10.
 
 ## Thang điểm
 
@@ -76,8 +76,8 @@ Chấm ngày 2/1/2027 từ 208 tờ ở `artifacts/vfx/moc-dau`, mức cao, nhì
 
 Xếp theo: người chơi gặp nhiều tới đâu, rồi kém tới đâu. Ba nhát thường được bấm nhiều nhất trong mọi trận.
 
-1. **K5** · Kiếm Luân: kiếm ra kiếm, mực bớt che đất.
-2. **V4** · Hộ Thể: chuông đọc được số nấc; Phát Kình không nấc vẫn có hình.
+1. **V4** · Hộ Thể: lúc gom phải có chuyển động; đốm trắng lúc xả nhỏ hơn người; cục bụi ở khung cuối thay bằng dấu trên đất, để đếm được đủ địch.
+2. **K5** · Kiếm Luân: giữ vòng mực rộng. Chỉ còn việc làm cú bung trong Tháp nặng hơn lúc xoay.
 3. **V7** · Đẩy Sơn: bức tường đẩy thay cho quầng trắng.
 4. **K1** · Ba nhát: chỗ trúng là vết chém, không phải đốm tròn mềm; cú ba để lại liềm treo.
 5. **T5** · Trận Thạch: đá có khối, ánh sáng nằm trong khe.
@@ -168,4 +168,14 @@ Không đổi gì trong game. Số đo ở bảng "Chung".
 
 ## Đã thử rồi bỏ
 
-Chưa có.
+### Vòng 5 · K5 Kiếm Luân: bớt mực, kiếm to và rõ hơn
+
+- **Đã làm:** mực thành đuôi ngắn sau từng thanh kiếm thay cho vòng rộng; kiếm ánh sáng to và đậm hơn; trong Tháp thêm kiếm ánh sáng xen giữa kiếm thật, lúc bung thì bay ra.
+- **Phiếu:** mới 1, cũ 20, như nhau 3. Thua ở cả ba chế độ (Thế Giới Mở 0–9, Tháp 0–9, Võ Đài 1–2). Trả mã về như cũ.
+- **Vì sao thua:** giám khảo thấy vòng mực rộng mới là nét bút; kiếm to màu lam phẳng và rối, lấn mất mực. Không ai thấy bản cũ che người hay che dấu đỏ.
+- **Bài học:** tham khảo "không vẽ gì lên đất" không hợp gu tranh mực của game. Ý kiến người phê cũng phải qua phiếu mù.
+- **Còn giữ:** bản vá ở `artifacts/vfx/vong/5/bo.patch`, ảnh cũng ở đó.
+
+### Sửa công cụ chụp, làm cho vòng 6
+
+Hộ Thể ở Tháp và Võ Đài chưa từng chặn đòn nào trong ảnh, vì công cụ cho người chơi bất tử hoặc đối thủ đứng yên. Giờ công cụ báo ba đòn bị chặn. Ảnh mới có sét tím ở cả hai nơi, nên điều người phê nêu là lỗi đo, không phải lỗi của game. Ảnh thử: `artifacts/vfx/vong/6/thu`. Chiêu này chưa chấm lại điểm.

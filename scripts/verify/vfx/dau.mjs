@@ -85,7 +85,7 @@ try {
         async ({ skill, who, large, delay, ca, nhip, moments }) => {
           window.anew();
           const { M, Match, page, scenes, view } = window,
-            { apart, calling, frames, more = [], needs, slot } = scenes[skill],
+            { apart, blows = [], calling, frames, more = [], needs, slot } = scenes[skill],
             // `own2` and `other2`: the same, and he strikes from the other side of the ring.
             caster = who.startsWith('own') ? 0 : 1,
             keyOf = (name) => (name === 'slash' ? M.key.slash : M.slotKeys[name]),
@@ -105,7 +105,9 @@ try {
               const { people, spar } = match;
               if (tick < START) needs?.(people[caster], spar.z.t, people[1 - caster], spar.z);
               // The key of the plain blows is pressed again and again, so that a judge sees all three of them.
-              const since = tick - START, now = ca && slot === 'slash' ? since >= 0 && since < 130 && since % 6 < 3 && [0, slot] : [[0, slot], ...more].find(([at]) => since >= at && since < at + 3);
+              const since = tick - START, { ward } = people[caster].craft;
+              if (ward && blows.includes(since)) { ward.notches++; spar.z.animate(people[caster], 'ward_hit', 14); spar.z.act(people[caster], 'ward', ward.began, 1 + ward.notches, people[caster], undefined, 'crush'); }
+              const now = ca && slot === 'slash' ? since >= 0 && since < 130 && since % 6 < 3 && [0, slot] : [[0, slot], ...more].find(([at]) => since >= at && since < at + 3);
               return now ? { keys: keyOf(now[1]) } : {};
             },
             setup(people) {
