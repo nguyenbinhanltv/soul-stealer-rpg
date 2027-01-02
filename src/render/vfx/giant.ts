@@ -178,10 +178,7 @@ export function createGiantEffects(kit: Kit): SceneSystem {
     if (!giant) return;
     if (attack === 'dig') comeUp(giant);
     else if (attack === 'clap') meet(giant);
-    // With `savage` his arm writes one stroke of ink instead, see rakes.ts.
-    else if (attack === 'sweep') {
-      if (!flags.savage) swing(giant, SWEEP.time);
-    }
+    else if (attack === 'sweep') swing(giant, SWEEP.time);
     else if (attack === 'gnaw') shards.burst(CHIPS, 10, giant.x, 0.4, giant.z, 0, 0.7, 0, BONE);
     else if (attack === 'palm') {
       sparks.burst(GUST, 16, giant.x, 0.25, giant.z, 0, 0.1, 0, DUST_COLOR, 1.3);

@@ -261,6 +261,8 @@ export function paletteOf(biome: BiomeId, omen: OmenId | null): BiomePalette {
 /** Souls and everything the player's blades do reads cold; everything hostile reads hot. */
 export const SOUL_COLOR = c('#5ff0ff');
 export const HOSTILE_COLOR = c('#ff3a1f');
+/** What burns on a foe while it does nothing to anybody: old bronze, so dull that nobody takes it for the yellow of a warning either. */
+export const REST_COLOR = c('#b58a58');
 /**
  * What warns him can be told from souls by everybody, but not from grass, moss and maples: to whoever cannot tell red
  * from green a vermilion strip is a dark one on dark stone. Yellow is brighter than any ground, and lies far from cyan

@@ -1,6 +1,6 @@
 /**
  * The arm with which Vạn Cốt goes round like the hand of a clock. His forearm lies on the ground as a brush does: one broad stroke
- * of ink with an edge of bone grows with it, over the red that warned, for where the arm has been there is nothing left to fear. It
+ * grows with it, a dry one nearer to him, and a line of bone under the tips of his fingers, over the red that warned, for where the arm has been there is nothing left to fear. It
  * follows the arm itself and not a time of its own, so an arm that a sword stops leaves half a stroke, and where it ends ink flies on.
  * What his fingers tear open is in scars.ts.
  */
@@ -20,9 +20,12 @@ import { STROKE } from './strokes';
 
 const { home: HOME, sweep: SWEEP } = GIANT;
 /** Metres from where the arm turns to the middle of a stroke, half its width, and seconds until it has worn away. */
-const PALM = { at: 8.3, half: 2.85, dries: 1.1 };
+const PALM = { at: 9.3, half: 1.75, dries: 1.25 };
+const WRIST = { at: 6.3, half: 0.75, dries: 0.95 };
 /** What the tips of his fingers draw at its outer rim. */
-const TIPS = { at: 11.1, half: 0.2, dries: 0.6 };
+const TIPS = { at: 11.1, half: 0.16, dries: 0.6 };
+/** A stroke is laid out for a longer way than the arm has, so that there is still ink in the brush where it lifts off. */
+const LONGER = 1.35;
 /** Radians between two sheaves of ink that fly before the arm, and where along it they leave. */
 const SHEAVES = { every: 0.17, from: 6.4, to: 11 };
 /** Clouds and chips a second. */
@@ -76,15 +79,19 @@ export function createRakes(kit: Kit): SceneSystem {
   const begin = ({ bearing }: Readonly<GiantState>) => {
     from = sheaf = Math.sign(bearing) * SWEEP.halfAngle;
     gone = 0;
-    const stroke = ({ at, dries, half }: typeof PALM, look: Partial<Line>) =>
-      hand.write(STROKE.line, HOME.x, SWEEP.z, half, SWEEP.time, SWEEP.time + dries, { radius: at, from, to: -from, gone: 0, ...look });
-    growing = [stroke(PALM, { swells: 0.5, tint: COLORS.hostile, strength: 0.14, cools: 12 }), stroke(TIPS, { tint: BONE_LIGHT, strength: 1.5, cools: 0.6 })];
+    const stroke = (style: number, { at, dries, half }: typeof PALM, look: Partial<Line>) =>
+      hand.write(style, HOME.x, SWEEP.z, half, SWEEP.time, SWEEP.time + dries, { radius: at, from, to: from * (1 - 2 * LONGER), gone: 0, ...look });
+    growing = [
+      stroke(STROKE.sweep, PALM, { strength: 0.2, cools: 9 }),
+      stroke(STROKE.hairs, WRIST, { strength: 0.15, cools: 9 }),
+      stroke(STROKE.line, TIPS, { tint: BONE_LIGHT, strength: 1.3, cools: 0.8 }),
+    ];
   };
 
   /** As far as the arm has come. */
   const drive = (heading: number, way: number, dt: number) => {
     gone = Math.min(1, Math.max(gone, (from - heading) / (2 * from)));
-    for (const line of growing) line.gone = gone;
+    for (const line of growing) line.gone = gone / LONGER;
     const ahead = heading + (way * Math.PI) / 2;
     const [dx, dz] = [Math.sin(ahead), Math.cos(ahead)];
     for (; (heading - sheaf) * way >= SHEAVES.every; sheaf += SHEAVES.every * way) throwInk(sheaf, way, rand(SHEAVES.from, SHEAVES.to), rand(1.7, 2.9));
